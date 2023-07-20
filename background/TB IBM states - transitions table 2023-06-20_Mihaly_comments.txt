@@ -1,0 +1,17 @@
+changes/notes:
+
+DIAGRAM
+A6: active -> preclinical
+A9: is this row only about L being on treatment, or also pre-clinical?
+A10: i thought none of the 'on active treatment' compartments can be infectious. The underlying (untreated) state is infectious for preclinical-P (pulmonary) and active-P (pulmonary)
+A11: we could call natural recovery 'self-clearance' as in Clark2023
+A13: maybe reduce to only 2 forms of relapse (latent and active?), to lose one parameter? Latent goes into preclinical anyhow..
+H24,H38: Clark/Portnoy calls the preclinical state 'subclinical'. Could consider using same word.
+
+Transitions Table
+N13: does this mean this transition can be triggered by contact tracing or that it triggers contact tracing? (cannot be the latter, bc contact tracing only done for active TB cases)
+U14: drop this if HIV assumed to facilitate progression only
+N18: does this mean that if LTBI status discovered via contact tracing then 
+N34: same Q as N13,18
+S47,U47: (older) age and HIV increases mortality
+line 65: I've included a spontaneous relapse transition, in case we decide to include it

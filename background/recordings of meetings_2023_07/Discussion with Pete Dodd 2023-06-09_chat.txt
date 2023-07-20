@@ -1,0 +1,16 @@
+01:01:45	Koltai, Mihaly:	Ryckman paper https://www.pnas.org/doi/10.1073/pnas.2211045119
+01:03:31	Koltai, Mihaly:	Emery JC et al. Estimating the contribution of subclinical tuberculosis disease to transmission – an individual patient data analysis from prevalence surveys
+01:03:38	Pete Dodd (University of Sheffield):	https://www.medrxiv.org/content/10.1101/2022.06.09.22276188v1
+01:11:53	Pete Dodd (University of Sheffield):	https://erj.ersjournals.com/content/52/6/1801218.short
+01:12:02	Pete Dodd (University of Sheffield):	https://academic.oup.com/cid/article/70/10/2111/5524225
+01:12:13	Pete Dodd (University of Sheffield):	https://journals.plos.org/plosmedicine/article?id=10.1371/journal.pmed.1002152
+01:15:08	Pete Dodd (University of Sheffield):	https://pubmed.ncbi.nlm.nih.gov/28641948/
+01:17:01	Pete Dodd (University of Sheffield):	https://pubmed.ncbi.nlm.nih.gov/33077958/
+01:17:51	Pete Dodd (University of Sheffield):	https://pubmed.ncbi.nlm.nih.gov/29653698/
+01:18:54	Pete Dodd (University of Sheffield):	https://www.nature.com/articles/s41467-023-37314-1/figures/5
+01:20:25	Pete Dodd (University of Sheffield):	https://www.thelancet.com/journals/lancet/article/PIIS0140-6736%2820%2930166-5/fulltext?rss=yes
+01:42:29	Pete Dodd (University of Sheffield):	https://pubmed.ncbi.nlm.nih.gov/30021818/
+01:42:32	Tim Taylor:	https://apps.who.int/iris/bitstream/handle/10665/259176/WHO-HTM-TB-2017.18-eng.pdf
+01:49:09	Tim Taylor:	brb
+01:58:54	Koltai, Mihaly:	The impact of alternative delivery strategies for novel tuberculosis vaccines in low-income and middle-income countries: a modelling study
+01:59:15	White, Peter J:	ncet Global Health: https://www.thelancet.com/journals/langlo/article/PIIS2214-109X(23)00045-1/fulltext

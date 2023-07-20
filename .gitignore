@@ -1,7 +1,11 @@
 # gitignore
+background/ # *.pdf
 other_models/
-background/*.pdf
 .~lock*
 *.pptx
-somereading/
-first_notes/
+.Rproj.user
+# data/ETS files/
+data/
+# somereading/
+# first_notes/
+
