@@ -29,15 +29,13 @@ ggsave("output/ETS_plots/ETS_total_TB_cases/totals_ethn_group.png",width=33,heig
 # # palette <- choose_palette("sequential", n=n_agegroups, type = "diverging", name = "Protanopia")
 # cbbPalette <- c("#000000", "#E69F00", "#56B4E9", "#009E73", "#F0E442", "#0072B2", "#D55E00", "#CC79A7")[1:n_agegroups]
 # by age groups
-age_grps_ordered <- c("[0,5)", "[5,10)", "[10,15)", "[15,20)", "[20,25)", "[25,30)", "[30,35)",
-                      "[35,40)", "[40,45)", "[45,50)", "[50,55)", "[55,60)", "[60,65)",
-                      "[65,70)", "[70,75)", "[75,80)", "80+")
-dec_groups <- c("[0-10)", "[10-20)", "[20-30)", "[30-40)", "[40-50)",
-                "[50-60)", "[60-70)", "[70-80)", "80+")
+age_grps_ordered <- sprintf("[%d,%d)", seq(0, 75, 5), seq(5, 80, 5)); age_grps_ordered <- c(age_grps_ordered,"80+")
+dec_groups <- sprintf("[%d,%d)", seq(0, 70, 10), seq(10, 80, 10)); dec_groups <- c(dec_groups,"80+")
 max_agelim <- tail(age_grps_ordered,1)
 sel_years <- c(2006,2010,2014,2018)
 col_gradient <- colorRampPalette(c("blue", "red"))(length(sel_years))
 
+# AGE DISTRIBUTION OF CASES
 k_var=1
 ETS_total_TB_cases %>% filter(!is.na(age_grp5)) %>% # very few NAs in whole dataset
   mutate(age_grp5=factor(ifelse(as.numeric(gsub("\\[(\\d+).*","\\1",age_grp5))>=as.numeric(gsub("\\+","",max_agelim)),
@@ -75,7 +73,7 @@ p <- ETS_total_TB_cases %>% rename(num_cases=n) %>%
   group_by(year,ethgrp,ukborn,tb_type,age_grp10) %>%   summarise(num_cases=sum(num_cases)) %>% 
   group_by(year,ethgrp,ukborn,tb_type) %>%   mutate(perc_cases=100*num_cases/sum(num_cases)) %>% 
   filter(!is.na(age_grp10)) %>% 
-  ggplot(aes(x=year,y=get(sel_var),color=tb_type,linetype=ukborn,group=interaction(ukborn,tb_type))) + 
+ggplot(aes(x=year,y=get(sel_var),color=tb_type,linetype=ukborn,group=interaction(ukborn,tb_type))) + 
   facet_grid(ethgrp~age_grp10,scales="free_y") +
   geom_line() + geom_point(shape=21,size=1/3) + # geom_point(data=data.frame(year=2018,num_cases=0),color=NA) +
   scale_x_continuous(breaks = 2008+(0:3)*4,expand=expansion(0.02,0)) + 
@@ -89,14 +87,51 @@ if (log_flag) {p <- p + scale_y_log10(limits=c(1,400)) }; p
 ggsave(paste0("output/ETS_plots/ETS_total_TB_cases/agegroup_",c("num_","prop_")[k_var],
               "by_ethn_group.png",ifelse(log_flag,"_logscale","")), width=35,height=22,units="cm")
 
+### ### ### ### ### ### ### ### ### ### ###
 
-# broad_age_grp = case_when(
-#   age_grp5 %in% "[0,5)" ~ "0-5",
-#   age_grp5 %in% c("[5,10)", "[10,15)") ~ "5-15",
-#   age_grp5 %in% c("[15,20)", "[20,25)") ~ "15-25",
-#   age_grp5 %in% c("[25,30)", "[30,35)", "[35,40)") ~ "25-40",
-#   age_grp5 %in% c("[40,45)","[45,50)","[50,55)","[55,60)","[60,65)") ~ "40-65",
-#   TRUE ~ "65+"), 
+ets_totalTBcases_aggr <- ETS_total_TB_cases %>% rename(num_cases=n) %>% 
+  filter(!is.na(tb_type) & !ethgrp %in% c("Black_Other","missing","Mixed_Other") & !is.na(age_grp5)) %>%
+  mutate(age_num=as.numeric(gsub("\\[(\\d+).*", "\\1", age_grp5 ) ),
+         age_grp10=case_when(age_num<15 ~ age_gr_from15[1], # age %in% c("[0,5)","[5,10)","[10,15)")
+                             age_num>=75 ~ tail(age_gr_from15,1)))  %>%
+  rowwise() %>% 
+  mutate(age_grp10=factor(age_grp10,ifelse(is.na(age_grp10),
+                          paste0("[", seq(15, 65, 10),"-",seq(25, 75, 10), ")")[floor((age_num-5)/10)], age_grp10),
+                          levels=age_gr_from15),
+         tb_type=ifelse(grepl("extrapulmonary_only",tb_type),"EP_only","P_EP"), 
+         ethgrp=gsub("_","\n",ethgrp)) %>% select(!age_num) %>%
+  filter(!ukborn %in% "missing") %>%
+  group_by(year,ethgrp,ukborn,tb_type,age_grp10) %>% summarise(num_cases=sum(num_cases)) %>% 
+  group_by(year,ethgrp) %>% mutate(perc_all_cases=100*num_cases/sum(num_cases)) %>% # ungroup() %>%
+  group_by(year,ethgrp,age_grp10) %>% mutate(perc_cases_agegrp=100*num_cases/sum(num_cases)) %>% 
+  filter(!is.na(age_grp10))
+
+var_list <- c("num_cases","perc_all_cases","perc_cases_agegrp")
+k_var=3; sel_var=var_list[k_var]
+
+for (k_var in 1:3) {
+  sel_var=var_list[k_var]
+
+ets_totalTBcases_aggr %>% 
+  mutate(ukborn=gsub("_born|-born","",ukborn),
+         tbtype_ukborn=factor(paste0(gsub("_only","",tb_type),"[",ukborn,"]"),
+                          levels=c("EP[uk]","P_EP[uk]","EP[non_uk]","P_EP[non_uk]"))) %>% 
+ggplot(aes(x=year,y=get(sel_var),fill=tbtype_ukborn,group=tbtype_ukborn)) + 
+    facet_grid(ethgrp~age_grp10,scales="free_y") + 
+    # geom_area(colour="black",linewidth=1/5,alpha=2/3) + # geom_point(shape=21,color="black",size=1/3,position = "stack") +
+    geom_bar(stat="identity",position = "stack", colour="black",linewidth=1/5,alpha=2/3) + 
+    scale_x_continuous(breaks = 2008+(0:3)*4,expand=expansion(0.02,0)) + 
+    scale_y_continuous(expand=expansion(0.01,0)) + 
+    labs(linetype="",color="") + xlab("") + ylab(c("# cases","% cases (across age groups & types)","% cases (of agegr)")[k_var]) + 
+    scale_fill_manual(values=c("blue","red","lightblue","indianred")) + labs(fill="") + guides(fill=guide_legend(ncol=2)) +
+    theme_bw() + theme(legend.position="top",strip.text.y=element_text(angle=0),
+                       axis.text.x=element_text(angle=0,size=10)) + standard_theme 
+  # save
+  ggsave(paste0("output/ETS_plots/ETS_total_TB_cases/bar_plot_",var_list[k_var],"_by_age_ethn.png"),
+         width=35,height=22,units="cm")
+}
+
+
 ### ### ### ### ### ### ### ### ### ### ###
 # age, split by ukborn/nonukborn
 k_var=2
@@ -290,9 +325,6 @@ ets_treatment_aggr <- ETS_started_treat %>% rename(num_cases=n) %>%
   group_by(year,ethgrp) %>% mutate(perc_all_cases=100*num_cases/sum(num_cases)) %>% # ungroup() %>%
   group_by(year,ethgrp,age_grp10) %>% mutate(perc_cases_agegrp=100*num_cases/sum(num_cases)) %>% 
   filter(!is.na(age_grp10))
-# age_grp5=factor(ifelse(as.numeric(gsub("\\[(\\d+).*", "\\1", age_grp5 ) )>=80 ,"80+",age_grp5),
-#                      levels=age_grps_ordered),
-#     age_grp10=gsub("0-10|10-20","0-20",dec_groups[floor((as.numeric(age_grp5)-1)/2)+1]),
 
 # PLOT
 var_list <- c("num_cases","perc_all_cases","perc_cases_agegrp")
@@ -342,6 +374,8 @@ ggsave(paste0("output/ETS_plots/ETS_started_treat/bar_plot_",var_list[k_var],"_b
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # ETS_time_since_entry.csv
 
 ETS_time_since_entry <- read_csv("data/ETS files/ETS_time_since_entry.csv")
@@ -354,35 +388,63 @@ ets_time_since_entry_aggr <- ETS_time_since_entry %>% rename(num_cases=n) %>%
   mutate(age_grp10=case_when(age < 15 ~ age_gr_from15[1], age >= 75 ~ tail(age_gr_from15,1)))  %>%
   rowwise() %>% 
   mutate(age_grp10=ifelse(is.na(age_grp10),
-              paste0("[", seq(15, 65, 10),"-",seq(25, 75, 10), ")")[floor((age-5)/10)],age_grp10),
+                          age_gr_from15[2:(length(age_gr_from15)-1)][floor((age-5)/10)],age_grp10),
          age_grp10=factor(age_grp10,levels=age_gr_from15),
-         timesinceent_broad=factor(ifelse(timesinceent<10,
-                                    c("[0-3)","[3-6)","[6-10)")[max(ceiling(timesinceent/3),1)], # as.character(timesinceent),
-                                    "10+"), levels=rev(c("[0-3)","[3-6)","[6-10)","10+")) ) ) %>%
-  group_by(year,ethgrp,age_grp10,timesinceent_broad) %>%
-  summarise(num_cases=sum(num_cases)) %>%
-  group_by(year,ethgrp,age_grp10) %>% mutate(perc_cases_byentry=num_cases/sum(num_cases))
+         timesinceent_broad=factor(ifelse(timesinceent>20,"20+",
+                                          ifelse(timesinceent<10,
+                                              c("[0-3)","[3-6)","[6-10)")[max(ceiling(timesinceent/3),1)],
+                                              "[10-20)") ), levels=rev(c("[0-3)","[3-6)","[6-10)","[10-20)","20+")) ) )
+n_timesince_brd<-length(unique(ets_time_since_entry_aggr$timesinceent_broad))
 
-# plot
-k_var=2; sel_var=c("num_cases","perc_cases_byentry")[k_var]
+# plot by year of DIAGNOSIS (notification in ETS) on x axis
+cols_t_since_entry <- c("purple1","purple4",colorRampPalette(c("darkblue", "lightblue"))(n_timesince_brd-2))
+for (k_var in 1:2) {
+  sel_var=c("num_cases","perc_cases_byentry")[k_var]
 
 ets_time_since_entry_aggr %>% mutate(ethgrp=gsub("_","\n",ethgrp)) %>%
-  ggplot(aes(x=year,y=get(sel_var),fill=timesinceent_broad)) + facet_grid(ethgrp~age_grp10,scales="free_y") +
+  group_by(year,ethgrp,age_grp10,timesinceent_broad) %>% summarise(num_cases=sum(num_cases)) %>%
+  group_by(year,ethgrp,age_grp10) %>% mutate(perc_cases_byentry=num_cases/sum(num_cases)) %>%
+ggplot(aes(x=year,y=get(sel_var),fill=timesinceent_broad)) + facet_grid(ethgrp~age_grp10,scales="free_y") +
   geom_bar(stat="identity",position="stack",color="black",linewidth=1/8) + 
-  scale_fill_manual(values=c("blueviolet",colorRampPalette(c("darkblue", "lightblue"))(4))) +
+  scale_fill_manual(values=cols_t_since_entry) +
   scale_x_continuous(breaks=2006+(0:3)*4) + scale_y_continuous(expand=expansion(0.01,0)) +
-  xlab("") +  ylab(c("# cases","proportion of cases")[k_var]) + labs(fill="time since entry (yr)") +
+  xlab("year of diagnosis") +  ylab(c("number of cases","proportion of cases")[k_var]) + labs(fill="years since entry") +
   theme_bw() + standard_theme + theme(axis.text.y=element_text(size=9),
           axis.text.x=element_text(size=8,angle=45),strip.text.y=element_text(angle=0))
 # save
 ggsave(paste0("output/ETS_plots/ETS_time_since_entry/timesinceentr_agegroup_",c("num_","prop_")[k_var],
               "by_ethn_group.png"), width=35,height=22,units="cm")
+}
 
+# PLOT by year of ENTRY on x axis
+k_var=1; sel_var=c("num_cases","perc_cases_byentry")[k_var]
+
+ets_time_since_entry_aggr %>% filter(!is.na(timesinceent)) %>% ungroup() %>%
+  mutate(ethgrp=gsub("_","\n",ethgrp), year_arrival=year-timesinceent,
+         year_arrival_grpd=ifelse(year_arrival<2000,paste0(floor(year_arrival/ 10)*10, "s"),
+                                  as.character(year_arrival)),
+         year_arrival_grpd=factor(year_arrival_grpd,levels=sort(unique(year_arrival_grpd)))) %>%
+  group_by(year_arrival_grpd,timesinceent_broad,ethgrp,age_grp10) %>% summarise(num_cases=sum(num_cases)) %>%
+  group_by(year_arrival_grpd,ethgrp,age_grp10) %>% mutate(perc_cases_byentry=num_cases/sum(num_cases)) %>%
+ggplot(aes(x=year_arrival_grpd,y=get(sel_var),fill=timesinceent_broad)) + 
+  geom_bar(stat="identity",position="stack",color="black",linewidth=1/8) +
+  facet_grid(ethgrp~age_grp10,scales="free") +
+  scale_fill_manual(values=cols_t_since_entry) + # scale_x_continuous(expand=expansion(0.01,0)) +
+  scale_x_discrete(breaks = show_every_nth(n=2)) + scale_y_continuous(expand=expansion(0.01,0)) +
+  xlab("year entry") +  ylab(c("# cases","proportion of cases")[k_var]) + labs(fill="yrs to diagnosis") +
+  theme_bw() + standard_theme + theme(axis.text.y=element_text(size=9),legend.position="top",
+        axis.text.x=element_text(size=8),strip.text.y=element_text(angle=0)) # ,angle=45
+# SAVE
+ggsave(paste0("output/ETS_plots/ETS_time_since_entry/year_arrival_",sel_var,"_ethn_age.png"), 
+       width=35,height=22,units="cm")
+# if (k_var==1) {p <- p + geom_area(aes(group=timesinceent_broad)) } else {
+#   p <- p + geom_bar(stat="identity",position="stack",color="black",linewidth=1/8) }; p
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# [CLARK 2023] model
 # "background/lshtm-tbmg-tbvax-pub-c021804/"
 IND_path <- "other_models/lshtm-tbmg-tbvax-pub-c021804/single-country-IND/"
 IND_post_params <- read_csv(paste0(IND_path,"processing_files/param_sets/IND_params.csv"))
