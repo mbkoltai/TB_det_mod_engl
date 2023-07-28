@@ -893,7 +893,6 @@ ggsave(paste0("output/demogr_migration_data_plots/migrant_journey_updatedSep21/y
 # which can then be applied to the Migrant Journey data
 # Normalised over the four years of available data from E-Detect-TB
 
-
 # LOAD DATA
 response <- GET(url=url_list[5], add_headers(Authorization=paste("Bearer", Sys.getenv("GITHUB_PAT"))))
 writeBin(content(response, "raw"), "datafile.txt")
@@ -915,24 +914,30 @@ l_summ_edetecttb %>% # filter(perc>0.015) %>%
   ggtitle("<1.5% entries removed") + theme() +
   theme_bw() + standard_theme
 # SAVE
-ggsave(paste0("output/demogr_migration_data_plots/JointAgeSexDistr_3v6c_ForIBM_SUMMARY.png"), width=33,height=22,units="cm")
+ggsave(paste0("output/demogr_migration_data_plots/JointAgeSexDistr_3v6c_ForIBM_SUMMARY.png"),
+       width=33,height=22,units="cm")
 
 # VALUES are percentages, summing to 100% by Country+Visa
 JointAgeSexDistr_3v6c_ForIBM %>% 
   mutate(age_gr_model=cut(seq(0,100,5)[AgeGroupIndex+1],breaks=age_gr_lims,right=F)) %>%
   group_by(Country,Visa,Sex,age_gr_model) %>%
-  summarise(value=sum(Values))
-
-
-ifelse(as.numeric(gsub("\\[(\\d+).*","\\1",age_grp5))>=as.numeric(gsub("\\+","",max_agelim)),
-       max_agelim,age_grp5)
+  summarise(value=sum(Values)) %>%
+ggplot() + facet_grid(Visa~Country,scales = "free_y") + 
+  geom_bar(stat="identity",aes(x=Sex,y=value*100,fill=age_gr_model),colour="black",linewidth=1/5) +
+  ylab("% of ppl screened") +
+  theme_bw() + standard_theme
+# SAVE
+ggsave(paste0("output/demogr_migration_data_plots/JointAgeSexDistr_3v6c_ForIBM_facetby_Cntr_Visa_fillby_age.png"),
+       width=33,height=22,units="cm")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # clean_edetecttb_11oct_withregion.csv
 # this is count date from the EDETECT-TB: number of tests for given age/sex
+# this is not used in this format by the IBM, so the outputs are in the folder
+# "output/demogr_migration_data_plots/V1"
 
-clean_edetecttb_11oct_withregion <- read_csv("data/demogr_migration_data/clean_edetecttb_11oct_withregion.csv")
+clean_edetecttb_11oct_withregion <- read_csv("data/demogr_migration_data/V1/clean_edetecttb_11oct_withregion.csv")
 
 # summary of all columns
 l_summ_edetecttb <- bind_rows(
@@ -947,7 +952,7 @@ l_summ_edetecttb %>% filter(perc>0.015) %>%
   ggtitle("<1.5% entries removed") + theme() +
   theme_bw() + standard_theme
 # SAVE
-ggsave(paste0("output/demogr_migration_data_plots/edetectTB/summary_table_allvars.png"),
+ggsave(paste0("output/demogr_migration_data_plots/V1/edetectTB/summary_table_allvars.png"),
        width=33,height=22,units="cm")
 
 # faceted by region, color (fill) coded by age
@@ -965,7 +970,7 @@ ggplot() + facet_wrap(~region,scales="free_y") +
            position="stack",stat="identity",color="black",linewidth=1/3) + 
   xlab("") + ylab(ifelse(grepl("perc",sel_var),"% of tests","n tests (1000s)")) + theme_bw() + standard_theme
 # SAVE
-ggsave(paste0("output/demogr_migration_data_plots/edetectTB/age_distrib_",sel_var,".png"),
+ggsave(paste0("output/demogr_migration_data_plots/edetectTB/V1/age_distrib_",sel_var,".png"),
        width=33,height=22,units="cm")
 
 # faceted by region, color (fill) coded by visa type
@@ -984,7 +989,7 @@ clean_edetecttb_11oct_withregion %>%
   xlab("") + ylab(ifelse(grepl("perc",sel_var),"% of tests","n tests (1000s)")) + labs(fill="visa type") +
   theme_bw() + standard_theme
 # SAVE
-ggsave(paste0("output/demogr_migration_data_plots/edetectTB/visa_type_",sel_var,".png"),
+ggsave(paste0("output/demogr_migration_data_plots/edetectTB/V1/visa_type_",sel_var,".png"),
        width=33,height=22,units="cm")
 
 # faceted by region, color (fill) coded by visa type
@@ -1004,7 +1009,7 @@ ggplot() + facet_wrap(~region,scales="free_y") +
   xlab("") + ylab(ifelse(grepl("perc",sel_var),"% of tests","n tests (1000s)")) + labs(fill="visa type") +
   theme_bw() + standard_theme
 # SAVE
-ggsave(paste0("output/demogr_migration_data_plots/edetectTB/sex_distrib_",sel_var,".png"),
+ggsave(paste0("output/demogr_migration_data_plots/V1/edetectTB/sex_distrib_",sel_var,".png"),
        width=33,height=22,units="cm")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -1013,20 +1018,34 @@ ggsave(paste0("output/demogr_migration_data_plots/edetectTB/sex_distrib_",sel_va
 # Immediate Settlement (source: Migrant Journey, Home Office)
 # Total number of immigrants to the UK per country of origin and year who are granted settlement visas
 
-immediate_settlement_visas <- read_csv("data/demogr_migration_data/immediate_settlement_visas.csv")
+# LOAD DATA
+response <- GET(url=url_list[6], add_headers(Authorization=paste("Bearer", Sys.getenv("GITHUB_PAT"))))
+writeBin(content(response, "raw"), "datafile.txt")
+# Read the entire TSV file as lines + Find the row number containing "Data:"
+all_lines <- read_lines("datafile.txt") # ; data_row <- 
+ImmediateSettlement_6c_forIBM <- read_tsv("datafile.txt", skip=grep("Data:", all_lines)); file.remove("datafile.txt")
+ImmediateSettlement_6c_forIBM <- ImmediateSettlement_6c_forIBM[-nrow(ImmediateSettlement_6c_forIBM),]
 
-immediate_settlement_visas %>%
-ggplot() + facet_wrap(~nationality,scales="free_y") + 
-  geom_bar(aes(x=year,y=value), # fct_rev(visa_type)
+# immediate_settlement_visas <- read_csv("data/demogr_migration_data/immediate_settlement_visas.csv")
+
+ImmediateSettlement_6c_forIBM %>%
+ggplot() + facet_wrap(~Ethnicity,scales="free_y") + 
+  geom_bar(aes(x=Year,y=Value), # fct_rev(visa_type)
            stat="identity",color="black",linewidth=1/3) + # position="stack",
   # geom_hline(yintercept=ifelse(grepl("perc",sel_var),50,Inf),linewidth=1/2,linetype="dashed") +
-  xlab("") + ylab("# settlement visas") + scale_x_continuous(breaks=unique(immediate_settlement_visas$year)) +
+  xlab("") + ylab("# settlement visas") + scale_x_continuous(breaks=unique(ImmediateSettlement_6c_forIBM$Year)) +
   theme_bw() + standard_theme
+# SAVE
+ggsave(paste0("output/demogr_migration_data_plots/V1/ImmediateSettlement_6c_forIBM.png"),
+       width=33,height=22,units="cm")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # proportion_UKimmig_toEngland.csv	
 # The proportion of all UK immigrants that immigrate to England
+# Table with 5 rows, columns: ETH.group, mean
+#
+# this is also in the V1 folder "output/demogr_migration_data_plots/V1/"
 
 proportion_UKimmig_toEngland <- read_csv("data/demogr_migration_data/proportion_UKimmig_toEngland.csv")
 
@@ -1036,13 +1055,25 @@ proportion_UKimmig_toEngland <- read_csv("data/demogr_migration_data/proportion_
 # These are the total numbers of immigrants per year for England, split by ethnic group, sex, region of birth and age. 
 # Original data did not split ethnic groups into UK-born/non-UK-born so this was calculated by Laura
 
-inflow_2011_2060 <- read_csv("data/demogr_migration_data/reformat_txt_to_csv/inflow_2011-2060.csv")
+# immigs_2011-2060_L_6c.txt	
+# These are the total numbers of immigrants per year for England, split by ethnic group, sex, region of birth and age.
+# Original data did not split ethnic groups into UK-born/non-UK-born so this was calculated by Laura
+# LOAD DATA
+response <- GET(url=url_list[7], add_headers(Authorization=paste("Bearer", Sys.getenv("GITHUB_PAT"))))
+writeBin(content(response, "raw"), "datafile.txt")
+# Read the entire TSV file as lines + Find the row number containing "Data:"
+all_lines <- read_lines("datafile.txt") # ; data_row <- 
+immigs_2011_2060_L_6c <- read_tsv("datafile.txt", skip=grep("Data:", all_lines)); file.remove("datafile.txt")
+immigs_2011_2060_L_6c <- immigs_2011_2060_L_6c[-nrow(immigs_2011_2060_L_6c),]
 
-inflow_2011_2060_aggr <- emRates_2011_2060 %>%
+# V1:
+# inflow_2011_2060 <- read_csv("data/demogr_migration_data/reformat_txt_to_csv/inflow_2011-2060.csv")
+
+inflow_2011_2060_aggr <- immigs_2011_2060_L_6c %>%
   mutate(age_grp = cut(Age,breaks=age_gr_lims,right=F)) %>%
-  group_by(Year,Ethnicity,Sex,ROB,age_grp) %>% summarise(value=mean(Value)) %>%
-  mutate(ethn=data_col_dict$meaning[data_col_dict$name %in% "ethnicity"][
-    data_col_dict$num_value[data_col_dict$name %in% "ethnicity"] %in% Ethnicity],
+  group_by(Year,Ethnicity,Sex,ROB,age_grp) %>% summarise(value=sum(Value)) %>%
+  mutate(# ethn=data_col_dict$meaning[data_col_dict$name %in% "ethnicity"][
+         # data_col_dict$num_value[data_col_dict$name %in% "ethnicity"] %in% Ethnicity],
     Sex=data_col_dict$meaning[data_col_dict$name %in% "sex"][
       data_col_dict$num_value[data_col_dict$name %in% "sex"] %in% Sex],
     ROB=data_col_dict$meaning[data_col_dict$name %in% "ROB"][
@@ -1050,28 +1081,30 @@ inflow_2011_2060_aggr <- emRates_2011_2060 %>%
   group_by(Year,Ethnicity,Sex,ROB) %>%
   mutate(perc_pop=value/sum(value))
 
-# we are only using this for 1) UK-born groups 2) non-UK-born Whites
+# we are only using this for 1) UK-born groups 2) non-UK-born Whites # ethn
 inflow_2011_2060_aggr %>%
-  filter(ROB %in% "UK" | (ROB %in% "Non-UK" & ethn %in% "White")) %>%
-  group_by(Year,ethn,ROB,age_grp) %>% summarise(value=sum(value)) %>%
-  ggplot(aes(x=Year,y=value*1e3)) + facet_wrap(fct_rev(ROB)~ethn,scales="free_y") + 
+  filter(ROB %in% "UK" | (ROB %in% "Non-UK" & Ethnicity %in% "White")) %>%
+  group_by(Year,Ethnicity,ROB,age_grp) %>% summarise(value=sum(value)) %>%
+ggplot(aes(x=Year,y=value/1e3)) + facet_wrap(fct_rev(ROB)~Ethnicity,scales="free_y") + 
   geom_bar(aes(fill=fct_rev(age_grp)),stat="identity",color="black",linewidth=1/10) + 
-  geom_point(data=data.frame(Year=2011,ROB="UK",value=150/1e3,age_grp="[0-5)"),color=NA) +
-  xlab("") + ylab("inflowations per thousand popul)") +
-  standard_theme + theme_bw()
+  geom_point(data=data.frame(Year=2011,ROB="UK",value=7e3,age_grp="[0-5)"),color=NA) +
+  xlab("") + ylab("thousand (re)immigrants") + labs(fill="age group") + standard_theme + theme_bw()
 # SAVE
 ggsave(paste0("output/demogr_migration_data_plots/inflow_2011_2060_facet_by_ROB_ethn_fill_by_age.png"), 
        width=33,height=22,units="cm")
 
 # men women separately 
 inflow_2011_2060_aggr %>%
-  filter(ROB %in% "UK" | (ROB %in% "Non-UK" & ethn %in% "White")) %>%
+  filter(ROB %in% "UK" | (ROB %in% "Non-UK" & Ethnicity %in% "White")) %>%
   mutate(value=ifelse(Sex %in% "male",-value,value)) %>%
-  ggplot(aes(x=Year,y=value/1e3)) + facet_wrap(fct_rev(ROB)~ethn,scales="free_y") + 
+  ggplot(aes(x=Year,y=value/1e3)) + facet_wrap(fct_rev(ROB)~Ethnicity,scales="free_y") + 
   geom_bar(aes(fill=fct_rev(age_grp)),stat="identity",color="black",linewidth=1/10) + 
   # geom_point(data=data.frame(Year=2011,ROB="UK",value=15e3,age_grp="[0-5)"),color=NA) +
-  xlab("") + ylab("# incoming ppl (thousands)") +
+  xlab("") + ylab("# incoming ppl (thousands; <0 values: males)") + labs(fill="age group") + 
   standard_theme + theme_bw()
+# SAVE
+ggsave(paste0("output/demogr_migration_data_plots/inflow_2011_2060_facet_by_ROB_ethn_fill_by_age_sex.png"), 
+       width=33,height=22,units="cm")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -1082,13 +1115,21 @@ inflow_2011_2060_aggr %>%
 # into UK-born and non UK-born using Long-term International Migration data published by ONS. 
 # The data spans 2011-2060.
 
-emRates_2011_2060 <- read_csv("data/demogr_migration_data/reformat_txt_to_csv/EmmRates_2011-2060.csv")
+# LOAD DATA
+response <- GET(url=url_list[8], add_headers(Authorization=paste("Bearer", Sys.getenv("GITHUB_PAT"))))
+writeBin(content(response, "raw"), "datafile.txt")
+# Read the entire TSV file as lines + Find the row number containing "Data:"
+all_lines <- read_lines("datafile.txt") # ; data_row <- 
+EmmRates_2011_2060_L_6c <- read_tsv("datafile.txt", skip=grep("Data:", all_lines)); file.remove("datafile.txt")
+EmmRates_2011_2060_L_6c <- EmmRates_2011_2060_L_6c[-nrow(EmmRates_2011_2060_L_6c),]
 
-emigr_2011_2060_aggr <- emRates_2011_2060 %>%
+# emRates_2011_2060 <- read_csv("data/demogr_migration_data/reformat_txt_to_csv/EmmRates_2011-2060.csv")
+
+emigr_2011_2060_aggr <- EmmRates_2011_2060_L_6c %>%
   mutate(age_grp = cut(Age,breaks=age_gr_lims,right=F)) %>%
   group_by(Year,Ethnicity,Sex,ROB,age_grp) %>% summarise(value=mean(Value)) %>%
-  mutate(ethn=data_col_dict$meaning[data_col_dict$name %in% "ethnicity"][
-    data_col_dict$num_value[data_col_dict$name %in% "ethnicity"] %in% Ethnicity],
+  mutate(# ethn=data_col_dict$meaning[data_col_dict$name %in% "ethnicity"][
+    # data_col_dict$num_value[data_col_dict$name %in% "ethnicity"] %in% Ethnicity],
     Sex=data_col_dict$meaning[data_col_dict$name %in% "sex"][
       data_col_dict$num_value[data_col_dict$name %in% "sex"] %in% Sex],
     ROB=data_col_dict$meaning[data_col_dict$name %in% "ROB"][
@@ -1098,26 +1139,27 @@ emigr_2011_2060_aggr <- emRates_2011_2060 %>%
 
 # we are only using this for 1) UK-born groups 2) non-UK-born Whites
 emigr_2011_2060_aggr %>%
-  filter(ROB %in% "UK" | (ROB %in% "Non-UK" & ethn %in% "White")) %>%
-  group_by(Year,ethn,ROB,age_grp) %>% summarise(value=sum(value)) %>%
-  ggplot(aes(x=Year,y=value*1e3)) + facet_wrap(fct_rev(ROB)~ethn,scales="free_y") + 
+  filter(ROB %in% "UK" | (ROB %in% "Non-UK" & Ethnicity %in% "White")) %>%
+  group_by(Year,Ethnicity,ROB,age_grp) %>% summarise(value=sum(value)) %>%
+  ggplot(aes(x=Year,y=value*1e3)) + facet_wrap(fct_rev(ROB)~Ethnicity,scales="free_y") + 
   geom_bar(aes(fill=fct_rev(age_grp)),stat="identity",color="black",linewidth=1/10) + 
   geom_point(data=data.frame(Year=2011,ROB="UK",value=150/1e3,age_grp="[0-5)"),color=NA) +
-  xlab("") + ylab("emigrations per thousand popul)") +
+  xlab("") + ylab("emigrations per thousand popul") +
   standard_theme + theme_bw()
 # SAVE
 ggsave(paste0("output/demogr_migration_data_plots/emigr_2011_2060_facet_by_ROB_ethn_fill_by_age.png"), 
        width=33,height=22,units="cm")
 
-# men women separately 
+# men women separately
 emigr_2011_2060_aggr %>%
-  filter(ROB %in% "UK" | (ROB %in% "Non-UK" & ethn %in% "White")) %>%
+  filter(ROB %in% "UK" | (ROB %in% "Non-UK" & Ethnicity   %in% "White")) %>%
   mutate(value=ifelse(Sex %in% "male",-value,value)) %>%
-ggplot(aes(x=Year,y=value*1e3)) + facet_wrap(fct_rev(ROB)~ethn,scales="free_y") + 
+ggplot(aes(x=Year,y=value*1e3)) + facet_wrap(fct_rev(ROB)~Ethnicity,scales="free_y") + 
   geom_bar(aes(fill=fct_rev(age_grp)),stat="identity",color="black",linewidth=1/10) + 
   geom_point(data=data.frame(Year=2011,ROB="UK",value=c(50/1e3,-50/1e3),age_grp="[0-5)"),color=NA) +
-  xlab("") + ylab("emigration per 1000 popul (<0=men, >0 women)") + scale_x_continuous(expand=expansion(0.03,0)) +
-  standard_theme + theme_bw()
+  geom_hline(yintercept = 0,linewidth=1/2) +
+  xlab("") + ylab("emigration per 1000 popul (<0=men, >0 women)") + labs(fill="age group") +
+  scale_x_continuous(expand=expansion(0.03,0)) + standard_theme + theme_bw()
 # SAVE
 ggsave(paste0("output/demogr_migration_data_plots/emigr_2011_2060_facet_by_ROB_ethn_fill_by_age_menwomensepar.png"), 
        width=33,height=22,units="cm")
