@@ -1,3 +1,0 @@
-logger2:line1
-logger2:line2 15
-logger2:line3 integer 51
