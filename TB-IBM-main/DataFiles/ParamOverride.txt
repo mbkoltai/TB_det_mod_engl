@@ -1,0 +1,21 @@
+## This line should be ignored. 
+~~ and this. 
+
+## Fake test parameters...
+wrongParam	0.1	Not this one...
+myParam	57.2	This is a comment that shouldn't be a problem. 
+BadP	33	Also no good. 
+myArray	5	0.5 0.4 0.3 0.2 0.1	Another comment. 
+
+## Real parameters. 
+iprev1	0.0	This sets the fraction of immigrants that are infected. 
+prop_screened	0.0	This sets the fraction of uninfected immigrants that are screened. 
+debug_InitInfTotal	0	This is a debug parameter that defines how many individuals are infected at startup. 
+#outputTimes	10	2011.1 2012.1 2013.1 2014.1 2015.1 2016.1 2017.1 2018.1 2019.1 2020.1 	Output times. 
+outputTimes	10	2011.1 2012.1 2013.1 2020.1 2025.1 2030.1 2040.1 -1 -1 -1 	Output times. The length of this array needs to match MAXOUTTIMES in the code. 
+#outputTimes	10	2011.1 2012.1 2013.1 2014.1 2015.1 2016.1 2017.1 2018.1 2019.1 2021.1
+
+# Placeholder parameters...
+latent2Diag	0.5	Made-up rate of diagnosis for latent class. 
+#screeningYearDistr	5	0.3 0.2 0.2 0.2 0.1	Made-up distribution for screening year. NOT USING THIS ANYMORE!!!
+screeningSurvival	6	1.0 0.5 0.3 0.2 0.1 0.0	Made-up survival curve. 

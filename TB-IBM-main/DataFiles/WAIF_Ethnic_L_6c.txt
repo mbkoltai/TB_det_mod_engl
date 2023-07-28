@@ -1,0 +1,49 @@
+Infectious mixing of ethnic groups.
+Each row represents a transmitter of that ethnic group.
+Columns are the strength of transmision from the transmitter to receivers of that group 
+Number of ethnic groups is defined by nE.
+
+Label Ethnicity:  Ethnic group, 0 = White, 1 = Bangladeshi, 2 = Sub-Saharan-Africa, 3 = China, 4 = India, 5 = Pakistan
+
+Here are the demographic parameters:
+B_rate : 10000
+B_rate_amp : 5000
+A : 10
+mu : 0.05
+eta : 0.004
+gamma : 0.1
+pMaleByGroup : (0.5, 0.5)
+pMaleInitPop : 0.5
+pInitBlack : 0.1
+
+
+Here are the IBM parameters:
+AC : 121
+nROB : 2
+nS : 2
+ACm2 : 126
+BaseYear : 1870
+T0 : 1981
+T1 : 2009
+Tiny : 0.0001
+WAIF_dA : 5
+WAIF_nCat : 24
+nE : 9
+BY2 : 236
+RT : 29
+
+
+Encoding:
+0	Transmitter
+1	Receiver
+End
+
+Data:
+Transmitter	Receiver	Value
+0	0	1.000000
+1	1	1.000000
+2	2	1.000000
+3	3	1.000000
+4	4	1.000000
+5	5	1.000000
+DataEnd

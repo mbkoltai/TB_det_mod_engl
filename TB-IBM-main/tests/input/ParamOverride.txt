@@ -1,0 +1,13 @@
+## This line should be ignored. 
+~~ and this. 
+
+## Fake test parameters...
+wrongParam	0.1	Not this one...
+myParam	57.2	This is a comment that shouldn't be a problem. 
+BadP	33	Also no good. 
+myArray	5	0.5 0.4 0.3 0.2 0.1	Another comment. 
+
+## Real parameters. 
+iprev1	0.0	This sets the fraction of immigrants that are infected. 
+prop_screened	0.0	This sets the fraction of uninfected immigrants that are screened. 
+debug_InitInfTotal	0	This is a debug parameter that defines how many individuals are infected at startup. 

@@ -1,0 +1,12 @@
+## Parameter file containing the parameter values of disease and treatment processes. 
+
+## Disease parameters
+Pfastprog	0.9	Probability that qUTB becomes a fast progresser on infection. 
+DisFastpro	3	Mean time for fast progression to preclinical. 
+DisSlowpro	8000	Mean time for slow progression to preclinical. THIS VALUE IS CLEARLY RIDICULOUS!!
+PreclinicalStateCumul	3	0.41 0.84 1.0	Cumulative probabilities of going from qLTB and (qPPTB, qEPTB, qDPTB). 
+basicInfectionRate	0.5	Basic transmission transmission rate. 
+
+## Treatment processes
+BCG_halflife	2.5	halflife of the BCG vaccine effectiveness. 	
+prop_igra_tests	0.6	Proportion of people eligible who have an igra chest x-ray. 
