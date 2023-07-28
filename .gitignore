@@ -8,4 +8,4 @@ other_models/
 data/
 # somereading/
 # first_notes/
-
+output/*.png
