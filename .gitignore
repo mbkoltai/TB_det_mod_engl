@@ -1,5 +1,6 @@
 # gitignore
-background/ # *.pdf
+background/ 
+# *.pdf
 other_models/
 .~lock*
 *.pptx
@@ -10,3 +11,4 @@ data/
 # first_notes/
 output/*.png
 TB-IBM-main/
+github_download.R
