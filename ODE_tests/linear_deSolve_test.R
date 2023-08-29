@@ -8,7 +8,7 @@ library(deSolve)
 
 # ODE system
 lin_ode_system <- function(time, state, parameters) {
-  K = omega <- parameters$K # omega <- parameters["omega"]
+  K <- parameters$K # omega <- parameters["omega"]
   # Return the derivatives
   dX = K %*% state
   return(list(dX))
