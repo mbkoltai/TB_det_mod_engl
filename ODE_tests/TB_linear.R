@@ -66,8 +66,8 @@ for (k_var in 1:length(process_list)){
 
 inflow_vector <- matrix(0,ncol = 1,nrow = length(varnames))
 rownames(inflow_vector) <- varnames
-inflow_vector["L",] <- 10
-inflow_vector["R",] <- 10
+# births/immigration into L and R
+inflow_vector[c("L","R"),] <- 10
 
 # ODE system
 TB_lin_system <- function(time, state, parameters) {
@@ -79,16 +79,37 @@ TB_lin_system <- function(time, state, parameters) {
 }
 
 # init conds
-init_conds <- c("L"=1e5,"pP"=0,"pEP"=0,"P"=0,"EP"=0,"R"=9e5)
+init_conds <- c("L"=1e5,"pP"=0,"pEP"=0,"P"=0,"EP"=0,"R"=9e5)*0.7
 
 # solve
-solution <- ode(y=init_conds, times=seq(0,1e4,by=1), func=TB_lin_system, parms=list(K=K_proc,B=inflow_vector))
+solution <- ode(y=init_conds, times=seq(0,1e3,by=1), func=TB_lin_system, parms=list(K=K_proc,B=inflow_vector))
 
 # plot
-solution %>% as.data.frame() %>% pivot_longer(!time) %>%
+solution %>% as.data.frame() %>% pivot_longer(!time) %>% filter(time<2e2) %>%
+  ggplot() + geom_line(aes(x=time,y=value/1e3,group=name)) + facet_wrap(~name,scales = "free_y") +
+  xlab("t") + ylab("x(t) (thousands)") + scale_x_continuous(expand=expansion(0.01,0)) +
+  theme_bw() + standard_theme
+
+exact_sol <- t(-solve(K_proc) %*% inflow_vector)
+# compare
+t(sapply(c(10^seq.default(0,log10(max(solution[,1]))-1/16,by=1/16), log10(max(solution[,1]))), 
+         function(x) c(t=x,solution[x,varnames]/c(exact_sol)))) %>%
+  as.data.frame() %>% pivot_longer(!t) %>%
+  ggplot(aes(x=t,y=value,color=name)) + geom_line() + geom_point() + 
+  scale_x_log10() + theme_bw() + standard_theme
+
+# normalised dataframe, one solution
+# as.data.frame(matrix(unlist(
+#   lapply(solution[,varnames] %>% as.data.frame(), function(x) x/tail(x,1) )), ncol = ncol(solution)-1) )
+
+norm_df <- (solution[,varnames] %>% as.data.frame())/c((solution %>% as.data.frame())[nrow(solution),varnames]) 
+p2 <- norm_df %>% mutate(time=solution[,"time"]) %>% filter(time<=500) %>% pivot_longer(!time) %>%
   ggplot() + geom_line(aes(x=time,y=value,group=name)) + facet_wrap(~name) + # ,scales = "free_y"
   xlab("t") + ylab("x(t)") + scale_x_continuous(expand=expansion(0.01,0)) + # scale_y_log10() +
   theme_bw() + standard_theme
 
-- solve(K_proc) %*% inflow_vector
+(p2 <- autoplot(zoo(sol_from_c[,c(8,9,10)]), facets = NULL))
 
+
+# compare plot
+p1 + p2
