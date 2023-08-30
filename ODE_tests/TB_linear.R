@@ -1,5 +1,5 @@
 # initial TB model, using linear formalism
-lapply(c("deSolve","tidyverse"), library, character.only=T)
+lapply(c("deSolve","tidyverse","zoo"), library, character.only=T)
 
 # variables are: L, pP, pEP, P, EP, R
 # we assume that immunity plays no signif role, so the rate of new infections
@@ -9,7 +9,8 @@ varnames <- c("L","pP","pEP","P","EP","R")
 
 process_list <- list(
     L=list(from=c("L","L","L","pP","pP","pEP","P","R"),
-            proc_name=c("L_to_pP","L_to_pEP","L_to_R","inf_from_pP","pP_to_L","pEP_to_L", "inf_from_P","R_to_L"), 
+            proc_name=c("L_to_pP","L_to_pEP","L_to_R","inf_from_pP",
+                        "pP_to_L","pEP_to_L", "inf_from_P","R_to_L"), 
             par_name=c("sigma_P","sigma_EP","test_L","beta_pre","phi_P","phi_EP","beta","theta"),
             value=c(NA)),
     pP=list(from=c("L","pP","pP","pP"),
@@ -47,8 +48,8 @@ par_values <- c("sigma_P"=0.1,"sigma_EP"=0.1,
 # fill in parameter values
 for (k_proc in 1:length(process_list)){
   for (k_var in 1:length(process_list[[k_proc]]$par_name))
-  process_list[[k_proc]]$value[k_var] <- par_values[names(par_values) %in% process_list[[k_proc]]$par_name[k_var]]
-  # names(process_list[[k_proc]]$value[k_var]) <- names(par_values[names(par_values) %in% process_list[[k_proc]]$par_name[k_var]])
+  process_list[[k_proc]]$value[k_var] <- 
+      par_values[names(par_values) %in% process_list[[k_proc]]$par_name[k_var]]
 }
 
 # fill in the matrix
@@ -70,7 +71,7 @@ rownames(inflow_vector) <- varnames
 inflow_vector[c("L","R"),] <- 10
 
 # ODE system
-TB_lin_system <- function(time, state, parameters) {
+TB_lin_vect_system <- function(time, state, parameters) {
   K = parameters$K
   inflow = parameters$B
   # Return the derivatives
@@ -113,3 +114,86 @@ p2 <- norm_df %>% mutate(time=solution[,"time"]) %>% filter(time<=500) %>% pivot
 
 # compare plot
 p1 + p2
+
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# nonlinear version
+
+TB_nonlin_system <- function(time, state, parameters) {
+  with(as.list(c(state,parameters)),{
+  FoI <- beta*(alpha*pP + P)
+  dS <- birth - S*FoI - mu*S
+  dL <- S*FoI + phi_P*pP + theta*R*FoI - (sigma_pP + sigma_pEP)*L - mu*L
+  dpP <- sigma_pP*L + rho_pP*R - zeta_P*pP - phi_P*pP - mu*pP 
+  dpEP <- sigma_pEP*L + rho_pEP*R - zeta_EP*pEP - phi_EP*pEP - mu*pEP 
+  dP <- zeta_P*pP - tau_P*P - mu_TB_P*P
+  dEP <- zeta_EP*pEP - tau_EP*EP - mu_TB_EP*EP
+  dR <- tau_P*P + tau_EP*EP - (rho_pP+rho_pEP)*R - theta*R*FoI - mu*R
+  # output derivatives
+  return(list(c(dS, dL, dpP, dpEP,dP,dEP,dR)))
+  })
+}
+
+params <- c("birth"=1e4,
+  "beta"=2/1e7, "alpha"=1/2,
+  "mu"=0.01,
+  "phi_P"=1e-6,
+  "theta"=1/4,
+  "sigma_pP"=0.1,"sigma_pEP"=0.1,
+  "rho_pP"=1/20,"rho_pEP"=1/20,
+  "phi_EP"=1e-6,
+  "zeta_P"=0.1,"zeta_EP"=0.1,
+  "tau_P"=1/10,"tau_EP"=1/10,
+  "mu_TB_EP"=1/10,"mu_TB_P"=1/10,
+  "theta_R"=0.03,"tot_pop"=794e3)
+# init conds
+init_conds <- c("S"=677e3,"L"=16e3,"pP"=24e3,"pEP"=24e3,"P"=16e3,"EP"=16e3,"R"=24e3)
+# c("S"=676124,"L"=15723,"pP"=23585,"pEP"=23585,"P"=15723,"EP"=15723,"R"=23585)
+# init_inf=1e4; c("S"=800e3-init_inf,"L"=init_inf,"pP"=0,"pEP"=0,"P"=0,"EP"=0,"R"=0)
+
+# solve
+solution <- ode(y=init_conds, times=seq(0,1e3,by=1), func=TB_nonlin_system, parms=params)
+
+# plot
+solution %>% as.data.frame() %>% pivot_longer(!time) %>% # filter(time<2e2) %>%
+  ggplot() + geom_line(aes(x=time,y=value/1e3,group=name)) + facet_wrap(~name,scales="free_y") +
+  xlab("t") + ylab("x(t) (thousands)") + scale_x_continuous(expand=expansion(0.01,0)) +
+  theme_bw() + standard_theme
+
+# fractions of steady state
+ll <- list("tot_pop"=round(sum(tail(solution[,2:ncol(solution)],1))),
+# "compartments_thous"=round(tail(solution[,2:ncol(solution)],1)/1e3,1),
+"compartments_fract"=round(tail(solution[,2:ncol(solution)],1)/sum(
+  tail(solution[,2:ncol(solution)],1)),2))
+
+### ### ### ### ### ### ### ### ### ### 
+# linear version
+
+TB_lin_system <- function(time, state, parameters) {
+  with(as.list(c(state,parameters)),{
+    FoI <- beta*(alpha*pP + P)
+    # dS <- birth - S*FoI - mu*S
+    dL <- FoI + phi_P*pP + theta_R*FoI - (sigma_pP + sigma_pEP)*L - mu*L
+    dpP <- sigma_pP*L + rho_pP*R - zeta_P*pP - phi_P*pP - mu*pP 
+    dpEP <- sigma_pEP*L + rho_pEP*R - zeta_EP*pEP - phi_EP*pEP - mu*pEP 
+    dP <- zeta_P*pP - tau_P*P - mu_TB_P*P
+    dEP <- zeta_EP*pEP - tau_EP*EP - mu_TB_EP*EP
+    dR <- tau_P*P + tau_EP*EP - (rho_pP+rho_pEP)*R - theta_R*FoI - mu*R
+    # output derivatives
+    return(list(c(dL, dpP, dpEP,dP,dEP,dR)))
+  })
+}
+
+# init conds
+# init_conds <- c("S"=677e3,"L"=16e3,"pP"=24e3,"pEP"=24e3,"P"=16e3,"EP"=16e3,"R"=24e3)
+# c("S"=676124,"L"=15723,"pP"=23585,"pEP"=23585,"P"=15723,"EP"=15723,"R"=23585)
+# init_inf=1e4; c("S"=800e3-init_inf,"L"=init_inf,"pP"=0,"pEP"=0,"P"=0,"EP"=0,"R"=0)
+
+# solve
+solution <- ode(y=init_conds[varnames], times=seq(0,1e3,by=1), func=TB_lin_system, parms=params)
+
+# plot
+solution %>% as.data.frame() %>% pivot_longer(!time) %>% # filter(time<2e2) %>%
+  ggplot() + geom_line(aes(x=time,y=value/1e3,group=name)) + facet_wrap(~name,scales="free_y") +
+  xlab("t") + ylab("x(t) (thousands)") + scale_x_continuous(expand=expansion(0.01,0)) +
+  theme_bw() + standard_theme

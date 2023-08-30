@@ -11,8 +11,7 @@ contact_data <- contact_matrix(
     polymod,
     countries = "United Kingdom",
     age.limits = c(0,20,65),
-    symmetric = TRUE
-)
+    symmetric = TRUE )
 
 contact_matrix <- t(contact_data$matrix)
 demography_vector <- contact_data$demography$population
@@ -21,8 +20,7 @@ initial_conditions <- matrix(
     c(S = 1-(1e-6), E = 0, I = 1e-6, R = 0),
     nrow = nrow(contact_matrix),
     ncol = 4L,
-    byrow = TRUE
-)
+    byrow = TRUE )
 
 vac_start_times <- rep(100, nrow(contact_matrix))
 vac_end_times <- rep(250, nrow(contact_matrix))
@@ -50,8 +48,7 @@ seirv_r <- function(
         contact_matrix,
         demography_vector,
         time_end,
-        increment = 1
-) {
+        increment = 1) {
     # scale the contact matrix
     cm <- contact_matrix / max(Re(eigen(contact_matrix)$values))
     cm <- cm / demography_vector
