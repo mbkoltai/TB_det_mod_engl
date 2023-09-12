@@ -145,7 +145,7 @@ params <- c("birth"=1e4,
   "zeta_P"=0.1,"zeta_EP"=0.1,
   "tau_P"=1/10,"tau_EP"=1/10,
   "mu_TB_EP"=1/10,"mu_TB_P"=1/10,
-  "theta_R"=0.03,"tot_pop"=794e3)
+  "theta_R"=0.03,"tot_pop"=794e3,"pop_susc"=0.86)
 # init conds
 init_conds <- c("S"=677e3,"L"=16e3,"pP"=24e3,"pEP"=24e3,"P"=16e3,"EP"=16e3,"R"=24e3)
 # c("S"=676124,"L"=15723,"pP"=23585,"pEP"=23585,"P"=15723,"EP"=15723,"R"=23585)
@@ -156,7 +156,8 @@ solution <- ode(y=init_conds, times=seq(0,1e3,by=1), func=TB_nonlin_system, parm
 
 # plot
 solution %>% as.data.frame() %>% pivot_longer(!time) %>% # filter(time<2e2) %>%
-  ggplot() + geom_line(aes(x=time,y=value/1e3,group=name)) + facet_wrap(~name,scales="free_y") +
+  ggplot() + geom_line(aes(x=time,y=value/1e3,group=name)) + 
+  facet_wrap(~name,scales="free_y") +
   xlab("t") + ylab("x(t) (thousands)") + scale_x_continuous(expand=expansion(0.01,0)) +
   theme_bw() + standard_theme
 
@@ -173,12 +174,12 @@ TB_lin_system <- function(time, state, parameters) {
   with(as.list(c(state,parameters)),{
     FoI <- beta*(alpha*pP + P)
     # dS <- birth - S*FoI - mu*S
-    dL <- FoI + phi_P*pP + theta_R*FoI - (sigma_pP + sigma_pEP)*L - mu*L
+    dL <- immig_rate + pop_susc*tot_pop*FoI + phi_P*pP + theta_R*tot_pop*FoI - (sigma_pP + sigma_pEP)*L - mu*L
     dpP <- sigma_pP*L + rho_pP*R - zeta_P*pP - phi_P*pP - mu*pP 
     dpEP <- sigma_pEP*L + rho_pEP*R - zeta_EP*pEP - phi_EP*pEP - mu*pEP 
     dP <- zeta_P*pP - tau_P*P - mu_TB_P*P
     dEP <- zeta_EP*pEP - tau_EP*EP - mu_TB_EP*EP
-    dR <- tau_P*P + tau_EP*EP - (rho_pP+rho_pEP)*R - theta_R*FoI - mu*R
+    dR <- tau_P*P + tau_EP*EP - (rho_pP+rho_pEP)*R - theta_R*tot_pop*FoI - mu*R
     # output derivatives
     return(list(c(dL, dpP, dpEP,dP,dEP,dR)))
   })
@@ -188,12 +189,64 @@ TB_lin_system <- function(time, state, parameters) {
 # init_conds <- c("S"=677e3,"L"=16e3,"pP"=24e3,"pEP"=24e3,"P"=16e3,"EP"=16e3,"R"=24e3)
 # c("S"=676124,"L"=15723,"pP"=23585,"pEP"=23585,"P"=15723,"EP"=15723,"R"=23585)
 # init_inf=1e4; c("S"=800e3-init_inf,"L"=init_inf,"pP"=0,"pEP"=0,"P"=0,"EP"=0,"R"=0)
+params["pop_susc"]=0.7; params["immig_rate"]=5e2
 
 # solve
-solution <- ode(y=init_conds[varnames], times=seq(0,1e3,by=1), func=TB_lin_system, parms=params)
+solution_lin <- ode(y=init_conds[varnames], times=seq(0,5e3,by=1), 
+                    func=TB_lin_system, parms=params)
 
 # plot
-solution %>% as.data.frame() %>% pivot_longer(!time) %>% # filter(time<2e2) %>%
-  ggplot() + geom_line(aes(x=time,y=value/1e3,group=name)) + facet_wrap(~name,scales="free_y") +
+solution_lin %>% as.data.frame() %>% pivot_longer(!time) %>% # filter(time<2e2) %>%
+  ggplot(aes(x=time,y=value/1e3,group=name)) + geom_line() + facet_wrap(~name,scales="free_y") +
+  geom_point(data=data.frame(time=0,name=varnames,value=0),colour=NA) +
   xlab("t") + ylab("x(t) (thousands)") + scale_x_continuous(expand=expansion(0.01,0)) +
   theme_bw() + standard_theme
+
+ll_lin <- list("tot_pop"=round(sum(tail(solution_lin[,2:ncol(solution_lin)],1))),
+           # "compartments_thous"=round(tail(solution[,2:ncol(solution)],1)/1e3,1),
+           "compartments_fract"=round(tail(solution_lin[,2:ncol(solution_lin)],1)/sum(
+             tail(solution[,2:ncol(solution)],1)),2) )
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# SIR model with birth death, import of I
+# steady state solution
+
+SIR_open_inf_import <- function(time, state, parameters) {
+  with(as.list(c(state,parameters)), 
+    {
+    FoI <- beta*I
+    dS <- b0 - S*FoI - mu*S + omega*R
+    dI <- b1 + S*FoI - (mu+alpha)*I 
+    dR <- alpha*I - (mu+omega)*R
+    # output derivatives
+    return(list(c(dS,dI,dR)))
+  })
+}
+
+params_SIR_imp <- c("b0"=7/1e3,"b1"=3/1e3,"beta"=1,"mu"=1/100,"alpha"=3,"omega"=0)
+# solve
+solution_SIR_imp <- ode(y=c("S"=0.99,"I"=0.01,"R"=0), times=seq(0,8e2,by=1), 
+                    func=SIR_open_inf_import, parms=params_SIR_imp)
+
+# plot
+solution_SIR_imp %>% as.data.frame() %>% pivot_longer(!time) %>% # filter(time<2e2) %>%
+  ggplot(aes(x=time,y=value,group=name)) + geom_line() + facet_wrap(~name,scales="free_y") +
+  geom_point(data=data.frame(time=0,name=c("S","I","R"),value=0),colour=NA) +
+  xlab("t") + ylab("x(t) (thousands)") + scale_x_continuous(expand=expansion(0.01,0)) +
+  theme_bw() + standard_theme
+
+S_analyt_sol <- with(as.list(c(params_SIR_imp)), { 
+  beta_cap <- beta/(alpha+mu); b=b0+b1
+  a <- beta_cap*mu; b = -(mu+b*beta_cap); c=b0
+  # first_term <- (alpha+mu)/beta + (b0+b1)/mu
+  # second_term <- sqrt( (1/4)*( (alpha+mu)/beta + (b0+b1)/mu )^2 - b0/(beta*mu/(alpha+mu))) 
+  return(c(S_1=((-b)+sqrt(b^2-4*a*c))/(2*a),
+           S_2=((-b)-sqrt(b^2-4*a*c))/(2*a)))
+  } )
+  
+# ( (mu+b*beta_cap) - sqrt( (mu+b*beta_cap)^2 - 4*beta_cap*mu*b0) )/(2*beta_cap*mu)
+with(as.list(c(params_SIR_imp)), {
+  b <-b0+b1; beta_cap <- beta/(alpha+mu)
+  ( (1/beta_cap+b/mu) - sqrt( (1/beta_cap+b/mu)^2 - 4*b0/(beta_cap*mu)) )/2
+} )
+

@@ -223,8 +223,9 @@ ggsave(paste0("output/ETS_plots/ETS_total_TB_cases/tb_type_",c("num_","prop_")[k
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # plot by SPUTUM posit/negat, faceted by ethnicity
-k_var=2
+k_var=1
 ETS_total_TB_cases %>% group_by(year,ethgrp,sputsmear) %>% summarise(num_cases=n()) %>% 
+  filter(ethgrp %in% c("Bangladeshi","Black_African","Chinese","Indian","Pakistani","White")) %>%
   group_by(year,ethgrp) %>% mutate(perc_cases=100*num_cases/sum(num_cases)) %>% 
   pivot_longer(!c(year,ethgrp,sputsmear)) %>% ungroup() %>%
   filter(name %in% c("num_cases","perc_cases")[k_var]) %>% 

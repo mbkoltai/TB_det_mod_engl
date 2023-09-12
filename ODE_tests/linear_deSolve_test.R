@@ -149,6 +149,7 @@ sum(abs(y[,2:ncol(y)]-solution[,2:ncol(solution)]))
 #                 aes(x = t, y = .data$value, col = .data$variable)) + geom_line() + 
 #     scale_colour_manual(values = c("#000000", "#CC0000", "#339900", "#3333FF", "#CC9933", "#CC3399"),
 #  name = "Compartment", labels = c("S", "T", "D", "A", "U", "P")) + 
-#     scale_x_continuous(breaks = brks, labels = 0:(length(brks) - 1)) + xlab("Years") + ylab("Proportion of population")
+#     scale_x_continuous(breaks = brks, labels = 0:(length(brks) - 1)) + xlab("Years") + 
+# ylab("Proportion of population")
 #   return(list(plot = ret, dat = out))
 # }
