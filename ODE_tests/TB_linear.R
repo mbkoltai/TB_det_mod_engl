@@ -1,11 +1,11 @@
 # initial TB model, using linear formalism
-lapply(c("deSolve","tidyverse","zoo"), library, character.only=T)
+lapply(c("deSolve","tidyverse","zoo","nleqslv"), library, character.only=T)
 
 # variables are: L, pP, pEP, P, EP, R
 # we assume that immunity plays no signif role, so the rate of new infections
 # scales w/ # of current infections, ie. lambda ~ (beta_p*pP + P)*population_size
 
-varnames <- c("L","pP","pEP","P","EP","R")
+varnames_inf <- c("L","pP","pEP","P","EP","R")
 
 process_list <- list(
     L=list(from=c("L","L","L","pP","pP","pEP","P","R"),
@@ -53,11 +53,11 @@ for (k_proc in 1:length(process_list)){
 }
 
 # fill in the matrix
-K_proc <- matrix(0,ncol = length(varnames),nrow = length(varnames))
-colnames(K_proc) <- varnames
+K_proc <- matrix(0,ncol = length(varnames_inf),nrow = length(varnames_inf))
+colnames(K_proc) <- varnames_inf
 for (k_var in 1:length(process_list)){
   for (k_col in 1:length(process_list[[k_var]]$from)) {
-  rel_var <- which(varnames %in% process_list[[k_var]]$from[k_col])
+  rel_var <- which(varnames_inf %in% process_list[[k_var]]$from[k_col])
   K_proc[k_var,rel_var] <- K_proc[k_var,rel_var] + process_list[[k_var]]$value[k_col]
   }
   # diagonal elements need to be negative
@@ -65,8 +65,8 @@ for (k_var in 1:length(process_list)){
 }
 
 
-inflow_vector <- matrix(0,ncol = 1,nrow = length(varnames))
-rownames(inflow_vector) <- varnames
+inflow_vector <- matrix(0,ncol = 1,nrow = length(varnames_inf))
+rownames(inflow_vector) <- varnames_inf
 # births/immigration into L and R
 inflow_vector[c("L","R"),] <- 10
 
@@ -79,41 +79,43 @@ TB_lin_vect_system <- function(time, state, parameters) {
   return(list(dX))
 }
 
-# init conds
-init_conds <- c("L"=1e5,"pP"=0,"pEP"=0,"P"=0,"EP"=0,"R"=9e5)*0.7
-
 # solve
-solution <- ode(y=init_conds, times=seq(0,1e3,by=1), func=TB_lin_system, parms=list(K=K_proc,B=inflow_vector))
+# EXACT solution
+exact_sol <- t(-solve(K_proc) %*% inflow_vector)
+# numerical solution
+solution_lin_vect <- ode(y=c("L"=1e5,"pP"=0,"pEP"=0,"P"=0,"EP"=0,"R"=9e5)*(sum(exact_sol)/1e6), times=seq(0,1e3,by=1), 
+                         func=TB_lin_vect_system,parms=list(K=K_proc,B=inflow_vector))
 
 # plot
-solution %>% as.data.frame() %>% pivot_longer(!time) %>% filter(time<2e2) %>%
-  ggplot() + geom_line(aes(x=time,y=value/1e3,group=name)) + facet_wrap(~name,scales = "free_y") +
+solution_lin_vect %>% as.data.frame() %>% pivot_longer(!time) %>% filter(time<2e2) %>%
+  ggplot() + geom_line(aes(x=time,y=value/sum(),group=name)) + facet_wrap(~name) + # ,scales = "free_y"
   xlab("t") + ylab("x(t) (thousands)") + scale_x_continuous(expand=expansion(0.01,0)) +
   theme_bw() + standard_theme
 
-exact_sol <- t(-solve(K_proc) %*% inflow_vector)
-# compare
-t(sapply(c(10^seq.default(0,log10(max(solution[,1]))-1/16,by=1/16), log10(max(solution[,1]))), 
-         function(x) c(t=x,solution[x,varnames]/c(exact_sol)))) %>%
-  as.data.frame() %>% pivot_longer(!t) %>%
-  ggplot(aes(x=t,y=value,color=name)) + geom_line() + geom_point() + 
-  scale_x_log10() + theme_bw() + standard_theme
-
-# normalised dataframe, one solution
-# as.data.frame(matrix(unlist(
-#   lapply(solution[,varnames] %>% as.data.frame(), function(x) x/tail(x,1) )), ncol = ncol(solution)-1) )
-
-norm_df <- (solution[,varnames] %>% as.data.frame())/c((solution %>% as.data.frame())[nrow(solution),varnames]) 
-p2 <- norm_df %>% mutate(time=solution[,"time"]) %>% filter(time<=500) %>% pivot_longer(!time) %>%
-  ggplot() + geom_line(aes(x=time,y=value,group=name)) + facet_wrap(~name) + # ,scales = "free_y"
-  xlab("t") + ylab("x(t)") + scale_x_continuous(expand=expansion(0.01,0)) + # scale_y_log10() +
-  theme_bw() + standard_theme
-
-(p2 <- autoplot(zoo(sol_from_c[,c(8,9,10)]), facets = NULL))
-
+# compare values
+solution_lin_vect[nrow(solution_lin_vect),2:ncol(solution_lin_vect)]/exact_sol
 
 # compare plot
-p1 + p2
+t(sapply(c(10^seq.default(0,log10(max(solution_lin_vect[,1]))-1/16,by=1/16), log10(max(solution_lin_vect[,1]))), 
+         function(x) c(t=x,solution_lin_vect[x,varnames_inf]/c(exact_sol)))) %>%
+  as.data.frame() %>% pivot_longer(!t) %>%
+ggplot(aes(x=t,y=value,color=name)) + geom_line() + geom_point() + 
+  scale_x_log10() + theme_bw() + standard_theme
+
+# normalised dataframe
+l_num_exact_sol <- list("num"=c((solution %>% as.data.frame())[nrow(solution),varnames_inf]),
+                        "exact"=c(data.frame(exact_sol)))
+norm_df <- (solution[,varnames_inf] %>% as.data.frame())/ l_num_exact_sol$exact
+
+# p2 <- 
+norm_df %>% mutate(time=solution[,"time"]) %>% filter(time<=500) %>% pivot_longer(!time) %>%
+  ggplot() + geom_line(aes(x=time,y=value,group=name)) + facet_wrap(~name) + # ,scales = "free_y"
+  xlab("t") + ylab("x(t)/x_stat_sol_exact") + scale_x_continuous(expand=expansion(0.01,0)) + # scale_y_log10() +
+  theme_bw() + standard_theme
+
+# (p2 <- autoplot(zoo(sol_from_c[,c(8,9,10)]), facets = NULL))
+# compare plot
+# p1 + p2
 
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -122,20 +124,44 @@ p1 + p2
 TB_nonlin_system <- function(time, state, parameters) {
   with(as.list(c(state,parameters)),{
   FoI <- beta*(alpha*pP + P)
+  # ODEs
   dS <- birth - S*FoI - mu*S
-  dL <- S*FoI + phi_P*pP + theta*R*FoI - (sigma_pP + sigma_pEP)*L - mu*L
+  dL <- immigr_L + S*FoI + phi_P*pP + theta*R*FoI - (sigma_pP + sigma_pEP)*L - mu*L
   dpP <- sigma_pP*L + rho_pP*R - zeta_P*pP - phi_P*pP - mu*pP 
   dpEP <- sigma_pEP*L + rho_pEP*R - zeta_EP*pEP - phi_EP*pEP - mu*pEP 
   dP <- zeta_P*pP - tau_P*P - mu_TB_P*P
   dEP <- zeta_EP*pEP - tau_EP*EP - mu_TB_EP*EP
   dR <- tau_P*P + tau_EP*EP - (rho_pP+rho_pEP)*R - theta*R*FoI - mu*R
+  P_incid <- zeta_P*pP
+  EP_incid <- zeta_EP*pEP
   # output derivatives
-  return(list(c(dS, dL, dpP, dpEP,dP,dEP,dR)))
+  return(list(c(dS, dL, dpP, dpEP,dP,dEP,dR,P_incid,EP_incid)))
   })
 }
 
+# set up as algebraic system too
+TB_nonlin_algebr <- function(state, parameters) {
+  with(as.list(c(state,parameters)),{
+    FoI <- beta*(alpha*pP + P)
+    # ODEs
+    dS <- birth - S*FoI - mu*S
+    dL <- immigr_L + S*FoI + phi_P*pP + theta*R*FoI - (sigma_pP + sigma_pEP)*L - mu*L
+    dpP <- sigma_pP*L + rho_pP*R - zeta_P*pP - phi_P*pP - mu*pP 
+    dpEP <- sigma_pEP*L + rho_pEP*R - zeta_EP*pEP - phi_EP*pEP - mu*pEP 
+    dP <- zeta_P*pP - tau_P*P - mu_TB_P*P
+    dEP <- zeta_EP*pEP - tau_EP*EP - mu_TB_EP*EP
+    dR <- tau_P*P + tau_EP*EP - (rho_pP+rho_pEP)*R - theta*R*FoI - mu*R
+    # output derivatives
+    c(dS, dL, dpP, dpEP,dP,dEP,dR)
+  })
+}
+
+# variable names in order
+varnames_all <- c("S",varnames_inf)
+# input parameters
 params <- c("birth"=1e4,
-  "beta"=2/1e7, "alpha"=1/2,
+            "immigr_L"=1e4,
+  "beta"=1/1e7, "alpha"=1/2,
   "mu"=0.01,
   "phi_P"=1e-6,
   "theta"=1/4,
@@ -143,29 +169,54 @@ params <- c("birth"=1e4,
   "rho_pP"=1/20,"rho_pEP"=1/20,
   "phi_EP"=1e-6,
   "zeta_P"=0.1,"zeta_EP"=0.1,
-  "tau_P"=1/10,"tau_EP"=1/10,
+  "tau_P"=2,"tau_EP"=2,
   "mu_TB_EP"=1/10,"mu_TB_P"=1/10,
   "theta_R"=0.03,"tot_pop"=794e3,"pop_susc"=0.86)
-# init conds
-init_conds <- c("S"=677e3,"L"=16e3,"pP"=24e3,"pEP"=24e3,"P"=16e3,"EP"=16e3,"R"=24e3)
-# c("S"=676124,"L"=15723,"pP"=23585,"pEP"=23585,"P"=15723,"EP"=15723,"R"=23585)
-# init_inf=1e4; c("S"=800e3-init_inf,"L"=init_inf,"pP"=0,"pEP"=0,"P"=0,"EP"=0,"R"=0)
 
-# solve
-solution <- ode(y=init_conds, times=seq(0,1e3,by=1), func=TB_nonlin_system, parms=params)
+# INITIAL conditions
+# init_susc <- 1e6; init_inf <- 100; init_conds <- c("S"=init_susc-init_inf,"L"=init_inf,"pP"=0,"pEP"=0,"P"=0,"EP"=0,"R"=0)
+init_conds <- c("S"=0.677,"L"=0.047,"pP"=0.071,"pEP"=0.071,"P"=0.036,"EP"= 0.036,"R"=0.063,"P_incid"=0,"EP_incid"=0)*1e6
 
-# plot
-solution %>% as.data.frame() %>% pivot_longer(!time) %>% # filter(time<2e2) %>%
-  ggplot() + geom_line(aes(x=time,y=value/1e3,group=name)) + 
+# STEADY STATE solution
+# simple example
+# dslnex <- function(x) {  y <- numeric(2);   y[1] <- x[1]^2 + x[2]^2 - 2;  y[2] <- exp(x[1]-1) + x[2]^3 - 2;   return(y) }
+# nleqslv(x =c(0,0), fn = dslnex)$x
+# output of algebr function: TB_nonlin_algebr(state = init_conds,parameters = params)
+stat_sol_nonlin <- nleqslv(x=c(S=0.7,L=0.05,pP=0.05,pEP=0.05,P=0.05,EP=0.05,R=0.05)*1e6, fn=TB_nonlin_algebr, jac=NULL, params)$x
+round(stat_sol_nonlin)
+round(100*stat_sol_nonlin/sum(stat_sol_nonlin),1)
+
+# solve as ODE
+solution_nonlin <- ode(y=c(stat_sol_nonlin,"P_incid"=0,"EP_incid"=0),
+                       times=seq(0,100,by=1/12), func=TB_nonlin_system, parms=params)
+# end of simul
+tail(solution_nonlin %>% as.data.frame() %>% 
+    mutate(P_incid=P_incid-lag(P_incid,n=1L),EP_incid=EP_incid-lag(EP_incid,n=1L)),3)
+# final popul size
+sum(solution_nonlin[nrow(solution_nonlin),varnames_all])
+# as % of total popul
+round(100*solution_nonlin[nrow(solution_nonlin),varnames_all]/sum(solution_nonlin[nrow(solution_nonlin),varnames_all]),1)
+
+# popul size dynamics
+solution_nonlin %>% as.data.frame() %>% pivot_longer(!time) %>% 
+  filter(name %in% varnames_all) %>%
+  group_by(time) %>% summarise(value=sum(value)) %>%
+ggplot(aes(x=time,y=value)) + geom_line() + ylab("total popul") + theme_bw()
+
+# plot compartm dynamics
+solution_nonlin %>% as.data.frame() %>% 
+  mutate(P_incid=P_incid-lag(P_incid,n=1L),EP_incid=EP_incid-lag(EP_incid,n=1L)) %>%
+  pivot_longer(!time) %>% 
+  mutate(name=factor(name,levels=c(varnames_all,"P_incid","EP_incid"))) %>%
+ggplot() + geom_line(aes(x=time,y=round(value),group=name)) + 
   facet_wrap(~name,scales="free_y") +
-  xlab("t") + ylab("x(t) (thousands)") + scale_x_continuous(expand=expansion(0.01,0)) +
+  xlab("t") + ylab("x(t)") + scale_x_continuous(expand=expansion(0.01,0)) +
   theme_bw() + standard_theme
 
-# fractions of steady state
-ll <- list("tot_pop"=round(sum(tail(solution[,2:ncol(solution)],1))),
-# "compartments_thous"=round(tail(solution[,2:ncol(solution)],1)/1e3,1),
-"compartments_fract"=round(tail(solution[,2:ncol(solution)],1)/sum(
-  tail(solution[,2:ncol(solution)],1)),2))
+# # fractions of steady state
+# ll_nonlin <- list("tot_pop"=round(sum(tail(solution[,2:ncol(solution)],1))),
+#   "compartments_thous"=round(tail(solution[,2:ncol(solution)],1)/1e3,1),
+#   "compartments_fract"=round(tail(solution[,2:ncol(solution)],1)/sum(tail(solution[,2:ncol(solution)],1)),2))
 
 ### ### ### ### ### ### ### ### ### ### 
 # linear version
@@ -192,20 +243,23 @@ TB_lin_system <- function(time, state, parameters) {
 params["pop_susc"]=0.7; params["immig_rate"]=5e2
 
 # solve
-solution_lin <- ode(y=init_conds[varnames], times=seq(0,5e3,by=1), 
+solution_lin <- ode(y=init_conds[varnames_inf], times=seq(0,5e3,by=1), 
                     func=TB_lin_system, parms=params)
 
 # plot
 solution_lin %>% as.data.frame() %>% pivot_longer(!time) %>% # filter(time<2e2) %>%
   ggplot(aes(x=time,y=value/1e3,group=name)) + geom_line() + facet_wrap(~name,scales="free_y") +
-  geom_point(data=data.frame(time=0,name=varnames,value=0),colour=NA) +
+  geom_point(data=data.frame(time=0,name=varnames_inf,value=0),colour=NA) +
   xlab("t") + ylab("x(t) (thousands)") + scale_x_continuous(expand=expansion(0.01,0)) +
   theme_bw() + standard_theme
 
 ll_lin <- list("tot_pop"=round(sum(tail(solution_lin[,2:ncol(solution_lin)],1))),
-           # "compartments_thous"=round(tail(solution[,2:ncol(solution)],1)/1e3,1),
+           "compartments_thous"=round(tail(solution_lin[,2:ncol(solution_lin)],1)/1e3,1),
            "compartments_fract"=round(tail(solution_lin[,2:ncol(solution_lin)],1)/sum(
              tail(solution[,2:ncol(solution)],1)),2) )
+
+# compare nonlin and linear models
+
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # SIR model with birth death, import of I
