@@ -2,8 +2,8 @@
 TB_nonlin_algebr <- function(state, parameters) {
   with(as.list(c(state,parameters)),{
     # force of inf
-    beta_norn <- beta/tot_pop
-    FoI <- beta_norn*(alpha*preP + P_u)
+    beta_norm <- beta/tot_pop
+    FoI <- beta_norm*(alpha*preP + P_u)
     new_inf <- S*FoI
     # immigration into susceptible/latent compartments
     immigr_S <- tot_immigr*(1-preval_immigr)
@@ -112,11 +112,14 @@ steady_state_sols <- bind_rows(stat_sols) %>% mutate(beta=beta_range,N=unlist(la
          categ=factor(categ,levels=c("S","latent","preclinical","clinical_untreat","clinical_treat","Recovered")))
 
 steady_state_sols %>%
-ggplot(aes(x=beta,y=perc_pop,color=name)) + 
-  geom_line() + geom_point(shape=21) + facet_wrap(~categ,scales = "free_y") + 
-  geom_text(data=steady_state_sols %>% filter(beta==max(beta)),aes(x=0.98*beta,y=perc_pop,label=name),color="black") +
+ggplot(aes(x=beta,y=perc_pop,color=name)) +
+  geom_line() + geom_point(shape=21) + facet_wrap(~categ,scales = "free_y") +
+  geom_text(data=steady_state_sols %>% filter(beta==max(beta)),
+            aes(x=0.98*beta,y=perc_pop,label=name),color="black") +
   xlab(expression(beta)) + ylab("% pop") +  # scale_y_log10() +
-  theme_bw() + standard_theme
+  theme_bw() + standard_theme + theme(legend.position="none")
+# save
+ggsave("output/ODE_tests/TB_nonlin_nonagestr_beta_scan.png",width=24,height = 15,units = "cm")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # toy ODE model to test dynamics of competing rates
