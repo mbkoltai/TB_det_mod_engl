@@ -86,6 +86,9 @@ stat_sol_nonlin <- nleqslv(x=sol_guess_lowbeta, fn=TB_nonlin_algebr, jac=NULL, p
 round(stat_sol_nonlin,3)
 round(100*stat_sol_nonlin/sum(stat_sol_nonlin),1)
 
+# R0 calc:
+# https://colab.research.google.com/drive/1_PFvsiCBAuc6eTo0wfXX91Swgi8u5C2B
+
 # vary beta value
 beta_range <- 1.5+((1:100)-1)*0.02
 for (k in 1:length(beta_range)) {
