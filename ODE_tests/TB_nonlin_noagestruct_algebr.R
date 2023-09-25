@@ -69,6 +69,6 @@ TB_nonlin_algebr <- function(state, parameters) {
     dR_t <- (treatm_P + treatm_EP + latent_treatment + preP_treatment)*(1-p_relapse) - new_reinf - mu*R_t
     dR_l <- (treatm_P + treatm_EP + latent_treatment + preP_treatment)*p_relapse - new_relapse - mu*R_l
     # output derivatives
-    c(dS, dL_f, dL_s, dL_t, dpreP, dpreP_t, dpreEP, dP_u, dEP_u, dP_t, dEP_t, dR_t,dR_l)
+    c(dS, dL_f, dL_s, dL_t, dpreP, dpreEP, dpreP_t, dP_u, dEP_u, dP_t, dEP_t, dR_t,dR_l)
   })
 }
