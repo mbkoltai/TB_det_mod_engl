@@ -1,13 +1,13 @@
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# nonlinear version
+# nonlinear ODE version
 
-lapply(c("deSolve","tidyverse","zoo","nleqslv"), library, character.only=T)
+# lapply(c("deSolve","tidyverse","zoo","nleqslv"), library, character.only=T)
 
 TB_nonlin_noagestruct_ODE <- function(time, state, parameters) {
   with(as.list(c(state,parameters)),{
     # force of inf
-    beta_norn <- beta/tot_pop
-    FoI <- beta_norn*(alpha*preP + P_u)
+    beta_norm <- beta/tot_pop
+    FoI <- beta_norm*(alpha*preP + P_u)
     new_inf <- S*FoI
     # immigration into susceptible/latent compartments
     immigr_S <- tot_immigr*(1-preval_immigr)
@@ -126,54 +126,6 @@ params_TB_nonlin_noagestruct_ODE <- c(
             # % relapse-prone of recoveries
             "p_relapse"=5/100)
 
-# INITIAL conditions
-# init_susc <- 1e6; init_inf <- 100; init_conds <- c("S"=init_susc-init_inf,"L"=init_inf,"pP"=0,"pEP"=0,"P"=0,"EP"=0,"R"=0)
-# c("S"=0.677,"L"=0.047,"pP"=0.071,"pEP"=0.071,
-#                "P"=0.036,"EP"= 0.036,"R"=0.063,"P_incid"=0,"EP_incid"=0)*1e6
-#
-I_init <- 10
-init_cond_statevars <- c("S"=N_t-I_init,"L_f"=I_init,"L_s"=0,"L_t"=0,
-                              "preP"=0,"preP_t"=0,"preEP"=0,"P_u"=0,"EP_u"=0,
-                              "P_t"=0,"EP_t"=0,"R_t"=0,"R_l"=0)
-init_incid <- c("new_inf"=0,"new_L_tests"=0,"preclinical_from_L_s"=0,"preclinical_from_L_f"=0,
-                "preP_progr"=0,"preEP_progr"=0,"P_progr"=0,"EP_progr"=0,
-                "P_diagn"=0,"EP_diagn"=0,"all_clin_recovs"=0,"new_reinf"=0,"new_relapse"=0)
-
-params_TB_nonlin_noagestruct_ODE["beta"] <- 2.21
-# solve as ODE
-solution_nonlin_ODE <- ode(y=list(c(init_cond_statevars,init_incid),c(end_state,init_incid))[[1]],
-                       times=seq(0,5e3,by=1/12), func=TB_nonlin_noagestruct_ODE, parms=params_TB_nonlin_noagestruct_ODE)
-
-# last state of simul
-end_state <- solution_nonlin_ODE[nrow(solution_nonlin_ODE),varnames_all]
-round(end_state,1)
-# final popul size (MILLION)
-sum(solution_nonlin_ODE[nrow(solution_nonlin_ODE),varnames_all])/1e6
-# as % of total popul
-# round(100*init_cond_statevars/sum(init_cond_statevars),1)
-round(100*end_state/sum(end_state),2)
-
-# compartm dynamics
-solution_nonlin_ODE %>% as.data.frame() %>% filter(time %% 1==0) %>% pivot_longer(!time) %>% 
-  filter(name %in% setdiff(varnames_all,c("L_t","preP_t","S"))) %>% #  & time<1e2
-  mutate(name=factor(name,levels=setdiff(varnames_all,c("L_t","preP_t")))) %>% # ,value=value+1
-ggplot(aes(x=time,y=value,color=name)) + geom_line() + facet_wrap(~name,scales="free_y") + # ,scales="free_y" # + scale_y_log10()
-  ylab("# individuals") + theme_bw() # + scale_y_log10()
-
-# popul size dynamics
-solution_nonlin_ODE %>% as.data.frame() %>% pivot_longer(!time) %>% 
-  filter(name %in% varnames_all) %>% #  & time<300
-  group_by(time) %>% summarise(value=sum(value)) %>%
-ggplot(aes(x=time,y=value)) + geom_line() + scale_y_log10() +
-  ylab("total popul") + theme_bw()
-
-# incidence dynamics
-solution_nonlin_ODE %>% as.data.frame() %>% pivot_longer(!time) %>% # filter(time %% 1==0) %>% 
-  filter(name %in% setdiff(names(init_incid),c("new_L_tests"))) %>% #  & time<3
-  mutate(name=factor(name,levels=names(init_incid))) %>%
-  group_by(name) %>% mutate(incid=value-lag(value,n=1L)) %>%
-ggplot(aes(x=time,y=incid,colour=name)) + geom_line() + # geom_point() + 
-  facet_wrap(~name,scales="free_y") + ylab("incidence") + theme_bw() # scale_y_log10()
 
 # plot compartm dynamics
 # solution_nonlin_ODE %>% as.data.frame() %>% 
