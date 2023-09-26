@@ -1,47 +1,90 @@
 # model as algebraic system
 lapply(c("tidyverse","deSolve","zoo","nleqslv","matlib","lhs"), library, character.only=T)
 # to save tables as images we need:
-lapply(c("knitr","kableExtra","webshot"), library, character.only=T)
+# lapply(c("knitr","kableExtra","webshot"), library, character.only=T)
 # install.packages("magick")
 # Sys.setenv(OPENSSL_CONF="/dev/null")
+source("fcns/fcns.R")
 
 # state variables
 varnames_all <- c("S","L_f","L_s","L_t","preP","preEP","preP_t","P_u","EP_u","P_t","EP_t","R_t","R_l")
 
 # algebr eqtns
-source("ODE_tests/TB_nonlin_algebr.R")
+source("ODE_tests/TB_nonlin_noagestruct_eqs.R")
 
-### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# parameters
+mort_rate <- 0.01; birth_rate <- 1e4; tot_imm_rate <- 0; N_t <- (birth_rate+tot_imm_rate)/mort_rate
+params_TB_nonlin_noagestruct_ODE <- c(
+            "birth"=birth_rate,
+            "tot_immigr"=tot_imm_rate,
+            # target pop size
+            "tot_pop"=N_t,
+            # FoI terms
+            "beta"=1.1, "alpha"=1/2,
+            # prevalence of latent TB in immigrants
+            "preval_immigr"=1/5,
+            # mortality rates
+            "mu"=mort_rate,
+            "mu_TB_P_u"=2/10, "mu_TB_EP_u"=2/10,
+            "mu_TB_P_t"=2/10, "mu_TB_EP_t"=2/10,
+            # proportion fast progressor
+            "prop_L_f"=0.1,
+            # Latent -> preclin progr rate
+            "sigma_S"=1/1e3,"sigma_F"=1/10,
+            # proportion pulmonary disease
+            "prop_pulm"=0.65,
+            # testing rate of preclinical and latent
+            "r_test_L"=0,
+            # preclin -> clin disease progression rate
+            "zeta_P"=1/10, "zeta_EP"=1/10,
+            # natural recovery rates from preclin and clin disease
+            "phi_pre"=1/1e4, "phi_P"=1/1e4, "phi_EP"=1/1e4,
+            # diagnosis rate (1/4 yr)
+            "delta_P"=3, "delta_EP"=3,
+            # treatment
+            "tau_A"=2, "tau_L"=3,
+            # suscept to reinfection
+            "theta"=1/3,
+            # relapse
+            "rho"=1/2,
+            # % relapse-prone of recoveries
+            "p_relapse"=5/100)
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # STEADY STATE solution
 # simple example
 # dslnex <- function(x) {y <- numeric(2); y[1] <- x[1]^2+x[2]^2-2; y[2] <- exp(x[1]-1)+x[2]^3-2; return(y)}
-# nleqslv(x =c(0,0), fn = dslnex)$x
-# output of algebr function: TB_nonlin_algebr(state = init_conds,parameters = params)
-
-# c(919340,736,66256,0,826,445,0,26,14,37,20,10459,11)
+# nleqslv(x =c(0,0), fn=dslnex)$x
+# INIT GUESS
 sol_guess_lowbeta <- c("S"=919340,"L_f"=736,"L_s"=66256,"L_t"=0,"preP"=826,"preEP"=445,"preP_t"=0,
                        "P_u"=26,"EP_u"=14,"P_t"=37,"EP_t"=20,"R_t"=10459,"R_l"=11)
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # parameter dictionary
 source("ODE_tests/param_dict.R")
-# 
-df_params <- data.frame(name=names(param_dict),meaning=array(param_dict),
+# table of parameters
+param_table <- data.frame(name=names(param_dict),meaning=array(param_dict),
                         value=signif(array(params_TB_nonlin_noagestruct_ODE),3))
-# save_kable(kable(df_params,format="html"),file = "output/ODE_tests/param_table.png")
+# save_kable(kable(param_table,format="html"),file = "output/ODE_tests/param_table.png")
 n_word_lim <- 7; meaning_w_spaces <- unlist(lapply(array(param_dict), function(x) {
   words <- strsplit(x, " ")[[1]]; if (length(words)>n_word_lim) {words[5] <- paste0("\n",words[5])};
   return(paste(words, collapse = " ")) }))
 
-kable(df_params %>% mutate(meaning=meaning_w_spaces), "html") %>%
+kable(param_table %>% mutate(meaning=meaning_w_spaces), "html") %>%
   kable_styling(font_size = 25, latex_options = "striped",full_width = F) %>%
-  row_spec(row =0:nrow(df_params), color = "black") %>%
+  row_spec(row =0:nrow(param_table), color = "black") %>%
   column_spec(1:3, border_right = TRUE,color = "black") %>%
 # save
 save_kable("output/ODE_tests/param_table.png")
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 
 # SOLVE
 params_TB_nonlin_noagestruct_ODE["beta"]=1.9
 stat_sol_nonlin <- nleqslv(x=sol_guess_lowbeta, 
-                           fn=TB_nonlin_algebr, jac=NULL, params_TB_nonlin_noagestruct_ODE)$x
+                           fn=TB_nonlin_noagestruct_algebr, jac=NULL, params_TB_nonlin_noagestruct_ODE)$x
 round(stat_sol_nonlin,3)
 # percentages of tot popul
 round(100*stat_sol_nonlin/sum(stat_sol_nonlin),1)
@@ -66,7 +109,7 @@ F_matr_subs <- t(lapply(1:length(F_matr_rows_sym), function(row_i)
 # NGM = (F*inv(V))
 # library(matlib)
 NGM_subs <- F_matr_subs %*% inv(V_matr_subs)
-R0_val <- max(eigen(NGM_subs)$values)
+max(eigen(NGM_subs)$values)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # calculate R0 and steady state solutions for varying beta values
@@ -77,7 +120,7 @@ for (k in 1:length(beta_range)) {
   params_TB_nonlin_noagestruct_ODE["beta"] <- beta_range[k]
   if (beta_range[k]<1.88) { sol_guess <- sol_guess_lowbeta} else {sol_guess <- stat_sols[[k-1]]}
   # solve for steady state
-  sol_full <- nleqslv(x=sol_guess, fn=TB_nonlin_algebr, jac=NULL, params_TB_nonlin_noagestruct_ODE)
+  sol_full <- nleqslv(x=sol_guess, fn=TB_nonlin_noagestruct_algebr, jac=NULL, params_TB_nonlin_noagestruct_ODE)
   stat_sols[[k]] <- sol_full$x; sol_message[k] <- sol_full$message
   # R0 calc
   V_matr_subs <- t(lapply(1:length(V_matr_rows_sym), function(row_i)
@@ -93,8 +136,10 @@ for (k in 1:length(beta_range)) {
   message(k)
 }
 
+# view
 round(bind_rows(stat_sols),2) %>% mutate(beta=beta_range,N=unlist(lapply(stat_sols, sum))) %>% View
 
+# store outputs for plot
 steady_state_sols <- bind_rows(stat_sols) %>% 
   mutate(beta=beta_range,N=unlist(lapply(stat_sols, sum)),R0=R0_vals) %>%
   select(!c(L_t,preP_t)) %>% filter(P_u>1/1e3) %>%
@@ -110,7 +155,7 @@ steady_state_sols <- bind_rows(stat_sols) %>%
                       levels=c("S","latent","preclinical","clinical","Recovered","R0")) )
 # PLOT
 steady_state_sols %>%
-ggplot(aes(x=beta,y=prop_pop,color=name,group=name)) + geom_line(size=1.02) + # geom_point(shape=21) + 
+ggplot(aes(x=beta,y=prop_pop,color=name,group=name)) + geom_line(linewidth=1.02) + # geom_point(shape=21) + 
   facet_wrap(~categ,scales = "free_y") +
   geom_text(data=steady_state_sols %>% filter(beta==max(beta)),
             aes(x=0.98*beta,y=prop_pop,label=name),color="black") +
@@ -183,7 +228,7 @@ ggsave("output/ODE_tests/R0_param_scan.png",width=32,height=24,units="cm")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # ODE implementation
 
-source("ODE_tests/TB_nonlin_noagestruct_ODE.R")
+# source("ODE_tests/TB_nonlin_noagestruct_ODE.R")
 # INITIAL conditions
 I_init <- 10
 # dS, dL_f, dL_s, dL_t, dpreP, dpreP_t, dpreEP, dP_u, dEP_u, dP_t, dEP_t, dR_t,dR_l
@@ -200,7 +245,7 @@ init_incid <- c("new_inf"=0,"new_L_tests"=0,"preclinical_from_L_s"=0,"preclinica
 params_TB_nonlin_noagestruct_ODE["beta"] <- 4
 # solve as ODE
 start <- Sys.time(); 
-solution_nonlin_ODE <- ode(y=list(c(init_cond_statevars,init_incid),c(end_state,init_incid))[[2]],
+solution_nonlin_ODE <- ode(y=list(c(init_cond_statevars,init_incid),c(NA,init_incid))[[1]],
                            times=seq(0,1e3,by=1/12), func=TB_nonlin_noagestruct_ODE, 
                            parms=params_TB_nonlin_noagestruct_ODE); print(Sys.time()-start)
 
@@ -241,8 +286,6 @@ ggplot(aes(x=time,y=incid,colour=name)) + geom_line() + # geom_point() +
 
 sensit_params <- setdiff(unique((df_R0_param_scan %>% group_by(parname) %>% 
                                    filter((max(R0)/min(R0))>1.1))$parname),"mu")
-# library(lhs)
-
 # Latin Hypercube Sampling
 n_lhs <- 1e3
 LHS_params <- randomLHS(n=n_lhs, k = length(sensit_params))
@@ -283,7 +326,7 @@ for (k_lhs in 1:nrow(LHS_params)) {
   # calculate steady state
   sol_guess <- end_state # rep(0,length(varnames_all)); names(sol_guess) <- varnames_all
   # solve equation
-  sol_full <- nleqslv(x=sol_guess, fn=TB_nonlin_algebr, jac=NULL, params_vect_lhs)
+  sol_full <- nleqslv(x=sol_guess, fn=TB_nonlin_noagestruct_algebr, jac=NULL, params_vect_lhs)
   stat_sols[[k_R0]] <- c(sol_full$x,R0=R0_val,k_par=k_lhs)
   messages[k_R0] <- sol_full$message
   message(paste0(k_R0,"valid param set, out of ",k_lhs," attempted"))

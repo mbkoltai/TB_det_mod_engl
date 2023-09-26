@@ -1,5 +1,5 @@
 # algebr eqtns
-TB_nonlin_algebr <- function(state, parameters) {
+TB_nonlin_noagestruct_algebr <- function(state, parameters) {
   with(as.list(c(state,parameters)),{
     # force of inf
     beta_norm <- beta/tot_pop
