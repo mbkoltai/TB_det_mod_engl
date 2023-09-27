@@ -156,26 +156,19 @@ max(eigen(NGM_subs)$values)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # calculate R0 and steady state solutions for varying beta values
-beta_range <- 1.65+((1:1e2)-1)*0.02
+beta_range <- 2.4+((1:1e2)-1)*0.02
 for (k in 1:length(beta_range)) {
   # if (!exists("stat_sols")) {}
   if (k==1) {sol_message<-c(); R0_vals <- c(); stat_sols <- list()}
   params_TB_nonlin_noagestruct["beta"] <- beta_range[k]
-  if (beta_range[k]<1.88) { sol_guess <- sol_guess_lowbeta} else {sol_guess <- stat_sols[[k-1]]}
+  if (beta_range[k]<2.6) { sol_guess <- sol_guess_lowbeta} else {sol_guess <- stat_sols[[k-1]]}
   # solve for steady state
   sol_full <- nleqslv(x=sol_guess, fn=TB_nonlin_noagestruct_algebr, jac=NULL, params_TB_nonlin_noagestruct)
   stat_sols[[k]] <- sol_full$x; sol_message[k] <- sol_full$message
   # R0 calc
-  V_matr_subs <- t(lapply(1:length(V_matr_rows_sym), function(row_i)
-    unlist(lapply(1:length(V_matr_rows_sym), function(col_j)
-      with(data = as.list(params_TB_nonlin_noagestruct),
-           eval(V_matr_rows_sym[[row_i]][[col_j]])) )) ) %>% data.frame())
-  F_matr_subs <- t(lapply(1:length(F_matr_rows_sym), function(row_i)
-    unlist(lapply(1:length(F_matr_rows_sym), function(col_j)
-      with(data=as.list(c(params_TB_nonlin_noagestruct,"S"=1,"R_t"=0)), 
-           eval(F_matr_rows_sym[[row_i]][[col_j]])) )) ) %>% data.frame())
-  # calc NGM and R0
-  NGM_subs <- F_matr_subs %*% inv(V_matr_subs); R0_vals[k] <- max(eigen(NGM_subs)$values)
+  l_F_V_matr_sub <- fcn_F_V_matrices(F_matr_rows_sym,V_matr_rows_sym,params_TB_nonlin_noagestruct,inf_vars)
+    # calc NGM and R0
+  NGM_subs <- l_F_V_matr_sub$F %*% inv(l_F_V_matr_sub$V); R0_vals[k] <- max(eigen(NGM_subs)$values)
   message(k)
 }
 

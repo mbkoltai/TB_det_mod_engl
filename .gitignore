@@ -13,3 +13,4 @@ output/*.png
 TB-IBM-main/
 github_download.R
 # ODE_tests/
+output/ODE_tests/old/
