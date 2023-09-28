@@ -12,73 +12,74 @@ TB_nonlin_noagestruct_ODE <- function(time, state_vars, param_vals) {
     immigr_L <- tot_immigr*preval_immigr
     # transition from fast to slow latent (L_f -> L_s)
     progr_Lf_Ls <- d_Lf_Ls*L_f
-    # latent testing
-    new_L_tests <- r_test_L*(L_s + L_f)
-    # latent treatment
-    latent_treatment <- tau_L*L_tr
+    # latent test & treatment
+    latent_test_trtm <- r_test_L*tau_L*(L_s + L_f)
     # disease progression: L -> preclinical
-    preP_progr <- prop_pulm*(sigma_F*L_f + sigma_S*L_s)
-    preEP_progr <- (1-prop_pulm)*(sigma_F*L_f + sigma_S*L_s)
+    L_to_P <- prop_pulm*(sigma_F*L_f + sigma_S*L_s)
+    L_to_EP <- (1-prop_pulm)*(sigma_F*L_f + sigma_S*L_s)
     # progression from L_s vs L_f
-    preclinical_from_L_s <- sigma_S*L_s
-    preclinical_from_L_f <- sigma_F*L_f
-    # testing preclinical P
-    preP_testing <- r_test_L*preP
-    preP_treatment <- tau_A*preP_tr
+    Ls_to_preclin <- sigma_S*L_s
+    Lf_to_preclin <- sigma_F*L_f
+    # preP testing & treatment
+    preP_test_trtm <- r_test_L*tau_A*preP
+    preEP_test_trtm <- r_test_L*tau_A*preEP
     # natural recovery: preP, preEP, P, EP -> L
     nat_recov_preP <- phi_pre*preP
     nat_recov_preEP <- phi_pre*preEP
-    nat_recov_P_tr <- phi_P*P_tr
-    nat_recov_EP_tr <- phi_EP*EP_tr
+    # nat_recov_P_tr <- phi_P*P_tr 
+    # nat_recov_EP_tr <- phi_EP*EP_tr
     nat_recov_P_u <- phi_P*P_u
     nat_recov_EP_u <- phi_EP*EP_u
     # clinical: untreated
-    P_progr <- zeta_P*preP
-    EP_progr <- zeta_EP*preEP
-    # clinical: diagnosis
-    P_diagn <- delta_P*P_u
-    EP_diagn <- delta_EP*EP_u
-    # clinical: treatm
+    preP_to_Pu <- zeta_P*preP
+    preEP_to_EPu <- zeta_EP*preEP
+    # clinical: symptoms to treatment
+    P_symp_to_trtm <- delta_tr_P*P_u
+    EP_symp_to_trtm <- delta_tr_EP*EP_u
+    # clinical: dropout from treatment
+    P_dropout_trtm <- delta_do_P*P_tr
+    EP_dropout_trtm <- delta_do_EP*EP_tr
+    # clinical: treatment (EP_tr/P_tr -> R_l/R_t)
     treatm_P <- tau_A*P_tr
     treatm_EP <- tau_A*EP_tr
     # REINF and RELAPSE
     new_reinf <- theta*R_t*FoI
     new_relapse <- rho*R_l
     
-    # ODEs: using the processes above, except for deaths, which we do 1-by-1 in the equations
+    # ODEs: using the flows above, except for deaths, which we do 1-by-1 in the equations
     dS <- birth + immigr_S - new_inf- mu*S
     # Latent fast progressors
-    dL_f <- prop_L_f*immigr_L + new_inf + new_reinf - preclinical_from_L_f -  progr_Lf_Ls + 
-      prop_L_f*(nat_recov_preP + nat_recov_preEP + nat_recov_P_tr + nat_recov_EP_tr + nat_recov_P_u + nat_recov_EP_u) -
-      (r_test_L + mu)*L_f
+    dL_f <- prop_L_f*immigr_L + new_inf + new_reinf - Lf_to_preclin -  progr_Lf_Ls + 
+      prop_L_f*(nat_recov_preP + nat_recov_preEP + nat_recov_P_u + nat_recov_EP_u) -
+      (r_test_L*tau_L + mu)*L_f
     # Latent slow progressors
-    dL_s <- (1-prop_L_f)*immigr_L - preclinical_from_L_s + progr_Lf_Ls +
-      (1-prop_L_f)*(nat_recov_preP+nat_recov_preEP + nat_recov_P_tr + nat_recov_EP_tr + nat_recov_P_u + nat_recov_EP_u) -
-      (r_test_L + mu)*L_s
-    # tested Latent
-    dL_tr <- new_L_tests - (tau_L + mu)*L_tr
+    dL_s <- (1-prop_L_f)*immigr_L - Ls_to_preclin + progr_Lf_Ls +
+      (1-prop_L_f)*(nat_recov_preP + nat_recov_preEP + nat_recov_P_u + nat_recov_EP_u) -
+      (r_test_L*tau_L + mu)*L_s
     # preclinical stages
-    dpreP <- preP_progr - P_progr - preP_testing - nat_recov_preP - mu*preP
-    dpreEP <- preEP_progr - EP_progr - nat_recov_preEP - mu*preEP
-    # preP tested
-    dpreP_tr <- preP_testing - preP_treatment - mu*preP_tr
+    dpreP <- L_to_P - preP_to_Pu - preP_test_trtm - nat_recov_preP - mu*preP
+    dpreEP <- L_to_EP - preEP_to_EPu - preEP_test_trtm - nat_recov_preEP - mu*preEP
     # clinical stages: untreated
-    dP_u <- P_progr + prop_pulm*new_relapse - P_diagn - nat_recov_P_u - (mu_TB_P_u)*P_u
-    dEP_u <- EP_progr + (1-prop_pulm)*new_relapse - EP_diagn - nat_recov_EP_u - (mu_TB_EP_u)*EP_u
+    dP_u <- preP_to_Pu + P_dropout_trtm - P_symp_to_trtm - nat_recov_P_u - (mu_TB_P_u)*P_u
+    dEP_u <- preEP_to_EPu  + EP_dropout_trtm - EP_symp_to_trtm - nat_recov_EP_u - (mu_TB_EP_u)*EP_u
     # clinical stages: treated
-    dP_tr <- P_diagn - treatm_P - nat_recov_P_tr - (mu_TB_P_tr)*P_tr
-    dEP_tr <- EP_diagn - treatm_EP - nat_recov_EP_tr - (mu_TB_EP_tr)*EP_tr
-    # recovered
-    # L: relapse-prone, T: completely recovered
-    dR_t <- (treatm_P + treatm_EP + latent_treatment + preP_treatment)*(1-p_relapse) - new_reinf - mu*R_t
-    dR_l <- (treatm_P + treatm_EP + latent_treatment + preP_treatment)*p_relapse - new_relapse - mu*R_l
+    dP_tr <- P_symp_to_trtm + prop_pulm*new_relapse - treatm_P - P_dropout_trtm - (mu_TB_P_tr)*P_tr
+    dEP_tr <- EP_symp_to_trtm + (1-prop_pulm)*new_relapse - treatm_EP - EP_dropout_trtm - (mu_TB_EP_tr)*EP_tr
+    # recovered. R_l: relapse-prone, R_t: completely (terminal) recovered
+    dR_t <- (treatm_P + treatm_EP)*(1-p_relapse)  + latent_test_trtm + preP_test_trtm + preEP_test_trtm - new_reinf - mu*R_t
+    dR_l <- (treatm_P + treatm_EP)*p_relapse - new_relapse - mu*R_l
     
     all_clin_recovs <- (treatm_P + treatm_EP)
+    preclin_test_trtm <- preP_test_trtm+preEP_test_trtm
+    
     # output derivatives
-    return(list(c(dS, dL_f, dL_s, dL_tr, dpreP, dpreEP, dpreP_tr, dP_u, dEP_u, dP_tr, dEP_tr, dR_t,dR_l,
-                  new_inf,new_L_tests,
-                  preclinical_from_L_s,preclinical_from_L_f,preP_progr,preEP_progr,
-                  P_progr,EP_progr,P_diagn,EP_diagn,
+    return(list(c(dS, dL_f, dL_s, dpreP, dpreEP, dP_u, dEP_u, dP_tr, dEP_tr, dR_t,dR_l,
+                  # incidence variables
+                  new_inf, latent_test_trtm,
+                  Ls_to_preclin, Lf_to_preclin,
+                  preclin_test_trtm,
+                  preP_to_Pu, preEP_to_EPu,
+                  P_symp_to_trtm, EP_symp_to_trtm,
                   all_clin_recovs,new_reinf,new_relapse)))
   })
 }

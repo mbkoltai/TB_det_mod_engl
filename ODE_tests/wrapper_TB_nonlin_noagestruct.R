@@ -1,14 +1,11 @@
 # model as algebraic system
 lapply(c("tidyverse","deSolve","zoo","nleqslv","matlib","lhs"), library, character.only=T)
 # to save tables as images we need:
-# lapply(c("knitr","kableExtra","webshot"), library, character.only=T)
-# install.packages("magick")
-# Sys.setenv(OPENSSL_CONF="/dev/null")
 source("fcns/fcns.R")
 
 # state variables
-varnames_all <- c("S","L_f","L_s","L_tr",
-                  "preP","preEP","preP_tr",
+varnames_all <- c("S","L_f","L_s",
+                  "preP","preEP",
                   "P_u","EP_u","P_tr","EP_tr",
                   "R_t","R_l")
 
@@ -17,52 +14,17 @@ source("ODE_tests/TB_nonlin_noagestruct_eqs.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# parameter dictionary
 # parameters
 mort_rate <- 0.01; birth_rate <- 1e3; tot_imm_rate <- 0; N_t <- (birth_rate+tot_imm_rate)/mort_rate
-params_TB_nonlin_noagestruct <- c(
-            "birth"=birth_rate,
-            "tot_immigr"=tot_imm_rate,
-            # target pop size
-            "tot_pop"=N_t,
-            # FoI terms
-            "beta"=1.1, "alpha"=1/2,
-            # proportion fast progressors (set to 100% bc model struct is that first always L_F)
-            "prop_L_f"=1,
-            # prevalence of latent TB in immigrants
-            "preval_immigr"=1/5,
-            # mortality rates
-            "mu"=mort_rate,
-            "mu_TB_P_u"=2/10, "mu_TB_EP_u"=2/10,
-            "mu_TB_P_tr"=2/10, "mu_TB_EP_tr"=2/10,
-            # Latent -> preclin progr rate
-            "sigma_S"=5/1e4,"sigma_F"=0.08,
-            # L_f -> L_s transition
-            "d_Lf_Ls"=0.87,
-            # proportion pulmonary disease
-            "prop_pulm"=0.65,
-            # testing rate of preclinical and latent
-            "r_test_L"=0,
-            # preclin -> clin disease progression rate
-            "zeta_P"=1/10, "zeta_EP"=1/10,
-            # natural recovery rates from preclin and clin disease
-            "phi_pre"=1/1e4, "phi_P"=1/1e4, "phi_EP"=1/1e4,
-            # diagnosis rate (1/4 yr)
-            "delta_P"=3, "delta_EP"=3,
-            # treatment
-            "tau_A"=2, "tau_L"=3,
-            # suscept to reinfection
-            "theta"=1/3,
-            # relapse timescale (~2 years)
-            "rho"=1/2,
-            # % relapse-prone of recoveries
-            "p_relapse"=5/100)
+source("ODE_tests/param_dict.R")
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# parameter dictionary
 print_par_table=F
 if (print_par_table){
-source("ODE_tests/param_dict.R")
+lapply(c("knitr","kableExtra","webshot"), library, character.only=T)
+# install.packages("magick")
+# Sys.setenv(OPENSSL_CONF="/dev/null")
+
 # table of parameters
 param_table <- data.frame(name=names(param_dict),meaning=array(param_dict),
                         value=signif(array(params_TB_nonlin_noagestruct),3))
@@ -78,6 +40,7 @@ kable(param_table %>% mutate(meaning=meaning_w_spaces), "html") %>%
 # save
 save_kable("output/ODE_tests/param_table.png")
 }
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # ODE implementation
@@ -85,37 +48,40 @@ save_kable("output/ODE_tests/param_table.png")
 # source("ODE_tests/TB_nonlin_noagestruct_ODE.R")
 # INITIAL conditions
 I_init <- 10
-# dS, dL_f, dL_s, dL_tr, dpreP, dpreP_tr, dpreEP, dP_u, dEP_u, dP_tr, dEP_tr, dR_t,dR_l
-init_cond_statevars <- c("S"=N_t-I_init,"L_f"=I_init,"L_s"=0,"L_tr"=0,
-                         "preP"=0,"preEP"=0,"preP_tr"=0,"P_u"=0,"EP_u"=0,
-                         "P_tr"=0,"EP_tr"=0,"R_t"=0,"R_l"=0)
+# dS, dL_f, dL_s, dpreP, dpreEP, dP_u, dEP_u, dP_tr, dEP_tr, dR_t,dR_l
+init_cond_statevars <- rep(0,length(varnames_all)); names(init_cond_statevars) <- varnames_all
+init_cond_statevars["S"]=N_t-I_init; init_cond_statevars["L_f"]=I_init
 # check if order is OK: 
 identical(names(init_cond_statevars),varnames_all)
 # init values for variables collecting incidence is 0
-init_incid <- c("new_inf"=0,"new_L_tests"=0,"preclinical_from_L_s"=0,"preclinical_from_L_f"=0,
-                "preP_progr"=0,"preEP_progr"=0,"P_progr"=0,"EP_progr"=0,
-                "P_diagn"=0,"EP_diagn"=0,"all_clin_recovs"=0,"new_reinf"=0,"new_relapse"=0)
+incid_names <- c("new_inf","latent_test_trtm",
+                           "Ls_to_preclin","Lf_to_preclin",
+                           "preclin_test_trtm",
+                           "preP_to_Pu","preEP_to_EPu",
+                           "P_symp_to_trtm","EP_symp_to_trtm",
+                           "all_clin_recovs","new_reinf","new_relapse")
+init_incid <- rep(0,length(incid_names)); names(init_incid) <- incid_names
 # parameter values
-params_TB_nonlin_noagestruct["beta"] <- 2.6
+params_TB_nonlin_noagestruct["beta"] <- 2.65
 # solve as ODE
 start <- Sys.time(); 
-solution_nonlin_ODE <- ode(y=list(c(end_state,init_incid),c(NA,init_incid))[[1]],
-                           times=seq(0,2e3,by=1/12), func=TB_nonlin_noagestruct_ODE, 
+solution_nonlin_ODE <- ode(y=list(c(init_cond_statevars,init_incid),c(NA,init_incid))[[1]],
+                           times=seq(0,2e4,by=1/12), func=TB_nonlin_noagestruct_ODE, 
                            parms=params_TB_nonlin_noagestruct)
 print(Sys.time()-start)
 
 # last state of simul
-end_state <- solution_nonlin_ODE[nrow(solution_nonlin_ODE),varnames_all]
-round(end_state,1)
-# final popul size (MILLION)
-sum(solution_nonlin_ODE[nrow(solution_nonlin_ODE),varnames_all])/N_t
+end_state_ODE <- solution_nonlin_ODE[nrow(solution_nonlin_ODE),varnames_all]
+round(end_state_ODE,1)
+# final popul size
+sum(solution_nonlin_ODE[nrow(solution_nonlin_ODE),varnames_all])
 # as % of total popul
-round(100*end_state/sum(end_state),2)
+round(100*end_state_ODE/sum(end_state_ODE),2)
 
-# compartm dynamics
+# PLOT compartm dynamics
 solution_nonlin_ODE %>% as.data.frame() %>% filter(time %% 1==0) %>% pivot_longer(!time) %>% 
-  filter(name %in% setdiff(varnames_all,c("L_tr","preP_tr"))) %>% #  ,"S" & time<1e2
-  mutate(name=factor(name,levels=setdiff(varnames_all,c("L_tr","preP_tr")))) %>% # ,value=value+1
+  filter(name %in% varnames_all) %>% #  ,"S" & time<1e2
+  mutate(name=factor(name,levels=varnames_all)) %>% # ,value=value+1
 ggplot(aes(x=time,y=value,color=name)) + geom_line() + facet_wrap(~name,scales="free_y") + # 
   ylab("# individuals") + theme_bw() # + scale_y_log10() # scales="free_y" # + scale_y_log10()
 
@@ -127,16 +93,17 @@ solution_nonlin_ODE %>% as.data.frame() %>% pivot_longer(!time) %>%
   ylab("total popul") + theme_bw()
 
 # incidence dynamics
-solution_nonlin_ODE %>% as.data.frame() %>% pivot_longer(!time) %>% # filter(time %% 1==0) %>% 
-  filter(name %in% setdiff(names(init_incid),c("new_L_tests"))) %>% #  & time<3
+solution_nonlin_ODE %>% as.data.frame() %>% pivot_longer(!time) %>%
+  filter(name %in% setdiff(names(init_incid),
+                           c("latent_test_trtm","preclin_test_trtm"))) %>%
   mutate(name=factor(name,levels=names(init_incid))) %>%
   group_by(name) %>% mutate(incid=value-lag(value,n=1L)) %>%
-ggplot(aes(x=time,y=incid,colour=name)) + geom_line() + # geom_point() + 
+ggplot(aes(x=time,y=incid,colour=name)) + geom_line(linewidth=1.2) + # geom_point() + 
   facet_wrap(~name,scales="free_y") + ylab("incidence") + theme_bw() # scale_y_log10()
 
 # SOLVE AS ALGEBRAIC EQ
 # params_TB_nonlin_noagestruct["beta"]=1.9
-xx <- nleqslv(x=end_state,fn=TB_nonlin_noagestruct_algebr, jac=NULL, params_TB_nonlin_noagestruct)$x
+xx <- nleqslv(x=end_state_ODE,fn=TB_nonlin_noagestruct_algebr, jac=NULL, params_TB_nonlin_noagestruct)$x
 round(xx,1)
 # percentages of tot popul
 round(100*xx/sum(xx),1)
@@ -151,7 +118,7 @@ source("ODE_tests/R0_nonagestruct_symbolic.R")
 l_F_V_matr_sub <- fcn_F_V_matrices(F_matr_rows_sym,V_matr_rows_sym,params_TB_nonlin_noagestruct,inf_vars)
 # NGM = (F*inv(V))
 # library(matlib)
-NGM_subs <- l_F_V_matr_sub$F %*% inv(l_F_V_matr_sub$V)
+NGM_subs <- l_F_V_matr_sub$F_matr %*% inv(l_F_V_matr_sub$V)
 max(eigen(NGM_subs)$values)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -159,16 +126,16 @@ max(eigen(NGM_subs)$values)
 beta_range <- 2.4+((1:1e2)-1)*0.02
 for (k in 1:length(beta_range)) {
   # if (!exists("stat_sols")) {}
-  if (k==1) {sol_message<-c(); R0_vals <- c(); stat_sols <- list()}
-  params_TB_nonlin_noagestruct["beta"] <- beta_range[k]
-  if (beta_range[k]<2.6) { sol_guess <- sol_guess_lowbeta} else {sol_guess <- stat_sols[[k-1]]}
+  if (k==1) {sol_message<-c(); R0_vals <- c(); stat_sols <- list(); param_vect <- params_TB_nonlin_noagestruct}
+  param_vect["beta"] <- beta_range[k]
+  if (beta_range[k]<2.6) { sol_guess <- end_state_ODE } else {sol_guess <- stat_sols[[k-1]]}
   # solve for steady state
-  sol_full <- nleqslv(x=sol_guess, fn=TB_nonlin_noagestruct_algebr, jac=NULL, params_TB_nonlin_noagestruct)
+  sol_full <- nleqslv(x=sol_guess, fn=TB_nonlin_noagestruct_algebr, jac=NULL, param_vect)
   stat_sols[[k]] <- sol_full$x; sol_message[k] <- sol_full$message
   # R0 calc
-  l_F_V_matr_sub <- fcn_F_V_matrices(F_matr_rows_sym,V_matr_rows_sym,params_TB_nonlin_noagestruct,inf_vars)
-    # calc NGM and R0
-  NGM_subs <- l_F_V_matr_sub$F %*% inv(l_F_V_matr_sub$V); R0_vals[k] <- max(eigen(NGM_subs)$values)
+  l_F_V_matr_sub <- fcn_F_V_matrices(F_matr_rows_sym,V_matr_rows_sym,param_vect,inf_vars)
+  # calc NGM and R0
+  NGM_subs <- l_F_V_matr_sub$F_matr %*% inv(l_F_V_matr_sub$V); R0_vals[k] <- max(eigen(NGM_subs)$values)
   message(k)
 }
 
@@ -178,27 +145,26 @@ round(bind_rows(stat_sols),2) %>% mutate(beta=beta_range,N=unlist(lapply(stat_so
 # store outputs for plot
 steady_state_sols <- bind_rows(stat_sols) %>% 
   mutate(beta=beta_range,N=unlist(lapply(stat_sols, sum)),R0=R0_vals) %>%
-  select(!c(L_tr,preP_tr)) %>% filter(P_u>1/1e3) %>%
-  pivot_longer(!c(beta,N)) %>% 
+  filter(P_u>1/1e3) %>% pivot_longer(!c(beta,N,R0)) %>% 
   mutate(name=factor(name,levels=c(varnames_all,"R0")),prop_pop=value/ifelse(name %in% "R0",1, N),
          categ=factor(case_when(grepl("L_",name) ~ "latent",
                                 grepl("pre",name) ~ "preclinical",
                                 # grepl("_u",name) ~ "clinical_untreat",
                                 grepl("P_tr|EP_tr|_u",name) ~ "clinical",
-                                grepl("R_",name) ~ "Recovered",
-                                grepl("R0",name) ~ "R0",
+                                grepl("R_",name) ~ "recovered",
+                                # grepl("R0",name) ~ "R0",
                                 TRUE ~ "S"),
-                      levels=c("S","latent","preclinical","clinical","Recovered","R0")) )
+                      levels=c("S","latent","preclinical","clinical","recovered")) )
 # PLOT
 steady_state_sols %>%
-ggplot(aes(x=beta,y=prop_pop,color=name,group=name)) + geom_line(linewidth=1.02) + # geom_point(shape=21) + 
+ggplot(aes(x=R0,y=100*prop_pop,color=name,group=name)) + geom_line(linewidth=1.02) + # geom_point(shape=21) + 
   facet_wrap(~categ,scales = "free_y") +
   geom_text(data=steady_state_sols %>% filter(beta==max(beta)),
-            aes(x=0.98*beta,y=prop_pop,label=name),color="black") +
-  xlab(expression(beta)) + ylab("fraction of popul") +  # scale_y_log10() +
+            aes(x=0.96*R0-grepl("EP",name)*0.1,y=prop_pop*0.99*100,label=name),color="black") +
+  xlab(expression(R0)) + ylab("% popul") +  scale_y_continuous(expand = expansion(0.03,0)) +
   theme_bw() + standard_theme + theme(legend.position="none")
 # save
-ggsave("output/ODE_tests/TB_nonlin_nonagestr_beta_scan.png",width=24,height=15,units="cm")
+ggsave("output/ODE_tests/TB_nonlin_nonagestr_beta_scan.png",width=28,height=20,units="cm")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # dependence of R0 on parameters
@@ -215,16 +181,11 @@ for (k_par_r0 in 1:length(R0_params)){
     par_val <- params_TB_nonlin_noagestruct[scan_par_name]*R0_sensit_param_range[k_scan]
     scan_param_vect[scan_par_name] <- par_val
     # substitute in values into symbolic F and V matrices
-    V_matr_subs <- t(lapply(1:length(V_matr_rows_sym), function(row_i)
-      unlist(lapply(1:length(V_matr_rows_sym), function(col_j)
-        with(data = as.list(scan_param_vect),
-             eval(V_matr_rows_sym[[row_i]][[col_j]])) )) ) %>% data.frame())
-    F_matr_subs <- t(lapply(1:length(F_matr_rows_sym), function(row_i)
-      unlist(lapply(1:length(F_matr_rows_sym), function(col_j)
-        with(data=as.list(c(scan_param_vect,"S"=1,"R_t"=0)), 
-             eval(F_matr_rows_sym[[row_i]][[col_j]])) )) ) %>% data.frame()); rownames(F_matr_subs) <- c()
-    NGM_subs <- F_matr_subs %*% inv(V_matr_subs)
-    l_outputs[[names(par_val)]][k_scan] <- par_val; l_outputs[["R0"]][k_scan] <- max(eigen(NGM_subs)$values)
+    l_F_V_matr_sub <- fcn_F_V_matrices(F_matr_rows_sym,V_matr_rows_sym,scan_param_vect,inf_vars)
+    # calc NGM and R0
+    NGM_subs <- l_F_V_matr_sub$F_matr %*% inv(l_F_V_matr_sub$V); R0_vals[k] <- max(eigen(NGM_subs)$values)
+    l_outputs[["R0"]][k_scan] <- max(eigen(NGM_subs)$values)
+    l_outputs[[names(par_val)]][k_scan] <- par_val
   }
   list_R0_scan[[scan_par_name]][["par_val"]] <- l_outputs[[names(par_val)]]
   list_R0_scan[[scan_par_name]][["R0"]] <- l_outputs[["R0"]]
@@ -242,13 +203,13 @@ bounded_params <- c("alpha","mu","mu_TB_EP_tr","mu_TB_EP_u","mu_TB_P_tr","mu_TB_
                     "p_relapse", "prop_L_f", "prop_pulm","r_test_L","theta","rho")
 # PLOT
 # median parameter set
-df_R0_param_scan %>% filter(!(parname %in% bounded_params & par_val>1)) %>%
+df_R0_param_scan %>% filter(!(parname %in% bounded_params & par_val>1)) %>% filter(!parname %in% "mu") %>%
   mutate(parval_norm=par_val/params_TB_nonlin_noagestruct[parname]) %>%
   group_by(parname) %>% mutate(R0_fold_change=max(R0)/min(R0)) %>%
-  filter(R0_fold_change>1.1 & R0<=5) %>%
+  filter(R0_fold_change>1.1 & R0<=3) %>%
   mutate(meaning=paste0(parname,"\n(",
-                        str_replace( str_replace(meaning_w_spaces[names(param_dict) %in% parname],
-                                                 "progression|progressors","progr."), "pulmonary","pulm"),")"),
+            str_replace( str_replace(meaning_w_spaces[names(param_dict) %in% parname],
+                         "progression|progressors","progr."), "pulmonary","pulm"),")"),
          median_parval=ifelse(params_TB_nonlin_noagestruct[parname]==par_val,
                               params_TB_nonlin_noagestruct[parname],NA),
          R0_median=ifelse(is.na(median_parval),NA,R0)) %>%
@@ -263,6 +224,7 @@ ggsave("output/ODE_tests/R0_param_scan.png",width=32,height=24,units="cm")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # sensitivity analysis (for variables identified in R0 sensit analysis)
+# by LATIN HYPERCUBE SAMPLING
 
 sensit_params <- setdiff(unique((df_R0_param_scan %>% group_by(parname) %>% 
                                    filter((max(R0)/min(R0))>1.1))$parname),"mu")
@@ -285,27 +247,17 @@ for (k_lhs in 1:ncol(LHS_params)) {
 # scan and calculate
 for (k_lhs in 1:nrow(LHS_params)) {
   if (k_lhs==1) {stat_sols=list(); k_R0=0; R0_vals=c(); messages<-c()}
-  params_vect_lhs <- params_TB_nonlin_noagestruct
-  params_vect_lhs[colnames(LHS_params)] <- LHS_params[k_lhs,]
+  param_vect <- params_TB_nonlin_noagestruct
+  param_vect[colnames(LHS_params)] <- LHS_params[k_lhs,]
   # calculate R0 (otherwise DFE is at S=100%)
-  V_matr_subs <- t(lapply(1:length(V_matr_rows_sym), function(row_i)
-    unlist(lapply(1:length(V_matr_rows_sym), function(col_j)
-      with(data = as.list(params_vect_lhs),
-           eval(V_matr_rows_sym[[row_i]][[col_j]])) )) ) %>% data.frame())
-  # subst in values for F (dis-free equil)
-  F_matr_subs <- t(lapply(1:length(F_matr_rows_sym), function(row_i)
-    unlist(lapply(1:length(F_matr_rows_sym), function(col_j)
-      with(data=as.list(c(params_vect_lhs,"S"=1,"R_t"=0)), 
-           eval(F_matr_rows_sym[[row_i]][[col_j]])) )) ) %>% data.frame())
-  NGM_subs <- F_matr_subs %*% inv(V_matr_subs)
-  R0_val <- max(eigen(NGM_subs)$values)
-  
-  if (R0_val>1 & R0_val<7){
+  l_F_V_matr_sub <- fcn_F_V_matrices(F_matr_rows_sym,V_matr_rows_sym,param_vect,inf_vars)
+  NGM_subs <- l_F_V_matr_sub$F_matr %*% inv(l_F_V_matr_sub$V); R0_val <- max(eigen(NGM_subs)$values)
+  if (R0_val>1 & R0_val<5){
   k_R0=k_R0+1
   # calculate steady state
-  sol_guess <- end_state # rep(0,length(varnames_all)); names(sol_guess) <- varnames_all
+  sol_guess <- end_state_ODE # rep(0,length(varnames_all)); names(sol_guess) <- varnames_all
   # solve equation
-  sol_full <- nleqslv(x=sol_guess, fn=TB_nonlin_noagestruct_algebr, jac=NULL, params_vect_lhs)
+  sol_full <- nleqslv(x=sol_guess, fn=TB_nonlin_noagestruct_algebr, jac=NULL, param_vect)
   stat_sols[[k_R0]] <- c(sol_full$x,R0=R0_val,k_par=k_lhs)
   messages[k_R0] <- sol_full$message
   message(paste0(k_R0," valid param sets out of ",k_lhs," attempted"))
@@ -315,14 +267,14 @@ for (k_lhs in 1:nrow(LHS_params)) {
 View(stat_sols %>% bind_rows() %>% data.frame() %>% mutate(N_t=rowSums(across(where(is.numeric)))) %>% 
        mutate_if(is.numeric, round, 1)      )
 
-df_lhs <- stat_sols %>% bind_rows() %>% data.frame() %>% select(!c(preP_tr,L_tr)) %>%
+df_lhs <- stat_sols %>% bind_rows() %>% data.frame() %>% 
   mutate(inf_vars=rowSums(across(where(is.numeric)))-(S+k_par+R0)) %>%
   filter(inf_vars>0.1) %>% select(!inf_vars) %>%
   mutate(N_t=rowSums(across(where(is.numeric)))) %>%
   pivot_longer(!c(k_par,N_t,R0)) %>% mutate(prop_pop=value/N_t)
 
 # R0 vs stat values
-df_r0_lhs_plot <- df_lhs %>% mutate(name=factor(name,levels=setdiff(varnames_all,c("preP_tr","L_tr"))),
+df_r0_lhs_plot <- df_lhs %>% mutate(name=factor(name,levels=varnames_all),
                   categ=factor(case_when(grepl("L_",name) ~ "latent",
                          grepl("pre",name) ~ "preclinical",
                          grepl("P_u|EP_u",name) ~ "clinical-untreated",
@@ -337,8 +289,8 @@ df_r0_lhs_plot %>%
 ggplot(aes(x=R0,y=prop_pop,color=factor(rank_categ),fill=factor(rank_categ))) + 
   geom_point(alpha=1/2) + geom_smooth(alpha=1/20) +
   facet_wrap(~categ,scales="free_y") + 
-  geom_label(data=df_r0_lhs_plot %>% group_by(name,categ,rank_categ) %>% summarise(prop_pop=median(prop_pop)),
-            aes(x=ifelse(rank_categ==1,1.2,6),y=prop_pop,label=name),size=6,alpha=1/2,fill="white") + # color="black",
+  # geom_label(data=df_r0_lhs_plot %>% group_by(name,categ,rank_categ) %>% summarise(prop_pop=median(prop_pop)),
+  #           aes(x=ifelse(rank_categ==1,1.2,6),y=prop_pop,label=name),size=6,alpha=1/2,fill="white") + # color="black",
   scale_color_manual(values = c("blue","red")) + scale_fill_manual(values = c("blue","red")) + scale_y_log10() + 
   ylab("proportion population") + theme_bw() + standard_theme + theme(legend.position="none")
 # save
@@ -349,7 +301,7 @@ for (k_par_plot in 1:length(sensit_params)) {
 LHS_plot_by_param <- left_join(df_lhs, LHS_params %>% data.frame() %>% mutate(k_par=row_number()) ) %>%
   pivot_longer(!c(R0,k_par,N_t,name,value,prop_pop),names_to = "parname",values_to = "parvalue") %>%
   relocate(c(parname,parvalue),.before = name) %>%
-  mutate(name=factor(name,levels=setdiff(varnames_all,c("preP_tr","L_tr"))),
+  mutate(name=factor(name,levels=varnames_all),
          categ=factor(case_when(grepl("L_",name) ~ "latent",
                                 grepl("pre",name) ~ "preclinical",
                                 grepl("P_u|EP_u",name) ~ "clinical-untreated",
@@ -380,15 +332,19 @@ ggplot(aes(x=parvalue, #
 ggsave(paste0("output/ODE_tests/LHS/y_log/",sensit_params[k_par_plot],".png"),width=24,height=15,units="cm")
 }
 
-### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # one-dimensional param scans
 
 scan_steps <- 50; scan_log2_max <- 5
-k_scan_parset <- 2
-scan_params <- list(c("alpha","beta","delta_P","prop_L_f","prop_pulm","sigma_F","sigma_S","zeta_P"),
+###
+# choose set of parameters to scan in!!! 1=parameters that have an effect on R0
+k_scan_parset <- 1
+###
+scan_params <- list(c("alpha","beta","delta_tr_P","prop_L_f","prop_pulm","sigma_F","sigma_S","zeta_P"),
         c("r_test_L","zeta_EP","phi_pre","phi_P","phi_EP",
-          "delta_EP","tau_A","tau_L","theta","rho","p_relapse"))[[k_scan_parset]]
-latent_test_rate_median <- 1/10
+          "delta_tr_EP","delta_do_P","delta_do_EP","tau_A","tau_L","theta","rho","p_relapse"))[[k_scan_parset]]
+latent_test_rate_median <- 1/100
 par_ranges <- list()
 for (k_par in 1:length(scan_params)){
   x <- params_TB_nonlin_noagestruct[scan_params[k_par]]
@@ -403,11 +359,11 @@ for (k_par in 1:length(scan_params)){
   if (k_par==length(scan_params)) { names(par_ranges) <- names(params_TB_nonlin_noagestruct[scan_params]) }
 }
 
-# solution at median param set
-param_vect_median <- params_TB_nonlin_noagestruct; 
-if (k_scan_parset==2) {param_vect_median["r_test_L"] <- latent_test_rate_median }
+# solution (by ODE) at median param set
+param_vect_median <- params_TB_nonlin_noagestruct
+if (k_scan_parset==2) {param_vect_median["r_test_L"] <- latent_test_rate_median; param_vect_median["beta"] <- 4.5 }
 xx <- ode(y=list(c(init_cond_statevars,init_incid),c(NA,init_incid))[[1]],
-          times=seq(0,2e3,by=1/12), func=TB_nonlin_noagestruct_ODE, parms=param_vect_median)
+          times=seq(0,1e4,by=1/12), func=TB_nonlin_noagestruct_ODE, parms=param_vect_median)
 xx %>% data.frame %>% pivot_longer(!time) %>% filter(name %in% varnames_all) %>% ggplot(aes(x=time,y=value)) + 
   geom_line() + facet_wrap(~name,scales = "free_y") + theme_bw()
 sol_guess_orig <- xx[nrow(xx),varnames_all]
@@ -425,17 +381,9 @@ for (k_par_name in 1:length(par_ranges)) {
     sol_full <- nleqslv(x=sol_guess, fn=TB_nonlin_noagestruct_algebr, jac=NULL, param_vect)
     stat_sols[[k_par_val]] <- sol_full$x; sol_message[k_par_val] <- sol_full$message
   # R0 calc
-  V_matr_subs <- t(lapply(1:length(V_matr_rows_sym), function(row_i)
-    unlist(lapply(1:length(V_matr_rows_sym), function(col_j)
-      with(data = as.list(param_vect),
-           eval(V_matr_rows_sym[[row_i]][[col_j]])) )) ) %>% data.frame())
-  F_matr_subs <- t(lapply(1:length(F_matr_rows_sym), function(row_i)
-    unlist(lapply(1:length(F_matr_rows_sym), function(col_j)
-      with(data=as.list(c(param_vect,"S"=1,"R_t"=0)),
-           eval(F_matr_rows_sym[[row_i]][[col_j]])) )) ) %>% data.frame())
-  # calc NGM and R0
-  NGM_subs <- F_matr_subs %*% inv(V_matr_subs); R0_vals[k_par_val] <- max(eigen(NGM_subs)$values)
-  
+  l_F_V_matr_sub <- fcn_F_V_matrices(F_matr_rows_sym,V_matr_rows_sym,param_sub = param_vect,inf_vars)
+  NGM_subs <- l_F_V_matr_sub$F_matr %*% inv(l_F_V_matr_sub$V)
+  R0_vals[k_par_val] <- max(eigen(NGM_subs)$values)
 } # scan of param values
   list_all_stat_sols[[k_par_name]] <- stat_sols %>% bind_rows() %>% 
                           mutate(R0=R0_vals,parname=names(par_ranges)[k_par_name], 
@@ -447,7 +395,6 @@ for (k_par_name in 1:length(par_ranges)) {
 df_all_stat_sols_parscan <- list_all_stat_sols %>% bind_rows() %>% mutate(n_par=row_number()) %>% filter(R0>1 & R0<4) %>% 
   pivot_longer(!c(parname,parvalue,n_par)) %>% group_by(n_par) %>% # R0,
   mutate(N_t=sum(value[name %in% varnames_all]), prop_pop=ifelse(name %in% varnames_all,value/N_t,value)) %>%
-  filter(!name %in% c("L_tr","preP_tr")) %>%
   mutate(name=factor(name,levels=c(varnames_all,"R0")),
          categ=factor(case_when(grepl("L_",name) ~ "latent",
                                 grepl("pre",name) ~ "preclinical",
@@ -473,7 +420,7 @@ df_all_stat_sols_parscan %>%
   group_by(categ) %>% mutate(rank=as.numeric(factor(as.character(name)))) %>%
 ggplot(aes(x=log2(parvalue),y=prop_pop,color=factor(rank),group=name)) + 
   geom_line(linewidth=1.02) + facet_grid(categ~parname,scales="free") +
-  geom_text(data=df_labels,aes(x=x_val,y=prop_pop,label=name),size=3) +
+  geom_text(data=df_labels,aes(x=x_val,y=prop_pop,label=name),size=4) +
   xlab("log2(parameter value)") + ylab("fraction of popul") + scale_y_log10() + # 
   theme_bw() + standard_theme + theme(legend.position="none",
       axis.text.x=element_text(size=8),axis.text.y=element_text(size=7))
@@ -481,3 +428,14 @@ ggplot(aes(x=log2(parvalue),y=prop_pop,color=factor(rank),group=name)) +
 ggsave(paste0("output/ODE_tests/stat_sol_param_scan",ifelse(k_scan_parset==1,"_R0_sensit","_others"),".png"),
        width=32,height=18,units="cm")
 
+###
+# show only S, clin, R0
+df_all_stat_sols_parscan %>% 
+  group_by(categ) %>% mutate(rank=as.numeric(factor(as.character(name)))) %>%
+  filter(grepl("||",categ))
+ggplot(aes(x=log2(parvalue),y=prop_pop,color=factor(rank),group=name)) + 
+  geom_line(linewidth=1.02) + facet_grid(categ~parname,scales="free") +
+  geom_text(data=df_labels,aes(x=x_val,y=prop_pop,label=name),size=4) +
+  xlab("log2(parameter value)") + ylab("fraction of popul") + scale_y_log10() + # 
+  theme_bw() + standard_theme + theme(legend.position="none",
+                                      axis.text.x=element_text(size=8),axis.text.y=element_text(size=7))
