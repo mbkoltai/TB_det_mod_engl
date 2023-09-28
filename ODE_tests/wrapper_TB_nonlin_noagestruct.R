@@ -13,33 +13,10 @@ varnames_all <- c("S","L_f","L_s",
 source("ODE_tests/TB_nonlin_noagestruct_eqs.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # parameter dictionary
 # parameters
 mort_rate <- 0.01; birth_rate <- 1e3; tot_imm_rate <- 0; N_t <- (birth_rate+tot_imm_rate)/mort_rate
 source("ODE_tests/param_dict.R")
-
-print_par_table=F
-if (print_par_table){
-lapply(c("knitr","kableExtra","webshot"), library, character.only=T)
-# install.packages("magick")
-# Sys.setenv(OPENSSL_CONF="/dev/null")
-
-# table of parameters
-param_table <- data.frame(name=names(param_dict),meaning=array(param_dict),
-                        value=signif(array(params_TB_nonlin_noagestruct),3))
-# save_kable(kable(param_table,format="html"),file = "output/ODE_tests/param_table.png")
-n_word_lim <- 7; meaning_w_spaces <- unlist(lapply(array(param_dict), function(x) {
-  words <- strsplit(x, " ")[[1]]; if (length(words)>n_word_lim) {words[5] <- paste0("\n",words[5])};
-  return(paste(words, collapse = " ")) }))
-
-kable(param_table %>% mutate(meaning=meaning_w_spaces), "html") %>%
-  kable_styling(font_size = 25, latex_options = "striped",full_width = F) %>%
-  row_spec(row =0:nrow(param_table), color="black") %>%
-  column_spec(1:3, border_right = TRUE,color="black") %>%
-# save
-save_kable("output/ODE_tests/param_table.png")
-}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -416,7 +393,7 @@ df_labels <- df_all_stat_sols_parscan %>% filter(parname %in% sort(scan_params)[
          prop_pop=min(c(prop_pop*ifelse(rank==1,1/5,1/4),1)))
 
 # PLOT
-df_all_stat_sols_parscan %>% 
+df_all_stat_sols_parscan %>% filter(!parname %in% "prop_L_f") %>%
   group_by(categ) %>% mutate(rank=as.numeric(factor(as.character(name)))) %>%
 ggplot(aes(x=log2(parvalue),y=prop_pop,color=factor(rank),group=name)) + 
   geom_line(linewidth=1.02) + facet_grid(categ~parname,scales="free") +
@@ -430,12 +407,38 @@ ggsave(paste0("output/ODE_tests/stat_sol_param_scan",ifelse(k_scan_parset==1,"_R
 
 ###
 # show only S, clin, R0
-df_all_stat_sols_parscan %>% 
+sel_var <- c("value","prop_pop")[1]
+df_all_stat_sols_parscan %>% filter(!parname %in% "prop_L_f") %>%
   group_by(categ) %>% mutate(rank=as.numeric(factor(as.character(name)))) %>%
-  filter(grepl("||",categ))
-ggplot(aes(x=log2(parvalue),y=prop_pop,color=factor(rank),group=name)) + 
-  geom_line(linewidth=1.02) + facet_grid(categ~parname,scales="free") +
-  geom_text(data=df_labels,aes(x=x_val,y=prop_pop,label=name),size=4) +
-  xlab("log2(parameter value)") + ylab("fraction of popul") + scale_y_log10() + # 
-  theme_bw() + standard_theme + theme(legend.position="none",
-                                      axis.text.x=element_text(size=8),axis.text.y=element_text(size=7))
+  filter(grepl("R0|clinical\n|S",categ)) %>%
+  group_by(name,parname) %>% mutate(r_range=max(prop_pop)/min(prop_pop)) %>%
+  group_by(parname) %>%
+  mutate(filt_crit=any(r_range[categ %in% "R0"]>1.1) | any(r_range[!categ %in% "R0"]>2) ) %>%
+  filter(filt_crit) %>%
+  mutate(parname_meaning=paste0(parname,"\n(",meaning_w_spaces[parname],")")) %>%
+ggplot(aes(x=log2(parvalue),y=get(sel_var),color=factor(rank),group=name)) + 
+  geom_line(linewidth=1.02) + facet_grid(categ~parname_meaning,scales="free") +
+  # geom_text(data=df_labels %>% mutate() %>% filter(grepl("R0|clinical\ntreated|S",categ)),
+  #           aes(x=x_val,y=prop_pop,label=name),size=4) +
+  xlab("log2(parameter value)") + ylab(ifelse(grepl("prop",sel_var),"fraction of popul","rate per 100k")) + scale_y_log10() + # 
+  theme_bw() + standard_theme + theme(legend.position="none",strip.text.y=element_text(size=14))
+# SAVE
+ggsave(paste0("output/ODE_tests/stat_sol_param_scan",ifelse(k_scan_parset==1,"_R0_sensit","_others"),"_S_clin_R0.png"),
+       width=32,height=18,units="cm")
+
+
+### ###
+# incidence of untreat clin cases
+sum(params_TB_nonlin_noagestruct["zeta_P"]*mean(df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "preP"]) + 
+    params_TB_nonlin_noagestruct["zeta_EP"]*mean(df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "preEP"]))
+# NEW treated clin cases
+sum(params_TB_nonlin_noagestruct["delta_tr_P"]*mean(df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "P_u"]) + 
+      params_TB_nonlin_noagestruct["delta_tr_EP"]*mean(df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "EP_u"]) )
+# relapses
+params_TB_nonlin_noagestruct["rho"]*mean(df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "R_l"])
+# reinfections
+params_TB_nonlin_noagestruct["beta"]*params_TB_nonlin_noagestruct["theta"]*mean(
+  df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "R_t"])*
+  sum(params_TB_nonlin_noagestruct["alpha"]*mean(df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "preP"]) + 
+      mean(df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "P_u"]))/mean(df_all_stat_sols_parscan$N_t)
+

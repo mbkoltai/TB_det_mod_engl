@@ -22,7 +22,7 @@ params_TB_nonlin_noagestruct <- c(
   "prop_pulm"=0.65,
   # testing rate of preclinical and latent
   "r_test_L"=0,
-  # preclin -> clin disease progression rate
+  # preclin -> clin disease rate
   "zeta_P"=1/10, "zeta_EP"=1/10,
   # natural recovery rates from preclin and clin disease
   "phi_pre"=1/1e4, "phi_P"=1/1e4, "phi_EP"=1/1e4,
@@ -43,33 +43,55 @@ params_TB_nonlin_noagestruct <- c(
 param_dict <- c(
   "birth"="number of births per year",
   "tot_immigr"="number of immigrants per year",
-  "tot_pop"="stationary population size (from births and deaths)",
+  "tot_pop"="equil. population",
   "beta"="transmissibility", 
-  "alpha"="relative infectiousness of preclin. pulm. cases compared to clinical",
-  "preval_immigr"="prevalence of LTBI amongst immigrants",
+  "alpha"="relative inf.ness preclin. pulm.",
+  "preval_immigr"="prevalence LTBI immigrants",
   "mu"="baseline mortality rate per year", 
   "mu_TB_P_u"="mortality of untreated clin. pulm.", 
   "mu_TB_EP_u"="mortality of untreated clin. extrapulm.",
   "mu_TB_P_t"="mortality of treated clin. pulm.", 
   "mu_TB_EP_t"="mortality of treated clin. extrapulm.",
-  "prop_L_f"="proportion of fast progressors",
-  "sigma_S"="slow progression from latent to preclin.",
-  "sigma_F"="fast progression from latent to preclin.",
-  "d_Lf_Ls"="progression from L_f to L_s",
-  "prop_pulm"="proportion pulmonary cases",
-  "r_test_L"="testing rate of preclinical and latent cases",
-  "zeta_P"="preclin. to clin. progression rate for pulm. cases",
-  "zeta_EP"="preclin. to clin. progression rate for extrapulm. cases",
-  "phi_pre"="rate of natural recovery from preclin.",
-  "phi_P"="rate of natural recovery from clin. pulm.", 
-  "phi_EP"="rate of natural recovery from clin. extrapulm.",
-  "delta_tr_P"="symptoms to treatment rate of clin. pulm. cases",
-  "delta_tr_EP"="symptoms to treatment rate of clin. extrapulm. cases",
-  "delta_do_P"="dropout from treatment rate of clin. pulm. cases",
-  "delta_do_EP"="dropout from treatment rate of clin. extrapulm. cases",
-  "tau_A"="rate of treatment for clinical cases",
-  "tau_L"="rate of treatment for latent cases",
-  "theta"="relative susceptibility to reinfection (compared to fully susceptible)",
-  "rho"="rate of relapse from relapse-prone recovered",
-  "p_relapse"="proportion of relapse-prone recovered" )
+  "prop_L_f"="% fast progr.",
+  "sigma_S"="slow progr. latent to preclin.",
+  "sigma_F"="fast progr. latent to preclin.",
+  "d_Lf_Ls"="L_f -> L_s",
+  "prop_pulm"="% pulmon. cases",
+  "r_test_L"="latent+preclin. testing/treatm.",
+  "zeta_P"="pulm. preclin. to clin.",
+  "zeta_EP"="extrapulm. preclin. to clin.",
+  "phi_pre"="natural recovery from preclin.",
+  "phi_P"="clin. pulm. natural recovery", 
+  "phi_EP"="clin. extrapulm. natural recovery",
+  "delta_tr_P"="symptoms to treatm pulm.",
+  "delta_tr_EP"="symptoms to treatm extrapulm.",
+  "delta_do_P"="treatment dropout pulm.",
+  "delta_do_EP"="treatment dropout extrapulm.",
+  "tau_A"="treatment rate clinical",
+  "tau_L"="treatment rate latent",
+  "theta"="relative suscept. reinf.",
+  "rho"="rate of relapse",
+  "p_relapse"="proportion relapse-prone" )
 
+print_par_table=F
+# table of parameters
+param_table <- data.frame(name=names(param_dict),meaning=array(param_dict),
+                          value=signif(array(params_TB_nonlin_noagestruct),3))
+# save_kable(kable(param_table,format="html"),file = "output/ODE_tests/param_table.png")
+n_char_lim <- 20; meaning_w_spaces <- unlist(lapply(array(param_dict), function(x) {
+  word_ls <- strsplit(x, " ")[[1]]; n_ins <-min(4,length(word_ls));
+  if (nchar(x)>n_char_lim) {word_ls[n_ins] <- paste0("\n",word_ls[n_ins])};
+  return(paste(word_ls, collapse = " ")) })); names(meaning_w_spaces) <- names(param_dict)
+
+# SAVE as image
+if (print_par_table){
+  lapply(c("knitr","kableExtra","webshot"), library, character.only=T)
+  # install.packages("magick")
+  # Sys.setenv(OPENSSL_CONF="/dev/null")
+  kable(param_table %>% mutate(meaning=meaning_w_spaces), "html") %>%
+    kable_styling(font_size = 25, latex_options = "striped",full_width = F) %>%
+    row_spec(row =0:nrow(param_table), color="black") %>%
+    column_spec(1:3, border_right = TRUE,color="black") %>%
+    # save
+    save_kable("output/ODE_tests/param_table.png")
+}
