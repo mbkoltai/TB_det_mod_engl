@@ -267,7 +267,7 @@ ggplot(aes(x=R0,y=prop_pop,color=factor(rank_categ),fill=factor(rank_categ))) +
   geom_point(alpha=1/2) + geom_smooth(alpha=1/20) +
   facet_wrap(~categ,scales="free_y") + 
   # geom_label(data=df_r0_lhs_plot %>% group_by(name,categ,rank_categ) %>% summarise(prop_pop=median(prop_pop)),
-  #           aes(x=ifelse(rank_categ==1,1.2,6),y=prop_pop,label=name),size=6,alpha=1/2,fill="white") + # color="black",
+  #   aes(x=ifelse(rank_categ==1,1.2,6),y=prop_pop,label=name),size=6,alpha=1/2,fill="white") + # color="black",
   scale_color_manual(values = c("blue","red")) + scale_fill_manual(values = c("blue","red")) + scale_y_log10() + 
   ylab("proportion population") + theme_bw() + standard_theme + theme(legend.position="none")
 # save
@@ -338,7 +338,8 @@ for (k_par in 1:length(scan_params)){
 
 # solution (by ODE) at median param set
 param_vect_median <- params_TB_nonlin_noagestruct
-if (k_scan_parset==2) {param_vect_median["r_test_L"] <- latent_test_rate_median; param_vect_median["beta"] <- 4.5 }
+if (k_scan_parset==2) {
+  param_vect_median["r_test_L"] <- latent_test_rate_median; param_vect_median["beta"] <- 4.5 }
 xx <- ode(y=list(c(init_cond_statevars,init_incid),c(NA,init_incid))[[1]],
           times=seq(0,1e4,by=1/12), func=TB_nonlin_noagestruct_ODE, parms=param_vect_median)
 xx %>% data.frame %>% pivot_longer(!time) %>% filter(name %in% varnames_all) %>% ggplot(aes(x=time,y=value)) + 
@@ -369,9 +370,11 @@ for (k_par_name in 1:length(par_ranges)) {
 }
 
 # PLOT
-df_all_stat_sols_parscan <- list_all_stat_sols %>% bind_rows() %>% mutate(n_par=row_number()) %>% filter(R0>1 & R0<4) %>% 
+df_all_stat_sols_parscan <- list_all_stat_sols %>% bind_rows() %>% 
+  mutate(n_par=row_number()) %>% filter(R0>1 & R0<4) %>% 
   pivot_longer(!c(parname,parvalue,n_par)) %>% group_by(n_par) %>% # R0,
-  mutate(N_t=sum(value[name %in% varnames_all]), prop_pop=ifelse(name %in% varnames_all,value/N_t,value)) %>%
+  mutate(N_t=sum(value[name %in% varnames_all]),
+         prop_pop=ifelse(name %in% varnames_all,value/N_t,value)) %>%
   mutate(name=factor(name,levels=c(varnames_all,"R0")),
          categ=factor(case_when(grepl("L_",name) ~ "latent",
                                 grepl("pre",name) ~ "preclinical",
@@ -383,7 +386,8 @@ df_all_stat_sols_parscan <- list_all_stat_sols %>% bind_rows() %>% mutate(n_par=
                       levels=c("S","latent","preclinical",
                                "clinical\nuntreated","clinical\ntreated","recovered","R0")) )
 # labels
-df_labels <- df_all_stat_sols_parscan %>% filter(parname %in% sort(scan_params)[1]) %>% group_by(categ) %>%
+df_labels <- df_all_stat_sols_parscan %>% 
+  filter(parname %in% sort(scan_params)[1]) %>% group_by(categ) %>%
   mutate(n_var=length(unique(name)),rank=as.numeric(factor(as.character(name)))) %>%
   filter(n_var>1) %>% group_by(categ,name,parname) %>% 
   summarise(prop_pop=median(prop_pop),rank=unique(rank)) %>%
@@ -420,7 +424,8 @@ ggplot(aes(x=log2(parvalue),y=get(sel_var),color=factor(rank),group=name)) +
   geom_line(linewidth=1.02) + facet_grid(categ~parname_meaning,scales="free") +
   # geom_text(data=df_labels %>% mutate() %>% filter(grepl("R0|clinical\ntreated|S",categ)),
   #           aes(x=x_val,y=prop_pop,label=name),size=4) +
-  xlab("log2(parameter value)") + ylab(ifelse(grepl("prop",sel_var),"fraction of popul","rate per 100k")) + scale_y_log10() + # 
+  xlab("log2(parameter value)") + 
+  ylab(ifelse(grepl("prop",sel_var),"fraction of popul","rate per 100k")) + scale_y_log10() + # 
   theme_bw() + standard_theme + theme(legend.position="none",strip.text.y=element_text(size=14))
 # SAVE
 ggsave(paste0("output/ODE_tests/stat_sol_param_scan",ifelse(k_scan_parset==1,"_R0_sensit","_others"),"_S_clin_R0.png"),
@@ -429,16 +434,22 @@ ggsave(paste0("output/ODE_tests/stat_sol_param_scan",ifelse(k_scan_parset==1,"_R
 
 ### ###
 # incidence of untreat clin cases
-sum(params_TB_nonlin_noagestruct["zeta_P"]*mean(df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "preP"]) + 
-    params_TB_nonlin_noagestruct["zeta_EP"]*mean(df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "preEP"]))
+sum(params_TB_nonlin_noagestruct["zeta_P"]*mean(
+  df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "preP"]) + 
+    params_TB_nonlin_noagestruct["zeta_EP"]*mean(
+      df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "preEP"]))
 # NEW treated clin cases
-sum(params_TB_nonlin_noagestruct["delta_tr_P"]*mean(df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "P_u"]) + 
-      params_TB_nonlin_noagestruct["delta_tr_EP"]*mean(df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "EP_u"]) )
+sum(params_TB_nonlin_noagestruct["delta_tr_P"]*mean(
+  df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "P_u"]) + 
+      params_TB_nonlin_noagestruct["delta_tr_EP"]*mean(
+        df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "EP_u"]) )
 # relapses
-params_TB_nonlin_noagestruct["rho"]*mean(df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "R_l"])
+params_TB_nonlin_noagestruct["rho"]*mean(
+  df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "R_l"])
 # reinfections
 params_TB_nonlin_noagestruct["beta"]*params_TB_nonlin_noagestruct["theta"]*mean(
   df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "R_t"])*
-  sum(params_TB_nonlin_noagestruct["alpha"]*mean(df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "preP"]) + 
-      mean(df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "P_u"]))/mean(df_all_stat_sols_parscan$N_t)
-
+  sum(params_TB_nonlin_noagestruct["alpha"]*mean(
+    df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "preP"]) + 
+      mean(df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "P_u"]))/mean(
+        df_all_stat_sols_parscan$N_t)
