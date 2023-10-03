@@ -17,7 +17,7 @@ V_i = list(
     # preP
     quote(- (prop_pulm*(sigma_F*L_f + sigma_S*L_s) - zeta_P*preP - r_test_L*tau_A*preP - phi_pre*preP - mu*preP) ),
     # preEP
-    quote(-((1-prop_pulm)*(sigma_F*L_f + sigma_S*L_s) - zeta_EP*preEP - r_test_L*tau_A*preEP - phi_pre*preEP - mu*preEP)),
+    quote(-((1-prop_pulm)*(sigma_F*L_f+sigma_S*L_s) - zeta_EP*preEP - r_test_L*tau_A*preEP - phi_pre*preEP - mu*preEP)),
     # P_u (clinical untreated)
     quote(-(zeta_P*preP + delta_do_P*P_tr - delta_tr_P*P_u - phi_P*P_u - mu_TB_P_u*P_u)),
     # EP_u (clinical untreated)
