@@ -5,7 +5,7 @@ params_TB_nonlin_noagestruct <- c(
   # target pop size
   "tot_pop"=N_t,
   # FoI terms
-  "beta"=3, "alpha"=1/2,
+  "beta"=5, "alpha"=1/2,
   # proportion fast progressors (set to 100% bc model struct is that first always L_F)
   "prop_L_f"=1,
   # prevalence of latent TB in immigrants
@@ -25,7 +25,7 @@ params_TB_nonlin_noagestruct <- c(
   # preclin -> clin disease rate
   "zeta_P"=1/10, "zeta_EP"=1/10,
   # natural recovery rates from preclin and clin disease
-  "phi_pre"=1/1e4, "phi_P"=1/1e4, "phi_EP"=1/1e4,
+  "phi_pre"=1/10, "phi_P"=1/10, "phi_EP"=1/10,
   # symptoms to treatment rate (3 months = 1/4 yr)
   "delta_tr_P"=4, "delta_tr_EP"=4,
   # dropout from treatment rate (3 months = 1/4 yr)
@@ -78,9 +78,10 @@ print_par_table=F
 param_table <- data.frame(name=names(param_dict),meaning=array(param_dict),
                           value=signif(array(params_TB_nonlin_noagestruct),3))
 # save_kable(kable(param_table,format="html"),file = "output/ODE_tests/param_table.png")
-n_char_lim <- 20; meaning_w_spaces <- unlist(lapply(array(param_dict), function(x) {
-  word_ls <- strsplit(x, " ")[[1]]; n_ins <-min(4,length(word_ls));
-  if (nchar(x)>n_char_lim) {word_ls[n_ins] <- paste0("\n",word_ls[n_ins])};
+n_insert <- 4 # n_char_lim <- 20; # 
+meaning_w_spaces <- unlist(lapply(array(param_dict), function(x) {
+  word_ls <- strsplit(x, " ")[[1]]; n_ins <- min(n_insert,length(word_ls));
+  if (nchar(x)>n_char_lim) { word_ls[n_ins] <- paste0("\n",word_ls[n_ins])};
   return(paste(word_ls, collapse = " ")) })); names(meaning_w_spaces) <- names(param_dict)
 
 # SAVE as image

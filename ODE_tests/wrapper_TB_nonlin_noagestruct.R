@@ -16,7 +16,7 @@ source("ODE_tests/TB_nonlin_noagestruct_eqs.R")
 # parameter dictionary
 # parameters
 mort_rate <- 0.01; birth_rate <- 1e3; tot_imm_rate <- 0; N_t <- (birth_rate+tot_imm_rate)/mort_rate
-source("ODE_tests/param_dict.R")
+n_char_lim <- 30; source("ODE_tests/param_dict.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -30,7 +30,7 @@ init_cond_statevars <- rep(0,length(varnames_all)); names(init_cond_statevars) <
 init_cond_statevars["S"]=N_t-I_init; init_cond_statevars["L_f"]=I_init
 # check if order is OK: 
 identical(names(init_cond_statevars),varnames_all)
-# init values for variables collecting incidence is 0
+# init value for all incidence variables is 0
 incid_names <- c("new_inf","latent_test_trtm",
                            "Ls_to_preclin","Lf_to_preclin",
                            "preclin_test_trtm",
@@ -39,13 +39,13 @@ incid_names <- c("new_inf","latent_test_trtm",
                            "all_clin_recovs","new_reinf","new_relapse")
 init_incid <- rep(0,length(incid_names)); names(init_incid) <- incid_names
 # parameter values
-params_TB_nonlin_noagestruct["beta"] <- 2.65
+params_TB_nonlin_noagestruct["beta"] <- 5
 # solve as ODE
 start <- Sys.time(); 
 solution_nonlin_ODE <- ode(y=list(c(init_cond_statevars,init_incid),c(NA,init_incid))[[1]],
                            times=seq(0,2e4,by=1/12), func=TB_nonlin_noagestruct_ODE, 
                            parms=params_TB_nonlin_noagestruct)
-print(Sys.time()-start)
+time_sim <- Sys.time()-start; print(time_sim)
 
 # last state of simul
 end_state_ODE <- solution_nonlin_ODE[nrow(solution_nonlin_ODE),varnames_all]
@@ -81,7 +81,7 @@ ggplot(aes(x=time,y=incid,colour=name)) + geom_line(linewidth=1.2) + # geom_poin
 # SOLVE AS ALGEBRAIC EQ
 # params_TB_nonlin_noagestruct["beta"]=1.9
 xx <- nleqslv(x=end_state_ODE,fn=TB_nonlin_noagestruct_algebr, jac=NULL, params_TB_nonlin_noagestruct)$x
-round(xx,1)
+round(xx,1) # compare to ODE sol: round(end_state_ODE/xx,3)
 # percentages of tot popul
 round(100*xx/sum(xx),1)
 
@@ -100,12 +100,12 @@ max(eigen(NGM_subs)$values)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # calculate R0 and steady state solutions for varying beta values
-beta_range <- 2.4+((1:1e2)-1)*0.02
+crit_beta=5; beta_range <- (0.9*crit_beta)+((1:1e2)-1)*0.02
 for (k in 1:length(beta_range)) {
   # if (!exists("stat_sols")) {}
   if (k==1) {sol_message<-c(); R0_vals <- c(); stat_sols <- list(); param_vect <- params_TB_nonlin_noagestruct}
   param_vect["beta"] <- beta_range[k]
-  if (beta_range[k]<2.6) { sol_guess <- end_state_ODE } else {sol_guess <- stat_sols[[k-1]]}
+  if (beta_range[k]<crit_beta) { sol_guess <- end_state_ODE } else {sol_guess <- stat_sols[[k-1]]}
   # solve for steady state
   sol_full <- nleqslv(x=sol_guess, fn=TB_nonlin_noagestruct_algebr, jac=NULL, param_vect)
   stat_sols[[k]] <- sol_full$x; sol_message[k] <- sol_full$message
@@ -138,7 +138,7 @@ ggplot(aes(x=R0,y=100*prop_pop,color=name,group=name)) + geom_line(linewidth=1.0
   facet_wrap(~categ,scales = "free_y") +
   geom_text(data=steady_state_sols %>% filter(beta==max(beta)),
             aes(x=0.96*R0-grepl("EP",name)*0.1,y=prop_pop*0.99*100,label=name),color="black") +
-  xlab(expression(R0)) + ylab("% popul") +  scale_y_continuous(expand = expansion(0.03,0)) +
+  xlab(expression(R0)) + ylab("% popul") +  scale_y_log10(expand = expansion(0.03,0)) +
   theme_bw() + standard_theme + theme(legend.position="none")
 # save
 ggsave("output/ODE_tests/TB_nonlin_nonagestr_beta_scan.png",width=28,height=20,units="cm")
@@ -172,8 +172,8 @@ for (k_par_r0 in 1:length(R0_params)){
 
 # convert to dataframe
 df_R0_param_scan <- bind_rows(lapply(1:length(list_R0_scan), 
-                                     function(x) bind_rows(list_R0_scan[[x]]) 
-                                     %>% mutate(parname=names(list_R0_scan)[x])))
+                                     function(x) bind_rows(list_R0_scan[[x]]) %>% 
+                                       mutate(parname=names(list_R0_scan)[x])))
 
 # some values don't make sense, like proportions and relative scaling factors cannot be larger than 1
 bounded_params <- c("alpha","mu","mu_TB_EP_tr","mu_TB_EP_u","mu_TB_P_tr","mu_TB_P_u",
@@ -199,119 +199,14 @@ ggplot(aes(x=log2(par_val),y=R0)) +
 ggsave("output/ODE_tests/R0_param_scan.png",width=32,height=24,units="cm")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# sensitivity analysis (for variables identified in R0 sensit analysis)
-# by LATIN HYPERCUBE SAMPLING
-
-sensit_params <- setdiff(unique((df_R0_param_scan %>% group_by(parname) %>% 
-                                   filter((max(R0)/min(R0))>1.1))$parname),"mu")
-# Latin Hypercube Sampling
-n_lhs <- 1e3
-LHS_params <- randomLHS(n=n_lhs, k = length(sensit_params))
-colnames(LHS_params) <- sensit_params
-# rescale (sampling on log-scale, from 2^(-3) to 2^3)
-for (k_lhs in 1:ncol(LHS_params)) {
-  if (!colnames(LHS_params)[k_lhs] %in% c("alpha","prop_L_f","prop_pulm")) {
-    par_val <- params_TB_nonlin_noagestruct[colnames(LHS_params)[k_lhs]]
-    LHS_params[,k_lhs] <- par_val*2^qunif(LHS_params[,k_lhs], min=-3, max=3)
-  } 
-}
-
-# LHS_params %>% data.frame() %>% mutate(n=1:nrow(LHS_params)) %>% pivot_longer(!n) %>%
-#   ggplot() + geom_histogram(aes(x=ifelse(name %in% c("alpha","prop_L_f","prop_pulm"),value,log2(value)))) +
-#   facet_wrap(~name,scales = "free_x") + theme_bw()
-
-# scan and calculate
-for (k_lhs in 1:nrow(LHS_params)) {
-  if (k_lhs==1) {stat_sols=list(); k_R0=0; R0_vals=c(); messages<-c()}
-  param_vect <- params_TB_nonlin_noagestruct
-  param_vect[colnames(LHS_params)] <- LHS_params[k_lhs,]
-  # calculate R0 (otherwise DFE is at S=100%)
-  l_F_V_matr_sub <- fcn_F_V_matrices(F_matr_rows_sym,V_matr_rows_sym,param_vect,inf_vars)
-  NGM_subs <- l_F_V_matr_sub$F_matr %*% inv(l_F_V_matr_sub$V); R0_val <- max(eigen(NGM_subs)$values)
-  if (R0_val>1 & R0_val<5){
-  k_R0=k_R0+1
-  # calculate steady state
-  sol_guess <- end_state_ODE # rep(0,length(varnames_all)); names(sol_guess) <- varnames_all
-  # solve equation
-  sol_full <- nleqslv(x=sol_guess, fn=TB_nonlin_noagestruct_algebr, jac=NULL, param_vect)
-  stat_sols[[k_R0]] <- c(sol_full$x,R0=R0_val,k_par=k_lhs)
-  messages[k_R0] <- sol_full$message
-  message(paste0(k_R0," valid param sets out of ",k_lhs," attempted"))
-  }
-}
-
-View(stat_sols %>% bind_rows() %>% data.frame() %>% mutate(N_t=rowSums(across(where(is.numeric)))) %>% 
-       mutate_if(is.numeric, round, 1)      )
-
-df_lhs <- stat_sols %>% bind_rows() %>% data.frame() %>% 
-  mutate(inf_vars=rowSums(across(where(is.numeric)))-(S+k_par+R0)) %>%
-  filter(inf_vars>0.1) %>% select(!inf_vars) %>%
-  mutate(N_t=rowSums(across(where(is.numeric)))) %>%
-  pivot_longer(!c(k_par,N_t,R0)) %>% mutate(prop_pop=value/N_t)
-
-# R0 vs stat values
-df_r0_lhs_plot <- df_lhs %>% mutate(name=factor(name,levels=varnames_all),
-                  categ=factor(case_when(grepl("L_",name) ~ "latent",
-                         grepl("pre",name) ~ "preclinical",
-                         grepl("P_u|EP_u",name) ~ "clinical-untreated",
-                         grepl("P_tr|EP_tr",name) ~ "clinical-treated",
-                         grepl("R_",name) ~ "recovered",
-                         TRUE ~ "S"), 
-                         levels=c("S","latent","preclinical",
-                                  "clinical-untreated","clinical-treated","recovered")) ) %>%
-  group_by(categ) %>% mutate(rank_categ=as.numeric(factor(name)))
-# plot
-df_r0_lhs_plot %>%
-ggplot(aes(x=R0,y=prop_pop,color=factor(rank_categ),fill=factor(rank_categ))) + 
-  geom_point(alpha=1/2) + geom_smooth(alpha=1/20) +
-  facet_wrap(~categ,scales="free_y") + 
-  # geom_label(data=df_r0_lhs_plot %>% group_by(name,categ,rank_categ) %>% summarise(prop_pop=median(prop_pop)),
-  #   aes(x=ifelse(rank_categ==1,1.2,6),y=prop_pop,label=name),size=6,alpha=1/2,fill="white") + # color="black",
-  scale_color_manual(values = c("blue","red")) + scale_fill_manual(values = c("blue","red")) + scale_y_log10() + 
-  ylab("proportion population") + theme_bw() + standard_theme + theme(legend.position="none")
-# save
-ggsave(paste0("output/ODE_tests/LHS/R0_state_vars.png"),width=28,height=15,units="cm")
-
-# parameters vs stat var values
-for (k_par_plot in 1:length(sensit_params)) {
-LHS_plot_by_param <- left_join(df_lhs, LHS_params %>% data.frame() %>% mutate(k_par=row_number()) ) %>%
-  pivot_longer(!c(R0,k_par,N_t,name,value,prop_pop),names_to = "parname",values_to = "parvalue") %>%
-  relocate(c(parname,parvalue),.before = name) %>%
-  mutate(name=factor(name,levels=varnames_all),
-         categ=factor(case_when(grepl("L_",name) ~ "latent",
-                                grepl("pre",name) ~ "preclinical",
-                                grepl("P_u|EP_u",name) ~ "clinical-untreated",
-                                grepl("P_tr|EP_tr",name) ~ "clinical-treated",
-                                grepl("R_",name) ~ "recovered",
-                                TRUE ~ "S"), 
-                      levels=c("S","latent","preclinical",
-                               "clinical-untreated","clinical-treated","recovered")) ) %>%
-  group_by(categ) %>% mutate(rank_categ=as.numeric(factor(name))) %>%
-  filter(parname %in% sensit_params[k_par_plot]) 
-#
-xx <- LHS_plot_by_param %>% group_by(name,categ) %>% filter(parname %in% sensit_params[k_par_plot]) %>%
-  summarise(prop_pop=median(prop_pop),rank_categ=unique(rank_categ),
-            parvalue=ifelse(rank_categ==1,max(1.1*min(parvalue),0.1),max(parvalue)*0.9)) %>%
-  mutate(parvalue=ifelse(grepl("alpha|prop",sensit_params[k_par_plot]),parvalue,log2(parvalue)))
-# plot
-LHS_plot_by_param %>% rowwise() %>%
-  mutate(parvalue=ifelse(grepl("alpha|prop",sensit_params[k_par_plot]),parvalue,log2(parvalue))) %>%
-ggplot(aes(x=parvalue, # 
-           y=prop_pop,color=factor(rank_categ))) + geom_point(alpha=1/5) + 
-  geom_smooth(method=lm) + #add linear trend line
-  facet_wrap(~categ,scales="free") + 
-  geom_text(data=xx, aes(x=parvalue,y=prop_pop,label=as.character(name)),size=6) +
-  scale_color_manual(values = c("blue","red")) + scale_y_log10() + 
-  xlab(paste0(sensit_params[k_par_plot],ifelse(grepl("alpha|prop",sensit_params[k_par_plot]),""," (log2)"))) +
-  theme_bw() + standard_theme + theme(legend.position="none") # 
-# save
-ggsave(paste0("output/ODE_tests/LHS/y_log/",sensit_params[k_par_plot],".png"),width=24,height=15,units="cm")
-}
+# latin hypercube sampling
+# (this doesnt really work bc we dont have good initial values for
+# algebraic solver. NOTE: running this file creates multiple png files)
+source("fcns/LHS_TB_nonlin_noagestruct.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# one-dimensional param scans
+# one-by-one param scans
 
 scan_steps <- 50; scan_log2_max <- 5
 ###
@@ -385,33 +280,38 @@ df_all_stat_sols_parscan <- list_all_stat_sols %>% bind_rows() %>%
                                 TRUE ~ "S"),
                       levels=c("S","latent","preclinical",
                                "clinical\nuntreated","clinical\ntreated","recovered","R0")) )
+# % population or number/100k
+sel_var <- c("value","prop_pop")[1]
+
 # labels
 df_labels <- df_all_stat_sols_parscan %>% 
-  filter(parname %in% sort(scan_params)[1]) %>% group_by(categ) %>%
+  filter(parname %in% unique(df_all_stat_sols_parscan$parname)[1]) %>% group_by(categ) %>%
   mutate(n_var=length(unique(name)),rank=as.numeric(factor(as.character(name)))) %>%
   filter(n_var>1) %>% group_by(categ,name,parname) %>% 
-  summarise(prop_pop=median(prop_pop),rank=unique(rank)) %>%
-  mutate(parname=sort(scan_params)[rank], 
-         x_val=ifelse(grepl(parname,sort(scan_params)[1]),
-                      k_scan_parset-2,ifelse(k_scan_parset==1,2.5,-2)),
-         prop_pop=min(c(prop_pop*ifelse(rank==1,1/5,1/4),1)))
+  summarise(parvalue=median(parvalue),
+            value=median(!!as.name(sel_var))*ifelse(unique(rank)==1,1/2,2),rank=unique(rank)) 
+# %>%
+#   mutate(parname=sort(unique(df_all_stat_sols_parscan$parname))[rank], 
+#          # x_val=value, # ifelse(grepl(parname,unique(df_all_stat_sols_parscan$parname)[1]),
+#                  # k_scan_parset-2,ifelse(k_scan_parset==1,2.5,-2))
+#          prop_pop=min(c(value*ifelse(rank==1,1/5,1/4),1)))
 
-# PLOT
+# PLOT (show many variables)
 df_all_stat_sols_parscan %>% filter(!parname %in% "prop_L_f") %>%
   group_by(categ) %>% mutate(rank=as.numeric(factor(as.character(name)))) %>%
-ggplot(aes(x=log2(parvalue),y=prop_pop,color=factor(rank),group=name)) + 
+ggplot(aes(x=log2(parvalue),y=get(sel_var),color=factor(rank),group=name)) + 
   geom_line(linewidth=1.02) + facet_grid(categ~parname,scales="free") +
-  geom_text(data=df_labels,aes(x=x_val,y=prop_pop,label=name),size=4) +
-  xlab("log2(parameter value)") + ylab("fraction of popul") + scale_y_log10() + # 
+  geom_text(data=df_labels,aes(y=get(sel_var),label=name),size=4) +
+  xlab("log2(parameter value)") + ylab(ifelse(sel_var=="value","rate per 100k",sel_var)) + scale_y_log10() + # 
   theme_bw() + standard_theme + theme(legend.position="none",
       axis.text.x=element_text(size=8),axis.text.y=element_text(size=7))
 # SAVE
 ggsave(paste0("output/ODE_tests/stat_sol_param_scan",ifelse(k_scan_parset==1,"_R0_sensit","_others"),".png"),
        width=32,height=18,units="cm")
 
-###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # show only S, clin, R0
-sel_var <- c("value","prop_pop")[1]
+n_char_lim <- 20; source("ODE_tests/param_dict.R")
 df_all_stat_sols_parscan %>% filter(!parname %in% "prop_L_f") %>%
   group_by(categ) %>% mutate(rank=as.numeric(factor(as.character(name)))) %>%
   filter(grepl("R0|clinical\n|S",categ)) %>%
@@ -422,8 +322,9 @@ df_all_stat_sols_parscan %>% filter(!parname %in% "prop_L_f") %>%
   mutate(parname_meaning=paste0(parname,"\n(",meaning_w_spaces[parname],")")) %>%
 ggplot(aes(x=log2(parvalue),y=get(sel_var),color=factor(rank),group=name)) + 
   geom_line(linewidth=1.02) + facet_grid(categ~parname_meaning,scales="free") +
-  # geom_text(data=df_labels %>% mutate() %>% filter(grepl("R0|clinical\ntreated|S",categ)),
-  #           aes(x=x_val,y=prop_pop,label=name),size=4) +
+  geom_text(data=df_labels %>% filter(grepl("R0|clinical\n|S",categ)) %>% # filter(grepl("P_u|EP_u",name)) %>%
+              mutate(parname_meaning=paste0(parname,"\n(",meaning_w_spaces[parname],")")), 
+            aes(y=value,label=name),size=4) +
   xlab("log2(parameter value)") + 
   ylab(ifelse(grepl("prop",sel_var),"fraction of popul","rate per 100k")) + scale_y_log10() + # 
   theme_bw() + standard_theme + theme(legend.position="none",strip.text.y=element_text(size=14))
