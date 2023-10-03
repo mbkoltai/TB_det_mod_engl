@@ -8,12 +8,12 @@ F_matr_rows_sym <- lapply(F_i, function(f_i) unlist(lapply(inf_vars, function(x_
 
 # V_i: outflows - inflows of infected compartms
 V_i = list(
-    # L_f (Latent fast progressors)
-    quote(-(prop_L_f*immigr_L - sigma_F*L_f - d_Lf_Ls*L_f + 
-              prop_L_f*(phi_pre*preP + phi_pre*preEP +  phi_P*P_u + phi_EP*EP_u) - (r_test_L*tau_L + mu)*L_f)),
+    # L_f (Latent fast progressors) 
+    # natural recovery processes: prop_L_f*(phi_pre*preP + phi_pre*preEP +  phi_P*P_u + phi_EP*EP_u) go to L_s
+    quote(-(prop_L_f*immigr_L - sigma_F*L_f - d_Lf_Ls*L_f -(r_test_L*tau_L + mu)*L_f)), 
     # L_s (Latent slow progressors)
-    quote(-((1-prop_L_f)*immigr_L - sigma_S*L_s + d_Lf_Ls*L_f + 
-              (1-prop_L_f)*(phi_pre*preP + phi_pre*preEP + phi_P*P_u + phi_EP*EP_u) - (r_test_L*tau_L + mu)*L_s)),
+    quote(-( (1-prop_L_f)*immigr_L - sigma_S*L_s + d_Lf_Ls*L_f + 
+              (phi_pre*preP + phi_pre*preEP + phi_P*P_u + phi_EP*EP_u) - (r_test_L*tau_L + mu)*L_s)),
     # preP
     quote(- (prop_pulm*(sigma_F*L_f + sigma_S*L_s) - zeta_P*preP - r_test_L*tau_A*preP - phi_pre*preP - mu*preP) ),
     # preEP
