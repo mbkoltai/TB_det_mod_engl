@@ -333,7 +333,7 @@ ggsave(paste0("output/ODE_tests/stat_sol_param_scan",ifelse(k_scan_parset==1,"_R
        width=32,height=18,units="cm")
 
 
-### ###
+### ### ### ### ### ### ### ### ### ### ### ### 
 # incidence of untreat clin cases
 sum(params_TB_nonlin_noagestruct["zeta_P"]*mean(
   df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "preP"]) + 
@@ -354,3 +354,4 @@ params_TB_nonlin_noagestruct["beta"]*params_TB_nonlin_noagestruct["theta"]*mean(
     df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "preP"]) + 
       mean(df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "P_u"]))/mean(
         df_all_stat_sols_parscan$N_t)
+### ### ### ### ### ### ### ### ### ### ### ### 
