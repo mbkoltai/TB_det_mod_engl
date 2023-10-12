@@ -10,8 +10,8 @@ TB_nonlin_noagestruct_ODE <- function(time, state_vars, param_vals) {
     # immigration into susceptible/latent compartments
     immigr_S <- tot_immigr*(1-preval_immigr)
     immigr_L <- tot_immigr*preval_immigr
-    # transition from fast to slow latent (L_f -> L_s)
-    progr_Lf_Ls <- d_Lf_Ls*L_f
+    # note: on 12/Oct/2023 we agreed to use the model structure with a bifurcation at infection
+    # this is structure F in http://dx.doi.org/10.1016/S1473-3099(18)30134-8
     # latent test & treatment
     latent_test_trtm <- r_test_L*tau_L*(L_s + L_f)
     # disease progression: L -> preclinical
@@ -49,11 +49,11 @@ TB_nonlin_noagestruct_ODE <- function(time, state_vars, param_vals) {
     # ODEs: using the flows above, except for deaths, which we do 1-by-1 in the equations
     dS <- birth + immigr_S - new_inf- mu*S
     # Latent fast progressors
-    dL_f <- prop_L_f*immigr_L + new_inf + new_reinf - Lf_to_preclin -  progr_Lf_Ls + 
+    dL_f <- prop_L_f*immigr_L + prop_L_f*(new_inf + new_reinf) - Lf_to_preclin -  progr_Lf_Ls + 
       # prop_L_f*(nat_recov_preP + nat_recov_preEP + nat_recov_P_u + nat_recov_EP_u) -
       (r_test_L*tau_L + mu)*L_f
     # Latent slow progressors
-    dL_s <- (1-prop_L_f)*immigr_L - Ls_to_preclin + progr_Lf_Ls +
+    dL_s <- (1-prop_L_f)*immigr_L + (1-prop_L_f)*(new_inf + new_reinf) - Ls_to_preclin + # progr_Lf_Ls +
       (nat_recov_preP + nat_recov_preEP + nat_recov_P_u + nat_recov_EP_u) -
       (r_test_L*tau_L + mu)*L_s
     # preclinical stages

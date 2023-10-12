@@ -7,7 +7,7 @@ params_TB_nonlin_noagestruct <- c(
   # FoI terms
   "beta"=5, "alpha"=1/2,
   # proportion fast progressors (set to 100% bc model struct is that first always L_F)
-  "prop_L_f"=1,
+  "prop_L_f"=0.086,
   # prevalence of latent TB in immigrants
   "preval_immigr"=1/5,
   # mortality rates
@@ -15,9 +15,9 @@ params_TB_nonlin_noagestruct <- c(
   "mu_TB_P_u"=2/10, "mu_TB_EP_u"=2/10,
   "mu_TB_P_tr"=2/10, "mu_TB_EP_tr"=2/10,
   # Latent -> preclin progr rate
-  "sigma_S"=5/1e4,"sigma_F"=0.08,
+  "sigma_S"=6/1e4,"sigma_F"=0.086,
   # L_f -> L_s transition
-  "d_Lf_Ls"=0.87,
+  # "d_Lf_Ls"=0.87,
   # proportion pulmonary disease
   "prop_pulm"=0.65,
   # testing rate of preclinical and latent
@@ -55,7 +55,7 @@ param_dict <- c(
   "prop_L_f"="% fast progr.",
   "sigma_S"="slow progr. latent to preclin.",
   "sigma_F"="fast progr. latent to preclin.",
-  "d_Lf_Ls"="L_f -> L_s",
+  # "d_Lf_Ls"="L_f -> L_s",
   "prop_pulm"="% pulmon. cases",
   "r_test_L"="latent+preclin. testing/treatm.",
   "zeta_P"="pulm. preclin. to clin.",

@@ -10,19 +10,19 @@ varnames_all <- c("S","L_f","L_s",
                   "R_t","R_l")
 
 # algebr eqtns
-source("ODE_tests/TB_nonlin_noagestruct_eqs.R")
+source("ODEs/TB_nonlin_noagestruct_eqs.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # parameter dictionary
 # parameters
 mort_rate <- 0.01; birth_rate <- 1e3; tot_imm_rate <- 0; N_t <- (birth_rate+tot_imm_rate)/mort_rate
-n_char_lim <- 30; source("ODE_tests/param_dict.R")
+n_char_lim <- 30; source("ODEs/param_dict.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # ODE implementation
 
-# source("ODE_tests/TB_nonlin_noagestruct_ODE.R")
+# source("ODEs/TB_nonlin_noagestruct_ODE.R")
 # INITIAL conditions
 I_init <- 10
 # dS, dL_f, dL_s, dpreP, dpreEP, dP_u, dEP_u, dP_tr, dEP_tr, dR_t,dR_l
@@ -88,8 +88,8 @@ round(100*xx/sum(xx),1)
 # R0 calc:
 # https://colab.research.google.com/drive/1_PFvsiCBAuc6eTo0wfXX91Swgi8u5C2B
 inf_vars = setdiff(varnames_all,c("S","R_t"))
-# file.edit("ODE_tests/R0_nonagestruct_symbolic.R")
-source("ODE_tests/R0_nonagestruct_symbolic.R")
+# file.edit("ODEs/R0_nonagestruct_symbolic.R")
+source("ODEs/R0_nonagestruct_symbolic.R")
 
 # SUBSTITUTE in values
 l_F_V_matr_sub <- fcn_F_V_matrices(F_matr_rows_sym,V_matr_rows_sym,params_TB_nonlin_noagestruct,inf_vars)
@@ -141,7 +141,7 @@ ggplot(aes(x=R0,y=100*prop_pop,color=name,group=name)) + geom_line(linewidth=1.0
   xlab(expression(R0)) + ylab("% popul") +  scale_y_log10(expand = expansion(0.03,0)) +
   theme_bw() + standard_theme + theme(legend.position="none")
 # save
-ggsave("output/ODE_tests/TB_nonlin_nonagestr_beta_scan.png",width=28,height=20,units="cm")
+ggsave("output/ODEs/TB_nonlin_nonagestr_beta_scan.png",width=28,height=20,units="cm")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # dependence of R0 on parameters
@@ -196,7 +196,7 @@ ggplot(aes(x=log2(par_val),y=R0)) +
   facet_wrap(~meaning,scales="free_x") + geom_hline(yintercept=1,size=1/3) +
   xlab("log2(value)") + theme_bw() + standard_theme + theme(strip.text=element_text(size=14))
 # save
-ggsave("output/ODE_tests/R0_param_scan.png",width=32,height=24,units="cm")
+ggsave("output/ODEs/R0_param_scan.png",width=32,height=24,units="cm")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # latin hypercube sampling
@@ -306,12 +306,12 @@ ggplot(aes(x=log2(parvalue),y=get(sel_var),color=factor(rank),group=name)) +
   theme_bw() + standard_theme + theme(legend.position="none",
       axis.text.x=element_text(size=8),axis.text.y=element_text(size=7))
 # SAVE
-ggsave(paste0("output/ODE_tests/stat_sol_param_scan",ifelse(k_scan_parset==1,"_R0_sensit","_others"),".png"),
+ggsave(paste0("output/ODEs/stat_sol_param_scan",ifelse(k_scan_parset==1,"_R0_sensit","_others"),".png"),
        width=32,height=18,units="cm")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # show only S, clin, R0
-n_char_lim <- 20; source("ODE_tests/param_dict.R")
+n_char_lim <- 20; source("ODEs/param_dict.R")
 df_all_stat_sols_parscan %>% filter(!parname %in% "prop_L_f") %>%
   group_by(categ) %>% mutate(rank=as.numeric(factor(as.character(name)))) %>%
   filter(grepl("R0|clinical\n|S",categ)) %>%
@@ -329,7 +329,7 @@ ggplot(aes(x=log2(parvalue),y=get(sel_var),color=factor(rank),group=name)) +
   ylab(ifelse(grepl("prop",sel_var),"fraction of popul","rate per 100k")) + scale_y_log10() + # 
   theme_bw() + standard_theme + theme(legend.position="none",strip.text.y=element_text(size=14))
 # SAVE
-ggsave(paste0("output/ODE_tests/stat_sol_param_scan",ifelse(k_scan_parset==1,"_R0_sensit","_others"),"_S_clin_R0.png"),
+ggsave(paste0("output/ODEs/stat_sol_param_scan",ifelse(k_scan_parset==1,"_R0_sensit","_others"),"_S_clin_R0.png"),
        width=32,height=18,units="cm")
 
 

@@ -1,7 +1,7 @@
 # F_i: new infection terms
 F_i = c(list(
-  quote(beta*( (S+theta*R_t)*(alpha*preP+P_u) ) ), # L_f new infections
-    0 ), # L_s new infections
+  quote(prop_L_f*beta*( (S+theta*R_t)*(alpha*preP+P_u) ) ), # L_f new infections
+  quote((1-prop_L_f)*beta*( (S+theta*R_t)*(alpha*preP+P_u) ) ) ), # L_s new infections
         as.list(rep(0,length(inf_vars)-2)) )
 # this is row-by-row (F_matr[[1]] is first row of the matrix)
 F_matr_rows_sym <- lapply(F_i, function(f_i) unlist(lapply(inf_vars, function(x_i) D(f_i,x_i))) )
@@ -10,9 +10,9 @@ F_matr_rows_sym <- lapply(F_i, function(f_i) unlist(lapply(inf_vars, function(x_
 V_i = list(
     # L_f (Latent fast progressors) 
     # natural recovery processes: prop_L_f*(phi_pre*preP + phi_pre*preEP +  phi_P*P_u + phi_EP*EP_u) go to L_s
-    quote(-(prop_L_f*immigr_L - sigma_F*L_f - d_Lf_Ls*L_f -(r_test_L*tau_L + mu)*L_f)), 
+    quote(-(prop_L_f*immigr_L - sigma_F*L_f -(r_test_L*tau_L + mu)*L_f)), # - d_Lf_Ls*L_f
     # L_s (Latent slow progressors)
-    quote(-( (1-prop_L_f)*immigr_L - sigma_S*L_s + d_Lf_Ls*L_f + 
+    quote(-( (1-prop_L_f)*immigr_L - sigma_S*L_s + #  + d_Lf_Ls*L_f
               (phi_pre*preP + phi_pre*preEP + phi_P*P_u + phi_EP*EP_u) - (r_test_L*tau_L + mu)*L_s)),
     # preP
     quote(- (prop_pulm*(sigma_F*L_f + sigma_S*L_s) - zeta_P*preP - r_test_L*tau_A*preP - phi_pre*preP - mu*preP) ),
