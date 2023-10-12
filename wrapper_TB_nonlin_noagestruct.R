@@ -336,7 +336,6 @@ ggplot(aes(x=log2(parvalue),y=get(sel_var),color=factor(rank),group=name)) +
 ggsave(paste0("output/ODEs/stat_sol_param_scan",ifelse(k_scan_parset==1,"_R0_sensit","_others"),"_S_clin_R0.png"),
        width=32,height=18,units="cm")
 
-
 ### ### ### ### ### ### ### ### ### ### ### ### 
 # incidence of untreat clin cases
 sum(params_TB_nonlin_noagestruct["zeta_P"]*mean(
@@ -352,10 +351,18 @@ sum(params_TB_nonlin_noagestruct["delta_tr_P"]*mean(
 params_TB_nonlin_noagestruct["rho"]*mean(
   df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "R_l"])
 # reinfections
-params_TB_nonlin_noagestruct["beta"]*params_TB_nonlin_noagestruct["theta"]*mean(
-  df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "R_t"])*
-  sum(params_TB_nonlin_noagestruct["alpha"]*mean(
-    df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "preP"]) + 
-      mean(df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "P_u"]))/mean(
-        df_all_stat_sols_parscan$N_t)
+n_reinf = ((params_TB_nonlin_noagestruct["beta"]/df_all_stat_sols_parscan$N_t)*params_TB_nonlin_noagestruct["theta"]*
+  df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "R_t"]*
+  (params_TB_nonlin_noagestruct["alpha"]*
+    df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "preP"] + 
+      df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "P_u"]) )
+# new infections
+n_newinf = ((params_TB_nonlin_noagestruct["beta"]/df_all_stat_sols_parscan$N_t)*
+  df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "S"]*
+  (params_TB_nonlin_noagestruct["alpha"]*
+    df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "preP"] + 
+      df_all_stat_sols_parscan$value[df_all_stat_sols_parscan$name %in% "P_u"]))
+
+hist(log2(n_reinf/n_newinf))
+
 ### ### ### ### ### ### ### ### ### ### ### ### 
