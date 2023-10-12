@@ -49,13 +49,11 @@ TB_nonlin_noagestruct_ODE <- function(time, state_vars, param_vals) {
     # ODEs: using the flows above, except for deaths, which we do 1-by-1 in the equations
     dS <- birth + immigr_S - new_inf- mu*S
     # Latent fast progressors
-    dL_f <- prop_L_f*immigr_L + prop_L_f*(new_inf + new_reinf) - Lf_to_preclin -  progr_Lf_Ls + 
-      # prop_L_f*(nat_recov_preP + nat_recov_preEP + nat_recov_P_u + nat_recov_EP_u) -
-      (r_test_L*tau_L + mu)*L_f
+    dL_f <- prop_L_f*immigr_L + prop_L_f*(new_inf + new_reinf) - Lf_to_preclin + (r_test_L*tau_L + mu)*L_f
+    # prop_L_f*(nat_recov_preP + nat_recov_preEP + nat_recov_P_u + nat_recov_EP_u) -
     # Latent slow progressors
     dL_s <- (1-prop_L_f)*immigr_L + (1-prop_L_f)*(new_inf + new_reinf) - Ls_to_preclin + # progr_Lf_Ls +
-      (nat_recov_preP + nat_recov_preEP + nat_recov_P_u + nat_recov_EP_u) -
-      (r_test_L*tau_L + mu)*L_s
+      (nat_recov_preP + nat_recov_preEP + nat_recov_P_u + nat_recov_EP_u) - (r_test_L*tau_L + mu)*L_s
     # preclinical stages
     dpreP <- L_to_P - preP_to_Pu - preP_test_trtm - nat_recov_preP - mu*preP
     dpreEP <- L_to_EP - preEP_to_EPu - preEP_test_trtm - nat_recov_preEP - mu*preEP

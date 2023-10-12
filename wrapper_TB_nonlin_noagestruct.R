@@ -9,12 +9,11 @@ varnames_all <- c("S","L_f","L_s",
                   "P_u","EP_u","P_tr","EP_tr",
                   "R_t","R_l")
 
-# algebr eqtns
+# load equations
 source("ODEs/TB_nonlin_noagestruct_eqs.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # parameter dictionary
-# parameters
 mort_rate <- 0.01; birth_rate <- 1e3; tot_imm_rate <- 0; N_t <- (birth_rate+tot_imm_rate)/mort_rate
 n_char_lim <- 30; source("ODEs/param_dict.R")
 
@@ -100,7 +99,7 @@ max(eigen(NGM_subs)$values)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # calculate R0 and steady state solutions for varying beta values
-crit_beta=5; beta_range <- (0.9*crit_beta)+((1:1e2)-1)*0.02
+crit_beta=5; beta_range <- (0.8*crit_beta)+((1:1e2)-1)*0.02
 for (k in 1:length(beta_range)) {
   # if (!exists("stat_sols")) {}
   if (k==1) {sol_message<-c(); R0_vals <- c(); stat_sols <- list(); param_vect <- params_TB_nonlin_noagestruct}
@@ -191,7 +190,7 @@ df_R0_param_scan %>% filter(!(parname %in% bounded_params & par_val>1)) %>% filt
                               params_TB_nonlin_noagestruct[parname],NA),
          R0_median=ifelse(is.na(median_parval),NA,R0)) %>%
 ggplot(aes(x=log2(par_val),y=R0)) + 
-  geom_line(size=1.2,color="blue") + geom_point(shape=21,size=2,color="blue") + #color=parname
+  geom_line(linewidth=1.2,color="blue") + geom_point(shape=21,size=2,color="blue") + #color=parname
   geom_point(aes(x=log2(median_parval),y=R0_median),color="red",size=3) +
   facet_wrap(~meaning,scales="free_x") + geom_hline(yintercept=1,size=1/3) +
   xlab("log2(value)") + theme_bw() + standard_theme + theme(strip.text=element_text(size=14))
@@ -199,9 +198,9 @@ ggplot(aes(x=log2(par_val),y=R0)) +
 ggsave("output/ODEs/R0_param_scan.png",width=32,height=24,units="cm")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# latin hypercube sampling
-# (this doesnt really work bc we dont have good initial values for
-# algebraic solver. NOTE: running this file creates multiple png files)
+# Latin hypercube sampling
+# this doesnt really work bc we dont have good initial values for algebraic solver. 
+# NOTE: running this file creates multiple png files
 source("fcns/LHS_TB_nonlin_noagestruct.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -211,7 +210,7 @@ source("fcns/LHS_TB_nonlin_noagestruct.R")
 scan_steps <- 50; scan_log2_max <- 5
 ###
 # choose set of parameters to scan in!!! 1=parameters that have an effect on R0
-k_scan_parset <- 1
+k_scan_parset <- 2
 ###
 scan_params <- list(c("alpha","beta","delta_tr_P","prop_L_f","prop_pulm","sigma_F","sigma_S","zeta_P"),
         c("r_test_L","zeta_EP","phi_pre","phi_P","phi_EP",
@@ -219,6 +218,7 @@ scan_params <- list(c("alpha","beta","delta_tr_P","prop_L_f","prop_pulm","sigma_
 latent_test_rate_median <- 1/100
 par_ranges <- list()
 for (k_par in 1:length(scan_params)){
+  
   x <- params_TB_nonlin_noagestruct[scan_params[k_par]]
   if (names(x) %in% "r_test_L") { x <- latent_test_rate_median; names(x) <-scan_params[k_par]  }
   if (grepl(c("alpha|prop_L_f|prop_pulm|theta|p_relapse"),names(x)) ) {
@@ -234,11 +234,12 @@ for (k_par in 1:length(scan_params)){
 # solution (by ODE) at median param set
 param_vect_median <- params_TB_nonlin_noagestruct
 if (k_scan_parset==2) {
-  param_vect_median["r_test_L"] <- latent_test_rate_median; param_vect_median["beta"] <- 4.5 }
+  param_vect_median["r_test_L"] <- latent_test_rate_median
+  param_vect_median["beta"] <- params_TB_nonlin_noagestruct["beta"]*2 } # ;  4.5 
 xx <- ode(y=list(c(init_cond_statevars,init_incid),c(NA,init_incid))[[1]],
           times=seq(0,1e4,by=1/12), func=TB_nonlin_noagestruct_ODE, parms=param_vect_median)
-xx %>% data.frame %>% pivot_longer(!time) %>% filter(name %in% varnames_all) %>% ggplot(aes(x=time,y=value)) + 
-  geom_line() + facet_wrap(~name,scales = "free_y") + theme_bw()
+# xx %>% data.frame %>% pivot_longer(!time) %>% filter(name %in% varnames_all) %>% ggplot(aes(x=time,y=value)) + 
+#   geom_line() + facet_wrap(~name,scales = "free_y") + theme_bw()
 sol_guess_orig <- xx[nrow(xx),varnames_all]
 
 # loop to calc R0 and stationary sols
@@ -262,7 +263,9 @@ for (k_par_name in 1:length(par_ranges)) {
                           mutate(R0=R0_vals,parname=names(par_ranges)[k_par_name], 
                                  parvalue=par_ranges[[k_par_name]])
   message(paste0(k_par_name, " ", names(par_ranges)[k_par_name]))
-}
+} # end of loop
+
+### ### ### ### ### ### ### ### 
 
 # PLOT
 df_all_stat_sols_parscan <- list_all_stat_sols %>% bind_rows() %>% 
@@ -290,14 +293,9 @@ df_labels <- df_all_stat_sols_parscan %>%
   filter(n_var>1) %>% group_by(categ,name,parname) %>% 
   summarise(parvalue=median(parvalue),
             value=median(!!as.name(sel_var))*ifelse(unique(rank)==1,1/2,2),rank=unique(rank)) 
-# %>%
-#   mutate(parname=sort(unique(df_all_stat_sols_parscan$parname))[rank], 
-#          # x_val=value, # ifelse(grepl(parname,unique(df_all_stat_sols_parscan$parname)[1]),
-#                  # k_scan_parset-2,ifelse(k_scan_parset==1,2.5,-2))
-#          prop_pop=min(c(value*ifelse(rank==1,1/5,1/4),1)))
 
 # PLOT (show many variables)
-df_all_stat_sols_parscan %>% filter(!parname %in% "prop_L_f") %>%
+df_all_stat_sols_parscan %>% # filter(!parname %in% "prop_L_f") %>%
   group_by(categ) %>% mutate(rank=as.numeric(factor(as.character(name)))) %>%
 ggplot(aes(x=log2(parvalue),y=get(sel_var),color=factor(rank),group=name)) + 
   geom_line(linewidth=1.02) + facet_grid(categ~parname,scales="free") +
@@ -309,10 +307,16 @@ ggplot(aes(x=log2(parvalue),y=get(sel_var),color=factor(rank),group=name)) +
 ggsave(paste0("output/ODEs/stat_sol_param_scan",ifelse(k_scan_parset==1,"_R0_sensit","_others"),".png"),
        width=32,height=18,units="cm")
 
+# %>%
+#   mutate(parname=sort(unique(df_all_stat_sols_parscan$parname))[rank], 
+#          # x_val=value, # ifelse(grepl(parname,unique(df_all_stat_sols_parscan$parname)[1]),
+#                  # k_scan_parset-2,ifelse(k_scan_parset==1,2.5,-2))
+#          prop_pop=min(c(value*ifelse(rank==1,1/5,1/4),1)))
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # show only S, clin, R0
 n_char_lim <- 20; source("ODEs/param_dict.R")
-df_all_stat_sols_parscan %>% filter(!parname %in% "prop_L_f") %>%
+df_all_stat_sols_parscan %>% # filter(!parname %in% "prop_L_f") %>%
   group_by(categ) %>% mutate(rank=as.numeric(factor(as.character(name)))) %>%
   filter(grepl("R0|clinical\n|S",categ)) %>%
   group_by(name,parname) %>% mutate(r_range=max(prop_pop)/min(prop_pop)) %>%
