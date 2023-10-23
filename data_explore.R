@@ -356,7 +356,8 @@ p <- ets_treatment_aggr %>%
                           levels=c("EP[uk]","P_EP[uk]","EP[non_uk]","P_EP[non_uk]"))) %>%
 ggplot(aes(x=year,y=get(sel_var),color=tbtype_ukborn,group=tbtype_ukborn)) + 
   facet_grid(ethgrp~age_grp10,scales="free_y") +
-  geom_line(linewidth=0.75) + geom_point(size=1/3) + # geom_point(data=data.frame(year=2018,num_cases=0),color=NA) +
+  geom_line(linewidth=0.75) + geom_point(size=1/3) + 
+  # geom_point(data=data.frame(year=2018,num_cases=0),color=NA) +
   scale_x_continuous(breaks = 2008+(0:3)*4,expand=expansion(0.02,0)) + 
   scale_y_continuous(expand=expansion(0.01,0)) + guides(color = guide_legend(ncol=2))+
   labs(linetype="",color="") + xlab("") + ylab(c("# cases","% all cases","% cases in agegroup")[k_var]) + 
@@ -374,16 +375,19 @@ ggsave(paste0("output/ETS_plots/ETS_started_treat/lineplot_",var_list[k_var],
 for (k_var in 1:3) {
 sel_var=var_list[k_var]
 ets_treatment_aggr %>% mutate(ukborn=gsub("_born|-born","",ukborn),
-                              tbtype_ukborn=factor(paste0(gsub("_only","",tb_type),"[",ukborn,"]"),
-                                                   levels=c("EP[uk]","P_EP[uk]","EP[non_uk]","P_EP[non_uk]"))) %>% 
+                      tbtype_ukborn=factor(paste0(gsub("_only","",tb_type),"[",ukborn,"]"),
+                               levels=c("EP[uk]","P_EP[uk]","EP[non_uk]","P_EP[non_uk]"))) %>% 
   ggplot(aes(x=year,y=get(sel_var),fill=tbtype_ukborn,group=tbtype_ukborn)) + 
   facet_grid(ethgrp~age_grp10,scales="free_y") + 
-  # geom_area(colour="black",linewidth=1/5,alpha=2/3) + # geom_point(shape=21,color="black",size=1/3,position = "stack") +
+  # geom_area(colour="black",linewidth=1/5,alpha=2/3) + 
+  # geom_point(shape=21,color="black",size=1/3,position = "stack") +
   geom_bar(stat="identity",position = "stack", colour="black",linewidth=1/5,alpha=2/3) + 
   scale_x_continuous(breaks = 2008+(0:3)*4,expand=expansion(0.02,0)) + 
   scale_y_continuous(expand=expansion(0.01,0)) + 
-  labs(linetype="",color="") + xlab("") + ylab(c("# cases","% cases (across age groups & types)","% cases (of agegr)")[k_var]) + 
-  scale_fill_manual(values=c("blue","red","lightblue","indianred")) + labs(fill="") + guides(fill=guide_legend(ncol=2)) +
+  labs(linetype="",color="") + xlab("") + 
+  ylab(c("# cases","% cases (across age groups & types)","% cases (of agegr)")[k_var]) + 
+  scale_fill_manual(values=c("blue","red","lightblue","indianred")) + 
+  labs(fill="") + guides(fill=guide_legend(ncol=2)) +
   theme_bw() + theme(legend.position="top",strip.text.y=element_text(angle=0),
                     axis.text.x=element_text(angle=0,size=10)) + standard_theme 
 # save
@@ -411,8 +415,8 @@ ets_time_since_entry_aggr <- ETS_time_since_entry %>% rename(num_cases=n) %>%
          age_grp10=factor(age_grp10,levels=age_gr_from15),
          timesinceent_broad=factor(ifelse(timesinceent>20,"20+",
                                           ifelse(timesinceent<10,
-                                              c("[0-3)","[3-6)","[6-10)")[max(ceiling(timesinceent/3),1)],
-                                              "[10-20)") ), levels=rev(c("[0-3)","[3-6)","[6-10)","[10-20)","20+")) ) )
+                     c("[0-3)","[3-6)","[6-10)")[max(ceiling(timesinceent/3),1)],
+                     "[10-20)") ), levels=rev(c("[0-3)","[3-6)","[6-10)","[10-20)","20+")) ) )
 n_timesince_brd<-length(unique(ets_time_since_entry_aggr$timesinceent_broad))
 
 # plot by year of DIAGNOSIS (notification in ETS) on x axis
@@ -487,7 +491,8 @@ url_list <- paste0("https://raw.githubusercontent.com/tmp-org-tb/TB-IBM/main/Dat
                                                          "immigs_2011-2060_L_6c.txt",
                                                          "EmmRates_2011-2060_L_6c.txt"))
 #
-# response <- GET(url="https://raw.githubusercontent.com/tmp-org-tb/TB-IBM/main/DataFiles/EmmRates_2011-2060_L_6c.txt",
+# response <- GET(
+# url="https://raw.githubusercontent.com/tmp-org-tb/TB-IBM/main/DataFiles/EmmRates_2011-2060_L_6c.txt",
 #                 add_headers(Authorization = paste("Bearer", my_PAT)))
 # writeBin(content(response, "raw"), "datafile.txt")
 # data <- read_tsv("datafile.txt", skip = 26)
@@ -574,14 +579,18 @@ writeBin(content(response, "raw"), "datafile.txt")
 # Read the entire TSV file as lines + Find the row number containing "Data:"
 all_lines <- read_lines("datafile.txt"); data_row <- grep("Data:", all_lines)
 mort_2011_2060_L_6c_Ext <- read_tsv("datafile.txt", skip = data_row); file.remove("datafile.txt")
+# write_csv(mort_2011_2060_L_6c_Ext,
+#   "data/demogr_migration_data/IBM/reformat_txt_to_csv/mort_2011_2060_L_6c_Ext.csv")
 
 mort_2011_2060_aggr <- mort_2011_2060_L_6c_Ext %>% 
   mutate(age_grp=cut(Age,breaks=age_gr_lims+c(rep(0,6),20),right=F)) %>%
   group_by(Year,Ethnicity,Sex,age_grp) %>% summarise(value=mean(Value)) %>%
   rowwise() %>% 
   mutate(Sex=ifelse(Sex==0,
-          data_col_dict$meaning[data_col_dict$name %in% "sex"][data_col_dict$num_value[data_col_dict$name %in% "sex"]==0 ],
-          data_col_dict$meaning[data_col_dict$name %in% "sex"][data_col_dict$num_value[data_col_dict$name %in% "sex"]==1 ]))
+  data_col_dict$meaning[data_col_dict$name %in% "sex"][
+    data_col_dict$num_value[data_col_dict$name %in% "sex"]==0 ],
+          data_col_dict$meaning[data_col_dict$name %in% "sex"][
+            data_col_dict$num_value[data_col_dict$name %in% "sex"]==1 ]))
 
 # ethn=data_col_dict$meaning[data_col_dict$name %in% "ethnicity"][
 # data_col_dict$num_value[data_col_dict$name %in% "ethnicity"] %in% Ethnicity],
@@ -616,7 +625,8 @@ response <- GET(url=url_list[4], add_headers(Authorization=paste("Bearer", Sys.g
 writeBin(content(response, "raw"), "datafile.txt")
 # Read the entire TSV file as lines + Find the row number containing "Data:"
 all_lines <- read_lines("datafile.txt") # ; data_row <- 
-EmmSurvModelParams_3v6c_ForIBM <- read_tsv("datafile.txt", skip=grep("Data:", all_lines)); file.remove("datafile.txt")
+EmmSurvModelParams_3v6c_ForIBM <- read_tsv("datafile.txt", skip=grep("Data:", all_lines))
+file.remove("datafile.txt")
 EmmSurvModelParams_3v6c_ForIBM <- EmmSurvModelParams_3v6c_ForIBM[-nrow(EmmSurvModelParams_3v6c_ForIBM),]
 # survival_2011_2060 <- read_csv("data/demogr_migration_data/reformat_txt_to_csv/survival_2011-2060.csv")
 
@@ -1188,8 +1198,8 @@ india_progr_rate_priors <- read_csv("background/india_progr_rate_priors.csv")
 india_all_priors <- read_csv(paste0(IND_path, "countries/IND/parameters/input.csv"))
 
 india_prior_post_estims <- left_join(india_progr_rate_priors,
-                                     IND_post_params_summ_stat %>% 
-                                       rename_with(~ paste0(.,"_poster"),contains(c("mean","median","ci95_l","ci95_u"))))
+      IND_post_params_summ_stat %>% 
+      rename_with(~ paste0(.,"_poster"),contains(c("mean","median","ci95_l","ci95_u"))))
 # write
 write_csv(india_prior_post_estims,"output/india_prior_post_estims.csv")
 

@@ -1,4 +1,4 @@
-# model as algebraic system
+# load libraries
 lapply(c("tidyverse","deSolve","zoo","nleqslv","matlib","lhs"), library, character.only=T)
 # to save tables as images we need:
 source("fcns/fcns.R")
