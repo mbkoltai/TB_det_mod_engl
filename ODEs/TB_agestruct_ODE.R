@@ -95,7 +95,7 @@ TB_agestruct_ODE <- function(time, state_vars, param_vals) {
     dP_u <- preP_to_Pu + P_dropout_trtm - P_symp_to_trtm - nat_recov_P_u - (mu_TB_P_u)*P_u -
       aging_rates$P_u + c(0,aging_rates$P_u[1:(n_age-1)])
     # clin untreated extrapulm
-    dEP_u <- preEP_to_EPu  + EP_dropout_trtm - EP_symp_to_trtm - nat_recov_EP_u - (mu_TB_EP_u)*EP_u -
+    dEP_u <- preEP_to_EPu + EP_dropout_trtm - EP_symp_to_trtm - nat_recov_EP_u - (mu_TB_EP_u)*EP_u -
       aging_rates$EP_u + c(0,aging_rates$EP_u[1:(n_age-1)])
     # clinical stages: treated
     dP_tr <- P_symp_to_trtm + prop_pulm*new_relapse - treatm_P - P_dropout_trtm - (mu_TB_P_tr)*P_tr - 

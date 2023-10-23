@@ -28,13 +28,31 @@ data_col_dict <- read_csv("data/demogr_migration_data/IBM/reformat_txt_to_csv/da
 # # Read the entire TSV file as lines + Find the row number containing "Data:"
 # all_lines <- read_lines("datafile.txt"); data_row <- grep("Data:", all_lines)
 # mort_2011_2060_L_6c_Ext <- read_tsv("datafile.txt", skip = data_row); file.remove("datafile.txt")
-age_gr_lims <- c(age_cutpoints,101)
-# read in mort data
+# read in mortality data
 mort_2011_2060_L_6c_Ext <- read_csv(mort_2011_2060_L_6c_Ext,
    "data/demogr_migration_data/IBM/reformat_txt_to_csv/mort_2011_2060_L_6c_Ext.csv")
-# aggregate
+# read in population sizes in 2011
+url_list <- paste0("https://raw.githubusercontent.com/tmp-org-tb/TB-IBM/main/DataFiles/",
+                   c("starting_pop_2011_L_6c.txt",
+                     "births_2011-2060_L_6c.txt",
+                     "mort_2011-2060_L_6c_Ext.txt",
+                     "EmmSurvModelParams_3v6c_ForIBM.txt",
+                     "JointAgeSexDistr_3v6c_ForIBM.txt",
+                     "ImmediateSettlement_6c_forIBM.txt",
+                     "immigs_2011-2060_L_6c.txt",
+                     "EmmRates_2011-2060_L_6c.txt"))
+response <- GET(url=url_list[1], add_headers(Authorization=paste("Bearer", Sys.getenv("GITHUB_PAT"))))
+writeBin(content(response, "raw"), "datafile.txt")
+# Read the entire TSV file as lines + Find the row number containing "Data:"
+all_lines <- read_lines("datafile.txt"); data_row <- grep("Data:", all_lines)
+starting_pop_2011_L_6c <- read_tsv("datafile.txt", skip = data_row); file.remove("datafile.txt")
+# write
+write_csv(starting_pop_2011_L_6c,
+          "data/demogr_migration_data/IBM/reformat_txt_to_csv/starting_pop_2011_L_6c.csv")
+
+# aggregate mortality
 mort_2011_2060_aggr <- mort_2011_2060_L_6c_Ext %>% 
-  mutate(age_grp=cut(Age,breaks=age_gr_lims+c(rep(0,length(age_cutpoints)),20),right=F)) %>%
+  mutate(age_grp=cut(Age,breaks=c(age_cutpoints,121),right=F)) %>%
   group_by(Year,Ethnicity,Sex,age_grp) %>% summarise(value=mean(Value)) %>%
   rowwise() %>% 
   mutate(Sex=ifelse(Sex==0,
@@ -71,10 +89,15 @@ solution_TB_agestruct_ODE <- sol %>% as.data.frame() %>% pivot_longer(!time) %>%
          agegrp=((as.numeric(name)-1) %% 7)+1)
 # output
 # PLOT compartm dynamics
-solution_TB_agestruct_ODE %>% filter(time %% 1==0) %>% 
+agegr_names <- gsub("-NA)","+",unlist(lapply(1:length(age_cutpoints), 
+                  function(x) paste0("[",age_cutpoints[x],"-",age_cutpoints[x+1],")") )))
+solution_TB_agestruct_ODE %>% filter(time %% 1==0) %>%
+  mutate(agegrp=agegr_names[agegrp]) %>%
 ggplot(aes(x=time,y=value,group=agegrp,color=factor(agegrp))) + geom_line() + 
-  facet_wrap(~comp,scales="free_y") + # 
+  facet_wrap(~comp,scales="free_y") + labs(color="") +
   ylab("# individuals") + theme_bw() # + scale_y_log10() # scales="free_y" # + scale_y_log10()
+## save
+ggsave(paste0("output/ODEs/TB_agestruct_ODE/simul_test.png"), width=33,height=22,units="cm")
 
 # final state
 solution_TB_agestruct_ODE %>% filter(time %in% max(time))
