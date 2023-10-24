@@ -41,6 +41,7 @@ url_list <- paste0("https://raw.githubusercontent.com/tmp-org-tb/TB-IBM/main/Dat
                      "ImmediateSettlement_6c_forIBM.txt",
                      "immigs_2011-2060_L_6c.txt",
                      "EmmRates_2011-2060_L_6c.txt"))
+# starting pop
 response <- GET(url=url_list[1], add_headers(Authorization=paste("Bearer", Sys.getenv("GITHUB_PAT"))))
 writeBin(content(response, "raw"), "datafile.txt")
 # Read the entire TSV file as lines + Find the row number containing "Data:"
@@ -49,10 +50,11 @@ starting_pop_2011_L_6c <- read_tsv("datafile.txt", skip = data_row); file.remove
 # write
 write_csv(starting_pop_2011_L_6c,
           "data/demogr_migration_data/IBM/reformat_txt_to_csv/starting_pop_2011_L_6c.csv")
+# calculate relative proportion within age groups
 
 # aggregate mortality
 mort_2011_2060_aggr <- mort_2011_2060_L_6c_Ext %>% 
-  mutate(age_grp=cut(Age,breaks=c(age_cutpoints,121),right=F)) %>%
+  mutate(age_grp=cut(Age,breaks=c(age_cutpoints,121),right=F))
   group_by(Year,Ethnicity,Sex,age_grp) %>% summarise(value=mean(Value)) %>%
   rowwise() %>% 
   mutate(Sex=ifelse(Sex==0,
@@ -97,7 +99,7 @@ ggplot(aes(x=time,y=value,group=agegrp,color=factor(agegrp))) + geom_line() +
   facet_wrap(~comp,scales="free_y") + labs(color="") +
   ylab("# individuals") + theme_bw() # + scale_y_log10() # scales="free_y" # + scale_y_log10()
 ## save
-ggsave(paste0("output/ODEs/TB_agestruct_ODE/simul_test.png"), width=33,height=22,units="cm")
+ggsave(paste0("output/ODEs/simul_test.png"), width=33,height=22,units="cm")
 
 # final state
 solution_TB_agestruct_ODE %>% filter(time %in% max(time))
