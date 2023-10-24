@@ -16,10 +16,13 @@ ons2021_age_groups <- c("[0-16)","[16-25)","[25-35)","[35-50)","[50-65)","65+")
 ons_2021_ethn_cob <- custom_filtered_2023_10_24T16_38_41Z %>%
   filter(grepl(paste0(sel_ethn_code,collapse="|"),`Ethnic group (20 categories)`) & 
            !`Country of birth (UK) (3 categories)` %in% "Does not apply") %>%
-  mutate(ROB=ifelse(grepl("in the UK",`Country of birth (UK) (3 categories)`),"UK-born","foreign-born"),
-         agegroup=factor(ons2021_age_groups[`Age (D) (8 categories) Code`],levels=ons2021_age_groups)) %>% 
-  rowwise() %>% mutate(ethnicity=sel_ethn_code[unlist(lapply(sel_ethn_code, grepl, `Ethnic group (20 categories)`))],
-                       ethnicity=case_when(grepl("African",ethnicity) ~ "Black African",
+  mutate(ROB=ifelse(grepl("in the UK",`Country of birth (UK) (3 categories)`),
+                    "UK-born","foreign-born"),
+         agegroup=factor(ons2021_age_groups[`Age (D) (8 categories) Code`],
+                         levels=ons2021_age_groups)) %>% 
+  rowwise() %>% 
+  mutate(ethnicity=sel_ethn_code[unlist(lapply(sel_ethn_code, grepl, `Ethnic group (20 categories)`))],
+         ethnicity=case_when(grepl("African",ethnicity) ~ "Black African",
                                            grepl("English",ethnicity) ~ "White British",
                                            .default = ethnicity )) %>% 
   # relocate(ethnicity,ROB,agegroup,Observation,.before = `Countries Code`) %>%
@@ -42,3 +45,5 @@ ons_2021_ethn_cob %>% ggplot() +
 # save
 ggsave(paste0("output/demogr_migration_data_plots/ONS_2021_census/ethnicity_",
               ifelse(sel_var %in% "perc_pop","perc_pop","abs_num"),".png"), width=33,height=22,units="cm")
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
