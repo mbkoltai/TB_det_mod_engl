@@ -31,7 +31,7 @@ params_TB_agestruct <- c(
     # symptoms to treatment rate (3 months = 1/4 yr)
     "delta_tr_P"=4, "delta_tr_EP"=4,
     # dropout from treatment rate (3 months = 1/4 yr)
-    "delta_do_P"=0.05, "delta_do_EP"=0.05,
+    "delta_do_P"=0, "delta_do_EP"=0,
     # treatment
     "tau_A"=2, "tau_L"=3,
     # suscept to reinfection

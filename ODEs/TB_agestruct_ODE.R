@@ -6,7 +6,7 @@ TB_agestruct_ODE <- function(time, state_vars, param_vals) {
     n_age <- nrow(cm)
     
     # state variables are ordered by type, then within types by age 
-    # so S is a vector of dimension [n_age x 1], followed by the vectpr of L_f values etc
+    # so S is a vector of dimension [n_age x 1], followed by the vector of the L_f variables, then L_s etc
     # the entire vector 'state_vars' contains all state variables
     S <- state_vars[S_index]
     L_f <- state_vars[L_f_index]
@@ -34,7 +34,6 @@ TB_agestruct_ODE <- function(time, state_vars, param_vals) {
                         R_l=R_l*aging_coeffs[R_l_index])
     
     # force of inf
-    #   StoE <- beta * S * cm %*% I
     FoI <- cm %*% (alpha*preP/pop_sizes + P_u/pop_sizes)
     new_inf <- beta*S*FoI
     # immigration into susceptible/latent compartments
