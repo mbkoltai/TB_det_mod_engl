@@ -1,17 +1,17 @@
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # demographic inputs
-
-# ONS 2021 census: 6 ethnicities of interest, foreign-born/UK-born
+# ONS 2021 census: 6 ethnicity of interest, foreign-born/UK-born
 #  (White, Indian, Bangl, Pakistani, Black-Afr, Chinese)
 sel_ethn_code <- c("African: African","Bangladeshi","Chinese","Indian","White: Other White","White: English")
 # 10-15 yr age groups
-custom_filtered_2023_10_24T16_38_41Z <- read_csv("data/demogr_migration_data/ONS_demographics/custom-filtered-2023-10-24T16 38 41Z.csv") 
+custom_filtered_2023_10_24T16_38_41Z <- read_csv(
+  "data/demogr_migration_data/ONS_demographics/custom-filtered-2023-10-24T16 38 41Z.csv") 
 ons2021_age_groups <- gsub("15 and under","0-15",
                            gsub(" to ","-",
                                 gsub(" years","",gsub(" years and over","+",
                                   gsub("Aged ","",
                                        unique(custom_filtered_2023_10_24T16_38_41Z$`Age (D) (8 categories)`)) ) )))
-ons2021_age_groups <- c("[0-16)","[16-25)","[25-35)","[35-50)","[50-65)","65+") 
+# ons2021_age_groups <- c("[0-16)","[16-25)","[25-35)","[35-50)","[50-65)","65+") 
 # filtering / aggregating...
 ons_2021_ethn_cob <- custom_filtered_2023_10_24T16_38_41Z %>%
   filter(grepl(paste0(sel_ethn_code,collapse="|"),`Ethnic group (20 categories)`) & 

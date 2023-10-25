@@ -1,5 +1,5 @@
 # age-structured TB model
-rm(list=ls())
+# rm(list=ls())
 # load libraries
 lapply(c("tidyverse","deSolve","zoo","nleqslv","matlib","lhs","socialmixr","httr"), 
        library, character.only=T)

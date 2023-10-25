@@ -1,4 +1,6 @@
-library(tidyverse); library(odin)
+# libraries
+lapply(c("tidyverse","deSolve","zoo","nleqslv","matlib","lhs","socialmixr","httr"), 
+       library, character.only=T)
 
 # multiple assignment
 # use as: g(a,b,c) %=% c(1,2,3)
@@ -56,7 +58,6 @@ standard_theme <- theme(plot.title=element_text(hjust=0.5,size=16),
 # and the path to the file of interest from the main
 # directory (including the filename)
 fetchGHdata <- function(repo, path,gh_account) {
-  
   # First you have to authenticate.
   # Store a personal access token in .Renviron
   # See https://blog.exploratory.io/extract-data-from-private-github-repository-with-rest-api-db804fa43d84
