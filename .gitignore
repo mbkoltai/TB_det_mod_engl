@@ -12,9 +12,9 @@ data/
 output/*.png
 output/*/*.png
 output/*/*/*.png
+output/*/*/*/*.png
 TB-IBM-main/
 github_download.R
-# ODE_tests/
 output/ODE_tests/old/
 rsync_smb_drive_up.sh
 rsync_smb_drive_down.sh
