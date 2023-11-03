@@ -46,7 +46,9 @@ show_every_nth = function(n) { return(function(x) {x[c(TRUE, rep(FALSE, n - 1))]
 ###  standard plotting settings --------------
 standard_theme <- theme(plot.title=element_text(hjust=0.5,size=16),
                         axis.text.x=element_text(size=11,angle=90,vjust=1/2),axis.text.y=element_text(size=11),
-                        axis.title=element_text(size=14),text=element_text(family="Calibri"),
+                        axis.title.x=element_text(size=14),axis.title.y=element_text(size=14),
+                        strip.text = element_text(size=15),
+                        text=element_text(family="Calibri"),
                         legend.text=element_text(size=12))
 # panel.grid=element_line(linetype="dashed",colour="black",size=0.1),
 # every_nth = function(n) { return(function(x) {x[c(TRUE, rep(FALSE, n - 1))]}) }

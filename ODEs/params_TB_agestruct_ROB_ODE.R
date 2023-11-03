@@ -11,7 +11,7 @@ params_TB_agestruct_ROB_ODE <- c(
     "pop_size_only_ROB"=array(unlist(lapply(prop_uk_nonukborn_LT_ST, function(x) sum(ethn_demogr*x)))),
     "pop_prop_only_ROB"=array(unlist(lapply(prop_uk_nonukborn_LT_ST, function(x) sum(ethn_demogr*x))))/sum(ethn_demogr),
     # FoI terms
-    "beta"=rep(5,n_age*n_subgrp), 
+    "beta"=rep(10,n_age*n_subgrp), 
     "alpha"=1/2,
     # contact matrix
     cont_matr=cont_matr_eth,
@@ -20,7 +20,7 @@ params_TB_agestruct_ROB_ODE <- c(
     # prevalence of latent TB in immigrants
     "preval_immigr"=1/5,
     # mortality rates
-    "mu"=1/100,
+    "mu"=mort_rates,
     "mu_TB_P_u"=2/10, "mu_TB_EP_u"=2/10,
     "mu_TB_P_tr"=2/10, "mu_TB_EP_tr"=2/10,
     # Latent -> preclin progr rate
@@ -47,7 +47,8 @@ params_TB_agestruct_ROB_ODE <- c(
     "rho"=1/2,
     # % relapse-prone of recoveries
     "p_relapse"=5/100,
-    "aging_coeffs"=unlist(lapply(1/rep(diff(c(0,age_cutpoints,85)),n_subgrp),rep,length(varnames_all))) 
+    "aging_coeffs"=rep(rep(1/diff(c(0,age_cutpoints,100)),n_subgrp),length(varnames_all))
+    # no aging from last group, instead higher deaths!
     ),
   state_var_inds,
   list_uk_nonuk_inds)

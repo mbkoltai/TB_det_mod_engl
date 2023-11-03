@@ -439,16 +439,18 @@ ggsave(paste0("output/demogr_migration_data_plots/IBM/ons_2011_2021_aggreg_BAR.p
 # all_lines <- read_lines("datafile.txt"); data_row <- grep("Data:", all_lines)
 # mort_2011_2060_L_6c_Ext <- read_tsv("datafile.txt", skip = data_row); file.remove("datafile.txt")
 # read in mortality data
-mort_2011_2060_L_6c_Ext <- read_csv(mort_2011_2060_L_6c_Ext,
-                 "data/demogr_migration_data/IBM/reformat_txt_to_csv/mort_2011_2060_L_6c_Ext.csv")
+mort_2011_2060_L_6c_Ext <- fcn_readin_or_downloadgithub(
+  url_path=url_list[grepl("mort_",url_list)],
+  folder_path="data/demogr_migration_data/IBM/reformat_txt_to_csv/",
+  filename="mort_2011_2060_L_6c_Ext.csv")
 
 # aggregate mortality
-mort_2011_2060_aggr <- mort_2011_2060_L_6c_Ext %>% 
-  mutate(age_grp=cut(Age,breaks=c(age_cutpoints,121),right=F))
-group_by(Year,Ethnicity,Sex,age_grp) %>% summarise(value=mean(Value)) %>%
-  rowwise() %>% 
-  mutate(Sex=ifelse(Sex==0,
-                    data_col_dict$meaning[data_col_dict$name %in% "sex"][
-                      data_col_dict$num_value[data_col_dict$name %in% "sex"]==0 ],
-                    data_col_dict$meaning[data_col_dict$name %in% "sex"][
-                      data_col_dict$num_value[data_col_dict$name %in% "sex"]==1 ]))
+mort_percap_rate_2011 <- left_join(mort_2011_2060_L_6c_Ext %>% filter(Year==2011 & Age<101), 
+                          starting_pop_2011_L_6c %>% rename(pop_size=Value)) %>% 
+  mutate(age_grp=cut(Age,breaks=c(0,age_cutpoints,121),right=F)) %>%
+  group_by(age_grp,Ethnicity,ROB) %>% mutate(prop_tot_pop=pop_size/sum(pop_size)) %>%
+  group_by(age_grp,Ethnicity,ROB) %>% summarise(value=sum(Value*prop_tot_pop)) %>%
+  rowwise() %>% mutate(ROB=data_col_dict$meaning[data_col_dict$name %in% "ROB" & 
+                                   data_col_dict$num_value==ROB])
+  
+  

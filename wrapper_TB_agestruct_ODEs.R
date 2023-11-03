@@ -80,6 +80,10 @@ prop_ukborn <- (ons_2011_ethn_age_ROB %>% filter(Ethnicity %in% sel_ethn_group) 
   group_by(agegroup) %>% summarise(prop_uk=value[ROB %in% "UK"]/sum(value)))$prop_uk
 names(prop_ukborn) <- unique(ons_2011_ethn_age_ROB$agegroup)
 # proportion of short vs long term migrants
+EmmSurvModelParams_3v6c_ForIBM <- fcn_readin_or_downloadgithub(
+        url_path=url_list[grepl("EmmSurv",url_list)],
+        folder_path="data/demogr_migration_data/IBM/reformat_txt_to_csv/",
+        filename="EmmSurvModelParams_3v6c_ForIBM.csv")
 df_prop_imm_LT <- EmmSurvModelParams_3v6c_ForIBM %>% filter(Country %in% sel_ethn_group) %>%
   group_by(EntryYear,Visa) %>% mutate(bad_fit=any(Value==(-1))) %>% filter(!bad_fit) %>%
   group_by(EntryYear,Visa) %>% 
@@ -93,8 +97,33 @@ prop_uk_nonukborn_LT_ST <- list(ukborn=prop_ukborn,
 # number of subgroups PER age group
 n_subgrp <- 3
 
+# mortality rates (per year per capita)
+mort_2011_2060_L_6c_Ext <- fcn_readin_or_downloadgithub(
+  url_path=url_list[grepl("mort_",url_list)],
+  folder_path="data/demogr_migration_data/IBM/reformat_txt_to_csv/",
+  filename="mort_2011_2060_L_6c_Ext.csv")
+
+# aggregate mortality
+mort_percap_rate_2011 <- left_join(mort_2011_2060_L_6c_Ext %>% filter(Year==2011 & Age<101), 
+                                   starting_pop_2011_L_6c %>% rename(pop_size=Value)) %>% 
+  mutate(age_grp=cut(Age,breaks=c(0,age_cutpoints,121),right=F),
+         agegrp=unique(ons_2021_orig_ethn$agegroup)[as.numeric(age_grp)]) %>%
+  group_by(agegrp,Ethnicity,ROB) %>% mutate(prop_tot_pop=pop_size/sum(pop_size)) %>%
+  group_by(agegrp,Ethnicity,ROB) %>% summarise(value=sum(Value*prop_tot_pop)) %>%
+  rowwise() %>% mutate(ROB=data_col_dict$meaning[data_col_dict$name %in% "ROB" & 
+                                                   data_col_dict$num_value==ROB])
+# set mortality rates
+mort_rates <- rep(unlist(
+  lapply(c("UK","Non-UK","Non-UK"), function(x)
+                (mort_percap_rate_2011 %>% filter(Ethnicity %in% sel_ethn_group & ROB %in% x))$value)),
+  length(varnames_all))
+
 # birth rates
-birth_rates <- t(t(rep(0,n_subgrp*n_age))); birth_rates[1] = 1e3
+# left_join()
+
+birth_rates <- t(t(rep(0,n_subgrp*n_age))); 
+birth_rates[(0:(n_subgrp-1))*n_age+1] <- (tot_pop_size*(1/120) )*array(
+  unlist(lapply(prop_uk_nonukborn_LT_ST, function(x) sum(ethn_demogr*x))))/sum(ethn_demogr)
 
 # variable numerical indices
 state_var_inds <- lapply(1:length(varnames_all), function(x) (1:(n_subgrp*n_age))+(x-1)*(n_subgrp*n_age))
@@ -109,7 +138,8 @@ source("ODEs/params_TB_agestruct_ROB_ODE.R")
 source("ODEs/TB_agestruct_ROB_ODE.R")
 
 # testing ODE function
-TB_agestruct_ROB_ODE(time=0,param_vals=params_TB_agestruct_ROB_ODE,state_vars=initial_state)
+xx=TB_agestruct_ROB_ODE(time=1,param_vals=params_TB_agestruct_ROB_ODE,state_vars=initial_state);
+# tic(); x=TB_agestruct_ROB_ODE(time=0,param_vals=params_TB_agestruct_ROB_ODE,state_vars=initial_state); toc()
 
 # initial conditions
 init_inf <- 10
@@ -118,41 +148,105 @@ initial_state <- c( array(unlist(lapply(prop_uk_nonukborn_LT_ST,
                     rep(10,n_age*n_subgrp), # initial latents
                     rep(0,n_age*length(varnames_all)*n_subgrp-2*n_subgrp*n_age) )
 # check totals by age and demogr
-lapply(lapply((1:3)-1,function(x) x*8+1:8), function(n_r) rowSums(matrix(initial_state,nrow=24)[n_r,]) )
-# ons_2011_ethn_age_ROB %>% filter(grepl("India",Ethnicity))
+t(round(do.call(rbind, lapply(lapply((1:n_subgrp)-1, function(x) x*n_age+1:n_age), 
+                             function(n_r) rowSums(matrix(initial_state,nrow=n_age*n_subgrp)[n_r,]) ))))
+# compare with:
+# ons_2011_ethn_age_ROB %>% filter(grepl("India",Ethnicity)) %>% pivot_wider(names_from = ROB)
 
+# lapply(c("ODEs/TB_agestruct_ROB_ODE.R","ODEs/params_TB_agestruct_ROB_ODE.R"),source)
 # run
-start <- Sys.time(); 
+tic()
 sol <- ode(y=initial_state,times=seq(0,2e2,by=1/12), func=TB_agestruct_ROB_ODE, 
                            parms=params_TB_agestruct_ROB_ODE)
-time_sim <- Sys.time()-start; print(time_sim)
+toc()
 # as dataframe
 solution_TB_agestruct_ODE <- sol %>% as.data.frame() %>% pivot_longer(!time) %>% 
   mutate(comp=factor(varnames_all[floor((as.numeric(name)-1)/(n_age*n_subgrp))+1],
                      levels=varnames_all),
          agegrp=((as.numeric(name)-1) %% n_age)+1,
-         demogr=c("ukborn","nonUK_LT","nonUK_ST")[floor( ( ((as.numeric(name))-1) %% (n_age*n_subgrp))/n_age)+1])
+         demogr=c("ukborn","nonUK_LT","nonUK_ST")[
+                  floor( ( ((as.numeric(name))-1) %% (n_age*n_subgrp))/n_age)+1])
+# inspect output
+View(  solution_TB_agestruct_ODE %>% filter(demogr %in% "nonUK_LT") %>% 
+         mutate(comp_age=paste0(comp,"_",agegrp)) %>% select(!c(comp,agegrp,name)) %>% 
+         pivot_wider(names_from = comp_age))
 
-# PLOT compartm dynamics
-solution_TB_agestruct_ODE %>% filter(time %% 1==0) %>%
-  mutate(agegrp=unique(ons_2011_ethn_age_ROB$agegroup)[agegrp]) %>%
+# PLOT dynamics: comp~agegrp + demogr by color
+solution_TB_agestruct_ODE %>% 
+  filter(time %% 1==0) %>%
+  mutate(value=ifelse(value>1e-3,value,NA),
+         agegrp=unique(ons_2011_ethn_age_ROB$agegroup)[agegrp]) %>%
 ggplot(aes(x=time,y=value,group=demogr,color=factor(demogr))) + 
-  geom_line() + facet_grid(comp~agegrp,scales="free_y") + 
-  labs(color="") + xlab("") + ylab("# individuals") + theme_bw() + standard_theme
-# + scale_y_log10()
+  geom_line(linewidth=1.1) + facet_grid(comp~agegrp,scales="free_y") + 
+  labs(color="") + xlab("") + ylab("# individuals") + scale_y_log10() + 
+  theme_bw() + standard_theme + theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=8))
 ## save
-ggsave(paste0("output/ODEs/simul_test.png"), width=33,height=22,units="cm")
+ggsave(paste0("output/ODEs/simul_test_ylog.png"), width=44,height=22,units="cm")
 
-# final state
-sum((solution_TB_agestruct_ODE %>% filter(time %in% max(time)))$value)
+# start vs final state
+sum((solution_TB_agestruct_ODE %>% filter(time == max(time)))$value)/
+  sum((solution_TB_agestruct_ODE %>% filter(time == min(time)))$value)
 
-# plot agegroup sizes (not showing compartments)
-solution_TB_agestruct_ODE %>% filter(time %% 1==0) %>%
+# plot age group sizes (not showing compartments)
+solution_TB_agestruct_ODE %>% # filter(time %% 1==0) %>%
   mutate(agegrp=unique(ons_2011_ethn_age_ROB$agegroup)[agegrp]) %>% # , value=ifelse(value<1e-2,NA,value)
   group_by(time,demogr,agegrp) %>% summarise(value=sum(value)) %>%
-ggplot(aes(x=time,y=value,group=demogr,color=factor(demogr))) + 
-  geom_line() + facet_grid(demogr~agegrp,scales="free_y") + scale_y_log10() + 
-  labs(color="") + xlab("") + ylab("# individuals") + 
-  theme_bw() + standard_theme 
+ggplot(aes(x=time,y=value/1e3,group=demogr,color=factor(demogr))) + 
+  geom_line(linewidth=1.2) + facet_grid(demogr~agegrp,scales="free_y") + # scale_y_log10() + 
+  labs(color="") + xlab("") + ylab("thousand individuals") + scale_y_continuous(limits=c(0,NA)) +
+  theme_bw() + standard_theme + theme(legend.position="top")
 ## save
-ggsave(paste0("output/ODEs/simul_test_by_age_dem.png"), width=33,height=22,units="cm")
+ggsave(paste0("output/ODEs/simul_test_by_age_dem.png"), width=36,height=22,units="cm")
+
+# plot compartments (not showing AGE)
+solution_TB_agestruct_ODE %>% # filter(time %% 1==0) %>%
+  mutate(agegrp=unique(ons_2011_ethn_age_ROB$agegroup)[agegrp]) %>% #
+  group_by(time,demogr,comp) %>% summarise(value=sum(value)) %>%
+  mutate(value=ifelse(value<1/100,NA,value)) %>% filter(time<20 & grepl("L_|pre|P_u",comp)) %>%
+ggplot(aes(x=time,y=value,group=demogr,color=factor(demogr))) + 
+  geom_line(linewidth=1.2) + facet_grid(demogr~comp,scales="free_y") + scale_y_log10() + 
+  labs(color="") + xlab("") + ylab("no. of individuals") + # scale_y_continuous(limits=c(0,NA)) +
+  theme_bw() + standard_theme + theme(legend.position="top")
+## save
+ggsave(paste0("output/ODEs/simul_test_by_comp_dem.png"), width=44,height=22,units="cm")
+
+# inspect output
+View(  solution_TB_agestruct_ODE %>% filter(demogr %in% "nonUK_LT") %>% 
+         mutate(comp_age=paste0(comp,"_",agegrp),value=round(value,1)) %>% select(!c(comp,agegrp,name)) %>% 
+         pivot_wider(names_from = comp_age))
+View(  solution_TB_agestruct_ODE %>% filter(demogr %in% "ukborn") %>% 
+         mutate(comp_age=paste0(comp,"_",agegrp),value=round(value,1)) %>% select(!c(comp,agegrp,name)) %>% 
+         pivot_wider(names_from = comp_age))
+
+solution_TB_agestruct_ODE %>%
+  mutate(agegrp=unique(ons_2011_ethn_age_ROB$agegroup)[agegrp]) %>% #
+  # group_by(time,demogr,comp) %>% summarise(value=sum(value)) %>%
+  filter(time<24 & value > 1e-1 & grepl("L_|preP|preEP",comp)) %>% #  & (time %% 1 ==0) & !comp %in% "S"
+ggplot(aes(x=time,y=value,group=interaction(agegrp,demogr),color=factor(demogr))) + 
+  geom_line() + geom_point(size=1/3) + 
+  facet_wrap(~comp,scales="free_y") + scale_y_log10() + 
+  labs(color="") + xlab("") + ylab("no. of individuals") + # scale_y_continuous(limits=c(0,NA)) +
+  theme_bw() + standard_theme + theme(legend.position="top")
+
+# testing
+lapply(c("ODEs/TB_agestruct_ROB_ODE.R","ODEs/params_TB_agestruct_ROB_ODE.R"),source)
+params_TB_agestruct_ROB_ODE$beta <- unlist(lapply(c(1,8,8), function(x) rep(x,n_age)*10))
+tic(); xx <- ode(y=initial_state,times=seq(0,120,by=1/12), 
+          func=TB_agestruct_ROB_ODE, parms=params_TB_agestruct_ROB_ODE); toc()
+
+xx %>% as.data.frame() %>% pivot_longer(!time) %>% 
+  mutate(comp=factor(varnames_all[floor((as.numeric(name)-1)/(n_age*n_subgrp))+1],
+                     levels=varnames_all),
+         agegrp=((as.numeric(name)-1) %% n_age)+1,
+         demogr=c("ukborn","nonUK_LT","nonUK_ST")[
+           floor( ( ((as.numeric(name))-1) %% (n_age*n_subgrp))/n_age)+1],
+         demogr=factor(demogr,levels=c("ukborn","nonUK_LT","nonUK_ST")))  %>%
+  mutate(agegrp=unique(ons_2011_ethn_age_ROB$agegroup)[agegrp]) %>% #
+  filter(value > 1e-1) %>% #  time<24 &  & grepl("L_|preP|preEP",comp)
+ggplot(aes(x=time,y=value,group=interaction(agegrp,demogr),color=factor(demogr))) + 
+  geom_line() + # geom_point(size=1/3) + 
+  facet_wrap(~comp,scales="free_y") + # scale_y_log10() +
+  labs(color="") + xlab("") + ylab("no. of individuals") + # scale_y_continuous(limits=c(0,NA)) +
+  theme_bw() + standard_theme + theme(legend.position="top")
+# save
+ggsave(paste0("output/ODEs/simul_test_by_comp_dem_age.png"), width=44,height=22,units="cm")
