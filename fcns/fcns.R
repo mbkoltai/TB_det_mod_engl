@@ -1,5 +1,5 @@
 # libraries
-lapply(c("tidyverse","deSolve","zoo","nleqslv","matlib","lhs","socialmixr","httr"), 
+lapply(c("tidyverse","deSolve","zoo","nleqslv","matlib","lhs","socialmixr","httr","tictoc"), 
        library, character.only=T)
 
 # multiple assignment
@@ -94,3 +94,89 @@ fetchGHdata <- function(repo, path,gh_account) {
   return(d)
 }
 
+
+### get size of objects larger than X Mb (memory) --------------
+fcn_objs_mem_use <- function(min_size){
+  mem_use_df=round(data.frame(unlist(sapply(ls(envir=.GlobalEnv), 
+                      function(n) object.size(get(n)), simplify = FALSE)))/1e6,1)
+  colnames(mem_use_df)[1]<-"size (Mb)"
+  mem_use_df[,"objs"]=rownames(mem_use_df)
+  mem_use_df <- mem_use_df[order(mem_use_df$size,decreasing=T),]
+  rownames(mem_use_df)<-c()
+  mem_use_df[mem_use_df$size>min_size,c(2,1)]
+}
+
+### aggregate ONS data --------------
+
+fcn_ons_census_agegr_ethn <- function(ons_custom_data,sel_ethn_grps_ins_code) {
+  
+eth_name_col <- colnames(ons_custom_data)[grepl("Ethnic",colnames(ons_custom_data)) & 
+                          !grepl("Code",colnames(ons_custom_data))] # `Ethnic group (20 categories)`
+cob_colname <- colnames(ons_custom_data)[grepl("of birth",colnames(ons_custom_data)) & 
+                           !grepl("Code",colnames(ons_custom_data))]
+agegrps_colname <- colnames(ons_custom_data)[grepl("Age",colnames(ons_custom_data)) & 
+                                           !grepl("Code",colnames(ons_custom_data))]
+agegrps_code_colname <- colnames(ons_custom_data)[grepl("Age",colnames(ons_custom_data)) & 
+                                               grepl("Code",colnames(ons_custom_data))]
+
+orig_age_grps <- unlist(array(unique(ons_custom_data %>% select(!!sym(agegrps_colname)))))
+ons2021_age_groups <- gsub( paste0(gsub(pattern="\\D",replacement="", orig_age_grps[1])," and under"),
+                            paste0("0-",gsub(pattern = "\\D",replacement = "", orig_age_grps[1])),
+                              gsub(" to ","-",
+                                  gsub(" years","",
+                                     gsub(" years and over","+",
+                                        gsub("Aged ","", orig_age_grps ) ) ) ) )
+
+ons_custom_data %>%
+  filter(grepl(paste0(sel_ethn_grps_ins_code,collapse="|"),!!sym(eth_name_col)) & 
+           !(!!sym(cob_colname) %in% "Does not apply")) %>%
+  mutate(ROB=ifelse(grepl("in the UK",!!sym(cob_colname)), "UK-born","foreign-born"),
+         agegroup=factor(ons2021_age_groups[!!sym(agegrps_code_colname)],
+                         levels=ons2021_age_groups)) %>% 
+  rowwise() %>% 
+  mutate(ethnicity=sel_ethn_grps_ins_code[unlist(lapply(sel_ethn_grps_ins_code, grepl, !!sym(eth_name_col)))],
+         Ethnicity=case_when(grepl("White",ethnicity) ~ "White",
+                             grepl("Bangl",ethnicity) ~ "Bangladesh",
+                             grepl("Indian",ethnicity) ~ "India",
+                             grepl("Chinese",ethnicity) ~ "China",
+                             grepl("Pakistani",ethnicity) ~ "Pakistan",
+                             grepl("Africa",ethnicity) ~ "Sub-Saharan-Africa",
+                             .default = ethnicity ) ) %>% 
+  group_by(Ethnicity,ROB,agegroup,!!sym(eth_name_col)) %>% 
+  summarise(Observation=sum(Observation)) %>%
+  group_by(Ethnicity,ROB) %>% mutate(perc_pop=Observation/sum(Observation))
+
+}
+
+### check if data file exists, if not, download --------------
+
+fcn_readin_or_downloadgithub <- function(folder_path,filename,url_path) {
+full_path <- paste0(folder_path,filename)
+  if (!file.exists(full_path)) {
+  message("File doesnt exist, downloading...")
+  response <- GET(url=url_list[1], add_headers(Authorization=paste("Bearer", Sys.getenv("GITHUB_PAT"))))
+  writeBin(content(response, "raw"), "datafile.txt")
+  # Read the entire TSV file as lines + Find the row number containing "Data:"
+  all_lines <- read_lines("datafile.txt"); data_row <- grep("Data:", all_lines)
+  out_df <- read_tsv("datafile.txt", skip = data_row)
+  out_df <- out_df[-nrow(out_df),]
+  file.remove("datafile.txt")
+  # write
+  write_csv(out_df,full_path)
+} else {
+  message("File exists, reading in...")
+  out_df <- read_csv(full_path)
+}
+out_df
+}
+
+### IBM input files --------------
+url_list <- paste0("https://raw.githubusercontent.com/tmp-org-tb/TB-IBM/main/DataFiles/",
+                   c("starting_pop_2011_L_6c.txt",
+                     "births_2011-2060_L_6c.txt",
+                     "mort_2011-2060_L_6c_Ext.txt",
+                     "EmmSurvModelParams_3v6c_ForIBM.txt",
+                     "JointAgeSexDistr_3v6c_ForIBM.txt",
+                     "ImmediateSettlement_6c_forIBM.txt",
+                     "immigs_2011-2060_L_6c.txt",
+                     "EmmRates_2011-2060_L_6c.txt"))

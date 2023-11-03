@@ -1,0 +1,152 @@
+# ODE system
+TB_agestruct_ROB_ODE <- function(time, state_vars, param_vals) {
+  with(as.list(c(state_vars,param_vals)),{
+    
+    # indexing # variable indices
+    n_age <- nrow(cont_matr)
+    
+    # state variables are ordered by type, then within types by age 
+    # so S is a vector of dimension [n_age x 1], followed by the vector of the L_f variables, then L_s etc
+    # the entire vector 'state_vars' contains all state variables
+    S <- state_vars[S_index]
+    L_f <- state_vars[L_f_index]
+    L_s <- state_vars[L_s_index]
+    preP <- state_vars[preP_index]
+    preEP <- state_vars[preEP_index]
+    P_u <- state_vars[P_u_index]
+    EP_u <- state_vars[EP_u_index]
+    P_tr <- state_vars[P_tr_index]
+    EP_tr <- state_vars[EP_tr_index]
+    R_t <- state_vars[R_t_index]
+    R_l <- state_vars[R_l_index]
+    
+    # rates of ageing (per year)
+    aging_rates <- list(S=S*aging_coeffs[S_index], # (c(0,S[1:(n_age-1)])-S)
+                        L_f=L_f*aging_coeffs[L_f_index],
+                        L_s=L_s*aging_coeffs[L_s_index],
+                        preP=preP*aging_coeffs[preP_index],
+                        preEP=preEP*aging_coeffs[preEP_index],
+                        P_u=P_u*aging_coeffs[P_u_index],
+                        EP_u=EP_u*aging_coeffs[EP_u_index],
+                        P_tr=P_tr*aging_coeffs[P_tr_index],
+                        EP_tr=EP_tr*aging_coeffs[EP_tr_index],
+                        R_t=R_t*aging_coeffs[R_t_index],
+                        R_l=R_l*aging_coeffs[R_l_index])
+    
+    # force of infection
+    # ukb_inds <- 1:n_age; nonukb_LT_inds <- (n_age+1):(2*n_age); nonukb_ST_inds
+    ukborn_infs <- (alpha*preP[ukb_inds] + P_u[ukb_inds])/pop_size_ROB_age[ukb_inds]
+    nonukborn_LT_infs <- (alpha*preP[nonukb_LT_inds] + P_u[nonukb_LT_inds])/pop_size_ROB_age[nonukb_LT_inds]
+    nonukborn_ST_infs <- (alpha*preP[nonukb_ST_inds] + P_u[nonukb_ST_inds])/pop_size_ROB_age[nonukb_ST_inds]
+    # pop_size_only_ROB/sum(pop_size_only_ROB)
+    FoI <- rbind(pop_prop_only_ROB[1] * cont_matr %*% ukborn_infs, 
+                 pop_prop_only_ROB[2] * cont_matr %*% nonukborn_LT_infs, 
+                 pop_prop_only_ROB[3] * cont_matr %*% nonukborn_ST_infs)
+    new_inf <- beta*S*FoI
+    # immigration into susceptible/latent compartments
+    immigr_S <- tot_immigr*(1-preval_immigr)
+    immigr_L <- tot_immigr*preval_immigr
+    # note: on 12/Oct/2023 we agreed to use the model structure with a bifurcation at infection
+    # this is structure F in http://dx.doi.org/10.1016/S1473-3099(18)30134-8
+    # latent test & treatment
+    latent_test_trtm <- r_test_L*tau_L*(L_s + L_f)
+    # disease progression: L -> preclinical
+    L_to_P <- prop_pulm*(sigma_F*L_f + sigma_S*L_s)
+    L_to_EP <- (1-prop_pulm)*(sigma_F*L_f + sigma_S*L_s)
+    # progression from L_s vs L_f
+    Ls_to_preclin <- sigma_S*L_s
+    Lf_to_preclin <- sigma_F*L_f
+    # preP testing & treatment
+    preP_test_trtm <- r_test_L*tau_A*preP
+    preEP_test_trtm <- r_test_L*tau_A*preEP
+    # natural recovery: preP, preEP, P, EP -> L_s (latent slow)
+    nat_recov_preP <- phi_pre*preP
+    nat_recov_preEP <- phi_pre*preEP
+    nat_recov_P_u <- phi_P*P_u
+    nat_recov_EP_u <- phi_EP*EP_u
+    # clinical: untreated
+    preP_to_Pu <- zeta_P*preP
+    preEP_to_EPu <- zeta_EP*preEP
+    # clinical: symptoms to treatment
+    P_symp_to_trtm <- delta_tr_P*P_u
+    EP_symp_to_trtm <- delta_tr_EP*EP_u
+    # clinical: dropout from treatment
+    P_dropout_trtm <- delta_do_P*P_tr
+    EP_dropout_trtm <- delta_do_EP*EP_tr
+    # clinical: treatment (EP_tr/P_tr -> R_l/R_t)
+    treatm_P <- tau_A*P_tr
+    treatm_EP <- tau_A*EP_tr
+    # REINF and RELAPSE
+    new_reinf <- theta*R_t*FoI
+    new_relapse <- rho*R_l
+
+    # aging INFLOW indices, this is from age group 1->2 ... (n-1) -> n
+    ukb_inds_aging <- ukb_inds[1:(n_age-1)]
+    nonukb_LT_inds_aging <- nonukb_LT_inds[1:(n_age-1)]
+    nonukb_ST_inds_aging <- nonukb_ST_inds[1:(n_age-1)]
+    
+    # time derivatives: using the flows above, except for deaths & ageing
+    # NAIVE/SUSCEPTIBLE
+    dS <- birth_vect + immigr_S - new_inf - mu*S - 
+      aging_rates$S + c(0,aging_rates$S[ukb_inds_aging],
+                        0,aging_rates$S[nonukb_LT_inds_aging],
+                        0,aging_rates$S[nonukb_ST_inds_aging])
+    # LATENT
+    # Latent fast progressors
+    dL_f <- prop_L_f*immigr_L + prop_L_f*(new_inf + new_reinf) - Lf_to_preclin - (r_test_L*tau_L + mu)*L_f -
+      aging_rates$L_f + c(0,aging_rates$L_f[ukb_inds_aging],
+                          0,aging_rates$L_f[nonukb_LT_inds_aging],
+                          0,aging_rates$L_f[nonukb_ST_inds_aging])
+    # Latent slow progressors
+    dL_s <- (1-prop_L_f)*immigr_L + (1-prop_L_f)*(new_inf + new_reinf) - Ls_to_preclin + # progr_Lf_Ls +
+      (nat_recov_preP + nat_recov_preEP + nat_recov_P_u + nat_recov_EP_u) - (r_test_L*tau_L + mu)*L_s -
+      aging_rates$L_s + c(0,aging_rates$L_s[ukb_inds_aging],
+                          0,aging_rates$L_s[nonukb_LT_inds_aging],
+                          0,aging_rates$L_s[nonukb_ST_inds_aging])
+    # PRECLINICAL
+    # preclin pulm
+    dpreP <- L_to_P - preP_to_Pu - preP_test_trtm - nat_recov_preP - mu*preP - 
+      aging_rates$preP + c(0,aging_rates$preP[ukb_inds_aging],
+                           0,aging_rates$preP[nonukb_LT_inds_aging],
+                           0,aging_rates$preP[nonukb_ST_inds_aging])
+    # preclin extrapulm
+    dpreEP <- L_to_EP - preEP_to_EPu - preEP_test_trtm - nat_recov_preEP - mu*preEP - 
+      aging_rates$preEP + c(0,aging_rates$preEP[ukb_inds_aging],
+                            0,aging_rates$preEP[nonukb_LT_inds_aging],
+                            0,aging_rates$preEP[nonukb_ST_inds_aging])
+    # clinical stages: untreated
+    # clin untreated pulm
+    dP_u <- preP_to_Pu + P_dropout_trtm - P_symp_to_trtm - nat_recov_P_u - (mu_TB_P_u)*P_u -
+      aging_rates$P_u + c(0,aging_rates$P_u[ukb_inds_aging],0,aging_rates$P_u[nonukb_LT_inds_aging],
+                          0,aging_rates$P_u[nonukb_ST_inds_aging])
+    # clin untreated extrapulm
+    dEP_u <- preEP_to_EPu + EP_dropout_trtm - EP_symp_to_trtm - nat_recov_EP_u - (mu_TB_EP_u)*EP_u -
+      aging_rates$EP_u + c(0,aging_rates$EP_u[ukb_inds_aging],
+                           0,aging_rates$EP_u[nonukb_LT_inds_aging],
+                           0,aging_rates$EP_u[nonukb_ST_inds_aging])
+    # clinical stages: treated
+    dP_tr <- P_symp_to_trtm + prop_pulm*new_relapse - treatm_P - P_dropout_trtm - (mu_TB_P_tr)*P_tr - 
+      aging_rates$P_tr + c(0,aging_rates$P_tr[ukb_inds_aging],
+                           0,aging_rates$P_tr[nonukb_LT_inds_aging],
+                           0,aging_rates$P_tr[nonukb_ST_inds_aging])
+    dEP_tr <- EP_symp_to_trtm + (1-prop_pulm)*new_relapse - treatm_EP - EP_dropout_trtm - (mu_TB_EP_tr)*EP_tr - 
+      aging_rates$EP_tr + c(0,aging_rates$EP_tr[ukb_inds_aging],
+                            0,aging_rates$EP_tr[nonukb_LT_inds_aging],
+                            0,aging_rates$EP_tr[nonukb_ST_inds_aging])
+    # recovered. R_l: relapse-prone, R_t: completely (terminal) recovered
+    dR_t <- (treatm_P + treatm_EP)*(1-p_relapse) + latent_test_trtm + preP_test_trtm + preEP_test_trtm - 
+      new_reinf - mu*R_t - aging_rates$R_t + c(0,aging_rates$R_t[ukb_inds_aging],
+                                               0,aging_rates$R_t[nonukb_LT_inds_aging],
+                                               0,aging_rates$R_t[nonukb_ST_inds_aging])
+    dR_l <- (treatm_P + treatm_EP)*p_relapse - new_relapse - mu*R_l - 
+      aging_rates$R_l + c(0,aging_rates$R_l[ukb_inds_aging],
+                          0,aging_rates$R_l[nonukb_LT_inds_aging],
+                          0,aging_rates$R_l[nonukb_ST_inds_aging])
+    
+    
+    # output derivatives
+    return(list(c(dS, dL_f, dL_s, dpreP, dpreEP, dP_u, dEP_u, dP_tr, dEP_tr, dR_t,dR_l)))
+    
+  })
+}
+

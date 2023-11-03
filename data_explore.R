@@ -483,13 +483,13 @@ age_gr_lims_names <- paste0("[",age_gr_lims[1:(length(age_gr_lims)-1)],"-",
 
 url_list <- paste0("https://raw.githubusercontent.com/tmp-org-tb/TB-IBM/main/DataFiles/",
                    c("starting_pop_2011_L_6c.txt",
-                                                         "births_2011-2060_L_6c.txt",
-                                                         "mort_2011-2060_L_6c_Ext.txt",
-                                                         "EmmSurvModelParams_3v6c_ForIBM.txt",
-                                                         "JointAgeSexDistr_3v6c_ForIBM.txt",
-                                                         "ImmediateSettlement_6c_forIBM.txt",
-                                                         "immigs_2011-2060_L_6c.txt",
-                                                         "EmmRates_2011-2060_L_6c.txt"))
+                     "births_2011-2060_L_6c.txt",
+                     "mort_2011-2060_L_6c_Ext.txt",
+                     "EmmSurvModelParams_3v6c_ForIBM.txt",
+                     "JointAgeSexDistr_3v6c_ForIBM.txt",
+                     "ImmediateSettlement_6c_forIBM.txt",
+                     "immigs_2011-2060_L_6c.txt",
+                     "EmmRates_2011-2060_L_6c.txt"))
 #
 # response <- GET(
 # url="https://raw.githubusercontent.com/tmp-org-tb/TB-IBM/main/DataFiles/EmmRates_2011-2060_L_6c.txt",
