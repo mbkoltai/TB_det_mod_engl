@@ -33,8 +33,10 @@ params_TB_agestruct_ROB_ODE <- c(
     "r_test_L"=0,
     # preclin -> clin disease rate
     "zeta_P"=1/10, "zeta_EP"=1/10,
-    # natural recovery rates from preclin and clin disease
-    "phi_pre"=1/10, "phi_P"=1/10, "phi_EP"=1/10,
+    # natural recovery rates from preclin
+    "phi_pre"=1/10, 
+    # and clin disease
+    "phi_P"=1/10, "phi_EP"=1/10,
     # symptoms to treatment rate (3 months = 1/4 yr)
     "delta_tr_P"=4, "delta_tr_EP"=4,
     # dropout from treatment rate (3 months = 1/4 yr)

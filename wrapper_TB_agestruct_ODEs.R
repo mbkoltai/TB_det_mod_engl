@@ -231,7 +231,7 @@ ggplot(aes(x=time,y=value,group=interaction(agegrp,demogr),color=factor(demogr))
 # testing
 lapply(c("ODEs/TB_agestruct_ROB_ODE.R","ODEs/params_TB_agestruct_ROB_ODE.R"),source)
 params_TB_agestruct_ROB_ODE$beta <- unlist(lapply(c(1,8,8), function(x) rep(x,n_age)*10))
-tic(); xx <- ode(y=initial_state,times=seq(0,120,by=1/12), 
+tic(); xx <- ode(y=list(initial_state,as.numeric(xx[nrow(xx),-1]))[[2]],times=seq(0,50,by=1/12), 
           func=TB_agestruct_ROB_ODE, parms=params_TB_agestruct_ROB_ODE); toc()
 
 xx %>% as.data.frame() %>% pivot_longer(!time) %>% 
@@ -241,12 +241,13 @@ xx %>% as.data.frame() %>% pivot_longer(!time) %>%
          demogr=c("ukborn","nonUK_LT","nonUK_ST")[
            floor( ( ((as.numeric(name))-1) %% (n_age*n_subgrp))/n_age)+1],
          demogr=factor(demogr,levels=c("ukborn","nonUK_LT","nonUK_ST")))  %>%
-  mutate(agegrp=unique(ons_2011_ethn_age_ROB$agegroup)[agegrp]) %>% #
-  filter(value > 1e-1) %>% #  time<24 &  & grepl("L_|preP|preEP",comp)
-ggplot(aes(x=time,y=value,group=interaction(agegrp,demogr),color=factor(demogr))) + 
-  geom_line() + # geom_point(size=1/3) + 
-  facet_wrap(~comp,scales="free_y") + # scale_y_log10() +
-  labs(color="") + xlab("") + ylab("no. of individuals") + # scale_y_continuous(limits=c(0,NA)) +
+  mutate(agegrp=unique(ons_2011_ethn_age_ROB$agegroup)[agegrp]) %>%
+  group_by(time,comp,demogr) %>% summarise(value=sum(value)) %>%
+  # filter(value > 1e-1) %>% #  time<24 &  & grepl("L_|preP|preEP",comp)
+ggplot(aes(x=time,y=value,group=demogr,color=factor(demogr))) + # interaction(agegrp,demogr)
+  geom_line(linewidth=1.1) + # geom_point(size=1/3) + 
+  facet_wrap(~comp,scales="free_y") + scale_y_log10() + # scale_y_continuous(limits=c(0,NA)) +
+  labs(color="") + xlab("") + ylab("no. of individuals") + 
   theme_bw() + standard_theme + theme(legend.position="top")
 # save
 ggsave(paste0("output/ODEs/simul_test_by_comp_dem_age.png"), width=44,height=22,units="cm")

@@ -10,6 +10,8 @@ data/
 # somereading/
 # first_notes/
 output/*.png
+output/*/*.png
+output/*/*/*.png
 TB-IBM-main/
 github_download.R
 # ODE_tests/
