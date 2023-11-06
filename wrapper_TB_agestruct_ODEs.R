@@ -12,8 +12,11 @@ varnames_all <- c("S","L_f","L_s",
                   "P_u","EP_u","P_tr","EP_tr",
                   "R_t","R_l")
 
-# demographic data
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# number of subgroups PER age group (UKborn, nonUK longterm, nonUK shortterm)
+n_subgrp <- 3
 
+# demographic data
 # ONS 2021 data
 ons_custom_filtered_2021 <- read_csv(
   "data/demogr_migration_data/ONS_demographics/custom-filtered-2023-11-01T12 27 58Z.csv") 
@@ -94,9 +97,7 @@ prop_uk_nonukborn_LT_ST <- list(ukborn=prop_ukborn,
                    nonukborn_LT=(1-prop_ukborn)*mean(df_prop_imm_LT$prop_imm_LT[df_prop_imm_LT$EntryYear<2011]), 
                    nonukborn_ST=(1-prop_ukborn)*(1-mean(df_prop_imm_LT$prop_imm_LT[df_prop_imm_LT$EntryYear<2011])))
 
-# number of subgroups PER age group
-n_subgrp <- 3
-
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # mortality rates (per year per capita)
 mort_2011_2060_L_6c_Ext <- fcn_readin_or_downloadgithub(
   url_path=url_list[grepl("mort_",url_list)],
@@ -118,20 +119,32 @@ mort_rates <- rep(unlist(
                 (mort_percap_rate_2011 %>% filter(Ethnicity %in% sel_ethn_group & ROB %in% x))$value)),
   length(varnames_all))
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # birth rates
-# left_join()
+uniform_birth <- T
 
-birth_rates <- t(t(rep(0,n_subgrp*n_age))); 
+if (uniform_birth) {
+# if uniform (1/120 of the population replace by year)
+birth_rates <- t(t(rep(0,n_subgrp*n_age)))
 birth_rates[(0:(n_subgrp-1))*n_age+1] <- (tot_pop_size*(1/120) )*array(
-  unlist(lapply(prop_uk_nonukborn_LT_ST, function(x) sum(ethn_demogr*x))))/sum(ethn_demogr)
+  unlist(lapply(prop_uk_nonukborn_LT_ST, function(x) sum(ethn_demogr*x))))/sum(ethn_demogr) 
+  } else {
+    births_2011_2060_L_6c <- fcn_readin_or_downloadgithub(
+      url_path=url_list[grepl("birth",url_list)],
+      folder_path="data/demogr_migration_data/IBM/reformat_txt_to_csv/",
+      filename="births_2011-2060_L_6c.csv")
+  birth_rates
+}
 
-# variable numerical indices
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# INDICES (for state variables)
 state_var_inds <- lapply(1:length(varnames_all), function(x) (1:(n_subgrp*n_age))+(x-1)*(n_subgrp*n_age))
 names(state_var_inds) <- paste0(varnames_all,"_index")
 # indices by subgroups
 list_uk_nonuk_inds <- split(1:(n_age*n_subgrp),rep(1:n_subgrp, each = n_age)); 
 names(list_uk_nonuk_inds) <- c("ukb_inds","nonukb_LT_inds","nonukb_ST_inds")
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # load parameters (parameter file uses some global parameters, check this)
 source("ODEs/params_TB_agestruct_ROB_ODE.R")
 # load ODE function
@@ -141,6 +154,7 @@ source("ODEs/TB_agestruct_ROB_ODE.R")
 xx=TB_agestruct_ROB_ODE(time=1,param_vals=params_TB_agestruct_ROB_ODE,state_vars=initial_state);
 # tic(); x=TB_agestruct_ROB_ODE(time=0,param_vals=params_TB_agestruct_ROB_ODE,state_vars=initial_state); toc()
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # initial conditions
 init_inf <- 10
 initial_state <- c( array(unlist(lapply(prop_uk_nonukborn_LT_ST, 
@@ -154,12 +168,13 @@ t(round(do.call(rbind, lapply(lapply((1:n_subgrp)-1, function(x) x*n_age+1:n_age
 # ons_2011_ethn_age_ROB %>% filter(grepl("India",Ethnicity)) %>% pivot_wider(names_from = ROB)
 
 # lapply(c("ODEs/TB_agestruct_ROB_ODE.R","ODEs/params_TB_agestruct_ROB_ODE.R"),source)
-# run
+# run ODE system
 tic()
 sol <- ode(y=initial_state,times=seq(0,2e2,by=1/12), func=TB_agestruct_ROB_ODE, 
                            parms=params_TB_agestruct_ROB_ODE)
 toc()
-# as dataframe
+
+# reshape to dataframe (~0.5 sec)
 solution_TB_agestruct_ODE <- sol %>% as.data.frame() %>% pivot_longer(!time) %>% 
   mutate(comp=factor(varnames_all[floor((as.numeric(name)-1)/(n_age*n_subgrp))+1],
                      levels=varnames_all),

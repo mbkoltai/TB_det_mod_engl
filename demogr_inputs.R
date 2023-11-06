@@ -49,22 +49,10 @@ data_col_dict <- read_csv("data/demogr_migration_data/IBM/reformat_txt_to_csv/da
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # starting pop: starting_pop_2011_L_6c.csv
-
-if (!file.exists("data/demogr_migration_data/IBM/reformat_txt_to_csv/starting_pop_2011_L_6c.csv")) {
-response <- GET(url=url_list[1], add_headers(Authorization=paste("Bearer", Sys.getenv("GITHUB_PAT"))))
-writeBin(content(response, "raw"), "datafile.txt")
-# Read the entire TSV file as lines + Find the row number containing "Data:"
-all_lines <- read_lines("datafile.txt"); data_row <- grep("Data:", all_lines)
-starting_pop_2011_L_6c <- read_tsv("datafile.txt", skip = data_row)
-starting_pop_2011_L_6c <- starting_pop_2011_L_6c[-nrow(starting_pop_2011_L_6c),]
-file.remove("datafile.txt")
-# write
-write_csv(starting_pop_2011_L_6c,
-          "data/demogr_migration_data/IBM/reformat_txt_to_csv/starting_pop_2011_L_6c.csv")
-} else {
-            starting_pop_2011_L_6c <- read_csv(
-                 "data/demogr_migration_data/IBM/reformat_txt_to_csv/starting_pop_2011_L_6c.csv")
-}
+starting_pop_2011_L_6c <- fcn_readin_or_downloadgithub(
+  url_path=url_list[grepl("starting_pop_2011",url_list)],
+  folder_path="data/demogr_migration_data/IBM/reformat_txt_to_csv/",
+  filename="starting_pop_2011_L_6c.csv")
 
 # plot (ROB=0 -> NON-UK-BORN)
 sel_var <- c("Value","perc_pop")[1]
@@ -76,11 +64,10 @@ if(grepl("Value",sel_var)) {
   } else {     y_scale_vals <- -5:8 }
 
 starting_pop_2011_L_6c %>% rowwise() %>%
-  mutate(ROB_name=data_col_dict$meaning[data_col_dict$name %in% "ROB"][match(ROB,
-          data_col_dict$num_value[data_col_dict$name %in% "ROB"])],
-         Sex=factor(data_col_dict$meaning[data_col_dict$name %in% "Sex"][match(Sex,
-              data_col_dict$num_value[data_col_dict$name %in% "Sex"])])) %>%
-  group_by(Ethnicity,ROB,Sex) %>% mutate(perc_pop=100*Value/sum(Value)) %>%
+  mutate(ROB_name=data_col_dict$meaning[data_col_dict$name %in% "ROB" & data_col_dict$num_value==ROB],
+         Sex=factor(data_col_dict$meaning[data_col_dict$name %in% "Sex" & data_col_dict$num_value==Sex])) %>%
+  group_by(Ethnicity,ROB,Sex) %>% 
+  mutate(perc_pop=100*Value/sum(Value)) %>%
 ggplot(aes(x=Age,y=ifelse(ROB==1,get(sel_var),-get(sel_var))*ifelse(sel_var %in% "Value",1/1e3,1),
            color=Sex,linetype=factor(ROB_name),group=interaction(ROB_name,Sex))) + 
   geom_line(linewidth=1.1) + facet_wrap(~Ethnicity,scales="free_y") + 
@@ -94,16 +81,6 @@ ggsave(paste0("output/demogr_migration_data_plots/IBM/starting_pop_2011_L_6c_",
               ifelse(sel_var %in% "perc_pop","perc_pop","abs_num"),".png"),
        width=33,height=22,units="cm")
 
-# AGGREGATE 
-# starting_pop_2011_aggr <- starting_pop_2011_L_6c %>% 
-#   mutate(age_grp=cut(Age,breaks=c(age_cutpoints,121),right=F))
-# group_by(Year,Ethnicity,Sex,age_grp) %>% summarise(value=mean(Value)) %>%
-#   rowwise() %>%  mutate(Sex=ifelse(Sex==0,
-#                     data_col_dict$meaning[data_col_dict$name %in% "sex"][
-#                       data_col_dict$num_value[data_col_dict$name %in% "sex"]==0 ],
-#                     data_col_dict$meaning[data_col_dict$name %in% "sex"][
-#                       data_col_dict$num_value[data_col_dict$name %in% "sex"]==1 ]))
-
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # EmmSurvModelParams_3v6c_ForIBM
 
@@ -114,22 +91,10 @@ ggsave(paste0("output/demogr_migration_data_plots/IBM/starting_pop_2011_L_6c_",
 # [Indian, Chinese, Pakistani, Bangladeshi, Black-African]
 
 # LOAD DATA
-if (!file.exists("data/demogr_migration_data/IBM/reformat_txt_to_csv/EmmSurvModelParams_3v6c_ForIBM.csv")){
-response <- GET(url=url_list[grepl("EmmSurv",url_list)], 
-                add_headers(Authorization=paste("Bearer", Sys.getenv("GITHUB_PAT"))))
-writeBin(content(response, "raw"), "datafile.txt")
-# Read the entire TSV file as lines + Find the row number containing "Data:"
-all_lines <- read_lines("datafile.txt")
-EmmSurvModelParams_3v6c_ForIBM <- read_tsv("datafile.txt", skip=grep("Data:", all_lines))
-file.remove("datafile.txt")
-EmmSurvModelParams_3v6c_ForIBM <- EmmSurvModelParams_3v6c_ForIBM[-nrow(EmmSurvModelParams_3v6c_ForIBM),]
-write_csv(EmmSurvModelParams_3v6c_ForIBM,
-          "data/demogr_migration_data/IBM/reformat_txt_to_csv/EmmSurvModelParams_3v6c_ForIBM.csv")
-} else {
-  EmmSurvModelParams_3v6c_ForIBM <- read_csv(
-    "data/demogr_migration_data/IBM/reformat_txt_to_csv/EmmSurvModelParams_3v6c_ForIBM.csv")  
-}
-
+EmmSurvModelParams_3v6c_ForIBM <- fcn_readin_or_downloadgithub(
+  url_path=url_list[grepl("EmmSurvModel",url_list)],
+  folder_path="data/demogr_migration_data/IBM/reformat_txt_to_csv/",
+  filename="EmmSurvModelParams_3v6c_ForIBM.csv")
 
 # EXPLANATION
 # see here: 
@@ -319,7 +284,8 @@ ggplot(aes(x=year,y=value/1e3)) +
   geom_bar(stat="identity",color="black",linewidth=1/4) + # 
   geom_line(data=inflow_outflow_EmmSurvModelParams_3v6c %>% filter(grepl("out",name)) %>%
               group_by(year,Country) %>% summarise(value=sum(value)) %>% 
-              mutate(Country=gsub("_","-",ifelse(grepl("Bang",Country),"Bangladeshi",Country))),color="red") + 
+              mutate(Country=gsub("_","-",ifelse(grepl("Bang",Country),"Bangladeshi",Country))),
+            color="red") +
   facet_wrap(~Country,scales="free_y") + xlab("") + ylab("outflows (thousand ppl)") + 
   theme_bw() + standard_theme
 ## save
@@ -337,27 +303,49 @@ left_join(inflow_outflow_EmmSurvModelParams_3v6c %>%
 ggplot(aes(x=year,y=r,color=Country)) + geom_line(linewidth=1.3) + geom_point(size=2) +
   theme_bw() + standard_theme
 
-# no, it's changing
+# SAVE
+write_csv(inflow_outflow_EmmSurvModelParams_3v6c,
+      file = "output/demogr_migration_data_plots/IBM/inflow_outflow_EmmSurvModelParams_3v6c.csv")
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# birth rates
+
+births_2011_2060_L_6c <- fcn_readin_or_downloadgithub(
+  url_path=url_list[grepl("birth",url_list)],
+  folder_path="data/demogr_migration_data/IBM/reformat_txt_to_csv/",
+  filename="births_2011-2060_L_6c.csv")
+
+# aggreg by sex
+births_2011_2060_L_6c %>% 
+  group_by(Year,Ethnicity) %>% summarise(value=sum(Value))
+
+k_var=1; var_list=c("value","perc_pop"); sel_var=var_list[k_var]
+births_2011_2060_L_6c %>% 
+  group_by(Year,Ethnicity) %>% summarise(value=sum(Value)) %>%
+  group_by(Year) %>% mutate(perc_pop=value/sum(value)) %>%
+  filter(Year<=2035) %>%
+ggplot(aes(x=Year,y=get(sel_var)*ifelse(grepl("perc",sel_var),100,1/1e3))) + # ,fill=Ethnicity
+  # geom_bar(stat="identity",linewidth=1/4) + 
+  # geom_point(data=data.frame(unique(births_2011_2060_L_6c$Ethnicity),Year=2011,value=35e3),color="NA") +
+  geom_line(linewidth=1.1) + geom_point(shape=21) +
+  facet_wrap(~Ethnicity,scales="free_y") + # color="black",
+  scale_x_continuous(expand=expansion(0.02,0),breaks=c(2011,2015+(0:5)*5)) + 
+  # scale_y_continuous(expand=expansion(mult = c(0,0.08))) +
+  xlab("") + ylab(ifelse(grepl("perc",sel_var),"% popul.","thousand ppl")) +
+  theme_bw() + standard_theme
+## save
+ggsave(paste0("output/demogr_migration_data_plots/IBM/births_2011_2060_faceted.png"),
+       width=33,height=22,units="cm")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # emigration rates for UK-born popul + non-UK-born Whites
 
-if (!file.exists("data/demogr_migration_data/IBM/reformat_txt_to_csv/EmmRates_2011-2060_L_6c.txt")) {
-  response <- GET(url=url_list[grepl("EmmRate",url_list)], 
-                  add_headers(Authorization=paste("Bearer", Sys.getenv("GITHUB_PAT"))))
-  writeBin(content(response, "raw"), "datafile.txt")
-  # Read the entire TSV file as lines + Find the row number containing "Data:"
-  all_lines <- read_lines("datafile.txt"); data_row <- grep("Data:", all_lines)
-  EmmRates_2011_2060_L_6c <- read_tsv("datafile.txt", skip = data_row)
-  EmmRates_2011_2060_L_6c <- EmmRates_2011_2060_L_6c[-nrow(EmmRates_2011_2060_L_6c),]
-  file.remove("datafile.txt")
-  # write
-  write_csv(EmmRates_2011_2060_L_6c,
-            "data/demogr_migration_data/IBM/reformat_txt_to_csv/EmmRates_2011-2060_L_6c.txt")
-} else {
-  EmmRates_2011_2060_L_6c <- read_csv(
-    "data/demogr_migration_data/IBM/reformat_txt_to_csv/EmmRates_2011-2060_L_6c.txt")            
-}
+EmmRates_2011_2060_L_6c <- fcn_readin_or_downloadgithub(
+  url_path=url_list[grepl("EmmRates_2011",url_list)],
+  folder_path="data/demogr_migration_data/IBM/reformat_txt_to_csv/",
+  filename="EmmRates_2011-2060_L_6c.txt")
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 
 # starting population
 ons_2011_total_pops <- left_join(
@@ -391,54 +379,8 @@ ggplot(aes(x=value/1e6,y=ROB,fill=factor(year),color=factor(year))) + # ifelse(R
 ggsave(paste0("output/demogr_migration_data_plots/IBM/ons_2011_2021_aggreg_BAR.png"), 
        width=40,height=22,units="cm")
 
-
-# emigr_2011_2060_aggr <- EmmRates_2011_2060_L_6c %>%
-#   mutate(age_grp = cut(Age,breaks=age_gr_lims,right=F)) %>%
-#   group_by(Year,Ethnicity,Sex,ROB,age_grp) %>% summarise(value=mean(Value)) %>%
-#   mutate(# ethn=data_col_dict$meaning[data_col_dict$name %in% "ethnicity"][
-#     # data_col_dict$num_value[data_col_dict$name %in% "ethnicity"] %in% Ethnicity],
-#     Sex=data_col_dict$meaning[data_col_dict$name %in% "sex"][
-#       data_col_dict$num_value[data_col_dict$name %in% "sex"] %in% Sex],
-#     ROB=data_col_dict$meaning[data_col_dict$name %in% "ROB"][
-#       data_col_dict$num_value[data_col_dict$name %in% "ROB"] %in% ROB]) %>%
-#   group_by(Year,Ethnicity,Sex,ROB) %>%
-#   mutate(perc_pop=value/sum(value))
-# 
-# # we are only using this for 1) UK-born groups 2) non-UK-born Whites
-# emigr_2011_2060_aggr %>%
-#   filter(ROB %in% "UK" | (ROB %in% "Non-UK" & Ethnicity %in% "White")) %>%
-#   group_by(Year,Ethnicity,ROB,age_grp) %>% summarise(value=sum(value)) %>%
-#   ggplot(aes(x=Year,y=value*1e3)) + facet_wrap(fct_rev(ROB)~Ethnicity,scales="free_y") + 
-#   geom_bar(aes(fill=fct_rev(age_grp)),stat="identity",color="black",linewidth=1/10) + 
-#   geom_point(data=data.frame(Year=2011,ROB="UK",value=150/1e3,age_grp="[0-5)"),color=NA) +
-#   xlab("") + ylab("emigrations per thousand popul") +
-#   standard_theme + theme_bw()
-# # SAVE
-# ggsave(paste0("output/demogr_migration_data_plots/emigr_2011_2060_facet_by_ROB_ethn_fill_by_age.png"), 
-#        width=33,height=22,units="cm")
-# 
-# # men women separately
-# emigr_2011_2060_aggr %>%
-#   filter(ROB %in% "UK" | (ROB %in% "Non-UK" & Ethnicity   %in% "White")) %>%
-#   mutate(value=ifelse(Sex %in% "male",-value,value)) %>%
-#   ggplot(aes(x=Year,y=value*1e3)) + facet_wrap(fct_rev(ROB)~Ethnicity,scales="free_y") + 
-#   geom_bar(aes(fill=fct_rev(age_grp)),stat="identity",color="black",linewidth=1/10) + 
-#   geom_point(data=data.frame(Year=2011,ROB="UK",value=c(50/1e3,-50/1e3),age_grp="[0-5)"),color=NA) +
-#   geom_hline(yintercept = 0,linewidth=1/2) +
-#   xlab("") + ylab("emigration per 1000 popul (<0=men, >0 women)") + labs(fill="age group") +
-#   scale_x_continuous(expand=expansion(0.03,0)) + standard_theme + theme_bw()
-# # SAVE
-# ggsave(paste0("output/demogr_migration_data_plots/emigr_2011_2060_facet_by_ROB_ethn_fill_by_age_menwomensepar.png"), 
-#        width=33,height=22,units="cm")
-
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # mortality data
-# response <- GET(url=url_list[3], add_headers(Authorization=paste("Bearer", Sys.getenv("GITHUB_PAT"))))
-# writeBin(content(response, "raw"), "datafile.txt")
-# # Read the entire TSV file as lines + Find the row number containing "Data:"
-# all_lines <- read_lines("datafile.txt"); data_row <- grep("Data:", all_lines)
-# mort_2011_2060_L_6c_Ext <- read_tsv("datafile.txt", skip = data_row); file.remove("datafile.txt")
-# read in mortality data
 mort_2011_2060_L_6c_Ext <- fcn_readin_or_downloadgithub(
   url_path=url_list[grepl("mort_",url_list)],
   folder_path="data/demogr_migration_data/IBM/reformat_txt_to_csv/",
@@ -452,5 +394,3 @@ mort_percap_rate_2011 <- left_join(mort_2011_2060_L_6c_Ext %>% filter(Year==2011
   group_by(age_grp,Ethnicity,ROB) %>% summarise(value=sum(Value*prop_tot_pop)) %>%
   rowwise() %>% mutate(ROB=data_col_dict$meaning[data_col_dict$name %in% "ROB" & 
                                    data_col_dict$num_value==ROB])
-  
-  

@@ -40,7 +40,7 @@ g = function(...) {
 
 ### for plots with factors as x-axis, show every nth tick --------------
 show_every_nth = function(n) { return(function(x) {x[c(TRUE, rep(FALSE, n - 1))]}) }
-# for graphs with factos x-axis
+# for graphs with factors x-axis
 # every_nth = function(n) { return(function(x) {x[c(TRUE, rep(FALSE, n - 1))]}) }
 
 ###  standard plotting settings --------------
@@ -150,13 +150,24 @@ ons_custom_data %>%
 
 }
 
+### IBM input files --------------
+url_list <- paste0("https://raw.githubusercontent.com/tmp-org-tb/TB-IBM/main/DataFiles/",
+                   c("starting_pop_2011_L_6c.txt",
+                     "births_2011-2060_L_6c.txt",
+                     "mort_2011-2060_L_6c_Ext.txt",
+                     "EmmSurvModelParams_3v6c_ForIBM.txt",
+                     "JointAgeSexDistr_3v6c_ForIBM.txt",
+                     "ImmediateSettlement_6c_forIBM.txt",
+                     "immigs_2011-2060_L_6c.txt",
+                     "EmmRates_2011-2060_L_6c.txt"))
+
 ### check if data file exists, if not, download --------------
 
 fcn_readin_or_downloadgithub <- function(folder_path,filename,url_path) {
 full_path <- paste0(folder_path,filename)
   if (!file.exists(full_path)) {
   message("File doesnt exist, downloading...")
-  response <- GET(url=url_list[1], add_headers(Authorization=paste("Bearer", Sys.getenv("GITHUB_PAT"))))
+  response <- GET(url=url_path, add_headers(Authorization=paste("Bearer", Sys.getenv("GITHUB_PAT"))))
   writeBin(content(response, "raw"), "datafile.txt")
   # Read the entire TSV file as lines + Find the row number containing "Data:"
   all_lines <- read_lines("datafile.txt"); data_row <- grep("Data:", all_lines)
@@ -171,14 +182,3 @@ full_path <- paste0(folder_path,filename)
 }
 out_df
 }
-
-### IBM input files --------------
-url_list <- paste0("https://raw.githubusercontent.com/tmp-org-tb/TB-IBM/main/DataFiles/",
-                   c("starting_pop_2011_L_6c.txt",
-                     "births_2011-2060_L_6c.txt",
-                     "mort_2011-2060_L_6c_Ext.txt",
-                     "EmmSurvModelParams_3v6c_ForIBM.txt",
-                     "JointAgeSexDistr_3v6c_ForIBM.txt",
-                     "ImmediateSettlement_6c_forIBM.txt",
-                     "immigs_2011-2060_L_6c.txt",
-                     "EmmRates_2011-2060_L_6c.txt"))
