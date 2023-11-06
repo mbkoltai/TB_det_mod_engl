@@ -100,6 +100,12 @@ TB_agestruct_ROB_ODE <- function(time, state_vars, param_vals) {
     nonukb_LT_inds_aging <- nonukb_LT_inds[1:(n_age-1)]
     nonukb_ST_inds_aging <- nonukb_ST_inds[1:(n_age-1)]
     
+    # vector of births: only to the FIRST age-group of the UK-born group
+    if (uniform_birth) {
+    birth_vect[1] <- births_per_yr } else {
+      birth_vect[1] <- fcn_interp_births(v = time+init_year)
+    }
+      
     # time derivatives: using the flows above, except for deaths & ageing
     # NAIVE/SUSCEPTIBLE
     dS <- birth_vect + immigr_S - new_inf - 
@@ -172,3 +178,16 @@ TB_agestruct_ROB_ODE <- function(time, state_vars, param_vals) {
     
   })
 }
+
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+
+# algebr eqtns
+# TB_nonlin_noagestruct_algebr <- function(state, parameters) {
+#   with(as.list(c(state,parameters)),{
+#     vect_all <- unlist(TB_nonlin_noagestruct_ODE(time=c(), state_vars=state,param_vals=parameters))[1:length(state)]
+#     # return(vect_all)
+#     return(vect_all)
+#   })
+# }
+# 

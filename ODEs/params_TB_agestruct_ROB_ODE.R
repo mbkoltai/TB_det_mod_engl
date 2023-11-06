@@ -2,7 +2,10 @@
 
 params_TB_agestruct_ROB_ODE <- c(
   list(
-    "birth_vect"=birth_rates,
+    "init_year"=2011,
+    "uniform_birth"=uniform_birth,
+    "births_per_yr"=ifelse(uniform_birth,birth_rate,NA),
+    "birth_vect"=matrix(0,nrow=n_age*n_subgrp),
     "tot_immigr"=0,
     # target pop size
     "pop_size_ROB_age"=array(unlist(lapply(prop_uk_nonukborn_LT_ST, 
@@ -11,7 +14,7 @@ params_TB_agestruct_ROB_ODE <- c(
     "pop_size_only_ROB"=array(unlist(lapply(prop_uk_nonukborn_LT_ST, function(x) sum(ethn_demogr*x)))),
     "pop_prop_only_ROB"=array(unlist(lapply(prop_uk_nonukborn_LT_ST, function(x) sum(ethn_demogr*x))))/sum(ethn_demogr),
     # FoI terms
-    "beta"=rep(10,n_age*n_subgrp), 
+    "beta"=rep(0,n_age*n_subgrp), 
     "alpha"=1/2,
     # contact matrix
     cont_matr=cont_matr_eth,
@@ -49,8 +52,8 @@ params_TB_agestruct_ROB_ODE <- c(
     "rho"=1/2,
     # % relapse-prone of recoveries
     "p_relapse"=5/100,
-    "aging_coeffs"=rep(rep(1/diff(c(0,age_cutpoints,100)),n_subgrp),length(varnames_all))
     # no aging from last group, instead higher deaths!
-    ),
+    "aging_coeffs"=rep(rep(1/diff(c(0,age_cutpoints,100)),n_subgrp),length(varnames_all)),
+    "n_age_dem"=n_subgrp*n_age),
   state_var_inds,
   list_uk_nonuk_inds)

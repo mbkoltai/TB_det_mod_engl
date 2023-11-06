@@ -98,6 +98,26 @@ prop_uk_nonukborn_LT_ST <- list(ukborn=prop_ukborn,
                    nonukborn_ST=(1-prop_ukborn)*(1-mean(df_prop_imm_LT$prop_imm_LT[df_prop_imm_LT$EntryYear<2011])))
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# immigration-emigration flows
+immigr_flows_nonUKborn <- EmmSurvModelParams_3v6c_ForIBM %>% 
+  filter(Country %in% sel_ethn_group) %>% 
+  group_by(EntryYear) %>% summarise(value=sum(Value))
+
+# interpolating fcns
+fcn_interp_immigr_nonuk <- approxfun(data.frame(t=immigr_flows_nonUKborn$EntryYear, 
+                     births=immigr_flows_nonUKborn$value ),rule=2)
+fcn_interp_prop_imm_LT <- approxfun(data.frame(
+                              t=df_prop_imm_LT$EntryYear[df_prop_imm_LT$EntryYear<2016], 
+                              births=df_prop_imm_LT$prop_imm_LT[df_prop_imm_LT$EntryYear<2016]),rule=2)
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# age distribution of short-term immigration flows
+JointAgeSexDistr_3v6c_ForIBM <- fcn_readin_or_downloadgithub(
+  url_path=url_list[grepl("JointAgeSexDistr_3v6c_ForIBM",url_list)],
+  folder_path="data/demogr_migration_data/IBM/reformat_txt_to_csv/",
+  filename="JointAgeSexDistr_3v6c_ForIBM.csv")
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # mortality rates (per year per capita)
 mort_2011_2060_L_6c_Ext <- fcn_readin_or_downloadgithub(
   url_path=url_list[grepl("mort_",url_list)],
@@ -121,19 +141,26 @@ mort_rates <- rep(unlist(
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # birth rates
-uniform_birth <- T
-
+uniform_birth <- F
+# if uniform (births = fixed % of total population [balancing deaths])
+# births are all into the UK-born population
 if (uniform_birth) {
-# if uniform (1/120 of the population replace by year)
-birth_rates <- t(t(rep(0,n_subgrp*n_age)))
-birth_rates[(0:(n_subgrp-1))*n_age+1] <- (tot_pop_size*(1/120) )*array(
-  unlist(lapply(prop_uk_nonukborn_LT_ST, function(x) sum(ethn_demogr*x))))/sum(ethn_demogr) 
+birth_rate <- tot_pop_size*(1/120)
+# array(unlist(lapply(prop_uk_nonukborn_LT_ST, function(x) sum(ethn_demogr*x))))/sum(ethn_demogr) 
   } else {
-    births_2011_2060_L_6c <- fcn_readin_or_downloadgithub(
+    # read in births data
+    births_2011_2060 <- fcn_readin_or_downloadgithub(
       url_path=url_list[grepl("birth",url_list)],
       folder_path="data/demogr_migration_data/IBM/reformat_txt_to_csv/",
-      filename="births_2011-2060_L_6c.csv")
-  birth_rates
+      filename="births_2011-2060_L_6c.csv") %>% 
+      group_by(Year,Ethnicity) %>% summarise(value=sum(Value))
+    # interpolation fcn for seas forcing & extern introds
+      fcn_interp_births <- approxfun(data.frame(
+        t=(births_2011_2060 %>% filter(grepl(sel_ethn_group,Ethnicity)))$Year,
+        births=(births_2011_2060 %>% filter(grepl(sel_ethn_group,Ethnicity)))$value ),rule=2)
+      # list_birth_fcns <- list() # for (k_eth in 1:length(unique(births_2011_2060$Ethnicity))) { }
+    # check: plot(2011:2060,births_fcn(v=2011:2060))
+    #       points(2011:2060,(births_2011_2060 %>% filter(grepl(sel_ethn_group,Ethnicity)))$value,col="red",cex=0.4)
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -151,7 +178,7 @@ source("ODEs/params_TB_agestruct_ROB_ODE.R")
 source("ODEs/TB_agestruct_ROB_ODE.R")
 
 # testing ODE function
-xx=TB_agestruct_ROB_ODE(time=1,param_vals=params_TB_agestruct_ROB_ODE,state_vars=initial_state);
+TB_agestruct_ROB_ODE(time=1,param_vals=params_TB_agestruct_ROB_ODE,state_vars=initial_state)
 # tic(); x=TB_agestruct_ROB_ODE(time=0,param_vals=params_TB_agestruct_ROB_ODE,state_vars=initial_state); toc()
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -186,6 +213,10 @@ View(  solution_TB_agestruct_ODE %>% filter(demogr %in% "nonUK_LT") %>%
          mutate(comp_age=paste0(comp,"_",agegrp)) %>% select(!c(comp,agegrp,name)) %>% 
          pivot_wider(names_from = comp_age))
 
+# ratio final/initial state
+sum((solution_TB_agestruct_ODE %>% filter(time == max(time)))$value)/
+  sum((solution_TB_agestruct_ODE %>% filter(time == min(time)))$value)
+
 # PLOT dynamics: comp~agegrp + demogr by color
 solution_TB_agestruct_ODE %>% 
   filter(time %% 1==0) %>%
@@ -197,10 +228,6 @@ ggplot(aes(x=time,y=value,group=demogr,color=factor(demogr))) +
   theme_bw() + standard_theme + theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=8))
 ## save
 ggsave(paste0("output/ODEs/simul_test_ylog.png"), width=44,height=22,units="cm")
-
-# start vs final state
-sum((solution_TB_agestruct_ODE %>% filter(time == max(time)))$value)/
-  sum((solution_TB_agestruct_ODE %>% filter(time == min(time)))$value)
 
 # plot age group sizes (not showing compartments)
 solution_TB_agestruct_ODE %>% # filter(time %% 1==0) %>%
