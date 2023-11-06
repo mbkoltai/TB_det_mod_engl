@@ -87,7 +87,9 @@ EmmSurvModelParams_3v6c_ForIBM <- fcn_readin_or_downloadgithub(
         url_path=url_list[grepl("EmmSurv",url_list)],
         folder_path="data/demogr_migration_data/IBM/reformat_txt_to_csv/",
         filename="EmmSurvModelParams_3v6c_ForIBM.csv")
-df_prop_imm_LT <- EmmSurvModelParams_3v6c_ForIBM %>% filter(Country %in% sel_ethn_group) %>%
+# proportion of long-term immigrants
+df_prop_imm_LT <- EmmSurvModelParams_3v6c_ForIBM %>% 
+  filter(Country %in% sel_ethn_group) %>%
   group_by(EntryYear,Visa) %>% mutate(bad_fit=any(Value==(-1))) %>% filter(!bad_fit) %>%
   group_by(EntryYear,Visa) %>% 
   summarise(p=Value[ParamIndex==0],I0=Value[ParamIndex==3],longterm_imm=p*I0) %>%
@@ -116,6 +118,52 @@ JointAgeSexDistr_3v6c_ForIBM <- fcn_readin_or_downloadgithub(
   url_path=url_list[grepl("JointAgeSexDistr_3v6c_ForIBM",url_list)],
   folder_path="data/demogr_migration_data/IBM/reformat_txt_to_csv/",
   filename="JointAgeSexDistr_3v6c_ForIBM.csv")
+
+# probabilities to be understood within visa categories (they sum to 1)
+JointAgeSexDistr_3v6c_ForIBM %>% group_by(Country,Visa,AgeGroupIndex) %>%
+  summarise(value=sum(Values)) %>% 
+  mutate(agegrp=factor(paste0((0:19)*5,"-",(0:19)*5+4)[AgeGroupIndex+1],
+                       levels=paste0((0:19)*5,"-",(0:19)*5+4))) %>%
+ggplot(aes(x=agegrp,y=value)) + facet_grid(Visa~Country,scales="free") + 
+  geom_bar(stat="identity") + xlab("") + scale_y_continuous(expand=expansion(mult=c(0,0.04))) +
+  standard_theme + theme_bw() + theme(axis.text.x=element_text(angle=90))
+
+# aggregate into our age groups
+max_ageind_JointAgeSexDistr <- max(JointAgeSexDistr_3v6c_ForIBM$AgeGroupIndex)
+JointAgeSexDistr <- JointAgeSexDistr_3v6c_ForIBM %>% group_by(Country,Visa,AgeGroupIndex) %>%
+  summarise(value=sum(Values)) %>% 
+  mutate(agegrp_orig=paste0((0:max_ageind_JointAgeSexDistr)*5,"-",
+                                   (0:max_ageind_JointAgeSexDistr)*5+4)[AgeGroupIndex+1],
+         agegroup=unique(ons_2011_ethn_age_ROB$agegroup)[as.numeric(
+           cut(AgeGroupIndex,breaks=c(0,2,seq.int(4,14,by=2),
+                    max_ageind_JointAgeSexDistr),include.lowest=T))]) %>%
+  group_by(Country,Visa,agegroup) %>% summarise(value=sum(value))
+
+# add age columns
+immigr_flows_agedistrib <- left_join(
+      JointAgeSexDistr %>% filter(Country %in% sel_ethn_group) %>% rename(age_share=value),
+      EmmSurvModelParams_3v6c_ForIBM %>% filter(Country %in% sel_ethn_group) %>%
+          group_by(Country,EntryYear,Visa) %>% 
+          mutate(Value=ifelse(Value==(-1),NA,Value),bad_fit=any(is.na(Value))) %>% # filter(!bad_fit) %>%
+          group_by(Country,EntryYear,Visa) %>% 
+          summarise(p=Value[ParamIndex==0],I0=Value[ParamIndex==3],
+                  longterm_imm=p*I0,shortterm_imm=(1-p)*I0) %>% 
+          bind_cols(setNames(rep(list(0),n_age), unique(ons_2011_ethn_age_ROB$agegroup) ) )  %>% 
+          pivot_longer(c(`0-14`,`15-24`,`25-34`,`35-44`,
+                       `45-54`,`55-64`,`65-74`,`75+`),names_to="agegroup") %>% 
+        select(!value) ) %>%
+  mutate(longterm_imm=age_share*longterm_imm,shortterm_imm=age_share*shortterm_imm)
+
+# immigr_flows_agedistrib %>% group_by(Visa,EntryYear) %>%
+#   summarise(I0=sum(I0),longterm_imm=sum(longterm_imm),shortterm_imm=sum(shortterm_imm)) %>%
+#   arrange(EntryYear,Visa)
+
+immigr_flows_agedistrib %>% pivot_longer(c(longterm_imm,shortterm_imm)) %>%
+  group_by(Country,EntryYear,agegroup,name) %>%
+  summarise(value=sum(value)) %>% filter(!is.na(value)) %>%
+ggplot(aes(x=EntryYear,y=value,fill=name)) + facet_wrap(~agegroup,scales="free_y") + 
+  geom_bar(stat = "identity",position="dodge") + scale_y_continuous(limits=c(0,NA)) +
+  ylab("inflow (# individuals)") + theme_bw() + standard_theme
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # mortality rates (per year per capita)

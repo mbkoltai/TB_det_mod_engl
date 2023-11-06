@@ -307,6 +307,24 @@ ggplot(aes(x=year,y=r,color=Country)) + geom_line(linewidth=1.3) + geom_point(si
 write_csv(inflow_outflow_EmmSurvModelParams_3v6c,
       file = "output/demogr_migration_data_plots/IBM/inflow_outflow_EmmSurvModelParams_3v6c.csv")
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# age distribution of short-term immigration flows
+JointAgeSexDistr_3v6c_ForIBM <- fcn_readin_or_downloadgithub(
+  url_path=url_list[grepl("JointAgeSexDistr_3v6c_ForIBM",url_list)],
+  folder_path="data/demogr_migration_data/IBM/reformat_txt_to_csv/",
+  filename="JointAgeSexDistr_3v6c_ForIBM.csv")
+
+JointAgeSexDistr_3v6c_ForIBM %>% group_by(Country,Visa,AgeGroupIndex) %>%
+  summarise(value=sum(Values)) %>% 
+  mutate(agegrp=factor(paste0((0:19)*5,"-",(0:19)*5+4)[AgeGroupIndex+1],
+                       levels=paste0((0:19)*5,"-",(0:19)*5+4))) %>%
+ggplot(aes(x=agegrp,y=value)) + facet_grid(Visa~Country,scales="free") + 
+  geom_bar(stat="identity") + xlab("") + scale_y_continuous(expand = expansion(mult=c(0,0.04))) +
+  standard_theme + theme_bw() + theme(axis.text.x=element_text(angle=90))
+## save
+ggsave(paste0("output/demogr_migration_data_plots/IBM/JointAgeSexDistr_3v6c_ForIBM.png"),
+       width=33,height=22,units="cm")
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # birth rates
 
