@@ -218,8 +218,9 @@ JointAgeSexDistr <- JointAgeSexDistr_3v6c_ForIBM %>% group_by(Country,Visa,AgeGr
 
 # add age columns
 immigr_flows_agedistrib <- left_join(
-  JointAgeSexDistr %>% filter(Country %in% sel_ethn_group) %>% rename(age_share=value),
-  EmmSurvModelParams_3v6c_ForIBM %>% filter(Country %in% sel_ethn_group) %>%
+  JointAgeSexDistr %>% rename(age_share=value), # filter(Country %in% selected_group) %>% 
+  EmmSurvModelParams_3v6c_ForIBM %>% 
+    # filter(Country %in% selected_group) %>%
     group_by(Country,EntryYear,Visa) %>% 
     mutate(Value=ifelse(Value==(-1),NA,Value),bad_fit=any(is.na(Value))) %>% # filter(!bad_fit) %>%
     group_by(Country,EntryYear,Visa) %>% 

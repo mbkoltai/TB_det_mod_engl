@@ -129,28 +129,26 @@ if (file.exists(file = "data/demogr_migration_data/immigr_flows_agedistrib.csv")
                          plot_flag=T,ons_dataframe=ons_2011_ethn_age_ROB)
 } # note: the I0 column is the sum for ALL visa type for that age group, not just for the given subcateg
 
-View(immigr_flows_agedistrib %>% group_by(Visa,EntryYear) %>%
-       summarise(I0=unique(I0),longterm_imm=sum(longterm_imm),shortterm_imm=sum(shortterm_imm)) %>%
-       arrange(EntryYear,Visa) )
 # plot (visa types merged), faceted by age
-immigr_flows_agedistrib %>% pivot_longer(c(longterm_imm,shortterm_imm)) %>%
-  group_by(Country,EntryYear,agegroup,name) %>%
-  summarise(value=sum(value)) %>% filter(!is.na(value)) %>%
-ggplot(aes(x=EntryYear,y=value,fill=name)) + 
-  geom_bar(stat="identity",position="dodge") + facet_wrap(~agegroup,scales="free_y") +
-  scale_y_continuous(limits=c(0,NA)) +
-  xlab("") + ylab("inflow (# individuals)") + labs(fill="") +
-  theme_bw() + standard_theme + theme(legend.position="top")
+immigr_flows_agedistrib %>% pivot_longer(c(longterm_imm,shortterm_imm),names_to="duration") %>%
+  group_by(Country,EntryYear,agegroup,duration) %>%
+  summarise(value=sum(value)) %>% 
+  group_by() %>% filter(!is.na(value)) %>%
+# ggplot(aes(x=EntryYear,y=value,fill=name)) + 
+#   geom_bar(stat="identity",position="dodge") + facet_wrap(~agegroup,scales="free_y") +
+#   scale_y_continuous(limits=c(0,NA)) +
+#   xlab("") + ylab("inflow (# individuals)") + labs(fill="") +
+#   theme_bw() + standard_theme + theme(legend.position="top")
 # faceted by duration
-immigr_flows_agedistrib %>% pivot_longer(c(longterm_imm,shortterm_imm)) %>%
-  group_by(Country,EntryYear,agegroup,name) %>%
-  summarise(value=sum(value)) %>% filter(!is.na(value)) %>%
-ggplot(aes(x=EntryYear,y=value,color=agegroup)) + 
-  geom_line(linewidth=1.1) + facet_wrap(~name,scales="free_y") +
+ggplot(aes(x=EntryYear,y=value,color=agegroup)) +
+  geom_line() + geom_point() + 
+  facet_grid(duration~Country,scales="free_y") +
   # scale_color_manual(values = colorRampPalette(c("red", "blue"))(length(unique(immigr_flows_agedistrib$agegroup))) ) +
-  xlab("") + ylab("inflow (# individuals)") + labs(fill="") + scale_y_log10() +  
+  xlab("") + ylab("inflow (# individuals)") + labs(fill="") + scale_y_log10() +
   theme_bw() + standard_theme + theme(legend.position="top")
-
+# SAVE
+ggsave("output/demogr_migration_data_plots/IBM/immigr_flows_agedistrib_byduration.png", width=40,height=22,units="cm")
+       
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # mortality rates (per year per capita)
 mort_2011_2060_L_6c_Ext <- fcn_readin_or_downloadgithub(
