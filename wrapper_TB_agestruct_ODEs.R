@@ -158,6 +158,9 @@ immigr_flows_agedistrib <- left_join(
 #   summarise(I0=sum(I0),longterm_imm=sum(longterm_imm),shortterm_imm=sum(shortterm_imm)) %>%
 #   arrange(EntryYear,Visa)
 
+View(immigr_flows_agedistrib %>% group_by(Country,EntryYear,agegroup) %>%
+       summarise(longterm_imm=sum(longterm_imm),shortterm_imm=sum(shortterm_imm)) )
+
 immigr_flows_agedistrib %>% pivot_longer(c(longterm_imm,shortterm_imm)) %>%
   group_by(Country,EntryYear,agegroup,name) %>%
   summarise(value=sum(value)) %>% filter(!is.na(value)) %>%
