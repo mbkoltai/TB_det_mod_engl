@@ -13,6 +13,7 @@ output/*.png
 output/*/*.png
 output/*/*/*.png
 output/*/*/*/*.png
+output/*/*/*/*/*.png
 TB-IBM-main/
 github_download.R
 output/ODE_tests/old/
