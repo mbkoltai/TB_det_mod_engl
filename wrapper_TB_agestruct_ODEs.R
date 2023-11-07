@@ -142,7 +142,11 @@ inflows_ST_LT_age_EntryYear <- immigr_flows_agedistrib %>%
   summarise(value=sum(value),value_synth=sum(value_synth)) %>%
   filter(Country %in% sel_ethn_group)
 
-fcn_interp_immigr_nonuk()
+fcn_interp_immigr_nonukb <- approxfun(data.frame(
+  t=(inflows_ST_LT_age_EntryYear %>% filter(agegroup %in% "0-14" & length_stay %in% "longterm_imm"))$EntryYear, 
+  inflow=(inflows_ST_LT_age_EntryYear %>% filter(agegroup %in% "0-14" & length_stay %in% "longterm_imm"))$value_synth ),
+  rule=2)
+
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # mortality rates (per year per capita)
