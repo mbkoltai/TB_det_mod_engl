@@ -9,13 +9,8 @@ other_models/
 data/
 # somereading/
 # first_notes/
-output/*.png
-output/*/*.png
-output/*/*/*.png
-output/*/*/*/*.png
-output/*/*/*/*/*.png
+output/**/*.png
 TB-IBM-main/
 github_download.R
 output/ODE_tests/old/
-rsync_smb_drive_up.sh
-rsync_smb_drive_down.sh
+rsync_smb*.sh

@@ -141,7 +141,7 @@ immigr_flows_agedistrib %>% pivot_longer(c(longterm_imm,shortterm_imm),names_to=
 #   theme_bw() + standard_theme + theme(legend.position="top")
 # faceted by duration
 ggplot(aes(x=EntryYear,y=value,color=agegroup)) +
-  geom_line() + geom_point() + 
+  geom_line() + geom_point(shape=21) + 
   facet_grid(duration~Country,scales="free_y") +
   # scale_color_manual(values = colorRampPalette(c("red", "blue"))(length(unique(immigr_flows_agedistrib$agegroup))) ) +
   xlab("") + ylab("inflow (# individuals)") + labs(fill="") + scale_y_log10() +
