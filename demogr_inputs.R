@@ -326,6 +326,40 @@ ggsave(paste0("output/demogr_migration_data_plots/IBM/JointAgeSexDistr_3v6c_ForI
        width=33,height=22,units="cm")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# age distribution of short-term immigration flows
+
+if (file.exists(file = "data/demogr_migration_data/immigr_flows_agedistrib.csv")) {
+  immigr_flows_agedistrib <- read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv")
+} else {
+  immigr_flows_agedistrib <- fcn_immigr_age_distrib(source_name="JointAgeSexDistr_3v6c_ForIBM",urllist=url_list,
+                                                    folderpath="data/demogr_migration_data/IBM/reformat_txt_to_csv/",
+                                                    plot_flag=T,ons_dataframe=ons_2011_ethn_age_ROB)
+} # note: the I0 column is the sum for ALL visa type for that age group, not just for the given subcateg
+
+# plot (visa types merged), faceted by age
+sel_var <- c("value","value_synth")[2]
+xx <- immigr_flows_agedistrib %>% 
+  group_by(Country,Visa) %>% mutate(p_synth=mean(p,na.rm = T)) %>%
+  ungroup() %>% mutate(p_synth=ifelse(is.na(p),p_synth,p)) %>%
+  pivot_longer(c(longterm_imm,shortterm_imm),names_to="length_stay") %>%
+  mutate(value_synth=ifelse(is.na(value),age_share*p_synth*I0,value)) %>%
+  group_by(Country,EntryYear,agegroup,length_stay) %>%
+  summarise(value=sum(value),value_synth=sum(value_synth))
+
+xx %>% filter(EntryYear<2020) %>%
+  ggplot(aes(x=EntryYear,y=get(sel_var),color=agegroup,group=agegroup)) +
+  geom_line() + geom_point(shape=21) + 
+  geom_point(data=xx %>% filter(is.na(value) & EntryYear<2020),color="black",shape=21) +
+  facet_grid(length_stay~Country,scales="free_y") +
+  # scale_color_manual(values = colorRampPalette(c("red", "blue"))(length(unique(immigr_flows_agedistrib$agegroup))) ) +
+  xlab("") + ylab("inflow (# individuals)") + labs(fill="") + scale_y_log10() +
+  theme_bw() + standard_theme + theme(legend.position="top")
+# SAVE
+ggsave(paste0("output/demogr_migration_data_plots/IBM/immigr_flows_agedistrib_byduration",
+              ifelse(grepl("synth",sel_var),"_NAs_filled",""),".png"), width=40,height=22,units="cm")
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # birth rates
 
 births_2011_2060_L_6c <- fcn_readin_or_downloadgithub(

@@ -102,21 +102,25 @@ prop_uk_nonukborn_LT_ST <- list(ukborn=prop_ukborn,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # immigration-emigration flows
 
+# `EmmSurvModelParams_3v6c_ForIBM` does not have age distrib,
+# so we need to combine it with `JointAgeSexDistr_3v6c_ForIBM`
+# therefore the prelim function `fcn_interp_immigr_nonuk` would not be enough,
+# because those are the total flows, but we need them by age group (+ year + LT/ST)
+
 # immigr_flows_nonUKborn <- EmmSurvModelParams_3v6c_ForIBM %>% 
 #   filter(Country %in% sel_ethn_group) %>% 
 #   group_by(EntryYear) %>% summarise(value=sum(Value))
-
 # interpolating fcns
-fcn_interp_immigr_nonuk <- approxfun(
-          data.frame(t=(EmmSurvModelParams_3v6c_ForIBM %>% 
-                          filter(Country %in% sel_ethn_group) %>% 
-                          group_by(EntryYear) %>% summarise(value=sum(Value)))$EntryYear, 
-                     immigr=(EmmSurvModelParams_3v6c_ForIBM %>% 
-                               filter(Country %in% sel_ethn_group) %>% 
-                               group_by(EntryYear) %>% summarise(value=sum(Value)))$value ),rule=2)
-fcn_interp_prop_imm_LT <- approxfun(data.frame(
-                              t=df_prop_imm_LT$EntryYear[df_prop_imm_LT$EntryYear<2016], 
-                              prop_immigr_LT=df_prop_imm_LT$prop_imm_LT[df_prop_imm_LT$EntryYear<2016]),rule=2)
+# fcn_interp_immigr_nonuk <- approxfun(
+#           data.frame(t=(EmmSurvModelParams_3v6c_ForIBM %>% 
+#                           filter(Country %in% sel_ethn_group) %>% 
+#                           group_by(EntryYear) %>% summarise(value=sum(Value)))$EntryYear, 
+#                      immigr=(EmmSurvModelParams_3v6c_ForIBM %>% 
+#                                filter(Country %in% sel_ethn_group) %>% 
+#                                group_by(EntryYear) %>% summarise(value=sum(Value)))$value ),rule=2)
+# fcn_interp_prop_imm_LT <- approxfun(data.frame(
+#                               t=df_prop_imm_LT$EntryYear[df_prop_imm_LT$EntryYear<2016], 
+#                               prop_immigr_LT=df_prop_imm_LT$prop_imm_LT[df_prop_imm_LT$EntryYear<2016]),rule=2)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # age distribution of short-term immigration flows
@@ -129,29 +133,16 @@ if (file.exists(file = "data/demogr_migration_data/immigr_flows_agedistrib.csv")
                          plot_flag=T,ons_dataframe=ons_2011_ethn_age_ROB)
 } # note: the I0 column is the sum for ALL visa type for that age group, not just for the given subcateg
 
-# plot (visa types merged), faceted by age
-sel_var <- c("value","value_synth")[2]
-xx <- immigr_flows_agedistrib %>% 
+inflows_ST_LT_age_EntryYear <- immigr_flows_agedistrib %>% 
   group_by(Country,Visa) %>% mutate(p_synth=mean(p,na.rm = T)) %>%
   ungroup() %>% mutate(p_synth=ifelse(is.na(p),p_synth,p)) %>%
   pivot_longer(c(longterm_imm,shortterm_imm),names_to="length_stay") %>%
   mutate(value_synth=ifelse(is.na(value),age_share*p_synth*I0,value)) %>%
   group_by(Country,EntryYear,agegroup,length_stay) %>%
-  summarise(value=sum(value),value_synth=sum(value_synth))
-  
-xx %>% filter(EntryYear<2020) %>%
-ggplot(aes(x=EntryYear,y=get(sel_var),color=agegroup,group=agegroup)) +
-  geom_line() + geom_point(shape=21) + 
-  geom_point(data=xx %>% filter(is.na(value) & EntryYear<2020),color="black",shape=21) +
-  facet_grid(length_stay~Country,scales="free_y") +
-  # scale_color_manual(values = colorRampPalette(c("red", "blue"))(length(unique(immigr_flows_agedistrib$agegroup))) ) +
-  xlab("") + ylab("inflow (# individuals)") + labs(fill="") + scale_y_log10() +
-  theme_bw() + standard_theme + theme(legend.position="top")
-# SAVE
-ggsave(paste0("output/demogr_migration_data_plots/IBM/immigr_flows_agedistrib_byduration",
-              ifelse(grepl("synth",sel_var),"_NAs_filled",""),".png"), width=40,height=22,units="cm")
+  summarise(value=sum(value),value_synth=sum(value_synth)) %>%
+  filter(Country %in% sel_ethn_group)
 
-
+fcn_interp_immigr_nonuk()
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # mortality rates (per year per capita)
