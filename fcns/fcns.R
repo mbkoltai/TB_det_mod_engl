@@ -182,3 +182,53 @@ full_path <- paste0(folder_path,filename)
 }
 out_df
 }
+
+### check if data file exists, if not, download --------------
+
+fcn_immigr_age_distrib <- function(source_name,urllist,folderpath,plot_flag,ons_dataframe) {
+
+JointAgeSexDistr_3v6c_ForIBM <- fcn_readin_or_downloadgithub(
+  url_path=urllist[grepl(source_name,urllist)],
+  folder_path=folderpath,
+  filename=paste0(source_name,".csv"))
+
+# probabilities to be understood within visa categories (they sum to 1)
+if (plot_flag){
+  JointAgeSexDistr_3v6c_ForIBM %>% group_by(Country,Visa,AgeGroupIndex) %>%
+    summarise(value=sum(Values)) %>%
+    mutate(agegrp=factor(paste0((0:max(JointAgeSexDistr_3v6c_ForIBM$AgeGroupIndex))*5,"-",
+                                (0:max(JointAgeSexDistr_3v6c_ForIBM$AgeGroupIndex))*5+4)[AgeGroupIndex+1],
+                         levels=paste0((0:max(JointAgeSexDistr_3v6c_ForIBM$AgeGroupIndex))*5,"-",
+                                       (0:max(JointAgeSexDistr_3v6c_ForIBM$AgeGroupIndex))*5+4))) %>%
+ggplot(aes(x=agegrp,y=value)) + 
+    geom_bar(stat="identity") + facet_grid(Visa~Country,scales="free") +
+    xlab("") + ylab("proportion of popul") + scale_y_continuous(expand=expansion(mult=c(0,0.04))) +
+    standard_theme + theme_bw() + theme(axis.text.x=element_text(angle=90))
+}
+
+# aggregate into our age groups
+JointAgeSexDistr <- JointAgeSexDistr_3v6c_ForIBM %>% group_by(Country,Visa,AgeGroupIndex) %>%
+  summarise(value=sum(Values)) %>% 
+  mutate(agegrp_orig=paste0((0:max(JointAgeSexDistr_3v6c_ForIBM$AgeGroupIndex))*5,"-",
+                            (0:max(JointAgeSexDistr_3v6c_ForIBM$AgeGroupIndex))*5+4)[AgeGroupIndex+1],
+         agegroup=unique(ons_dataframe$agegroup)[as.numeric(
+           cut(AgeGroupIndex,breaks=c(0,2,seq.int(4,14,by=2),
+                                      max(JointAgeSexDistr_3v6c_ForIBM$AgeGroupIndex)),include.lowest=T))]) %>%
+  group_by(Country,Visa,agegroup) %>% summarise(value=sum(value))
+
+# add age columns
+immigr_flows_agedistrib <- left_join(
+  JointAgeSexDistr %>% filter(Country %in% sel_ethn_group) %>% rename(age_share=value),
+  EmmSurvModelParams_3v6c_ForIBM %>% filter(Country %in% sel_ethn_group) %>%
+    group_by(Country,EntryYear,Visa) %>% 
+    mutate(Value=ifelse(Value==(-1),NA,Value),bad_fit=any(is.na(Value))) %>% # filter(!bad_fit) %>%
+    group_by(Country,EntryYear,Visa) %>% 
+    summarise(p=Value[ParamIndex==0],I0=Value[ParamIndex==3],
+              longterm_imm=p*I0,shortterm_imm=(1-p)*I0) %>% # select(!I0) %>%
+    bind_cols(setNames(rep(list(0),n_age), unique(ons_dataframe$agegroup) ) )  %>% 
+    pivot_longer(cols = !!unique(ons_dataframe$agegroup),names_to="agegroup") %>% 
+    select(!value) ) %>%
+  mutate(longterm_imm=age_share*longterm_imm,shortterm_imm=age_share*shortterm_imm)
+
+immigr_flows_agedistrib
+}
