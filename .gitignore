@@ -1,16 +1,19 @@
 # gitignore
+# FOLDERS
 background/ 
-# *.pdf
+data/
+# data/ETS files/
 other_models/
+output/ODE_tests/old/
+# somereading/
+# first_notes/
+TB-IBM-main/
+
+# FILES/fileTYPES
+# *.pdf
 .~lock*
 *.pptx
 .Rproj.user
-# data/ETS files/
-data/
-# somereading/
-# first_notes/
 output/**/*.png
-TB-IBM-main/
 github_download.R
-output/ODE_tests/old/
 rsync_smb*.sh
