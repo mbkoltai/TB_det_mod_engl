@@ -680,13 +680,12 @@ ggsave(paste0("output/demogr_migration_data_plots/EmmSurvModelParams_3v6c_ForIBM
 
 # this one not used by the IBM, so still pulling this from downloaded file shared by Laura
 
-migrant_journey_updatedSep21 <- read_csv("data/demogr_migration_data/V1/migrant_journey_updatedSep21.csv")
+migrant_journey_updatedSep21 <- read_csv("data/demogr_migration_data/IBM/V1/migrant_journey_updatedSep21.csv")
 unique(migrant_journey_updatedSep21$nationality)
 # summary of all columns
 l <- lapply(1:(ncol(migrant_journey_updatedSep21)-1), 
             function(x) data.frame(table(migrant_journey_updatedSep21[,x])) )
-l_summ <- bind_rows(lapply(l, function(x)
-                      data.frame(varname=colnames(x)[1],x %>% rename(categ=!!sym(colnames(x)[1])) ) ))
+bind_rows(lapply(l, function(x) data.frame(varname=colnames(x)[1],x %>% rename(categ=!!sym(colnames(x)[1])) ) ))
 
 # plot color-coded by VISA TYPE
 for (barplot in c(T,F)){
@@ -805,8 +804,10 @@ df_visa_valid <- migrant_journey_updatedSep21 %>%
   mutate(value_perc_init=value/value[yr_from_issuance==0]) 
 yr_colors <- colorRampPalette(c("blue","red"))(length(2004:2020))
 # plot
-# k_var <- 1; 
-for (k_var in 1:2) {
+k_var <- 1
+# for (k_var in 1:2) {
+
+library(ggrepel)
 
 sel_var <- var_list[k_var]; only_valid_visa=T
 df_visa_valid %>%
@@ -818,8 +819,8 @@ ggplot(aes(x=yr_from_issuance,y=get(sel_var)*ifelse(sel_var %in% "value",1/1e3,1
                              year_issued=2010,value=0,value_perc_init=0),color=NA) +
   geom_point(data=df_visa_valid %>% group_by(year_issued,nationality) %>% 
                filter(year==min(year)),show.legend=F) +
-  geom_text_repel(data=df_visa_valid %>% group_by(year_issued,nationality) %>% 
-                    filter(year==min(year) & year %% 2==0),aes(label=year_issued),show.legend=F) +
+  # geom_text_repel(data=df_visa_valid %>% group_by(year_issued,nationality) %>% 
+  #                   filter(year==min(year) & year %% 2==0),aes(label=year_issued),show.legend=F) +
   xlab("years since issuance") + 
   ylab(paste0(ifelse(only_valid_visa,"valid ",""),"visas",
               ifelse(sel_var %in% "value"," (1000s)"," (% initial)"))) + 
@@ -854,13 +855,13 @@ df_visa_exp %>%
 # SAVE
 ggsave(paste0("output/demogr_migration_data_plots/migrant_journey_updatedSep21/yr_from_issuance_expired_",
               sel_var,".png"), width=33,height=22,units="cm")
-}
+
 
 ### ### ### ### ### ### 
 # x-axis: year OF issuance, colour-coding: year issued
 k_var <- 1; sel_var <- var_list[k_var]; only_valid_visa=T
 df_visa_valid %>%
-  ggplot(aes(x=year,y=get(sel_var)*ifelse(sel_var %in% "value",1/1e3,1e2),
+ggplot(aes(x=year,y=get(sel_var)*ifelse(sel_var %in% "value",1/1e3,1e2),
              color=factor(year_issued),group=interaction(year_issued,status_year_end))) +
   facet_wrap(~nationality,scales="free_y") + 
   geom_line() + 

@@ -1,6 +1,9 @@
-### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 source("fcns/fcns.R")
 # demographic inputs
+# these are scripts for the demographic data
+# there are further scripts in "fcns/data_explore.R"
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # ONS 2021 census: 6 ethnicity of interest, foreign-born/UK-born
 #  (White, Indian, Bangl, Pakistani, Black-Afr, Chinese)
 sel_ethn_code <- c("African: African","Bangladeshi","Chinese","Indian","Pakistani",
@@ -32,7 +35,6 @@ ggsave(paste0("output/demogr_migration_data_plots/ONS_2021_census/ethnicity_",
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # IBM input files
 
 url_list <- paste0("https://raw.githubusercontent.com/tmp-org-tb/TB-IBM/main/DataFiles/",
@@ -47,6 +49,7 @@ url_list <- paste0("https://raw.githubusercontent.com/tmp-org-tb/TB-IBM/main/Dat
 
 data_col_dict <- read_csv("data/demogr_migration_data/IBM/reformat_txt_to_csv/data_col_dict.csv")
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # starting pop: starting_pop_2011_L_6c.csv
 starting_pop_2011_L_6c <- fcn_readin_or_downloadgithub(
@@ -81,6 +84,7 @@ ggsave(paste0("output/demogr_migration_data_plots/IBM/starting_pop_2011_L_6c_",
               ifelse(sel_var %in% "perc_pop","perc_pop","abs_num"),".png"),
        width=33,height=22,units="cm")
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # EmmSurvModelParams_3v6c_ForIBM
 
@@ -307,7 +311,8 @@ ggplot(aes(x=year,y=r,color=Country)) + geom_line(linewidth=1.3) + geom_point(si
 write_csv(inflow_outflow_EmmSurvModelParams_3v6c,
       file = "output/demogr_migration_data_plots/IBM/inflow_outflow_EmmSurvModelParams_3v6c.csv")
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # age distribution of short-term immigration flows
 JointAgeSexDistr_3v6c_ForIBM <- fcn_readin_or_downloadgithub(
   url_path=url_list[grepl("JointAgeSexDistr_3v6c_ForIBM",url_list)],
@@ -391,6 +396,71 @@ imm_LT_Visa_EntryYear %>%
 ggsave(paste0("output/demogr_migration_data_plots/IBM/imm_LT_EntryYear_p_totals_synth.png"),
        width=35,height=22,units="cm")
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# Migrant Journey
+
+# library(ggrepel)
+
+migrant_journey_updatedSep21 <- read_csv("data/demogr_migration_data/IBM/V1/migrant_journey_updatedSep21.csv")
+unique(migrant_journey_updatedSep21$nationality)
+# summary of all columns
+l <- lapply(1:(ncol(migrant_journey_updatedSep21)-1), 
+            function(x) data.frame(table(migrant_journey_updatedSep21[,x])) )
+bind_rows(lapply(l, function(x) data.frame(varname=colnames(x)[1],x %>% rename(categ=!!sym(colnames(x)[1])) ) ))
+
+var_list <- c("value","value_perc_init")
+df_visa_valid <- migrant_journey_updatedSep21 %>%
+  group_by(year,nationality,year_issued,status_year_end) %>%
+  summarise(value=sum(value)) %>% 
+  mutate(value=ifelse(grepl("Expire",status_year_end),-1,1)*value,
+         yr_from_issuance=year-year_issued) %>%
+  filter(value>=ifelse(only_valid_visa,0,-Inf)) %>%
+  group_by(year_issued,nationality) %>%
+  mutate(value_perc_init=value/value[yr_from_issuance==0]) 
+
+
+# plot curves starting from same relative year (ie. year of issuance, yr=0)
+k_var <- 1; sel_var <- var_list[k_var]; only_valid_visa=T
+yr_colors <- colorRampPalette(c("blue","red"))(length(2004:2020))
+df_visa_valid %>%
+ggplot(aes(x=yr_from_issuance,y=get(sel_var)*ifelse(sel_var %in% "value",1/1e3,1e2),
+             color=factor(year_issued),group=interaction(year_issued,status_year_end))) +
+  facet_wrap(~nationality,scales="free_y") + 
+  geom_line() + 
+  geom_point(data=data.frame(yr_from_issuance=2,status_year_end="Expired",
+                             year_issued=2010,value=0,value_perc_init=0),color=NA) +
+  geom_point(data=df_visa_valid %>% group_by(year_issued,nationality) %>% 
+               filter(year==min(year)),show.legend=F) +
+  # geom_text_repel(data=df_visa_valid %>% group_by(year_issued,nationality) %>% 
+  #                   filter(year==min(year) & year %% 2==0),aes(label=year_issued),show.legend=F) +
+  xlab("years since issuance") + 
+  ylab(paste0(ifelse(only_valid_visa,"valid ",""),"visas",
+              ifelse(sel_var %in% "value"," (1000s)"," (% initial)"))) + 
+  labs(color="issued in") + scale_color_manual(values=yr_colors,breaks = show_every_nth(n=3) ) +
+  theme_bw() + standard_theme + theme(legend.position="top") + guides(color=guide_legend(ncol=4))
+# SAVE
+ggsave(paste0("output/demogr_migration_data_plots/migrant_journey/valid_visas_xfrom_yr_of_issue",
+              ifelse(grepl("perc",sel_var),"_perc",""),".png"), width=33,height=22,units="cm")
+
+# plot from chronological year
+k_var <- 1; sel_var <- var_list[k_var]; only_valid_visa=T
+df_visa_valid %>%
+ggplot(aes(x=year,y=get(sel_var)*ifelse(sel_var %in% "value",1/1e3,1e2),
+             color=factor(year_issued),group=interaction(year_issued,status_year_end))) +
+  facet_wrap(~nationality,scales="free_y") + 
+  geom_line() + 
+  geom_point(data=data.frame(year=2010,status_year_end="Expired",
+                             year_issued=2010,value=0,value_perc_init=0),color=NA) +
+  geom_point(data=df_visa_valid %>% group_by(year_issued,nationality) %>% 
+               filter(year==min(year)),show.legend=F) +
+  xlab("") + ylab(paste0(ifelse(only_valid_visa,"valid ",""),"visas",ifelse(sel_var %in% "value"," (1000s)"," (% initial)"))) + 
+  scale_x_continuous(breaks=seq(2004,2020,2)) + labs(color="issued in") + 
+  scale_color_manual(values=yr_colors,breaks=show_every_nth(n=3)) +
+  theme_bw() + standard_theme + theme(legend.position="top") + guides(color=guide_legend(ncol=4))
+# SAVE
+ggsave(paste0("output/demogr_migration_data_plots/migrant_journey/valid_visas_chron_yr_of_issue",
+              ifelse(grepl("perc",sel_var),"_perc",""),".png"), width=33,height=22,units="cm")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
