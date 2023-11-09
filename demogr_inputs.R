@@ -446,27 +446,37 @@ df_visa_exp_3_categs <- migrant_journey_updatedSep21 %>%
   group_by(year_issued,nationality,visa_cat_broad,yr_from_issuance,year) %>%
   summarise(value=sum(value)) %>%
   group_by(year_issued,nationality,visa_cat_broad) %>%
-  mutate(value_perc_init=value/value[yr_from_issuance==0]) %>%
-  filter(year_issued<2017)
+  mutate(value_perc_init=value/value[yr_from_issuance==0],
+         asympt_val=value_perc_init[year==max(year)],
+         value_perc_scaled=(value_perc_init-asympt_val)/(1-asympt_val),
+         value_perc_scaled=ifelse(year_issued>2014,NA,value_perc_scaled))
 
 # PLOT
-sel_x_var <- c("year","yr_from_issuance")[1]
-sel_y_var <- c("value","value_perc_init")[1]
-df_visa_exp_3_categs %>%
-  ggplot(aes(x=get(sel_x_var),y=get(sel_y_var)*ifelse(sel_y_var %in% "value",1,1e2),color=factor(year_issued),group=year_issued)) +
+sel_x_var <- c("year","yr_from_issuance")[2]
+sel_y_var <- c("value","value_perc_init","value_perc_scaled")[3]
+df_visa_exp_3_categs %>% filter(year_issued<2015) %>%
+ggplot(aes(x=get(sel_x_var),y=get(sel_y_var)*ifelse(sel_y_var %in% "value",1,1e2),color=factor(year_issued),group=year_issued)) +
   facet_grid(visa_cat_broad~nationality,scales="free_y") + 
   geom_line(alpha=2/3) + 
   geom_point(data=df_visa_exp_3_categs %>% filter(year==min(year) & year_issued<2018),show.legend=F) +
   xlab(ifelse(grepl("year",sel_x_var),"",sel_x_var)) + 
-  ylab(paste0("valid visas",ifelse(sel_y_var %in% "value",""," (% initial)"))) + 
+  ylab(paste0("valid visas (",gsub("value_perc_|value","",sel_y_var),")")) + 
   scale_x_continuous(expand=expansion(0.02,0.01)) + labs(color="issued in") + # breaks=seq(2004,2020,2),
   scale_y_continuous(trans=ifelse(!grepl("perc",sel_y_var),'log10','identity')) +
   scale_color_manual(values=yr_colors,breaks=show_every_nth(n=3)) + guides(color=guide_legend(ncol=4)) +
   theme_bw() + standard_theme + theme(legend.position="top")
 # SAVE
 ggsave(paste0("output/demogr_migration_data_plots/migrant_journey/valid_visas_SEP_",
-    ifelse(grepl("year",sel_x_var),"cal_year","yr_from_iss"),ifelse(grepl("perc",sel_y_var),"_perc",""),".png"), 
+    ifelse(grepl("year",sel_x_var),"cal_year","yr_from_iss"),gsub("value","",sel_y_var),".png"), 
        width=33,height=22,units="cm")
+
+# remove baseline and stretch values
+df_visa_exp_3_categs %>%
+  filter(year_issued<2015) %>%
+  group_by(year_issued,nationality,visa_cat_broad) %>%
+  mutate(asympt_val=value_perc_init[year==max(year)],
+    value_perc_scaled=(value_perc_init-asympt_val)/(1-asympt_val))
+  
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
