@@ -420,8 +420,8 @@ df_visa_valid <- migrant_journey_updatedSep21 %>%
   mutate(value_perc_init=value/value[yr_from_issuance==0]) 
 
 
-# plot curves starting from same relative year (ie. year of issuance, yr=0)
-k_var <- 1; sel_var <- var_list[k_var]; only_valid_visa=T
+# curves starting from same relative year (ie. year of issuance, yr=0)
+k_var <- 2; sel_var <- var_list[k_var]; only_valid_visa=T
 yr_colors <- colorRampPalette(c("blue","red"))(length(2004:2020))
 df_visa_valid %>%
 ggplot(aes(x=yr_from_issuance,y=get(sel_var)*ifelse(sel_var %in% "value",1/1e3,1e2),

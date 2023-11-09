@@ -154,10 +154,12 @@ ggsave(paste0("output/ODEs/simul_test_by_comp_dem.png"), width=44,height=22,unit
 
 # inspect output
 View(  solution_TB_agestruct_ODE %>% filter(demogr %in% "nonUK_LT") %>% 
-         mutate(comp_age=paste0(comp,"_",agegrp),value=round(value,1)) %>% select(!c(comp,agegrp,name)) %>% 
+         mutate(comp_age=paste0(comp,"_",agegrp),value=round(value,1)) %>% 
+         select(!c(comp,agegrp,name)) %>% 
          pivot_wider(names_from = comp_age))
 View(  solution_TB_agestruct_ODE %>% filter(demogr %in% "ukborn") %>% 
-         mutate(comp_age=paste0(comp,"_",agegrp),value=round(value,1)) %>% select(!c(comp,agegrp,name)) %>% 
+         mutate(comp_age=paste0(comp,"_",agegrp),value=round(value,1)) %>% 
+         select(!c(comp,agegrp,name)) %>% 
          pivot_wider(names_from = comp_age))
 
 solution_TB_agestruct_ODE %>%
@@ -170,8 +172,8 @@ ggplot(aes(x=time,y=value,group=interaction(agegrp,demogr),color=factor(demogr))
   labs(color="") + xlab("") + ylab("no. of individuals") + # scale_y_continuous(limits=c(0,NA)) +
   theme_bw() + standard_theme + theme(legend.position="top")
 
-# testing
-lapply(c("ODEs/TB_agestruct_ROB_ODE.R","ODEs/params_TB_agestruct_ROB_ODE.R"),source)
+# RUN ODE system
+lapply(paste0("ODEs/",c("TB_agestruct_ROB_ODE.R","params_TB_agestruct_ROB_ODE.R")),source)
 params_TB_agestruct_ROB_ODE$beta <- unlist(lapply(c(1,8,8), function(x) rep(x,n_age)*10))
 tic(); xx <- ode(y=list(initial_state,as.numeric(sol[nrow(sol),-1]))[[2]],times=seq(0,50,by=1/12), 
           func=TB_agestruct_ROB_ODE, parms=params_TB_agestruct_ROB_ODE,
