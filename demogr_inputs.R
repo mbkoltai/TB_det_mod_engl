@@ -421,46 +421,52 @@ df_visa_valid <- migrant_journey_updatedSep21 %>%
 
 
 # curves starting from same relative year (ie. year of issuance, yr=0)
-k_var <- 2; sel_var <- var_list[k_var]; only_valid_visa=T
+sel_x_var <- c("year","yr_from_issuance")[1]
+sel_y_var <- c("value","value_perc_init")[1]
 yr_colors <- colorRampPalette(c("blue","red"))(length(2004:2020))
 df_visa_valid %>%
-ggplot(aes(x=yr_from_issuance,y=get(sel_var)*ifelse(sel_var %in% "value",1/1e3,1e2),
+  ggplot(aes(x=get(sel_x_var),y=get(sel_y_var)*ifelse(sel_y_var %in% "value",1/1e3,1e2),
              color=factor(year_issued),group=interaction(year_issued,status_year_end))) +
   facet_wrap(~nationality,scales="free_y") + 
   geom_line() + 
-  geom_point(data=data.frame(yr_from_issuance=2,status_year_end="Expired",
-                             year_issued=2010,value=0,value_perc_init=0),color=NA) +
-  geom_point(data=df_visa_valid %>% group_by(year_issued,nationality) %>% 
-               filter(year==min(year)),show.legend=F) +
-  # geom_text_repel(data=df_visa_valid %>% group_by(year_issued,nationality) %>% 
-  #                   filter(year==min(year) & year %% 2==0),aes(label=year_issued),show.legend=F) +
-  xlab("years since issuance") + 
-  ylab(paste0(ifelse(only_valid_visa,"valid ",""),"visas",
-              ifelse(sel_var %in% "value"," (1000s)"," (% initial)"))) + 
+  geom_point(data=df_visa_valid %>% filter(year==min(year)),show.legend=F) +
+  xlab("years since issuance") + ylab(paste0("visas", ifelse(sel_y_var %in% "value"," (1000s)"," (% initial)"))) + 
   labs(color="issued in") + scale_color_manual(values=yr_colors,breaks = show_every_nth(n=3) ) +
   theme_bw() + standard_theme + theme(legend.position="top") + guides(color=guide_legend(ncol=4))
 # SAVE
-ggsave(paste0("output/demogr_migration_data_plots/migrant_journey/valid_visas_xfrom_yr_of_issue",
-              ifelse(grepl("perc",sel_var),"_perc",""),".png"), width=33,height=22,units="cm")
+ggsave(paste0("output/demogr_migration_data_plots/migrant_journey/valid_visas_merged_",
+              ifelse(grepl("year",sel_x_var),"cal_year","yr_from_iss"),ifelse(grepl("perc",sel_y_var),"_perc",""),".png"), 
+       width=33,height=22,units="cm")
 
-# plot from chronological year
-k_var <- 1; sel_var <- var_list[k_var]; only_valid_visa=T
-df_visa_valid %>%
-ggplot(aes(x=year,y=get(sel_var)*ifelse(sel_var %in% "value",1/1e3,1e2),
-             color=factor(year_issued),group=interaction(year_issued,status_year_end))) +
-  facet_wrap(~nationality,scales="free_y") + 
-  geom_line() + 
-  geom_point(data=data.frame(year=2010,status_year_end="Expired",
-                             year_issued=2010,value=0,value_perc_init=0),color=NA) +
-  geom_point(data=df_visa_valid %>% group_by(year_issued,nationality) %>% 
-               filter(year==min(year)),show.legend=F) +
-  xlab("") + ylab(paste0(ifelse(only_valid_visa,"valid ",""),"visas",ifelse(sel_var %in% "value"," (1000s)"," (% initial)"))) + 
-  scale_x_continuous(breaks=seq(2004,2020,2)) + labs(color="issued in") + 
-  scale_color_manual(values=yr_colors,breaks=show_every_nth(n=3)) +
-  theme_bw() + standard_theme + theme(legend.position="top") + guides(color=guide_legend(ncol=4))
+# separate by visa types
+df_visa_exp_3_categs <- migrant_journey_updatedSep21 %>%
+  filter(!status_year_end %in% "Expired") %>%
+  mutate(yr_from_issuance=year-year_issued, 
+         visa_cat_broad=ifelse(grepl("joining",visa_cat_broad),"Family",visa_cat_broad)) %>%
+  group_by(year_issued,nationality,visa_cat_broad,yr_from_issuance,year) %>%
+  summarise(value=sum(value)) %>%
+  group_by(year_issued,nationality,visa_cat_broad) %>%
+  mutate(value_perc_init=value/value[yr_from_issuance==0]) %>%
+  filter(year_issued<2017)
+
+# PLOT
+sel_x_var <- c("year","yr_from_issuance")[1]
+sel_y_var <- c("value","value_perc_init")[1]
+df_visa_exp_3_categs %>%
+  ggplot(aes(x=get(sel_x_var),y=get(sel_y_var)*ifelse(sel_y_var %in% "value",1,1e2),color=factor(year_issued),group=year_issued)) +
+  facet_grid(visa_cat_broad~nationality,scales="free_y") + 
+  geom_line(alpha=2/3) + 
+  geom_point(data=df_visa_exp_3_categs %>% filter(year==min(year) & year_issued<2018),show.legend=F) +
+  xlab(ifelse(grepl("year",sel_x_var),"",sel_x_var)) + 
+  ylab(paste0("valid visas",ifelse(sel_y_var %in% "value",""," (% initial)"))) + 
+  scale_x_continuous(expand=expansion(0.02,0.01)) + labs(color="issued in") + # breaks=seq(2004,2020,2),
+  scale_y_continuous(trans=ifelse(!grepl("perc",sel_y_var),'log10','identity')) +
+  scale_color_manual(values=yr_colors,breaks=show_every_nth(n=3)) + guides(color=guide_legend(ncol=4)) +
+  theme_bw() + standard_theme + theme(legend.position="top")
 # SAVE
-ggsave(paste0("output/demogr_migration_data_plots/migrant_journey/valid_visas_chron_yr_of_issue",
-              ifelse(grepl("perc",sel_var),"_perc",""),".png"), width=33,height=22,units="cm")
+ggsave(paste0("output/demogr_migration_data_plots/migrant_journey/valid_visas_SEP_",
+    ifelse(grepl("year",sel_x_var),"cal_year","yr_from_iss"),ifelse(grepl("perc",sel_y_var),"_perc",""),".png"), 
+       width=33,height=22,units="cm")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
