@@ -83,4 +83,3 @@ if (grepl("underlyingdatasheets",ons_urls[k_ons])) {
     message(xls_links[url_val]) }
   }
 }
-
