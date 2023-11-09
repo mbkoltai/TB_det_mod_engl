@@ -6,13 +6,16 @@ params_TB_agestruct_ROB_ODE <- c(
     "uniform_birth"=uniform_birth,
     "births_per_yr"=ifelse(uniform_birth,birth_rate,NA),
     "birth_vect"=matrix(0,nrow=n_age*n_subgrp),
-    "tot_immigr"=0,
+    # immigration parameters
+    # "tot_immigr"=0,
+    "matr_age_distrib_visatype"=as.matrix(age_distrib_visatype[,c("FamilyAgg","Study","Work")]),
     # target pop size
-    "pop_size_ROB_age"=array(unlist(lapply(prop_uk_nonukborn_LT_ST, 
-                          function(x) (tot_pop_size*ethn_demogr/sum(ethn_demogr))*x))),
+    "pop_size_ROB_age"=array(unlist(lapply(prop_uk_nonukborn_LT_ST_ons2011, function(x) (ethn_demogr)*x))),
     "pop_size_only_age"=ethn_demogr,
-    "pop_size_only_ROB"=array(unlist(lapply(prop_uk_nonukborn_LT_ST, function(x) sum(ethn_demogr*x)))),
-    "pop_prop_only_ROB"=array(unlist(lapply(prop_uk_nonukborn_LT_ST, function(x) sum(ethn_demogr*x))))/sum(ethn_demogr),
+    "pop_size_only_ROB"=array(unlist(lapply(prop_uk_nonukborn_LT_ST_ons2011, 
+                                            function(x) sum(ethn_demogr*x)))),
+    "pop_prop_only_ROB"=array(unlist(lapply(prop_uk_nonukborn_LT_ST_ons2011, 
+                                            function(x) sum(ethn_demogr*x))))/sum(ethn_demogr),
     # FoI terms
     "beta"=rep(0,n_age*n_subgrp), 
     "alpha"=1/2,

@@ -39,15 +39,15 @@ g = function(...) {
 }
 
 ### for plots with factors as x-axis, show every nth tick --------------
-show_every_nth = function(n) { return(function(x) {x[c(TRUE, rep(FALSE, n - 1))]}) }
+show_every_nth <- function(n) { return(function(x) {x[c(TRUE, rep(FALSE, n - 1))]}) }
 # for graphs with factors x-axis
 # every_nth = function(n) { return(function(x) {x[c(TRUE, rep(FALSE, n - 1))]}) }
 
 ###  standard plotting settings --------------
 standard_theme <- theme(plot.title=element_text(hjust=0.5,size=16),
-                        axis.text.x=element_text(size=11,angle=90,vjust=1/2),axis.text.y=element_text(size=11),
-                        axis.title.x=element_text(size=14),axis.title.y=element_text(size=14),
-                        strip.text = element_text(size=15),
+                        axis.text.x=element_text(size=14,angle=90,vjust=1/2),axis.text.y=element_text(size=14),
+                        axis.title.x=element_text(size=15),axis.title.y=element_text(size=15),
+                        strip.text = element_text(size=17),
                         text=element_text(family="Calibri"),
                         legend.text=element_text(size=12))
 # panel.grid=element_line(linetype="dashed",colour="black",size=0.1),
@@ -232,4 +232,21 @@ immigr_flows_agedistrib <- left_join(
   mutate(longterm_imm=age_share*longterm_imm,shortterm_imm=age_share*shortterm_imm)
 
 immigr_flows_agedistrib
+}
+
+
+# funcn create reciprocal matrix  --------------
+fun_recipr_contmatr <- function(C_m_full,age_group_sizes){
+  
+  all_perms <- as.matrix(expand.grid(1:nrow(C_m_full), 1:nrow(C_m_full))) 
+  # permutations(n=nrow(C_m_full),r=2,repeats.allowed=T)
+  N_tot=sum(age_group_sizes)
+  C_m_full_symm=matrix(0,nrow=nrow(C_m_full),ncol=nrow(C_m_full))
+  
+  for (k in 1:nrow(all_perms)) { 
+    i=all_perms[k,1]; j=all_perms[k,2]
+    C_m_full_symm[i,j] = (C_m_full[i,j] + C_m_full[j,i]*(age_group_sizes[j]/age_group_sizes[i]))/2
+  }
+  colnames(C_m_full_symm)=colnames(C_m_full); rownames(C_m_full_symm)=rownames(C_m_full) 
+  C_m_full_symm
 }

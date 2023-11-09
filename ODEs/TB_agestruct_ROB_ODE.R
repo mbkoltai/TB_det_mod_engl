@@ -1,12 +1,14 @@
 # ODE system
-TB_agestruct_ROB_ODE <- function(time, state_vars, param_vals) {
+TB_agestruct_ROB_ODE <- function(time, state_vars, param_vals,
+                                 forcing_immigr_num,forcing_immigr_prob_LT,
+                                 forcing_births) {
   with(as.list(c(state_vars,param_vals)),{
     
     # indexing # variable indices
-    n_age <- nrow(cont_matr)
+    n_agegr <- nrow(cont_matr)
     
     # state variables are ordered by type, then within types by age 
-    # so S is a vector of dimension [n_age x 1], followed by the vector of the L_f variables, then L_s etc
+    # so S is a vector of dimension [n_agegr x 1], followed by the vector of the L_f variables, then L_s etc
     # the entire vector 'state_vars' contains all state variables
     S <- state_vars[S_index]
     L_f <- state_vars[L_f_index]
@@ -44,10 +46,33 @@ TB_agestruct_ROB_ODE <- function(time, state_vars, param_vals) {
                         EP_tr=EP_tr*mu[EP_tr_index],
                         R_t=R_t*mu[R_t_index],
                         R_l=R_l*mu[R_l_index])
+    # forcing functions: forcing_immigr_num,forcing_immigr_prob_LT
+    # IMMIGRATION into susceptible/latent compartments
+    # LT immigr
+    visa_type_LT <- c( 
+      forcing_immigr_num$FamilyAgg(time+init_year)*forcing_immigr_prob_LT$FamilyAgg(time+init_year),
+      forcing_immigr_num$Study(time+init_year)*forcing_immigr_prob_LT$Study(time+init_year),
+      forcing_immigr_num$Work(time+init_year)*forcing_immigr_prob_LT$Work(time+init_year) ) 
+    # multiply by age distrib
+    inflow_LT <- matr_age_distrib_visatype %*% visa_type_LT
+    # matr_age_distrib_visatype %*% matrix(unlist(lapply(names(forcing_immigr_num), function(x)
+    #   forcing_immigr_num[[x]](2010)*forcing_immigr_prob_LT[[x]](2010) ) ))
     
+    # ST immigr numbers
+    visa_type_ST <- c( 
+      forcing_immigr_num$FamilyAgg(time+init_year)*(1-forcing_immigr_prob_LT$FamilyAgg(time+init_year)),
+      forcing_immigr_num$Study(time+init_year)*(1-forcing_immigr_prob_LT$Study(time+init_year)),
+      forcing_immigr_num$Work(time+init_year)*(1-forcing_immigr_prob_LT$Work(time+init_year)) ) 
+    # multiply by age distrib
+    inflow_ST <- matr_age_distrib_visatype %*% visa_type_ST
+    
+    # multiply by prevalence estimates
+    immigr_S <- (1-preval_immigr)*rbind(matrix(0,n_agegr),inflow_LT,inflow_ST)
+    immigr_L <- preval_immigr*rbind(matrix(0,n_agegr),inflow_LT,inflow_ST)
     
     # force of infection
-    # ukb_inds <- 1:n_age; nonukb_LT_inds <- (n_age+1):(2*n_age); nonukb_ST_inds
+    # order of groups wihtin a given age group: UK-born, LONGTERM immigr, SHORTTERM immigr
+    # ukb_inds <- 1:n_agegr; nonukb_LT_inds <- (n_agegr+1):(2*n_agegr); nonukb_ST_inds
     ukborn_infs <- (alpha*preP[ukb_inds] + P_u[ukb_inds])/pop_size_ROB_age[ukb_inds]
     nonukborn_LT_infs <- (alpha*preP[nonukb_LT_inds] + P_u[nonukb_LT_inds])/pop_size_ROB_age[nonukb_LT_inds]
     nonukborn_ST_infs <- (alpha*preP[nonukb_ST_inds] + P_u[nonukb_ST_inds])/pop_size_ROB_age[nonukb_ST_inds]
@@ -58,9 +83,6 @@ TB_agestruct_ROB_ODE <- function(time, state_vars, param_vals) {
     
     # flow of new infections
     new_inf <- beta*S*FoI
-    # immigration into susceptible/latent compartments
-    immigr_S <- tot_immigr*(1-preval_immigr)
-    immigr_L <- tot_immigr*preval_immigr
     # note: on 12/Oct/2023 we agreed to use the model structure with a bifurcation at infection
     # this is structure F in http://dx.doi.org/10.1016/S1473-3099(18)30134-8
     # latent test & treatment
@@ -96,14 +118,14 @@ TB_agestruct_ROB_ODE <- function(time, state_vars, param_vals) {
     new_relapse <- rho*R_l
     
     # aging INFLOW indices, this is from age group 1->2 ... (n-1) -> n
-    ukb_inds_aging <- ukb_inds[1:(n_age-1)]
-    nonukb_LT_inds_aging <- nonukb_LT_inds[1:(n_age-1)]
-    nonukb_ST_inds_aging <- nonukb_ST_inds[1:(n_age-1)]
+    ukb_inds_aging <- ukb_inds[1:(n_agegr-1)]
+    nonukb_LT_inds_aging <- nonukb_LT_inds[1:(n_agegr-1)]
+    nonukb_ST_inds_aging <- nonukb_ST_inds[1:(n_agegr-1)]
     
     # vector of births: only to the FIRST age-group of the UK-born group
     if (uniform_birth) {
     birth_vect[1] <- births_per_yr } else {
-      birth_vect[1] <- fcn_interp_births(v = time+init_year)
+      birth_vect[1] <- forcing_births(v = time+init_year) # fcn_interp_births
     }
       
     # time derivatives: using the flows above, except for deaths & ageing

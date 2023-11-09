@@ -331,9 +331,10 @@ ggsave(paste0("output/demogr_migration_data_plots/IBM/JointAgeSexDistr_3v6c_ForI
 if (file.exists(file = "data/demogr_migration_data/immigr_flows_agedistrib.csv")) {
   immigr_flows_agedistrib <- read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv")
 } else {
-  immigr_flows_agedistrib <- fcn_immigr_age_distrib(source_name="JointAgeSexDistr_3v6c_ForIBM",urllist=url_list,
-                                                    folderpath="data/demogr_migration_data/IBM/reformat_txt_to_csv/",
-                                                    plot_flag=T,ons_dataframe=ons_2011_ethn_age_ROB)
+  immigr_flows_agedistrib <- fcn_immigr_age_distrib(
+                      source_name="JointAgeSexDistr_3v6c_ForIBM",urllist=url_list,
+                      folderpath="data/demogr_migration_data/IBM/reformat_txt_to_csv/",
+                      plot_flag=T,ons_dataframe=ons_2011_ethn_age_ROB)
 } # note: the I0 column is the sum for ALL visa type for that age group, not just for the given subcateg
 
 # plot (visa types merged), faceted by age
@@ -357,6 +358,39 @@ xx %>% filter(EntryYear<2020) %>%
 # SAVE
 ggsave(paste0("output/demogr_migration_data_plots/IBM/immigr_flows_agedistrib_byduration",
               ifelse(grepl("synth",sel_var),"_NAs_filled",""),".png"), width=40,height=22,units="cm")
+
+age_distrib_visatype <- immigr_flows_agedistrib %>% 
+  filter(Country %in% sel_ethn_group) %>%
+  group_by(agegroup,Visa) %>% summarise(age_share=unique(age_share)) %>%
+  pivot_wider(names_from = Visa,values_from = age_share) # check: colSums(age_distrib_visatype[,2:4])
+# time series of p values per Visa Type
+imm_LT_Visa_EntryYear <- immigr_flows_agedistrib %>% 
+  filter(Country %in% sel_ethn_group) %>%
+  group_by(Visa,EntryYear) %>% summarise(p=unique(p),total=unique(I0)) %>%
+  group_by(Visa) %>% mutate(p_synth=na.locf(na.approx(p, na.rm=FALSE)))
+
+# plot
+imm_LT_Visa_EntryYear %>% mutate(p_synth=ifelse(is.na(p) & !is.na(p_synth),p_synth,NA)) %>%
+  pivot_longer(c(p,total,p_synth)) %>% 
+  mutate(metric=ifelse(name %in% "total",name,"p"),
+         categ=ifelse(grepl("synt",name) ,"data","synth")) %>%
+  ggplot(aes(x=EntryYear,y=value,color=name)) + 
+  geom_line(linewidth=1.1) + geom_point(size=2) + facet_grid(metric~Visa,scales="free_y") +
+  xlab("") + theme_bw() + standard_theme + theme()
+ggsave(paste0("output/demogr_migration_data_plots/IBM/imm_LT_Visa_EntryYear_p_totals.png"),
+       width=35,height=22,units="cm")
+
+# add up visa types
+imm_LT_Visa_EntryYear %>%
+  mutate(LT=p_synth*total,ST=(1-p_synth)*total,synth=ifelse(is.na(p),T,F)) %>% group_by(EntryYear) %>%
+  summarise(total=sum(total),ST=sum(ST),LT=sum(LT),synth=any(synth)) %>%
+  pivot_longer(c(ST,LT)) %>%
+  ggplot(aes(x=EntryYear,y=value,color=synth,group=synth)) + 
+  geom_line(linewidth=1.2) + geom_point(size=2) + facet_grid(~name) +
+  xlab("") + ylab("") + theme_bw() + standard_theme
+ggsave(paste0("output/demogr_migration_data_plots/IBM/imm_LT_EntryYear_p_totals_synth.png"),
+       width=35,height=22,units="cm")
+
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
