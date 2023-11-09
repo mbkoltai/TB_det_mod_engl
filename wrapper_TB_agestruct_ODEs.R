@@ -118,14 +118,14 @@ sum((solution_TB_agestruct_ODE %>% filter(time == max(time)))$value)/
   sum((solution_TB_agestruct_ODE %>% filter(time == min(time)))$value)
 
 # PLOT dynamics: comp~agegrp + demogr by color
-solution_TB_agestruct_ODE %>% 
-  filter(time %% 1==0) %>%
+solution_TB_agestruct_ODE %>% filter(time %% 1==0) %>%
   mutate(value=ifelse(value>1e-3,value,NA),
          agegrp=unique(ons_2011_ethn_age_ROB$agegroup)[agegrp]) %>%
 ggplot(aes(x=time,y=value,group=demogr,color=factor(demogr))) + 
   geom_line(linewidth=1.1) + facet_grid(comp~agegrp,scales="free_y") + 
   labs(color="") + xlab("") + ylab("# individuals") + scale_y_log10() + 
-  theme_bw() + standard_theme + theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=8))
+  theme_bw() + standard_theme + 
+  theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=8),legend.position="top")
 ## save
 ggsave(paste0("output/ODEs/simul_test_ylog.png"), width=44,height=22,units="cm")
 
