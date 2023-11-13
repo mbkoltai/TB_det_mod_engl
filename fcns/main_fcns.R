@@ -45,7 +45,7 @@ show_every_nth <- function(n) { return(function(x) {x[c(TRUE, rep(FALSE, n - 1))
 
 ###  standard plotting settings --------------
 standard_theme <- theme(plot.title=element_text(hjust=0.5,size=16),
-                        axis.text.x=element_text(size=14,angle=90,vjust=1/2),axis.text.y=element_text(size=14),
+                        axis.text.x=element_text(size=13,angle=90,vjust=1/2),axis.text.y=element_text(size=13),
                         axis.title.x=element_text(size=15),axis.title.y=element_text(size=15),
                         strip.text = element_text(size=17),
                         text=element_text(family="Calibri"),

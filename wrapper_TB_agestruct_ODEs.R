@@ -4,7 +4,7 @@
 lapply(c("tidyverse","deSolve","zoo","nleqslv","matlib","lhs","socialmixr","httr"), 
        library, character.only=T)
 # load bespoke functions
-source("fcns/fcns.R")
+source("fcns/main_fcns.R")
 
 # state variables
 varnames_all <- c("S","L_f","L_s",
@@ -26,6 +26,10 @@ source("fcns/load_nonukborn_immigr_data.R")
 source("fcns/immigr_forcing_fcn.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# non-UK-born emigration data
+
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # mortality rates (per year per capita)
 source("fcns/load_mort_rates.R")
@@ -33,43 +37,25 @@ source("fcns/load_mort_rates.R")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # birth rates
 uniform_birth <- F
-# if uniform (births = fixed % of total population [balancing deaths])
+# if uniform (annual births = fixed (age-indenpendent) % of total population [balancing deaths])
 source("fcns/births_forcing_fcn.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# Contact matrix
+# Contact matrix (`cont_matr_eth`)
 
-contact_data <- contact_matrix( polymod, countries="United Kingdom",
-                                age.limits = c(0,age_cutpoints), symmetric=TRUE )
-# normalise by eigenval
-cm_eig_norm <- (t(contact_data$matrix) / max(Re(eigen(t(contact_data$matrix))$values)))
-# WHICH ETHNIC GROUP?
-cm_per_contactee <- sweep(cm_eig_norm, 2, contact_data$demography$population, "/")
-ethn_demogr <- unlist(array((ons_2011_ethn_age_ROB %>% filter(grepl(sel_ethn_group,Ethnicity)) %>% 
-                               group_by(agegroup) %>% summarise(value=sum(value)))[,"value"]))
-# contact matrix specific to ethnic group
-cont_matr_eth <- sweep(cm_per_contactee, 2, ethn_demogr, "*")*(sum(contact_data$demography$population)/sum(ethn_demogr))
-# make the matrix reciprocal
-if ( !all( round((cont_matr_eth[1:n_age,4]*ethn_demogr[1:n_age])/(cont_matr_eth[4,1:n_age]*ethn_demogr[4]),3) ==1) ) {
-  message("making contact matrix reciprocal")
-  cont_matr_eth <- fun_recipr_contmatr(C_m_full = cont_matr_eth,age_group_sizes = ethn_demogr)
-}
+source("fcns/create_contact_matrix.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# INDICES (for state variables)
+# INDICES (for state variables): state_var_inds, list_uk_nonuk_inds 
 
-state_var_inds <- lapply(1:length(varnames_all), 
-                         function(x) (1:(n_subgrp*n_age))+(x-1)*(n_subgrp*n_age))
-names(state_var_inds) <- paste0(varnames_all,"_index")
-# indices by subgroups
-list_uk_nonuk_inds <- split(1:(n_age*n_subgrp),rep(1:n_subgrp, each = n_age)); 
-names(list_uk_nonuk_inds) <- c("ukb_inds","nonukb_LT_inds","nonukb_ST_inds")
+source("fcns/create_state_var_inds.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # load parameters (parameter file uses some global parameters, check this)
-lapply(c("ODEs/TB_agestruct_ROB_ODE.R","ODEs/params_TB_agestruct_ROB_ODE.R"), source) # ,print.eval=F,echo=F,verbose=F
+lapply(c("ODEs/TB_agestruct_ROB_ODE.R","ODEs/params_TB_agestruct_ROB_ODE.R"), source) 
+# ,print.eval=F,echo=F,verbose=F
 
-# test ODE function (single timepoint)
+# test ODE function (single time point)
 tic()
 matrix(unlist(TB_agestruct_ROB_ODE(time=1,param_vals=params_TB_agestruct_ROB_ODE, 
                      state_vars=rep(1,n_age*n_subgrp*length(varnames_all)),
@@ -80,9 +66,10 @@ toc()
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # initial conditions
+
 init_inf <- 10
-initial_state <- c( array(unlist(lapply(prop_uk_nonukborn_LT_ST_ons2011, 
-                        function(x) (sum(ethn_demogr)*ethn_demogr/sum(ethn_demogr)-init_inf)*x))), # susceptibles
+initial_state <- c( array(unlist(lapply(prop_uk_nonukborn_LT_ST_ons2011, # susceptibles
+                        function(x) (sum(ethn_demogr)*ethn_demogr/sum(ethn_demogr)-init_inf)*x))),
                     rep(10,n_age*n_subgrp), # initial latents
                     rep(0,n_age*length(varnames_all)*n_subgrp-2*n_subgrp*n_age) )
 # check totals by age and demogr
