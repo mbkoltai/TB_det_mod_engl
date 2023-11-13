@@ -592,72 +592,99 @@ fitting_data_migr_jour_2022 <- df_visa_exp_2022 %>%
   filter(incl_crit)
 
 # error is multiplicative, so we log-transform and do a linear fit (with 0 intercept)
-l_visa_coeffs <- lapply( 
-  unique(fitting_data_migr_jour_2022$nationality), function(n_cnt) 
-         lapply( unique(fitting_data_migr_jour_2022$visa_cat_broad), function(n_visa)
-         unlist(lm(data = fitting_data_migr_jour_2022 %>% 
-              filter(grepl(n_cnt,nationality) & grepl(n_visa,visa_cat_broad)) %>%
-              mutate(value_perc_scaled=ifelse(value_perc_scaled==0,NA,value_perc_scaled)),
-            log(value_perc_scaled) ~ 0 + yr_from_issuance,na.action=na.omit)$coefficients)  ) )
-names(l_visa_coeffs) <- unique(fitting_data_migr_jour_2022$nationality)
-for (k_n in unique(fitting_data_migr_jour_2022$nationality)) {
-   names(l_visa_coeffs[[k_n]]) <- unique(fitting_data_migr_jour_2022$visa_cat_broad) }; rm(k_n)
+# I now use ssAsymp instead that has built in parameters for asymptote etc
+# lm_fit_visa_coeffs <- lapply( 
+#   unique(fitting_data_migr_jour_2022$nationality), function(n_cnt) 
+#          lapply( unique(fitting_data_migr_jour_2022$visa_cat_broad), function(n_visa)
+#          unlist(lm(data = fitting_data_migr_jour_2022 %>% 
+#               filter(grepl(n_cnt,nationality) & grepl(n_visa,visa_cat_broad)) %>%
+#               mutate(value_perc_scaled=ifelse(value_perc_scaled==0,NA,value_perc_scaled)),
+#             log(value_perc_scaled) ~ 0 + yr_from_issuance,na.action=na.omit)$coefficients)  ) )
+# names(lm_fit_visa_coeffs) <- unique(fitting_data_migr_jour_2022$nationality)
+# for (k_n in unique(fitting_data_migr_jour_2022$nationality)) {
+#    names(lm_fit_visa_coeffs[[k_n]]) <- unique(fitting_data_migr_jour_2022$visa_cat_broad) }; rm(k_n)
 
 # fitting the absolute value without scaling
-abs_val_data <- fitting_data_migr_jour_2022 %>% select(!c(asympt_val,status_year_end,incl_crit)) %>%
-  filter(grepl("India",nationality) & grepl("Work",visa_cat_broad)) %>% 
-  mutate(bsl_val=value[year==max(year)], value_bsl_subtr=value-bsl_val,
-         value_bsl_subtr=ifelse(value_bsl_subtr==0,NA,value_bsl_subtr), 
-         value_perc_scaled=ifelse(value_perc_scaled==0,NA,value_perc_scaled))
-# abs_val_fit <- unlist(lm(data = abs_val_data %>% filter(year_issued==2004), 
-#                          log(value_bsl_subtr) ~ yr_from_issuance,na.action=na.omit)$coefficients)
-# # fitting scaled values
-# scaled_val_fit <- unlist(lm(data = abs_val_data %>% filter(year_issued==2004), 
-#                             log(value_perc_scaled) ~ 0 + yr_from_issuance,na.action=na.omit)$coefficients)
-# # using SSasymp
-# nls_fit <- nls(value ~ SSasymp(yr_from_issuance, yf, y0, log_alpha), 
-#                data = abs_val_data %>% filter(year_issued==2004))
+for (k_cnt in unique(fitting_data_migr_jour_2022$nationality)) {
+  for (k_visa in unique(fitting_data_migr_jour_2022$visa_cat_broad)) {
+
+abs_val_data <- fitting_data_migr_jour_2022 %>% 
+  select(!c(asympt_val,status_year_end,incl_crit,diff_perc_scaled,value_perc_scaled)) %>%
+  filter(grepl(k_cnt,nationality) & grepl(k_visa,visa_cat_broad)) %>%
+  group_by(year_issued) %>%
+  mutate(value_bsl_subtr=value-value[year==max(year)])
+# timeframe
+max_issue_yr <- max(abs_val_data$year_issued)
+max_data_year <- max(abs_val_data$year)
+min_yr <- min(abs_val_data$year)
+
 # with SSasymp
 nls_sep_yr_fits <- lapply(unique(abs_val_data$year_issued), function(x)
                        nls(value ~ SSasymp(yr_from_issuance, yf, y0, log_alpha), 
                     data = abs_val_data %>% filter(year_issued %in%  x) )$m$getPars()) 
-# simulate with fitted parameters
-nls_all_sim <- lapply(1:length(nls_sep_yr_fits), function(x) 
-  data.frame(year_issued=unique(abs_val_data$year_issued)[x],
-      yr_from_issuance=0:(2022-unique(abs_val_data$year_issued)[x]), # nls_sep_yr_fits[[x]][["yf"]] + 
-      value_bsl_subtr=(nls_sep_yr_fits[[x]][["y0"]] - nls_sep_yr_fits[[x]][["yf"]])*exp( 
-        -exp(nls_sep_yr_fits[[x]][["log_alpha"]])*(0:(2022-unique(abs_val_data$year_issued)[x])))) ) %>%
-  bind_rows()
-
-# average of exponentials
-exp_list <- -exp(unlist((lapply(nls_sep_yr_fits, function(x) as.list(x)$log_alpha))))
-nls_fit_exp_means <- lapply(2004:2014, function(x) 
-  data.frame(year_issued=x,yr_from_issuance=0:(2022-x),value_bsl_subtr=
-      (abs_val_data %>% filter(yr_from_issuance==0))$value_bsl_subtr[x-2003]*exp(mean(exp_list)*(0:(2022-x))))
-) %>% bind_rows()
-
 # fit all together
-nls_fit_alltogether <- nls(value ~ SSasymp(yr_from_issuance, yf, y0, log_alpha), 
-      data = abs_val_data) 
+ tryCatch( 
+  {nls_fit_alltogether <- nls(value ~ SSasymp(yr_from_issuance, yf, y0, log_alpha), 
+                           data=abs_val_data); 
+  joint_exp <- -exp(nls_fit_alltogether$m$getAllPars()["log_alpha"]) } , error = function(e) {
+    joint_exp <- NA
+  })
+
+# use the mean of exponents
+exp_list <- -exp(unlist((lapply(nls_sep_yr_fits, function(x) as.list(x)$log_alpha))))
+
+# simulate with fitted parameters
+nls_sep_yr_pred <- lapply(1:length(nls_sep_yr_fits), function(x) 
+  data.frame(year_issued=unique(abs_val_data$year_issued)[x],
+             yr_from_issuance=0:(max(abs_val_data$year)-unique(abs_val_data$year_issued)[x]),
+             value_bsl_subtr=(nls_sep_yr_fits[[x]][["y0"]] - nls_sep_yr_fits[[x]][["yf"]])*exp(
+              -exp(nls_sep_yr_fits[[x]][["log_alpha"]])*(
+      0:(max(abs_val_data$year)-unique(abs_val_data$year_issued)[x])))) ) %>%
+  bind_rows() %>% mutate(nationality=k_cnt,visa_cat_broad=k_visa,fit_type="sep_yr_fits")
+# predict from MEAN OF separate exponents
+nls_mean_sepfitexps_pred <- lapply(min_yr:max_issue_yr, function(x) 
+  data.frame(year_issued=x,yr_from_issuance=0:(max_data_year-x),value_bsl_subtr=
+   (abs_val_data %>% filter(yr_from_issuance==0))$value_bsl_subtr[x-(min_yr-1)]*exp(
+     mean(exp_list)*(0:(max_data_year-x)))) ) %>% bind_rows() %>%
+  mutate(nationality=k_cnt,visa_cat_broad=k_visa,fit_type="mean-of-exps")
+# use exponent of joint fit
+if (!is.na(joint_exp)) {
+nls_joint_fit_pred <- lapply(min_yr:max_issue_yr, function(x) 
+  data.frame(year_issued=x, yr_from_issuance=0:(max_data_year-x),value_bsl_subtr=
+   (abs_val_data %>% filter(yr_from_issuance==0))$value_bsl_subtr[x-(min_yr-1)]*exp(
+     joint_exp*(0:(max_data_year-x))))) %>% 
+  bind_rows() %>% mutate(nationality=k_cnt,visa_cat_broad=k_visa,fit_type="joint fit") } else {
+    nls_joint_fit_pred <- NA
+  }
 
 # NLS all fits
-abs_val_data %>%
-  ggplot(aes(x=yr_from_issuance,y=value_bsl_subtr)) + facet_wrap(~year_issued,scales = "free") + # _x
-  geom_point(alpha=1/2,size=2) + 
-  geom_line(data = nls_all_sim,color="red") + # exponents from separate fits 
-  geom_line(data = nls_fit_exp_means,color="blue") + # scale_y_log10() + 
-  ggtitle("India work visas, exp. fit w/ SSasymp") + 
+log_scale <- F
+p <- abs_val_data %>%
+  ggplot(aes(x=yr_from_issuance,y=value_bsl_subtr)) + facet_wrap(~year_issued,scales="free") + # _x
+  geom_point(alpha=1/2,size=2) +
+  geom_line(data = nls_sep_yr_pred,aes(color="separate fits")) + # exponents from separate fits 
+  geom_line(data = nls_mean_sepfitexps_pred,aes(color="mean of exponents")) + # scale_y_log10() +
+  scale_color_manual(values=c("separate fits"="red","mean of exponents"="blue","joint fit"="black"),
+                     name="") +
+  ggtitle(paste0(k_cnt," ",k_visa," visas, exp. fit w/ SSasymp")) + 
+  scale_y_log10() +# scale_y_continuous(trans=ifelse(log_scale,"log","identity")) + 
   theme_bw() + standard_theme
+if (!is.na(joint_exp)) {
+  p <- p + geom_line(data = nls_joint_fit_pred %>% data.frame(),aes(color="joint fit"))
+}; p
 # SAVE
-ggsave(paste0(migr_journ_filepath,"India_workvisas_exp_fits_sep_vs_all_yrissue.png"),
-       width=35,height=25,units="cm")
+ggsave(paste0(migr_journ_filepath,"fits/",k_cnt,"_",k_visa,"_exp_fits_sep_vs_all_yrissue_",
+              ifelse(log_scale,"logscale","linscale"),".png"),width=35,height=25,units="cm")
 
-# generate curves from fitting
+  } # visa loop
+} # country loop
+
+# generate curves from lm fitting
 n_yr <- 17
 emigr_fit_curves <- lapply( unique(fitting_data_migr_jour_2022$nationality), function(n_cnt) 
                       lapply( unique(fitting_data_migr_jour_2022$visa_cat_broad), function(n_visa)
     data.frame(nationality=n_cnt,visa_cat_broad=n_visa,yr_from_issuance=0:n_yr,
-               value_perc_scaled=exp(l_visa_coeffs[[n_cnt]][[n_visa]]*(0:n_yr)))  )  ) %>% bind_rows()
+               value_perc_scaled=exp(lm_fit_visa_coeffs[[n_cnt]][[n_visa]]*(0:n_yr)))  )  ) %>% bind_rows()
 
 # plot data vs fits
 fitting_data_migr_jour_2022 %>% 
