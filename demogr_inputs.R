@@ -634,10 +634,10 @@ k_list<-0; list_paramest_errors <- list()
 # fitting the absolute value without scaling
 for (k_cntr in unique(fitting_data_migr_jour_2022$nationality) ) {
   for (k_visa in unique(fitting_data_migr_jour_2022$visa_cat_broad)) {
-    
+
     k_list <- k_list+1
     message(paste0(k_list,": ",k_cntr,", ",k_visa))
-    
+
 abs_val_data <- fitting_data_migr_jour_2022 %>% 
   select(!c(asympt_val,status_year_end,incl_crit,diff_perc_scaled,value_perc_scaled)) %>%
   filter(grepl(k_cntr,nationality) & grepl(k_visa,visa_cat_broad)) %>%
@@ -672,65 +672,45 @@ nls_sep_yr_pred <- lapply(1:length(nls_sep_yr_fits), function(x)
 # predict from MEAN OF separate exponents
 # use the mean of exponents
 exp_list <- exp(unlist((lapply(nls_sep_yr_fits, function(x) as.list(x)$log_alpha))))
-nls_mean_sepfitexps_pred <- lapply(min_yr:max_issue_yr, function(x) 
+yr_range <- unique(abs_val_data$year_issued)
+nls_mean_sepfitexps_pred <- lapply(yr_range, function(x) 
   data.frame(year_issued=x,yr_from_issuance=0:(max_data_year-x),value_bsl_subtr=
-   (abs_val_data %>% filter(yr_from_issuance==0))$value_bsl_subtr[x-(min_yr-1)]*exp(
+   (abs_val_data %>% filter(yr_from_issuance==0 & year_issued==x))$value_bsl_subtr*exp(
      -mean(exp_list)*(0:(max_data_year-x)))) ) %>% bind_rows() %>%
   mutate(nationality=k_cntr,visa_cat_broad=k_visa,fit_type="mean-of-exps")
 # use exponent of joint fit
 if (!is.na(joint_exp)) {
-nls_joint_fit_pred <- lapply(min_yr:max_issue_yr, function(x) 
+nls_joint_fit_pred <- lapply(yr_range, function(x) 
   data.frame(year_issued=x, yr_from_issuance=0:(max_data_year-x),value_bsl_subtr=
-   (abs_val_data %>% filter(yr_from_issuance==0))$value_bsl_subtr[x-(min_yr-1)]*exp(
+   (abs_val_data %>% filter(yr_from_issuance==0 & year_issued==x))$value_bsl_subtr*exp(
      -joint_exp*(0:(max_data_year-x))))) %>% 
   bind_rows() %>% mutate(nationality=k_cntr,visa_cat_broad=k_visa,fit_type="joint fit") } else {
     nls_joint_fit_pred <- NA
   }
 
-# PLOTTING
-if (plot_flag) {
-
-p <- abs_val_data %>%
-  ggplot(aes(x=yr_from_issuance,y=value_bsl_subtr)) + facet_wrap(~year_issued,scales="free") + # _x
-  geom_point(alpha=1/2,size=2) +
-  geom_line(data = nls_sep_yr_pred,aes(color="separate fits")) + # exponents from separate fits 
-  geom_line(data = nls_mean_sepfitexps_pred,aes(color="mean of exponents")) + # scale_y_log10() +
-  scale_color_manual(values=c("separate fits"="red","mean of exponents"="blue","joint fit"="black"),
-                     name="") +
-  ggtitle(paste0(k_cntr," ",k_visa," visas, exp. fit w/ SSasymp")) + 
-  # scale_y_continuous(trans=ifelse(log_scale,"log","identity")) + 
-  theme_bw() + standard_theme
-if (!is.na(joint_exp)) {
-  p <- p + geom_line(data = nls_joint_fit_pred %>% data.frame(),aes(color="joint fit"))
-}
-if (log_scale) {  p <- p+scale_y_log10()}
-p
-# SAVE
-ggsave(paste0(migr_journ_filepath,"fits/",ifelse(log_scale,"logscale","linscale"),"/",
-              k_cntr,"_",k_visa,"_exp_fits_sep_vs_joint_yrissue",
-              ".png"),width=35,height=25,units="cm")
-}
-
-# error
+# fitting errors (MSE)
+suppressMessages(
 list_errors <- list(
 "sep_yr_fit_errors"=left_join(abs_val_data,nls_sep_yr_pred %>% 
                                  rename(pred_val=value_bsl_subtr)) %>%
   mutate(sq_error=(value_bsl_subtr-pred_val)^2) %>%
-  group_by(year_issued) %>% summarise(MSE_sep_yr=mean(sq_error)),
+  group_by(year_issued) %>% summarise(RMSE_sep_yr=sqrt(mean(sq_error))),
 "mean_exp_fit_errors"=left_join(abs_val_data,nls_mean_sepfitexps_pred %>% 
                                    rename(pred_val=value_bsl_subtr)) %>%
   mutate(sq_error=(value_bsl_subtr-pred_val)^2) %>%
-  group_by(year_issued) %>% summarise(MSE_mean_exps=mean(sq_error)),
+  group_by(year_issued) %>% summarise(RMSE_mean_exps=sqrt(mean(sq_error))),
 "joint_fit_errors"=NA)
+)
 
 if (!is.na(joint_exp)) {
-  list_errors$joint_fit_errors <- left_join(abs_val_data,nls_joint_fit_pred %>% 
-                                              rename(pred_val=value_bsl_subtr)) %>%
+  list_errors$joint_fit_errors <- left_join(
+    abs_val_data, nls_joint_fit_pred %>% rename(pred_val=value_bsl_subtr)) %>%
     mutate(sq_error=(value_bsl_subtr-pred_val)^2) %>%
-    group_by(year_issued) %>% summarise(MSE_joint_fit=mean(sq_error))
-  list_errors_joint_fit_errors_MSE_joint_fit <- list_errors$joint_fit_errors$MSE_joint_fit
-} else {list_errors_joint_fit_errors_MSE_joint_fit <- NA}
+    group_by(year_issued) %>% summarise(RMSE_joint_fit=sqrt(mean(sq_error)))
+  list_errors_joint_fit_errors_RMSE_joint_fit <- list_errors$joint_fit_errors$RMSE_joint_fit
+} else {list_errors_joint_fit_errors_RMSE_joint_fit <- NA}
 
+# collect all
 list_paramest_errors[[k_list]] <- left_join(
   left_join(
     nls_sep_yr_fits %>% bind_rows() %>% 
@@ -740,8 +720,37 @@ list_paramest_errors[[k_list]] <- left_join(
            alpha_sep_yr=exp(log_alpha)) %>% select(!log_alpha),
     list_errors$sep_yr_fit_errors),
     list_errors$mean_exp_fit_errors) %>%
-  mutate(MSE_joint_fit=list_errors_joint_fit_errors_MSE_joint_fit,
+  mutate(RMSE_joint_fit=list_errors_joint_fit_errors_RMSE_joint_fit,
          alpha_joint=joint_exp)
+
+# PLOTTING
+if (plot_flag) {
+  
+  df_text <- left_join(list_paramest_errors[[k_list]], abs_val_data %>% 
+    select(year_issued,value_bsl_subtr,yr_from_issuance) %>% 
+    mutate(max_yr_from_issuance=max(yr_from_issuance),max_value_bsl_subtr=max(value_bsl_subtr)) %>% 
+    select(!c(value_bsl_subtr,yr_from_issuance)) %>% unique() %>% 
+      rename(yr_from_issuance=max_yr_from_issuance,value_bsl_subtr=max_value_bsl_subtr) )
+  
+  p <- abs_val_data %>% filter(value_bsl_subtr>1) %>%
+    ggplot(aes(x=yr_from_issuance,y=value_bsl_subtr)) + facet_wrap(~year_issued,scales="free") + # _x
+    geom_point(alpha=1/2,size=2) +
+    geom_line(data = nls_sep_yr_pred,aes(color="separate fits")) + # exponents from separate fits 
+    geom_line(data = nls_mean_sepfitexps_pred,aes(color="mean of exponents")) + # scale_y_log10() +
+    scale_color_manual(values=c("separate fits"="red","mean of exponents"="blue","joint fit"="black"),name="") +
+    geom_text(data=df_text,aes(x=0.8*yr_from_issuance,y=ifelse(log_scale,0.4,0.8)*value_bsl_subtr,
+                  label=paste0("sep:",round(RMSE_sep_yr),"\n","mean:",round(RMSE_mean_exps),"\n","joint:",round(RMSE_joint_fit)))) +
+    ggtitle(paste0(k_cntr," ",k_visa," visas, exp. fit w/ SSasymp")) + theme_bw() + standard_theme
+  if (!is.na(joint_exp)) {
+    p <- p + geom_line(data = nls_joint_fit_pred %>% data.frame(),aes(color="joint fit"))
+  }
+  if (log_scale) {  p <- p+scale_y_log10()}
+  p
+  # SAVE
+  ggsave(paste0(migr_journ_filepath,"fits/",ifelse(log_scale,"logscale","linscale"),"/",
+                k_cntr,"_",k_visa,"",".png"), width=35,height=25,units="cm")
+  # _exp_fits_sep_vs_joint_yrissue
+}
 
   } # visa loop
 } # country loop
