@@ -608,6 +608,8 @@ fitting_data_migr_jour_2022 <- df_visa_exp_2022 %>%
 for (k_cnt in unique(fitting_data_migr_jour_2022$nationality)) {
   for (k_visa in unique(fitting_data_migr_jour_2022$visa_cat_broad)) {
 
+    message(paste0(k_cnt,"-",k_visa))
+    
 abs_val_data <- fitting_data_migr_jour_2022 %>% 
   select(!c(asympt_val,status_year_end,incl_crit,diff_perc_scaled,value_perc_scaled)) %>%
   filter(grepl(k_cnt,nationality) & grepl(k_visa,visa_cat_broad)) %>%
@@ -667,14 +669,17 @@ p <- abs_val_data %>%
   scale_color_manual(values=c("separate fits"="red","mean of exponents"="blue","joint fit"="black"),
                      name="") +
   ggtitle(paste0(k_cnt," ",k_visa," visas, exp. fit w/ SSasymp")) + 
-  scale_y_log10() +# scale_y_continuous(trans=ifelse(log_scale,"log","identity")) + 
+  # scale_y_continuous(trans=ifelse(log_scale,"log","identity")) + 
   theme_bw() + standard_theme
 if (!is.na(joint_exp)) {
   p <- p + geom_line(data = nls_joint_fit_pred %>% data.frame(),aes(color="joint fit"))
-}; p
+}
+if (log_scale) {  p <- p+scale_y_log10()}
+p
 # SAVE
-ggsave(paste0(migr_journ_filepath,"fits/",k_cnt,"_",k_visa,"_exp_fits_sep_vs_all_yrissue_",
-              ifelse(log_scale,"logscale","linscale"),".png"),width=35,height=25,units="cm")
+ggsave(paste0(migr_journ_filepath,"fits/",ifelse(log_scale,"logscale","linscale"),"/",
+              k_cnt,"_",k_visa,"_exp_fits_sep_vs_all_yrissue_",
+              ".png"),width=35,height=25,units="cm")
 
   } # visa loop
 } # country loop
