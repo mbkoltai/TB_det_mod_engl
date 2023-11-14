@@ -749,12 +749,37 @@ if (plot_flag) {
   # SAVE
   ggsave(paste0(migr_journ_filepath,"fits/",ifelse(log_scale,"logscale","linscale"),"/",
                 k_cntr,"_",k_visa,"",".png"), width=35,height=25,units="cm")
-  # _exp_fits_sep_vs_joint_yrissue
 }
 
   } # visa loop
 } # country loop
 
+# plot variation in exponents
+list_paramest_errors %>% bind_rows() %>% 
+  group_by(nationality,visa_cat_broad) %>% mutate(alpha_mean_exp=mean(alpha_sep_yr)) %>%
+  select(c(year_issued,nationality,visa_cat_broad,alpha_sep_yr,alpha_joint,alpha_mean_exp)) %>%
+  pivot_longer(contains("alpha")) %>%
+ggplot(aes(x=year_issued,y=value,color=name)) + 
+  geom_line(linewidth=0.8) + geom_point(aes(size=ifelse(grepl("sep",name),1.2,NA)),show.legend = F) +
+  facet_grid(visa_cat_broad~nationality,scales = "free") + 
+  scale_size_continuous(range = c(0,2)) + labs(color="FIT TYPE") + scale_y_log10() +
+  xlab("visa issued") + ylab(expression("exponent (year"^"-1"~plain(")"))) + 
+  theme_bw() + standard_theme + theme(legend.position="top")
+# SAVE
+ggsave(paste0(migr_journ_filepath,"fits/","exponents_by_cntr_visacateg.png"), width=35,height=25,units="cm")
+
+# plot errors
+list_paramest_errors %>% bind_rows() %>% 
+  group_by(nationality,visa_cat_broad) %>% 
+  select(c(year_issued,nationality,visa_cat_broad,contains("RMSE"))) %>%
+  pivot_longer(contains("RMSE")) %>%
+ggplot(aes(x=year_issued,y=value,color=name)) + 
+  geom_line(linewidth=1.1) + geom_point() +
+  facet_grid(visa_cat_broad~nationality,scales = "free") + 
+  labs(color="FIT TYPE") + xlab("visa issued") + ylab("RMSE") + scale_y_log10() +
+  theme_bw() + standard_theme + theme(legend.position="top")
+# SAVE
+ggsave(paste0(migr_journ_filepath,"fits/","RMSE_by_cntr_visacateg.png"), width=35,height=25,units="cm")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
