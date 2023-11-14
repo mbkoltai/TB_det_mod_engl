@@ -1,6 +1,7 @@
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # demographic inputs
 source("fcns/main_fcns.R")
+# library(ggrepel)
 
 # these are scripts for analysing demographic data
 # (there are some older scripts in "fcns/data_explore.R" also dealing with demographic or ETS data)
@@ -414,85 +415,87 @@ ggsave(paste0("output/demogr_migration_data_plots/IBM/imm_LT_EntryYear_p_totals_
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### Migrant Journey --------------
 
-# library(ggrepel)
+# previous (2021) version of Migrant Journey data in "data/demogr_migration_data/IBM/V1/migrant_journey_updatedSep21.csv"
+#
+# migrant_journey_updatedSep21 <- read_csv("data/demogr_migration_data/IBM/V1/migrant_journey_updatedSep21.csv")
+# unique(migrant_journey_updatedSep21$nationality)
+# # summary of all columns
+# l <- lapply(1:(ncol(migrant_journey_updatedSep21)-1), 
+#             function(x) data.frame(table(migrant_journey_updatedSep21[,x])) )
+# bind_rows(lapply(l, function(x) 
+#   data.frame(varname=colnames(x)[1],x %>% rename(categ=!!sym(colnames(x)[1])) ) ))
+# 
+# var_list <- c("value","value_perc_init")
+# df_visa_valid <- migrant_journey_updatedSep21 %>%
+#   group_by(year,nationality,year_issued,status_year_end) %>%
+#   summarise(value=sum(value)) %>% 
+#   mutate(value=ifelse(grepl("Expire",status_year_end),-1,1)*value,
+#          yr_from_issuance=year-year_issued) %>%
+#   filter(value>=ifelse(only_valid_visa,0,-Inf)) %>%
+#   group_by(year_issued,nationality) %>%
+#   mutate(value_perc_init=value/value[yr_from_issuance==0]) 
+# 
+# 
+# # curves starting from same relative year (ie. year of issuance, yr=0)
+# sel_x_var <- c("year","yr_from_issuance")[1]
+# sel_y_var <- c("value","value_perc_init")[1]
+# yr_colors <- colorRampPalette(c("blue","red"))(length(unique(migrant_journey_updatedSep21$year)))
+# df_visa_valid %>%
+# ggplot(aes(x=get(sel_x_var),y=get(sel_y_var)*ifelse(sel_y_var %in% "value",1/1e3,1e2),
+#              color=factor(year_issued),group=interaction(year_issued,status_year_end))) +
+#   facet_wrap(~nationality,scales="free_y") + 
+#   geom_line() + 
+#   geom_point(data=df_visa_valid %>% filter(year==min(year)),show.legend=F) +
+#   xlab("years since issuance") + 
+#   ylab(paste0("visas", ifelse(sel_y_var %in% "value"," (1000s)"," (% initial)"))) + 
+#   labs(color="issued in") + guides(color=guide_legend(ncol=4)) + 
+#   scale_color_manual(values=yr_colors,breaks = show_every_nth(n=3) ) +
+#   theme_bw() + standard_theme + theme(legend.position="top")
+# # SAVE
 
-migrant_journey_updatedSep21 <- read_csv("data/demogr_migration_data/IBM/V1/migrant_journey_updatedSep21.csv")
-unique(migrant_journey_updatedSep21$nationality)
-# summary of all columns
-l <- lapply(1:(ncol(migrant_journey_updatedSep21)-1), 
-            function(x) data.frame(table(migrant_journey_updatedSep21[,x])) )
-bind_rows(lapply(l, function(x) 
-  data.frame(varname=colnames(x)[1],x %>% rename(categ=!!sym(colnames(x)[1])) ) ))
+# ggsave(paste0(migr_journ_filepath,"valid_visas_merged_",
+#               ifelse(grepl("year",sel_x_var),"cal_year","yr_from_iss"),
+#               ifelse(grepl("perc",sel_y_var),"_perc",""),".png"), 
+#        width=33,height=22,units="cm")
+# 
+# # separate by visa types
+# df_visa_exp_3_categs <- migrant_journey_updatedSep21 %>%
+#   filter(!status_year_end %in% "Expired") %>%
+#   mutate(yr_from_issuance=year-year_issued, 
+#          visa_cat_broad=ifelse(grepl("joining",visa_cat_broad),"Family",visa_cat_broad)) %>%
+#   group_by(year_issued,nationality,visa_cat_broad,yr_from_issuance,year) %>%
+#   summarise(value=sum(value)) %>%
+#   group_by(year_issued,nationality,visa_cat_broad) %>%
+#   mutate(value_perc_init=value/value[yr_from_issuance==0],
+#          asympt_val=value_perc_init[year==max(year)],
+#          value_perc_scaled=(value_perc_init-asympt_val)/(1-asympt_val),
+#          value_perc_scaled=ifelse(year_issued>2014,NA,value_perc_scaled))
+# 
+# # PLOT
+# sel_x_var <- c("year","yr_from_issuance")[2]
+# sel_y_var <- c("value","value_perc_init","value_perc_scaled")[3]
+# df_visa_exp_3_categs %>% filter(year_issued<2015) %>%
+# ggplot(aes(x=get(sel_x_var),y=get(sel_y_var),
+#            color=factor(year_issued),group=year_issued)) +
+#   facet_grid(visa_cat_broad~nationality,scales="free_y") + 
+#   geom_line(alpha=2/3) + 
+#   geom_point(data=df_visa_exp_3_categs %>% filter(year==min(year) & year_issued<2018),show.legend=F) +
+#   xlab(ifelse(grepl("year",sel_x_var),"",sel_x_var)) + 
+#   ylab(paste0("valid visas (",gsub("value_perc_|value","",sel_y_var),")")) + 
+#   scale_x_continuous(expand=expansion(0.02,0.01)) + labs(color="issued in") + # breaks=seq(2004,2020,2),
+#   scale_y_continuous(trans=ifelse(!grepl("perc",sel_y_var),'log10','identity')) +
+#   scale_color_manual(values=yr_colors,breaks=show_every_nth(n=3)) + guides(color=guide_legend(ncol=4)) +
+#   theme_bw() + standard_theme + theme(legend.position="top")
+# # SAVE
+# ggsave(paste0(migr_journ_filepath,"valid_visas_SEP_",
+#               ifelse(grepl("year",sel_x_var),"cal_year","yr_from_iss"),gsub("value","",sel_y_var),".png"),
+#        width=33,height=22,units="cm")
 
-var_list <- c("value","value_perc_init")
-df_visa_valid <- migrant_journey_updatedSep21 %>%
-  group_by(year,nationality,year_issued,status_year_end) %>%
-  summarise(value=sum(value)) %>% 
-  mutate(value=ifelse(grepl("Expire",status_year_end),-1,1)*value,
-         yr_from_issuance=year-year_issued) %>%
-  filter(value>=ifelse(only_valid_visa,0,-Inf)) %>%
-  group_by(year_issued,nationality) %>%
-  mutate(value_perc_init=value/value[yr_from_issuance==0]) 
 
-
-# curves starting from same relative year (ie. year of issuance, yr=0)
-sel_x_var <- c("year","yr_from_issuance")[1]
-sel_y_var <- c("value","value_perc_init")[1]
-yr_colors <- colorRampPalette(c("blue","red"))(length(unique(migrant_journey_updatedSep21$year)))
-df_visa_valid %>%
-ggplot(aes(x=get(sel_x_var),y=get(sel_y_var)*ifelse(sel_y_var %in% "value",1/1e3,1e2),
-             color=factor(year_issued),group=interaction(year_issued,status_year_end))) +
-  facet_wrap(~nationality,scales="free_y") + 
-  geom_line() + 
-  geom_point(data=df_visa_valid %>% filter(year==min(year)),show.legend=F) +
-  xlab("years since issuance") + 
-  ylab(paste0("visas", ifelse(sel_y_var %in% "value"," (1000s)"," (% initial)"))) + 
-  labs(color="issued in") + guides(color=guide_legend(ncol=4)) + 
-  scale_color_manual(values=yr_colors,breaks = show_every_nth(n=3) ) +
-  theme_bw() + standard_theme + theme(legend.position="top")
-# SAVE
 migr_journ_filepath <- "output/demogr_migration_data_plots/migrant_journey/"
-ggsave(paste0(migr_journ_filepath,"valid_visas_merged_",
-              ifelse(grepl("year",sel_x_var),"cal_year","yr_from_iss"),
-              ifelse(grepl("perc",sel_y_var),"_perc",""),".png"), 
-       width=33,height=22,units="cm")
 
-# separate by visa types
-df_visa_exp_3_categs <- migrant_journey_updatedSep21 %>%
-  filter(!status_year_end %in% "Expired") %>%
-  mutate(yr_from_issuance=year-year_issued, 
-         visa_cat_broad=ifelse(grepl("joining",visa_cat_broad),"Family",visa_cat_broad)) %>%
-  group_by(year_issued,nationality,visa_cat_broad,yr_from_issuance,year) %>%
-  summarise(value=sum(value)) %>%
-  group_by(year_issued,nationality,visa_cat_broad) %>%
-  mutate(value_perc_init=value/value[yr_from_issuance==0],
-         asympt_val=value_perc_init[year==max(year)],
-         value_perc_scaled=(value_perc_init-asympt_val)/(1-asympt_val),
-         value_perc_scaled=ifelse(year_issued>2014,NA,value_perc_scaled))
-
-# PLOT
-sel_x_var <- c("year","yr_from_issuance")[2]
-sel_y_var <- c("value","value_perc_init","value_perc_scaled")[3]
-df_visa_exp_3_categs %>% filter(year_issued<2015) %>%
-ggplot(aes(x=get(sel_x_var),y=get(sel_y_var),
-           color=factor(year_issued),group=year_issued)) +
-  facet_grid(visa_cat_broad~nationality,scales="free_y") + 
-  geom_line(alpha=2/3) + 
-  geom_point(data=df_visa_exp_3_categs %>% filter(year==min(year) & year_issued<2018),show.legend=F) +
-  xlab(ifelse(grepl("year",sel_x_var),"",sel_x_var)) + 
-  ylab(paste0("valid visas (",gsub("value_perc_|value","",sel_y_var),")")) + 
-  scale_x_continuous(expand=expansion(0.02,0.01)) + labs(color="issued in") + # breaks=seq(2004,2020,2),
-  scale_y_continuous(trans=ifelse(!grepl("perc",sel_y_var),'log10','identity')) +
-  scale_color_manual(values=yr_colors,breaks=show_every_nth(n=3)) + guides(color=guide_legend(ncol=4)) +
-  theme_bw() + standard_theme + theme(legend.position="top")
-# SAVE
-ggsave(paste0(migr_journ_filepath,"valid_visas_SEP_",
-              ifelse(grepl("year",sel_x_var),"cal_year","yr_from_iss"),gsub("value","",sel_y_var),".png"),
-       width=33,height=22,units="cm")
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # 2022 Migrant Journey data (published 25 May 2023)
-# https://www.gov.uk/government/statistics/migrant-journey-2022-report
+# at https://www.gov.uk/government/statistics/migrant-journey-2022-report
 
 migrant_journey_detailed_datasets_MJ_D01 <- read_csv(
   "data/demogr_migration_data/MigrantJourney/migrant-journey-detailed-datasets_MJ_D01.csv",skip = 1) %>%
@@ -560,8 +563,10 @@ ggsave(paste0(migr_journ_filepath,"valid_visas_SEP_",
               ifelse(grepl("year",sel_x_var),"cal_year","yr_from_issue"),
               gsub("value","",sel_y_var),".png"), width=36,height=22,units="cm")
 
-# we need to define a cutoff for fitting the exponentials to the scaled values
-# Definition below: Δ% for last 3 datapoints < 3% (-> this also means removing visas issued after 2018)
+# we need to define a cutoff for fitting the exponentials
+# Definition below: Δ% for last 3 datapoints < 3% of (init_val-asymptote) 
+# (-> this also means removing visas issued after 2018)
+sel_x_var <- c("year","yr_from_issuance")[2]
 sel_y_var <- c("value","value_perc_init","value_perc_scaled","diff_perc_scaled")[3]
 df_visa_exp_2022 %>% arrange(nationality,visa_cat_broad,year_issued,year) %>%
   filter(!visa_cat_broad %in% "Asylum" & year_issued<2019) %>%
@@ -584,6 +589,7 @@ ggplot(aes(x=get(sel_x_var),y=get(sel_y_var),
 ggsave(paste0(migr_journ_filepath,"valid_visas_categ_yr_from_issue_filtered_",
               gsub("value","",sel_y_var),".png"), width=36,height=22,units="cm")
 
+# FILTERED dataset
 fitting_data_migr_jour_2022 <- df_visa_exp_2022 %>% 
   arrange(nationality,visa_cat_broad,year_issued,year) %>%
   filter(!visa_cat_broad %in% "Asylum" & year_issued<2019) %>%
@@ -591,6 +597,7 @@ fitting_data_migr_jour_2022 <- df_visa_exp_2022 %>%
   mutate(incl_crit=all(diff_perc_scaled[year>max(year)-3]<0.03)) %>%
   filter(incl_crit)
 
+# fitting with lm()
 # error is multiplicative, so we log-transform and do a linear fit (with 0 intercept)
 # I now use ssAsymp instead that has built in parameters for asymptote etc
 # lm_fit_visa_coeffs <- lapply( 
@@ -604,15 +611,36 @@ fitting_data_migr_jour_2022 <- df_visa_exp_2022 %>%
 # for (k_n in unique(fitting_data_migr_jour_2022$nationality)) {
 #    names(lm_fit_visa_coeffs[[k_n]]) <- unique(fitting_data_migr_jour_2022$visa_cat_broad) }; rm(k_n)
 
-# fitting the absolute value without scaling
-for (k_cnt in unique(fitting_data_migr_jour_2022$nationality)) {
-  for (k_visa in unique(fitting_data_migr_jour_2022$visa_cat_broad)) {
+# generate curves from lm fitting
+# n_yr <- 17
+# emigr_fit_curves <- lapply( unique(fitting_data_migr_jour_2022$nationality), function(n_cnt) 
+#                       lapply( unique(fitting_data_migr_jour_2022$visa_cat_broad), function(n_visa)
+#     data.frame(nationality=n_cnt,visa_cat_broad=n_visa,yr_from_issuance=0:n_yr,
+#                value_perc_scaled=exp(lm_fit_visa_coeffs[[n_cnt]][[n_visa]]*(0:n_yr)))  )  ) %>% bind_rows()
+# 
+# # plot data vs fits
+# fitting_data_migr_jour_2022 %>% 
+#   filter(value_perc_scaled>0) %>%
+# ggplot(aes(x=yr_from_issuance,y=value_perc_scaled,color=year_issued,group=year_issued)) + 
+#   geom_point() + geom_line(linewidth=1/3) + facet_grid(visa_cat_broad~nationality,scales="free_y") + 
+#   geom_line(data=emigr_fit_curves %>% mutate(year_issued=2020),linewidth=1.2,color="red") +
+#   scale_y_log10() + theme_bw() + standard_theme
+# # SAVE
+# ggsave(paste0(migr_journ_filepath,"valid_visas_exp_fits.png"),
+#        width=40,height=22,units="cm")
 
-    message(paste0(k_cnt,"-",k_visa))
+plot_flag <- T; log_scale <- T
+k_list<-0; list_paramest_errors <- list()
+# fitting the absolute value without scaling
+for (k_cntr in unique(fitting_data_migr_jour_2022$nationality) ) {
+  for (k_visa in unique(fitting_data_migr_jour_2022$visa_cat_broad)) {
+    
+    k_list <- k_list+1
+    message(paste0(k_list,": ",k_cntr,", ",k_visa))
     
 abs_val_data <- fitting_data_migr_jour_2022 %>% 
   select(!c(asympt_val,status_year_end,incl_crit,diff_perc_scaled,value_perc_scaled)) %>%
-  filter(grepl(k_cnt,nationality) & grepl(k_visa,visa_cat_broad)) %>%
+  filter(grepl(k_cntr,nationality) & grepl(k_visa,visa_cat_broad)) %>%
   group_by(year_issued) %>%
   mutate(value_bsl_subtr=value-value[year==max(year)])
 # timeframe
@@ -625,15 +653,13 @@ nls_sep_yr_fits <- lapply(unique(abs_val_data$year_issued), function(x)
                        nls(value ~ SSasymp(yr_from_issuance, yf, y0, log_alpha), 
                     data = abs_val_data %>% filter(year_issued %in%  x) )$m$getPars()) 
 # fit all together
- tryCatch( 
-  {nls_fit_alltogether <- nls(value ~ SSasymp(yr_from_issuance, yf, y0, log_alpha), 
-                           data=abs_val_data); 
-  joint_exp <- -exp(nls_fit_alltogether$m$getAllPars()["log_alpha"]) } , error = function(e) {
-    joint_exp <- NA
-  })
-
-# use the mean of exponents
-exp_list <- -exp(unlist((lapply(nls_sep_yr_fits, function(x) as.list(x)$log_alpha))))
+joint_exp <- tryCatch({
+  exp(nls(value_bsl_subtr ~ SSasymp(yr_from_issuance, yf, y0, log_alpha), 
+                             data=abs_val_data)$m$getAllPars()["log_alpha"])
+   # return( c(exp(nls_fit_alltogether)) )
+  }, error = function(e) {
+    message("joint fit failed"); 
+    return(NA)   })
 
 # simulate with fitted parameters
 nls_sep_yr_pred <- lapply(1:length(nls_sep_yr_fits), function(x) 
@@ -642,25 +668,28 @@ nls_sep_yr_pred <- lapply(1:length(nls_sep_yr_fits), function(x)
              value_bsl_subtr=(nls_sep_yr_fits[[x]][["y0"]] - nls_sep_yr_fits[[x]][["yf"]])*exp(
               -exp(nls_sep_yr_fits[[x]][["log_alpha"]])*(
       0:(max(abs_val_data$year)-unique(abs_val_data$year_issued)[x])))) ) %>%
-  bind_rows() %>% mutate(nationality=k_cnt,visa_cat_broad=k_visa,fit_type="sep_yr_fits")
+  bind_rows() %>% mutate(nationality=k_cntr,visa_cat_broad=k_visa,fit_type="sep_yr_fits")
 # predict from MEAN OF separate exponents
+# use the mean of exponents
+exp_list <- exp(unlist((lapply(nls_sep_yr_fits, function(x) as.list(x)$log_alpha))))
 nls_mean_sepfitexps_pred <- lapply(min_yr:max_issue_yr, function(x) 
   data.frame(year_issued=x,yr_from_issuance=0:(max_data_year-x),value_bsl_subtr=
    (abs_val_data %>% filter(yr_from_issuance==0))$value_bsl_subtr[x-(min_yr-1)]*exp(
-     mean(exp_list)*(0:(max_data_year-x)))) ) %>% bind_rows() %>%
-  mutate(nationality=k_cnt,visa_cat_broad=k_visa,fit_type="mean-of-exps")
+     -mean(exp_list)*(0:(max_data_year-x)))) ) %>% bind_rows() %>%
+  mutate(nationality=k_cntr,visa_cat_broad=k_visa,fit_type="mean-of-exps")
 # use exponent of joint fit
 if (!is.na(joint_exp)) {
 nls_joint_fit_pred <- lapply(min_yr:max_issue_yr, function(x) 
   data.frame(year_issued=x, yr_from_issuance=0:(max_data_year-x),value_bsl_subtr=
    (abs_val_data %>% filter(yr_from_issuance==0))$value_bsl_subtr[x-(min_yr-1)]*exp(
-     joint_exp*(0:(max_data_year-x))))) %>% 
-  bind_rows() %>% mutate(nationality=k_cnt,visa_cat_broad=k_visa,fit_type="joint fit") } else {
+     -joint_exp*(0:(max_data_year-x))))) %>% 
+  bind_rows() %>% mutate(nationality=k_cntr,visa_cat_broad=k_visa,fit_type="joint fit") } else {
     nls_joint_fit_pred <- NA
   }
 
-# NLS all fits
-log_scale <- F
+# PLOTTING
+if (plot_flag) {
+
 p <- abs_val_data %>%
   ggplot(aes(x=yr_from_issuance,y=value_bsl_subtr)) + facet_wrap(~year_issued,scales="free") + # _x
   geom_point(alpha=1/2,size=2) +
@@ -668,7 +697,7 @@ p <- abs_val_data %>%
   geom_line(data = nls_mean_sepfitexps_pred,aes(color="mean of exponents")) + # scale_y_log10() +
   scale_color_manual(values=c("separate fits"="red","mean of exponents"="blue","joint fit"="black"),
                      name="") +
-  ggtitle(paste0(k_cnt," ",k_visa," visas, exp. fit w/ SSasymp")) + 
+  ggtitle(paste0(k_cntr," ",k_visa," visas, exp. fit w/ SSasymp")) + 
   # scale_y_continuous(trans=ifelse(log_scale,"log","identity")) + 
   theme_bw() + standard_theme
 if (!is.na(joint_exp)) {
@@ -678,29 +707,45 @@ if (log_scale) {  p <- p+scale_y_log10()}
 p
 # SAVE
 ggsave(paste0(migr_journ_filepath,"fits/",ifelse(log_scale,"logscale","linscale"),"/",
-              k_cnt,"_",k_visa,"_exp_fits_sep_vs_all_yrissue_",
+              k_cntr,"_",k_visa,"_exp_fits_sep_vs_joint_yrissue",
               ".png"),width=35,height=25,units="cm")
+}
+
+# error
+list_errors <- list(
+"sep_yr_fit_errors"=left_join(abs_val_data,nls_sep_yr_pred %>% 
+                                 rename(pred_val=value_bsl_subtr)) %>%
+  mutate(sq_error=(value_bsl_subtr-pred_val)^2) %>%
+  group_by(year_issued) %>% summarise(MSE_sep_yr=mean(sq_error)),
+"mean_exp_fit_errors"=left_join(abs_val_data,nls_mean_sepfitexps_pred %>% 
+                                   rename(pred_val=value_bsl_subtr)) %>%
+  mutate(sq_error=(value_bsl_subtr-pred_val)^2) %>%
+  group_by(year_issued) %>% summarise(MSE_mean_exps=mean(sq_error)),
+"joint_fit_errors"=NA)
+
+if (!is.na(joint_exp)) {
+  list_errors$joint_fit_errors <- left_join(abs_val_data,nls_joint_fit_pred %>% 
+                                              rename(pred_val=value_bsl_subtr)) %>%
+    mutate(sq_error=(value_bsl_subtr-pred_val)^2) %>%
+    group_by(year_issued) %>% summarise(MSE_joint_fit=mean(sq_error))
+  list_errors_joint_fit_errors_MSE_joint_fit <- list_errors$joint_fit_errors$MSE_joint_fit
+} else {list_errors_joint_fit_errors_MSE_joint_fit <- NA}
+
+list_paramest_errors[[k_list]] <- left_join(
+  left_join(
+    nls_sep_yr_fits %>% bind_rows() %>% 
+      mutate(year_issued=unique(abs_val_data$year_issued),
+           nationality=k_cntr,
+           visa_cat_broad=k_visa,
+           alpha_sep_yr=exp(log_alpha)) %>% select(!log_alpha),
+    list_errors$sep_yr_fit_errors),
+    list_errors$mean_exp_fit_errors) %>%
+  mutate(MSE_joint_fit=list_errors_joint_fit_errors_MSE_joint_fit,
+         alpha_joint=joint_exp)
 
   } # visa loop
 } # country loop
 
-# generate curves from lm fitting
-n_yr <- 17
-emigr_fit_curves <- lapply( unique(fitting_data_migr_jour_2022$nationality), function(n_cnt) 
-                      lapply( unique(fitting_data_migr_jour_2022$visa_cat_broad), function(n_visa)
-    data.frame(nationality=n_cnt,visa_cat_broad=n_visa,yr_from_issuance=0:n_yr,
-               value_perc_scaled=exp(lm_fit_visa_coeffs[[n_cnt]][[n_visa]]*(0:n_yr)))  )  ) %>% bind_rows()
-
-# plot data vs fits
-fitting_data_migr_jour_2022 %>% 
-  filter(value_perc_scaled>0) %>%
-ggplot(aes(x=yr_from_issuance,y=value_perc_scaled,color=year_issued,group=year_issued)) + 
-  geom_point() + geom_line(linewidth=1/3) + facet_grid(visa_cat_broad~nationality,scales="free_y") + 
-  geom_line(data=emigr_fit_curves %>% mutate(year_issued=2020),linewidth=1.2,color="red") +
-  scale_y_log10() + theme_bw() + standard_theme
-# SAVE
-ggsave(paste0(migr_journ_filepath,"valid_visas_exp_fits.png"),
-       width=40,height=22,units="cm")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
