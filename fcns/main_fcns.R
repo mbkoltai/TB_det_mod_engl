@@ -250,3 +250,13 @@ fun_recipr_contmatr <- function(C_m_full,age_group_sizes){
   colnames(C_m_full_symm)=colnames(C_m_full); rownames(C_m_full_symm)=rownames(C_m_full) 
   C_m_full_symm
 }
+
+# function to reshape vector of state variables into dataframe demogr x agegroups  --------------
+fcn_reshape_vect_age_demogr_df <- function(agegrp_vect,N_age,N_subgrp,input_vector) {
+
+  data.frame(agegroup=agegrp_vect, 
+           t(round(do.call(rbind, lapply(lapply((1:N_subgrp)-1, 
+            function(x) x*N_age+1:N_age), 
+              function(n_r) rowSums(matrix(input_vector,nrow=N_age*N_subgrp)[n_r,]) )))) ) %>% 
+  rename(`UK-born`=X1,nonukborn_LT=X2,nonukborn_ST=X3)
+}

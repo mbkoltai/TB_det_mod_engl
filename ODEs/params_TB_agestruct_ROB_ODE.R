@@ -10,7 +10,8 @@ params_TB_agestruct_ROB_ODE <- c(
     # "tot_immigr"=0,
     "matr_age_distrib_visatype"=as.matrix(age_distrib_visatype[,c("FamilyAgg","Study","Work")]),
     # target pop size
-    "pop_size_ROB_age"=array(unlist(lapply(prop_uk_nonukborn_LT_ST_ons2011, function(x) (ethn_demogr)*x))),
+    "pop_size_ROB_age"=array(unlist(lapply(prop_uk_nonukborn_LT_ST_ons2011, 
+                                           function(x) (ethn_demogr)*x))),
     "pop_size_only_age"=ethn_demogr,
     "pop_size_only_ROB"=array(unlist(lapply(prop_uk_nonukborn_LT_ST_ons2011, 
                                             function(x) sum(ethn_demogr*x)))),
@@ -57,6 +58,8 @@ params_TB_agestruct_ROB_ODE <- c(
     "p_relapse"=5/100,
     # no aging from last group, instead higher deaths!
     "aging_coeffs"=rep(rep(1/diff(c(0,age_cutpoints,100)),n_subgrp),length(varnames_all)),
+    # emigr rates
+    "emigr_coeffs"=c(rep(uk_emigr_coeff_per_year,n_age*2),rep(nonuk_emigr_coeff_per_yr,n_age)),
     "n_age_dem"=n_subgrp*n_age),
   state_var_inds,
   list_uk_nonuk_inds)
