@@ -811,20 +811,23 @@ baseline_emigr_aggr <- left_join(
                        (data_col_dict %>% filter(name %in% "ROB" & num_value==1))$meaning)) %>%
             group_by(Year,Ethnicity,ROB,Age) %>% summarise(Value=mean(Value)),
   age_weights_2011 %>% rename(pop=Value) %>% select(!perc), by=c("Ethnicity","Age","ROB")) %>%
-      mutate(age_grp = cut(Age,breaks=c(0,age_cutpoints,120),right=F)) %>%
+      mutate(age_grp = cut(Age,breaks=c(0,age_cutpoints,120),right=F),
+             value_trunc=ifelse(Age<73,Value,NA)) %>%
       group_by(Ethnicity,ROB,age_grp,Year) %>%
-      summarise(value=sum(Value*pop/sum(pop)))
+      summarise(value=sum(Value*pop/sum(pop)),
+                value_trunc=sum(value_trunc*pop/sum(pop),na.rm = T)) %>%
+      mutate(value_trunc=ifelse(value_trunc==0,NA,value_trunc))
 
 baseline_emigr_aggr %>%
   filter(ROB %in% "UK" | Ethnicity %in% "White") %>%
-ggplot(aes(x=Year,y=value*100,color=age_grp)) + 
+ggplot(aes(x=Year,y=value_trunc*100,color=age_grp)) + 
   geom_line(linewidth=1.1) + facet_grid(ROB~Ethnicity,scales="free_y") +
   xlab("") + ylab("% emigrating per year") + scale_y_log10() +
-  # scale_color_manual(values = colorRampPalette(c("blue","darkgreen","red"))(length(unique(baseline_emigr_aggr$age_grp)))) +
-  theme_bw() + standard_theme
+  # scale_color_manual(values=colorRampPalette(c("blue","darkgreen","red"))(length(unique(baseline_emigr_aggr$age_grp)))) +
+  theme_bw() + standard_theme + theme(legend.position="top")
 # SAVE
 ggsave(paste0("output/demogr_migration_data_plots/IBM/emigr_2011_2060_facet_by_ROB_ethn_col_by_agegroups.png"), 
-       width=33,height=22,units="cm")
+       width=40,height=22,units="cm")
 
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
