@@ -1,22 +1,7 @@
 # LOAD ONS data
 
-# number of subgroups PER age group (UKborn, nonUK-longterm, nonUK-shortterm)
-n_subgrp <- 3
-
 # ONS 2021 data
 # select ethn groups, aggregate all white groups into one
-
-# sel_ethn_code <- c("African: African","Bangladeshi","Chinese","Indian","Pakistani","White")
-# ons_2021_orig_ethn <- fcn_ons_census_agegr_ethn(
-#     ons_custom_filtered_2021,
-#     sel_ethn_grps_ins_code=c("African: African","Bangladeshi","Chinese","Indian","Pakistani","White: ")) 
-# # all White groups
-# ons_custom_filtered_2021 %>% filter(grepl("White",`Ethnic group (20 categories)`)) %>% 
-#   group_by(`Ethnic group (20 categories)`) %>% summarise(sum(Observation))
-# # Africans
-# ons_custom_filtered_2021 %>% filter(grepl("African",`Ethnic group (20 categories)`)) %>% 
-#   group_by(`Ethnic group (20 categories)`) %>% summarise(sum(Observation))
-
 ons_2021_ethn_age_ROB <- fcn_ons_census_agegr_ethn(
   read_csv(
     "data/demogr_migration_data/ONS_demographics/custom-filtered-2023-11-01T12 27 58Z.csv") ,

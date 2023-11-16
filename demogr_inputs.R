@@ -776,6 +776,57 @@ EmmRates_2011_2060_L_6c <- fcn_readin_or_downloadgithub(
   folder_path="data/demogr_migration_data/IBM/reformat_txt_to_csv/",
   filename="EmmRates_2011-2060_L_6c.txt")
 
+# plot emigr rates by age (yrly resolution)
+EmmRates_2011_2060_L_6c %>%
+  mutate(Sex=ifelse(Sex==0,"male","female"),
+         ROB=ifelse(ROB==0,(data_col_dict %>% filter(name %in% "ROB" & num_value==0))$meaning,
+                           (data_col_dict %>% filter(name %in% "ROB" & num_value==1))$meaning)) %>%
+  filter( Age>=65 & Value>0 & Year %in% c(2011,2040,2055) & !(ROB %in% "Non-UK" & !Ethnicity %in% "White")) %>% # 
+  mutate(ethn_ROB=paste0(Ethnicity," (",ROB,"-born)")) %>%
+ggplot(aes(x=Age,y=Value,group=interaction(Year,Sex),color=factor(Year))) + 
+  geom_line() + geom_point(shape=21) + facet_wrap(~ethn_ROB) + 
+  scale_y_log10() + labs(color="") + ylab("per cap. emigr. rate") +
+  theme_bw() + standard_theme
+## save
+ggsave(paste0("output/demogr_migration_data_plots/IBM/EmmRates_2011_2060_L_6c_nonUKborn.png"),
+       width=40,height=22,units="cm")
+# very high emigr rates for 72-90yr?!? this is some artefact from EthPop probably
+
+# age distrib 2011
+age_weights_2011 <- starting_pop_2011_L_6c %>% 
+  group_by(Ethnicity,Age,ROB) %>% 
+  summarise(Value=sum(Value)) %>% group_by(Ethnicity,ROB) %>%
+  mutate(perc=Value/sum(Value),
+         ROB=ifelse(ROB==0,(data_col_dict %>% filter(name %in% "ROB" & num_value==0))$meaning,
+                    (data_col_dict %>% filter(name %in% "ROB" & num_value==1))$meaning))
+# plot distribs
+age_weights_2011 %>%
+ggplot(aes(x=Age,y=perc)) + 
+  geom_line() + facet_grid(ROB~Ethnicity) + 
+  theme_bw() + standard_theme
+
+baseline_emigr_aggr <- left_join(
+  EmmRates_2011_2060_L_6c %>% # filter(Year==2011) %>%
+            mutate(ROB=ifelse(ROB==0,(data_col_dict %>% filter(name %in% "ROB" & num_value==0))$meaning,
+                       (data_col_dict %>% filter(name %in% "ROB" & num_value==1))$meaning)) %>%
+            group_by(Year,Ethnicity,ROB,Age) %>% summarise(Value=mean(Value)),
+  age_weights_2011 %>% rename(pop=Value) %>% select(!perc), by=c("Ethnicity","Age","ROB")) %>%
+      mutate(age_grp = cut(Age,breaks=c(0,age_cutpoints,120),right=F)) %>%
+      group_by(Ethnicity,ROB,age_grp,Year) %>%
+      summarise(value=sum(Value*pop/sum(pop)))
+
+baseline_emigr_aggr %>%
+  filter(ROB %in% "UK" | Ethnicity %in% "White") %>%
+ggplot(aes(x=Year,y=value*100,color=age_grp)) + 
+  geom_line(linewidth=1.1) + facet_grid(ROB~Ethnicity,scales="free_y") +
+  xlab("") + ylab("% emigrating per year") + scale_y_log10() +
+  # scale_color_manual(values = colorRampPalette(c("blue","darkgreen","red"))(length(unique(baseline_emigr_aggr$age_grp)))) +
+  theme_bw() + standard_theme
+# SAVE
+ggsave(paste0("output/demogr_migration_data_plots/IBM/emigr_2011_2060_facet_by_ROB_ethn_col_by_agegroups.png"), 
+       width=33,height=22,units="cm")
+
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### mortality data --------------

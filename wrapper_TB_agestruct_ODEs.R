@@ -18,27 +18,37 @@ varnames_all <- c("S","L_f","L_s",
 
 # select ethnic group
 sel_ethn_group <- "India"
+# number of subgroups PER age group (UKborn, nonUK-longterm, nonUK-shortterm)
+n_subgrp <- 3
+
+# load data
 source("fcns/load_ONS_data.R")
+# loads:
+# ons_2011_ethn_age_ROB, ons_2021_ethn_age_ROB, prop_ukborn_ons2011, starting_pop_2011_L_6c
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### non-UK-born immigration data --------------
 
 # non-UK-born immigration data
 source("fcns/load_nonukborn_immigr_data.R")
+# loads:
+# "age_distrib_visatype","EmmSurvModelParams_3v6c_ForIBM","imm_LT_Visa_EntryYear","immigr_flows_agedistrib",
+# "prop_imm_LT_EntryYear","prop_uk_nonukborn_LT_ST_ons2011"
+#
 # interpolation functions
 source("fcns/immigr_forcing_fcn.R")
-# variables created: prop_imm_LT_EntryYear, prop_uk_nonukborn_LT_ST_ons2011
+# functions created: fcn_interp_immigr_num_visa, fcn_interp_immigr_p_LT_visa
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### non-UK-born emigration data --------------
 
-joint_estimates_cntr_visacat <- read_csv(
-  "output/demogr_migration_data_plots/migrant_journey/fits/joint_estimates_cntr_visacat.csv")
 fit_type <- c("joint_fit","sep_yr")[1]
-nonuk_emigr_coeff_per_yr <- as.numeric(joint_estimates_cntr_visacat %>% 
-  filter(nationality %in% sel_ethn_group & name %in% fit_type) %>%
-  mutate(weight=(tot_visa_iss/n_yr)/sum((tot_visa_iss/n_yr))) %>%
-  summarise(emigr_coeff_per_yr=sum(param_estim*weight)))
+source("fcns/load_nonUKborn_emigr_rate.R")
+# loads:
+# joint_estimates_cntr_visacat, nonuk_emigr_coeff_per_yr
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### UK-born emigration data --------------
 # emigr rate for UK-born and long-term immigrants
 uk_emigr_coeff_per_year <- 0
 
