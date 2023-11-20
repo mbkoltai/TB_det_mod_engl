@@ -4,7 +4,6 @@ EmmSurvModelParams_3v6c_ForIBM <- fcn_readin_or_downloadgithub(
   folder_path="data/demogr_migration_data/IBM/reformat_txt_to_csv/",
   filename="EmmSurvModelParams_3v6c_ForIBM.csv")
 
-
 # proportion of long-term immigrants
 prop_imm_LT_EntryYear <- EmmSurvModelParams_3v6c_ForIBM %>% 
   filter(Country %in% sel_ethn_group) %>%
@@ -15,9 +14,9 @@ prop_imm_LT_EntryYear <- EmmSurvModelParams_3v6c_ForIBM %>%
 # list with all proportions
 prop_uk_nonukborn_LT_ST_ons2011 <- list(ukborn=prop_ukborn_ons2011, 
                  nonukborn_LT=(1-prop_ukborn_ons2011)*mean(
-                   (prop_imm_LT_EntryYear %>% filter(EntryYear<2011))$prop_imm_LT), 
+                   (prop_imm_LT_EntryYear %>% filter(EntryYear<=2011))$prop_imm_LT),
                  nonukborn_ST=(1-prop_ukborn_ons2011)*(1-mean(
-                   (prop_imm_LT_EntryYear %>% filter(EntryYear<2011))$prop_imm_LT)))
+                   (prop_imm_LT_EntryYear %>% filter(EntryYear<=2011))$prop_imm_LT)))
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # immigration-emigration flows for non-UK-born with age distribution
@@ -34,7 +33,7 @@ if (file.exists(file = "data/demogr_migration_data/immigr_flows_agedistrib.csv")
     source_name="JointAgeSexDistr_3v6c_ForIBM",urllist=url_list,
     folderpath="data/demogr_migration_data/IBM/reformat_txt_to_csv/",
     plot_flag=T,ons_dataframe=ons_2011_ethn_age_ROB)
-} # note: the I0 column is the sum for ALL visa type for that age group, 
+} # note: the I0 column is the sum for ALL AGE groups for given visa type (in that year), 
   # *not* just for the given subcateg
 
 # we need 3 forcing functions: 
@@ -42,10 +41,13 @@ if (file.exists(file = "data/demogr_migration_data/immigr_flows_agedistrib.csv")
 # (age distrib for GIVEN VISA TYPE is not changing per year!)
 age_distrib_visatype <- immigr_flows_agedistrib %>% 
   filter(Country %in% sel_ethn_group) %>%
-  group_by(agegroup,Visa) %>% summarise(age_share=unique(age_share)) %>%
-  pivot_wider(names_from = Visa,values_from = age_share) # check: colSums(age_distrib_visatype[,2:4])
+  group_by(agegroup,Visa) %>% 
+  summarise(age_share=unique(age_share)) %>%
+  pivot_wider(names_from=Visa,values_from=age_share) # check: colSums(age_distrib_visatype[,2:4])
 # time series of p values per Visa Type
 imm_LT_Visa_EntryYear <- immigr_flows_agedistrib %>% 
   filter(Country %in% sel_ethn_group) %>%
-  group_by(Visa,EntryYear) %>% summarise(p=unique(p),total=unique(I0)) %>%
-  group_by(Visa) %>% mutate(p_synth=na.locf(na.approx(p, na.rm=FALSE)))
+  group_by(Visa,EntryYear) %>% 
+  summarise(p=unique(p),total=unique(I0)) %>%
+  group_by(Visa) %>% 
+  mutate(p_synth=na.locf(na.approx(p, na.rm=FALSE)))

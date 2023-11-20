@@ -481,19 +481,24 @@ df_visa_exp_2022 <- migrant_journey_2022 %>%
 
 
 # plot NEW VISA values by year of issuance
+scaling_f <- c(1,1e3)[1]
 migrant_journey_2022 %>% 
+  filter(`Year of initial leave`==Year) %>%
   mutate(visa_categ=case_when(grepl("Dependant",`Initial leave type group`) ~ "Family",
                               grepl("Safe and",`Initial leave type group`) ~ "Asylum",
                               .default = `Initial leave type group`)) %>%
+  filter(!grepl("Asyl",visa_categ)) %>%
   group_by(`Year of initial leave`,nationality,visa_categ) %>% 
   summarise(value=sum(Journeys)) %>%
-ggplot(aes(x=as.numeric(`Year of initial leave`),y=value,color=visa_categ,group=visa_categ)) + 
-  geom_line(linewidth=1.02) + facet_wrap(~nationality,scales = "free_y") + 
-  xlab("") + ylab("") + labs(color="") +
-  scale_x_continuous(breaks=seq(2004,2022,2)) + # scale_y_log10() + 
-  theme_bw() + standard_theme + theme(legend.position="top") + guides(color=guide_legend(ncol=3))
+ggplot(aes(x=as.numeric(`Year of initial leave`),y=value/scaling_f,color=visa_categ,group=visa_categ)) + 
+  geom_line(linewidth=0.7) + geom_point() +
+  facet_wrap(~nationality,scales = "free_y") + 
+  xlab("") + ylab(paste0(ifelse(scaling_f==1,"","thousand "),"individuals")) + labs(color="") +
+  scale_y_log10() + # scale_x_continuous(breaks=seq(2004,2022,2)) + # 
+  theme_bw() + standard_theme + theme(legend.position="top") + 
+  guides(color=guide_legend(ncol=3))
 # SAVE
-ggsave(paste0(migr_j_output_path,"migrant_journey2022_broad_visacat.png"), 
+ggsave(paste0(migr_j_output_path,"migrant_journey2022_broad_visacat_linear.png"), 
        width=33,height=22,units="cm")
 
 # PLOT valid visa time courses from their year of issuance

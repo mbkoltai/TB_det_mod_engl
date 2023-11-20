@@ -193,9 +193,10 @@ JointAgeSexDistr_3v6c_ForIBM <- fcn_readin_or_downloadgithub(
   folder_path=folderpath,
   filename=paste0(source_name,".csv"))
 
-# probabilities to be understood within visa categories (they sum to 1)
+# probabilities to be understood *within* visa categories (they sum to 1)
 if (plot_flag){
-  JointAgeSexDistr_3v6c_ForIBM %>% group_by(Country,Visa,AgeGroupIndex) %>%
+  JointAgeSexDistr_3v6c_ForIBM %>% 
+    group_by(Country,Visa,AgeGroupIndex) %>%
     summarise(value=sum(Values)) %>%
     mutate(agegrp=factor(paste0((0:max(JointAgeSexDistr_3v6c_ForIBM$AgeGroupIndex))*5,"-",
                                 (0:max(JointAgeSexDistr_3v6c_ForIBM$AgeGroupIndex))*5+4)[AgeGroupIndex+1],
@@ -208,7 +209,8 @@ ggplot(aes(x=agegrp,y=value)) +
 }
 
 # aggregate into our age groups
-JointAgeSexDistr <- JointAgeSexDistr_3v6c_ForIBM %>% group_by(Country,Visa,AgeGroupIndex) %>%
+JointAgeSexDistr <- JointAgeSexDistr_3v6c_ForIBM %>% 
+  group_by(Country,Visa,AgeGroupIndex) %>%
   summarise(value=sum(Values)) %>% 
   mutate(agegrp_orig=paste0((0:max(JointAgeSexDistr_3v6c_ForIBM$AgeGroupIndex))*5,"-",
                             (0:max(JointAgeSexDistr_3v6c_ForIBM$AgeGroupIndex))*5+4)[AgeGroupIndex+1],
