@@ -40,17 +40,20 @@ source("fcns/immigr_forcing_fcn.R")
 # functions created: fcn_interp_immigr_num_visa, fcn_interp_immigr_p_LT_visa
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-### non-UK-born emigration data --------------
+### emigration rates --------------
 
+# fitting emigration rates of SHORT-TERM immigrants
 fit_type <- c("joint_fit","sep_yr")[1]
-source("fcns/load_nonUKborn_emigr_rate.R")
-# loads:
-# joint_estimates_cntr_visacat, nonuk_emigr_coeff_per_yr
+# emigration rates for UK-born people and long-term immigrants
+time_dep <- F # : are emigration rates for UKborn and longterm immigr time dependent?
+sel_year_emigr <- 2011 # : if not time-dependent, selected year for emigr rate
+flag_age_trunc <- T # : truncate emigration rates data, cutting off values above 72y (implausibly high)
+# LOAD rates
+source("fcns/load_emigr_rates.R")
+# check: `emig_rates_ukborn_nonukbLT_nonukb_ST`
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-### UK-born emigration data --------------
-# emigr rate for UK-born and long-term immigrants
-uk_emigr_coeff_per_year <- 0
+# loads:
+# joint_estimates_cntr_visacat -> `emig_rates_ukborn_nonukbLT_nonukb_ST`
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### mortality rates (per year per capita) --------------
@@ -93,11 +96,13 @@ toc()
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### initial conditions --------------
 
+### ### 
 # we don't know the initial proportion of ST immigrants
 # let's try setting shortterm % to 0
 prop_uk_nonukborn_LT_ST_ons2011$nonukborn_ST <- rep(0.01,n_age); 
 names(prop_uk_nonukborn_LT_ST_ons2011$nonukborn_ST) <- names(prop_uk_nonukborn_LT_ST_ons2011$nonukborn_LT)
 prop_uk_nonukborn_LT_ST_ons2011$nonukborn_LT <- 1 - (prop_uk_nonukborn_LT_ST_ons2011$ukborn+0.01)
+### ###  
 
 init_inf <- 10
 initial_state <- c( array(unlist(lapply(prop_uk_nonukborn_LT_ST_ons2011, # susceptibles
@@ -108,7 +113,8 @@ initial_state <- c( array(unlist(lapply(prop_uk_nonukborn_LT_ST_ons2011, # susce
 fcn_reshape_vect_age_demogr_df(agegrp_vect=unique(ons_2011_ethn_age_ROB$agegroup),
                                   N_age=n_age,N_subgrp=n_subgrp,input_vector=initial_state) 
 # compare with:
-# ons_2011_ethn_age_ROB %>% filter(grepl("India",Ethnicity)) %>% pivot_wider(names_from = ROB)
+ons_2011_ethn_age_ROB %>% filter(grepl("India",Ethnicity)) %>% 
+  pivot_wider(names_from = ROB) %>% select(agegroup,UK,`Non-UK`)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### run ODE system --------------

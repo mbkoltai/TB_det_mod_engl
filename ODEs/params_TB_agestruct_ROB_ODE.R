@@ -59,7 +59,7 @@ params_TB_agestruct_ROB_ODE <- c(
     # no aging from last group, instead higher deaths!
     "aging_coeffs"=rep(rep(1/diff(c(0,age_cutpoints,100)),n_subgrp),length(varnames_all)),
     # emigr rates
-    "emigr_coeffs"=c(rep(uk_emigr_coeff_per_year,n_age*2),rep(nonuk_emigr_coeff_per_yr,n_age)),
+    "emigr_coeffs"=emig_rates_ukborn_nonukbLT_nonukb_ST,
     "n_age_dem"=n_subgrp*n_age),
   state_var_inds,
   list_uk_nonuk_inds)

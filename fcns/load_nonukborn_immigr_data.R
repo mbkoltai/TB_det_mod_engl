@@ -3,6 +3,8 @@ EmmSurvModelParams_3v6c_ForIBM <- fcn_readin_or_downloadgithub(
   url_path=url_list[grepl("EmmSurv",url_list)],
   folder_path="data/demogr_migration_data/IBM/reformat_txt_to_csv/",
   filename="EmmSurvModelParams_3v6c_ForIBM.csv")
+
+
 # proportion of long-term immigrants
 prop_imm_LT_EntryYear <- EmmSurvModelParams_3v6c_ForIBM %>% 
   filter(Country %in% sel_ethn_group) %>%
@@ -24,7 +26,9 @@ prop_uk_nonukborn_LT_ST_ons2011 <- list(ukborn=prop_ukborn_ons2011,
 # so we need to combine it with `JointAgeSexDistr_3v6c_ForIBM`
 
 if (file.exists(file = "data/demogr_migration_data/immigr_flows_agedistrib.csv")) {
-  immigr_flows_agedistrib <- read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv")
+  immigr_flows_agedistrib <- read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv",
+                                      show_col_types = F)
+  message("load immigration age distibutions")
 } else {
   immigr_flows_agedistrib <- fcn_immigr_age_distrib(
     source_name="JointAgeSexDistr_3v6c_ForIBM",urllist=url_list,

@@ -178,7 +178,8 @@ full_path <- paste0(folder_path,filename)
   write_csv(out_df,full_path)
 } else {
   message("File exists, reading in...")
-  out_df <- read_csv(full_path)
+  out_df <- read_csv(full_path,show_col_types = F)
+  message("loaded IBM input file")
 }
 out_df
 }
