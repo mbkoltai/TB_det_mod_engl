@@ -58,9 +58,9 @@ demogr_agestruct_ROB_ODE <- function(time, state_vars, param_vals,
     
     # time derivatives
     d_pop <- c(birth_vect) + c(all_immigr_inflow) - death_rates - emigr_coeffs*state_vars - aging_out_rates + aging_in_rates
-
+    
     # output derivatives
-    return(list(d_pop,all_proc)[[n_out]])
+    return(list(d_pop,all_proc)[n_out])
     
   })
 }
