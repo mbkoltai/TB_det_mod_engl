@@ -36,7 +36,8 @@ ons_2011_ethn_age_ROB <- left_join(
   select(!ROB) %>% rename(ROB=meaning) %>%
   mutate(age_grp=cut(Age,breaks=c(0,age_cutpoints,121),right=F),
          agegroup=unique(ons_2021_ethn_age_ROB$agegroup)[as.numeric(age_grp)]) %>%
-  group_by(Ethnicity,ROB,agegroup) %>% summarise(value=sum(Value))
+  group_by(Ethnicity,ROB,agegroup) %>% summarise(value=sum(Value)) %>%
+  mutate(ROB=paste0(ifelse(grepl("Non",ROB),"foreign",ROB),"-born"))
 
 message("load ONS 2011 census data")
 
