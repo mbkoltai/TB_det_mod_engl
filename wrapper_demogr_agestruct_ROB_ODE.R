@@ -58,7 +58,7 @@ sol_demogr <- matr_sol_dem %>% as.data.frame() %>% pivot_longer(!time) %>%
 # plot
 sel_var <- c("value","value_norm","value_norm_log2")[1]
 sol_demogr %>% filter(time<=11) %>%
-ggplot(aes(x=time,y=get(sel_var),color=demogr)) + # /1e3
+ggplot(aes(x=time,y=get(sel_var)/ifelse(sel_var %in% "value",1e3,1),color=demogr)) + # /1e3
   facet_grid(ROB~agegroup,scales = "free_y") + 
   geom_line() + 
   geom_point(data=ons_data_2011_2021 %>% group_by(agegroup,ROB) %>% 
