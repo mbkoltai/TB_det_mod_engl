@@ -49,5 +49,5 @@ message("load ONS 2011 census data")
 prop_ukborn_ons2011 <- (ons_2011_ethn_age_ROB %>% 
                           filter(Ethnicity %in% sel_ethn_group) %>%
                           group_by(agegroup) %>% 
-                          summarise(prop_uk=value[ROB %in% "UK"]/sum(value)))$prop_uk
+                          summarise(prop_uk=value[grepl("UK",ROB)]/sum(value)))$prop_uk
 names(prop_ukborn_ons2011) <- unique(ons_2011_ethn_age_ROB$agegroup)

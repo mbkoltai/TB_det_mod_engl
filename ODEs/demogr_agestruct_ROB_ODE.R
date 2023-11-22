@@ -6,7 +6,7 @@ demogr_agestruct_ROB_ODE <- function(time, state_vars, param_vals,
   with(as.list(c(state_vars,param_vals)),{
 
     # indexing # variable indices
-    n_agegr <- nrow(cont_matr)
+    n_agegr <- length(nonukb_LT_inds)
 
     # rates of ageing (per year)
     aging_out_rates <- aging_coeffs[1:(n_agegr*3)]*state_vars
@@ -57,7 +57,8 @@ demogr_agestruct_ROB_ODE <- function(time, state_vars, param_vals,
           age_in=aging_in_rates)
     
     # time derivatives
-    d_pop <- c(birth_vect) + c(all_immigr_inflow) - death_rates - emigr_coeffs*state_vars - aging_out_rates + aging_in_rates
+    d_pop <- c(birth_vect) + c(all_immigr_inflow) - 
+      death_rates - emigr_coeffs*state_vars - aging_out_rates + aging_in_rates
     
     # output derivatives
     return(list(d_pop,all_proc)[n_out])

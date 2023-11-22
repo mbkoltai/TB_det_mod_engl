@@ -6,7 +6,7 @@ lapply(c("tidyverse","deSolve","zoo","nleqslv","matlib","lhs","socialmixr","httr
 # load bespoke functions
 source("fcns/main_fcns.R")
 
-# state variables
+# epidemiologic compartments
 varnames_all <- c("S","L_f","L_s",
                   "preP","preEP",
                   "P_u","EP_u","P_tr","EP_tr",
@@ -80,7 +80,6 @@ source("fcns/create_contact_matrix.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ###  INDICES (for state variables) --------------
-# state_var_inds, list_uk_nonuk_inds 
 
 source("fcns/create_state_var_inds.R")
 # creates: state_var_inds, list_uk_nonuk_inds
