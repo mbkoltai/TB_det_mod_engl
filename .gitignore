@@ -15,5 +15,6 @@ TB-IBM-main/
 *.pptx
 .Rproj.user
 output/**/*.png
+output/**/*.txt
 github_download.R
 rsync_smb*.sh
