@@ -8,7 +8,7 @@
 
 joint_estimates_cntr_visacat <- read_csv(
   "output/demogr_migration_data_plots/migrant_journey/fits/joint_estimates_cntr_visacat.csv",
-  show_col_types = FALSE)
+  show_col_types = FALSE) %>% mutate(nationality=gsub("_","-",nationality))
 
 # nonuk_emigr_coeff_per_yr <- as.numeric(
 #           joint_estimates_cntr_visacat %>% 
@@ -21,8 +21,9 @@ baseline_emigr_aggr_SEL <- read_csv(
   "output/demogr_migration_data_plots/IBM/baseline_emigr_aggr.csv",show_col_types = FALSE) %>%
   mutate(agegroup=unique(ons_2011_ethn_age_ROB$agegroup)[as.numeric(factor(age_grp))]) %>% 
   select(!age_grp) %>%
+  mutate(Ethnicity=gsub("_","-",Ethnicity)) %>% 
   filter(Ethnicity %in% sel_ethn_group) %>%
-  arrange(rev(ROB))
+  arrange(rev(ROB)) 
 
 # check if UK-born are first rows
 if (!unique(baseline_emigr_aggr_SEL$ROB[1:n_age]) %in% "UK") { 

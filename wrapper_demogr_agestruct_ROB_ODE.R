@@ -1,13 +1,12 @@
 # wrapper file 
-lapply(c("tidyverse","deSolve","zoo","nleqslv","matlib","lhs","socialmixr","httr"), 
-       library, character.only=T)
+lapply(c("tidyverse","deSolve","zoo","nleqslv","matlib","lhs","socialmixr","httr"), library, character.only=T)
 # load bespoke functions
 source("fcns/main_fcns.R")
 
 # model specif
 n_subgrp <- 3
 varnames_all <- c("S","L_f","L_s",  "preP","preEP",  "P_u","EP_u","P_tr","EP_tr",   "R_t","R_l")
-sel_ethn_group <- c("Pakistan","India")[1]
+sel_ethn_group <- c("Pakistan","India","Sub-Saharan-Africa","Bangladesh","China")[5]
 
 # LOAD INPUTs
 # ONS DATA
@@ -50,7 +49,8 @@ init_pop_demogr <- array(unlist(lapply(prop_uk_nonukborn_LT_ST_ons2011,
                                        function(x) agegroup_totals*x)))
 
 # compare with immigr data
-View(ons_data_2011_2021 %>% select(!time) %>% pivot_wider(names_from = year))
+View(ons_data_2011_2021 %>% select(!time) %>% pivot_wider(names_from = year) %>% 
+       mutate(diff=`2021`-`2011`))
 
 xx <- immigr_flows_agedistrib %>% 
   filter(Country %in% sel_ethn_group & EntryYear>=2011 & EntryYear<2021) %>% 
@@ -63,10 +63,11 @@ xx <- immigr_flows_agedistrib %>%
   pivot_longer(!c(Visa,agegroup),names_to="duration") %>%
   pivot_wider(names_from = Visa) %>% mutate(value_tot=FamilyAgg+Study+Work) %>%
   mutate_if(is.numeric, function(x) round(x, digits=0))
+View(xx)
 
 ### manual adjustments -----
 # set init value of shortterm immigr box to ~0 (eg. 100)
-ST_adjust <- T
+ST_adjust <- F
 if (ST_adjust) {
   # set proportion of short-term migrants to 0 for init state
   ll_prop <- prop_uk_nonukborn_LT_ST_ons2011
@@ -81,14 +82,12 @@ if (ST_adjust) {
 }
 
 ### adjust emigr rate for ST -----
-emigr_adj <- T
+emigr_adj <- F
 if (emigr_adj) {
 source("ODEs/params_demogr_agestruct_ROB_ODE.R")
 # params_demogr_agestruct_ROB_ODE$emigr_coeffs[(2*n_age+1):(3*n_age)] <- 0
 # params_demogr_agestruct_ROB_ODE$emigr_coeffs <- emig_rates_ukborn_nonukbLT_nonukb_ST
 # params_demogr_agestruct_ROB_ODE$emigr_coeffs[(1*n_age+1):(3*n_age)] <- emig_rates_ukborn_nonukbLT_nonukb_ST[1:8]
-# params_demogr_agestruct_ROB_ODE$emigr_coeffs[(1*n_age+1):(3*n_age)]/3
-# params_demogr_agestruct_ROB_ODE$emigr_coeffs[(2*n_age+1)] <- 0
 params_demogr_agestruct_ROB_ODE$emigr_coeffs[(1*n_age+1):(2*n_age)] <- 0
 }
 
@@ -143,26 +142,37 @@ sol_demogr <- matr_sol_dem %>% as.data.frame() %>% pivot_longer(!time) %>%
   pivot_longer(!c(time,agegroup,ROB),names_to="demogr") %>%
   filter(!is.na(value)) %>%
   group_by(agegroup,ROB,demogr) %>%
-  mutate(value_norm=value/value[time==0],value_norm_log2=log2(value_norm))
+  rowwise() %>%
+  mutate(ons2021_value=ons_data_2011_2021$value[
+            ons_data_2011_2021$time==10 & ons_data_2011_2021$ROB %in% ROB & 
+            ons_data_2011_2021$agegroup %in% agegroup],
+    value_norm=value/ons2021_value,
+    # value_norm_log2=log2(value_norm), 
+    abs_error=ifelse(time==10 & grepl("nonukborn|ukborn",demogr),round(value - ons2021_value),NA),
+    perc_error=round(100*abs_error/ons2021_value)) %>%
+  arrange(agegroup,ROB,demogr,time)
 
 # plot
-sel_var <- c("value","value_norm","value_norm_log2")[1]
-scaling_f <- c(1,1/1e3)[2] 
+sel_var <- c("value","value_norm")[2] # ,"value_norm_log2"
+scaling_f <- c(1,1/1e3)[1]
+ylab_txt <- ifelse(grepl("norm",sel_var),"% of 2021 ONS value",
+                   paste0("popul",ifelse(scaling_f<1," (thousand)","")))
 sol_demogr %>% filter(time<=11) %>%
 ggplot(aes(x=time,y=get(sel_var)*scaling_f,color=demogr)) + # /1e3
   facet_grid(ROB~agegroup,scales="free_y") +
   geom_line() + 
   geom_point(data=ons_data_2011_2021 %>% group_by(agegroup,ROB) %>% 
-               mutate(value_norm=value/value[time==0],value_norm_log2=log2(value_norm)),
+                    mutate(value_norm=value/value[time==10],value_norm_log2=log2(value_norm)),
                color="black",size=2,alpha=1/2) +
-  xlab("") + ylab(paste0("popul",ifelse(scaling_f<1," (thousand)",""))) + 
+  xlab("") + ylab(ylab_txt) +
   ggtitle(paste0(sel_ethn_group,ifelse(ST_adjust," [ST(t=0)≈0]",""))) + labs(color="") +
   scale_y_continuous(limits=c(ifelse(scaling_f<1,0,NA),NA),expand=expansion(0.01,0),
-                     trans=ifelse(scaling_f<1,"identity","log10")) + 
+                     trans=ifelse(scaling_f<1|grepl("norm",sel_var),"identity","log10")) + 
   scale_color_manual(values=c("darkgreen","red","black","black")) + # scale_y_log10() + # 
   theme_bw() + standard_theme + theme(legend.position="top")
-# save
+# file name
 demogr_filename <- paste0("output/ODEs/demogr/",sel_ethn_group,"_age_ROB",
-                          ifelse(ST_adjust,"_ST_init_adj"),ifelse(emigr_adj,"_ST_emigr_adj",""),
-                          ifelse(scaling_f<1,"_lin","_log"), ".png")
-ggsave(demogr_filename, width=44,height=22,units="cm")
+                      ifelse(ST_adjust,"_ST_init_adj",""),ifelse(emigr_adj,"_ST_emigr_adj",""),
+                      ifelse(grepl("norm",sel_var),"_norm_val",ifelse(scaling_f<1,"_lin","_log")), ".png")
+# SAVE
+ggsave(gsub("-","_",demogr_filename), width=44,height=22,units="cm")

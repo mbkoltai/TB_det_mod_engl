@@ -6,17 +6,19 @@ EmmSurvModelParams_3v6c_ForIBM <- fcn_readin_or_downloadgithub(
 
 # proportion of long-term immigrants
 prop_imm_LT_EntryYear <- EmmSurvModelParams_3v6c_ForIBM %>% 
+  mutate(Country=gsub("_","-",Country)) %>%
   filter(Country %in% sel_ethn_group) %>%
   group_by(EntryYear,Visa) %>% mutate(bad_fit=any(Value==(-1))) %>% filter(!bad_fit) %>%
   group_by(EntryYear,Visa) %>% 
   summarise(p=Value[ParamIndex==0],I0=Value[ParamIndex==3],longterm_imm=p*I0) %>%
   group_by(EntryYear) %>% summarise(prop_imm_LT=sum(longterm_imm)/sum(I0))
 # list with all proportions
-prop_uk_nonukborn_LT_ST_ons2011 <- list(ukborn=prop_ukborn_ons2011, 
-                                        nonukborn_LT=(1-prop_ukborn_ons2011)*mean(
-                                          (prop_imm_LT_EntryYear %>% filter(EntryYear<=2011))$prop_imm_LT),
-                                        nonukborn_ST=(1-prop_ukborn_ons2011)*(1-mean(
-                                          (prop_imm_LT_EntryYear %>% filter(EntryYear<=2011))$prop_imm_LT)))
+prop_uk_nonukborn_LT_ST_ons2011 <- list(
+  ukborn=prop_ukborn_ons2011, 
+    nonukborn_LT=(1-prop_ukborn_ons2011)*mean(
+      (prop_imm_LT_EntryYear %>% filter(EntryYear<=2011))$prop_imm_LT),
+    nonukborn_ST=(1-prop_ukborn_ons2011)*(1-mean(
+      (prop_imm_LT_EntryYear %>% filter(EntryYear<=2011))$prop_imm_LT)))
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # immigration-emigration flows for non-UK-born with age distribution
@@ -35,6 +37,9 @@ if (file.exists(file = "data/demogr_migration_data/immigr_flows_agedistrib.csv")
     plot_flag=T,ons_dataframe=ons_2011_ethn_age_ROB)
 } # note: the I0 column is the sum for ALL AGE groups for given visa type (in that year), 
 # *not* just for the given subcateg
+
+immigr_flows_agedistrib <- immigr_flows_agedistrib %>% 
+  mutate(Country=gsub("_","-",Country))
 
 # we need 3 forcing functions: 
 # one per visa type, because this is changing y-o-y
@@ -85,7 +90,9 @@ sum(fcn_interp_immigr_num_visa$FamilyAgg(2010:2020)*age_distrib_visatype$FamilyA
 
 left_join(
   ons_2011_ethn_age_ROB %>% filter(Ethnicity %in% "India") %>% 
-    mutate(ROB=paste0(gsub("Non-UK","foreign",ROB),"-born")) %>% rename(value_2011=value),
-  ons_2021_ethn_age_ROB %>% filter(Ethnicity %in% "India") %>% rename(value_2021=value),
+    mutate(ROB=paste0(gsub("Non-UK","foreign",ROB),"-born")) %>% 
+    rename(value_2011=value),
+  ons_2021_ethn_age_ROB %>% filter(Ethnicity %in% "India") %>% 
+    rename(value_2021=value),
   by=c("agegroup","Ethnicity","ROB")) %>% mutate(diff=value_2021-value_2011)
 }
