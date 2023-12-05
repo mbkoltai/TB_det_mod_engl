@@ -8,8 +8,6 @@ demogr_agestruct_ROB_ODE <- function(time, state_vars, param_vals,
     # indexing # variable indices
     n_agegr <- length(nonukb_LT_inds)
 
-    # rates of ageing (per year)
-    aging_out_rates <- aging_coeffs[1:(n_agegr*3)]*state_vars
     # rates of baseline (not TB) deaths
     death_rates <- mu[1:(n_agegr*3)]*state_vars
     # forcing functions: forcing_immigr_num,forcing_immigr_prob_LT
@@ -33,32 +31,40 @@ demogr_agestruct_ROB_ODE <- function(time, state_vars, param_vals,
     inflow_ST <- matr_age_distrib_visatype %*% visa_type_ST
     all_immigr_inflow <- rbind(matrix(0,n_agegr),inflow_LT,inflow_ST)
     
+    # rates of ageing (per year)
+    aging_out_rates <- aging_coeffs[1:(n_agegr*3)]*state_vars
     # aging INFLOW indices, this is from age group 1->2 ... (n-1) -> n
     ukb_inds_aging <- ukb_inds[1:(n_agegr-1)]
     nonukb_LT_inds_aging <- nonukb_LT_inds[1:(n_agegr-1)]
     nonukb_ST_inds_aging <- nonukb_ST_inds[1:(n_agegr-1)]
+    # aging "in" rates
+    aging_in_rates <- c(0,aging_out_rates[ukb_inds_aging],
+                        0,aging_out_rates[nonukb_LT_inds_aging],
+                        0,aging_out_rates[nonukb_ST_inds_aging])
+    
     
     # vector of births: only to the FIRST age-group of the UK-born group
     if (uniform_birth) {
       birth_vect[1] <- births_per_yr } else {
         birth_vect[1] <- forcing_births(v = time+init_year) # fcn_interp_births
       }
-    
-    aging_in_rates <- c(0,aging_out_rates[ukb_inds_aging],
-                        0,aging_out_rates[nonukb_LT_inds_aging],
-                        0,aging_out_rates[nonukb_ST_inds_aging])
-    
+
     # print(emigr_coeffs*state_vars)
-    all_proc <- cbind(birth=c(birth_vect),
+    all_proc <- cbind(
+          birth=c(birth_vect),
           immigr=c(all_immigr_inflow),
-          death=death_rates,
-          emigr=emigr_coeffs*state_vars,
-          age_out=aging_out_rates,
+          death=-death_rates,
+          emigr=-emigr_coeffs*state_vars,
+          age_out=-aging_out_rates,
           age_in=aging_in_rates)
     
     # time derivatives
     d_pop <- c(birth_vect) + c(all_immigr_inflow) - 
       death_rates - emigr_coeffs*state_vars - aging_out_rates + aging_in_rates
+    
+    # print(paste0("age-out: ",round(aging_out_rates[6]),", age-in: ",round(aging_in_rates[7])))
+    # print(paste0("dx_7/dt: ",round(d_pop[7])))
+    print(length(d_pop))
     
     # output derivatives
     return(list(d_pop,all_proc)[n_out])

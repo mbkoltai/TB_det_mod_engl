@@ -24,6 +24,6 @@ mort_percap_rate_2011 <- left_join(
   
 # set mortality rates
 mort_rates <- rep(unlist(
-  lapply(c("UK","Non-UK","Non-UK"), function(x)
+  lapply(c("UK-born","foreign-born","foreign-born"), function(x)
     (mort_percap_rate_2011 %>% filter(Ethnicity %in% sel_ethn_group & ROB %in% x))$value)),
   length(varnames_all))

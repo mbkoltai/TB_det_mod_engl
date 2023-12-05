@@ -5,7 +5,7 @@ names(list_uk_nonuk_inds) <- c("ukb_inds","nonukb_LT_inds","nonukb_ST_inds")
 
 params_demogr_agestruct_ROB_ODE <- c(
   list(
-    "init_year"=2011,
+    "init_year"=NA,
     "uniform_birth"=uniform_birth,
     "births_per_yr"=ifelse(uniform_birth,birth_rate,NA),
     "birth_vect"=matrix(0,nrow=n_age*n_subgrp),

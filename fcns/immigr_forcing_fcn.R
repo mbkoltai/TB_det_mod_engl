@@ -15,10 +15,12 @@ prop_imm_LT_EntryYear <- EmmSurvModelParams_3v6c_ForIBM %>%
 # list with all proportions
 prop_uk_nonukborn_LT_ST_ons2011 <- list(
   ukborn=prop_ukborn_ons2011, 
-    nonukborn_LT=(1-prop_ukborn_ons2011)*mean(
-      (prop_imm_LT_EntryYear %>% filter(EntryYear<=2011))$prop_imm_LT),
-    nonukborn_ST=(1-prop_ukborn_ons2011)*(1-mean(
-      (prop_imm_LT_EntryYear %>% filter(EntryYear<=2011))$prop_imm_LT)))
+    nonukborn_LT=rep(NA,length(prop_ukborn_ons2011)), 
+  # (1-prop_ukborn_ons2011)*mean((prop_imm_LT_EntryYear %>% filter(EntryYear<=2011))$prop_imm_LT),
+    nonukborn_ST=rep(NA,length(prop_ukborn_ons2011)) 
+  # 1-prop_ukborn_ons2011 # (1-prop_ukborn_ons2011)*(1-mean(
+  # (prop_imm_LT_EntryYear %>% filter(EntryYear<=2011))$prop_imm_LT))
+  )
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # immigration-emigration flows for non-UK-born with age distribution
@@ -27,8 +29,10 @@ prop_uk_nonukborn_LT_ST_ons2011 <- list(
 # so we need to combine it with `JointAgeSexDistr_3v6c_ForIBM`
 
 if (file.exists(file = "data/demogr_migration_data/immigr_flows_agedistrib.csv")) {
+  
   immigr_flows_agedistrib <- read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv",
                                       show_col_types = F)
+  
   message("load immigration age distibutions")
 } else {
   immigr_flows_agedistrib <- fcn_immigr_age_distrib(

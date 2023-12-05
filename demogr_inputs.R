@@ -551,8 +551,7 @@ ggplot(aes(x=agegroup,y=value/1e3)) +
   xlab("") + ylab("thousand") +
   theme_bw() + standard_theme
 
-
-
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT valid visa time courses from their year of issuance
 yr_colors <- colorRampPalette(c("blue","red"))(length(unique(migrant_journey_2022$Year)))
