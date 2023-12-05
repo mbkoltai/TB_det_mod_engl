@@ -53,5 +53,4 @@ if (time_dep) {
   
 }
 
-
 rm(list = c("ukborn_nonukbornLT_emigr_rates","baseline_emigr_aggr_SEL"))

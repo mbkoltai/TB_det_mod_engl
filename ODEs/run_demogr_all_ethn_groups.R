@@ -1,5 +1,6 @@
 ll_ODE_demogr_census <- list()
-ST_adjust <- T
+# ST_adjust <- T
+dyn_plot_flag <- T
 
 for (k_sel_eth in 1:length(unique(ons_2011_ethn_age_ROB$Ethnicity)[-6])) {
 
@@ -13,9 +14,9 @@ source("fcns/immigr_forcing_fcn.R")
 # EMIGR
 fit_type <- c("joint_fit","sep_yr")[2]
 # emigration rates for UK-born people and long-term immigrants
-time_dep <- F # : are emigration rates for UKborn and longterm immigr time dependent?
-sel_year_emigr <- 2011 # : if not time-dependent, selected year for emigr rate
-flag_age_trunc <- T # : truncate emigration rates data, cut off values >72y (implausibly high)
+time_dep <- F #: are emigration rates for UKborn and longterm immigr time dependent?
+sel_year_emigr <- 2011 #: if not time-dependent, selected year for emigr rate
+flag_age_trunc <- T #: truncate emigration rates data, cut off values >72y (implausibly high)
 source("fcns/load_emigr_rates.R")
 # mortality
 source("fcns/load_mort_rates.R")
@@ -35,7 +36,6 @@ agegroup_totals <- (ons_2011_ethn_age_ROB %>% filter(Ethnicity %in% sel_ethn_gro
                       group_by(agegroup) %>% summarise(value=sum(value)))$value
 
 # run the simulation 2004-2011 to get the numbers for ST immigrants
-if (ST_adjust) {
 param_init <- params_demogr_agestruct_ROB_ODE; param_init$init_year <- 1990
 tic()
 matr_init_sim <- ode(y=rep(0,n_age*n_subgrp),times=seq(0,2011-param_init$init_year,by=1/12), 
@@ -51,25 +51,23 @@ prop_uk_nonukborn_LT_ST_ons2011$nonukborn_ST <- array(
 # remainder of 2011 popul is LT immigrant
 prop_uk_nonukborn_LT_ST_ons2011$nonukborn_LT <- 1-(prop_uk_nonukborn_LT_ST_ons2011$ukborn+
                                                   prop_uk_nonukborn_LT_ST_ons2011$nonukborn_ST)
-}
 
 # init condition
 init_pop_demogr <- array(unlist(lapply(prop_uk_nonukborn_LT_ST_ons2011, 
                                        function(x) agegroup_totals*x)))
-
 # test
-round( cbind(init=init_pop_demogr,
-             demogr_agestruct_ROB_ODE(time=0,
-                                      state_vars=init_pop_demogr,
-                                      param_vals=c(params_demogr_agestruct_ROB_ODE,n_out=2),
-                                      forcing_immigr_num=fcn_interp_immigr_num_visa,
-                                      forcing_immigr_prob_LT=fcn_interp_immigr_p_LT_visa,
-                                      forcing_births=fcn_interp_births) %>% data.frame())  %>%
-         mutate(change=birth+immigr+death+emigr+age_out+age_in), 1)  %>% View()
+# round( cbind(init=init_pop_demogr,
+#              demogr_agestruct_ROB_ODE(time=0,
+#                                       state_vars=init_pop_demogr,
+#                                       param_vals=c(params_demogr_agestruct_ROB_ODE,n_out=2),
+#                                       forcing_immigr_num=fcn_interp_immigr_num_visa,
+#                                       forcing_immigr_prob_LT=fcn_interp_immigr_p_LT_visa,
+#                                       forcing_births=fcn_interp_births) %>% data.frame())  %>%
+#          mutate(change=birth+immigr+death+emigr+age_out+age_in), 1)  %>% View()
 
 ### RUN ODE system -----
 tic()
-matr_sol_dem <- ode(y=init_pop_demogr,times=seq(0,1,by=1/12), 
+matr_sol_dem <- ode(y=init_pop_demogr,times=seq(0,11,by=1/12), 
                     func=demogr_agestruct_ROB_ODE,
                     parms=c(params_demogr_agestruct_ROB_ODE,n_out=1),
                     forcing_immigr_num=fcn_interp_immigr_num_visa,
@@ -77,6 +75,29 @@ matr_sol_dem <- ode(y=init_pop_demogr,times=seq(0,1,by=1/12),
                     forcing_births=fcn_interp_births)
 toc()
 
+# PLOT dynamics
+if (dyn_plot_flag) {
+xx <- matr_sol_dem %>% 
+  as.data.frame() %>% pivot_longer(!time) %>% 
+  mutate(agegrp=((as.numeric(name)-1) %% n_age)+1,
+         agegroup=unique(ons_2011_ethn_age_ROB$agegroup)[agegrp],
+         demogr=c("ukborn","nonUK_LT","nonUK_ST")[
+           floor( ( ((as.numeric(name))-1) %% (n_age*n_subgrp))/n_age)+1],
+         ROB=ifelse(grepl("non",demogr),"foreign-born","UK-born") ) %>%
+  group_by(time,agegroup,ROB) %>% mutate(value_tot_forborn=sum(value)) 
+# plot
+xx %>%
+ggplot(aes(x=time,y=value,group=demogr,color=demogr)) + 
+  geom_line(linewidth=1) +
+  geom_line(data=xx %>% filter(ROB %in% "foreign-born") %>% mutate(demogr="all_non_UK",value=value_tot_forborn) %>% unique(),
+            color="black") + 
+  geom_point(data = ons_data_2011_2021 %>% filter(Ethnicity %in% sel_ethn_group),color="black") +
+  facet_grid(ROB~agegroup,scales = "free_y") + ggtitle(sel_ethn_group) + # scale_y_log10() +
+  theme_bw() + standard_theme + theme(legend.position="top")
+  # save
+  ggsave(paste0("output/ODEs/demogr/country_dyn/",sel_ethn_group,".png"),
+         width=44,height=22,units="cm")
+}
 
 ode_demogr_census <- matr_sol_dem %>% 
   as.data.frame() %>% pivot_longer(!time) %>% 
@@ -88,9 +109,8 @@ ode_demogr_census <- matr_sol_dem %>%
   select(!c(agegrp,name)) %>% pivot_wider(names_from = demogr) %>% 
   mutate(nonukborn=nonUK_LT+nonUK_ST) %>% 
   pivot_longer(!c(time,agegroup,ROB),names_to="demogr") %>%
-  filter(!is.na(value)) %>%
-  filter(demogr %in% c("nonukborn","ukborn") & 
-           time %in% (c(2011,2021)-params_demogr_agestruct_ROB_ODE$init_year)) %>% 
+  filter(!is.na(value) & demogr %in% c("nonukborn","ukborn") & 
+           time %in% (c(2011,2021)-params_demogr_agestruct_ROB_ODE$init_year) ) %>% 
   mutate(Year=time+params_demogr_agestruct_ROB_ODE$init_year) %>%
   select(Year,agegroup,ROB,value) %>% pivot_wider(names_from=Year,names_prefix = "value_") %>%
   mutate(abs_diff_2021_2011=value_2021-value_2011,
@@ -99,4 +119,3 @@ ode_demogr_census <- matr_sol_dem %>%
 
 ll_ODE_demogr_census[[k_sel_eth]] <- ode_demogr_census
 }
-

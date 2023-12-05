@@ -64,7 +64,7 @@ demogr_agestruct_ROB_ODE <- function(time, state_vars, param_vals,
     
     # print(paste0("age-out: ",round(aging_out_rates[6]),", age-in: ",round(aging_in_rates[7])))
     # print(paste0("dx_7/dt: ",round(d_pop[7])))
-    print(length(d_pop))
+    # print(length(d_pop))
     
     # output derivatives
     return(list(d_pop,all_proc)[n_out])

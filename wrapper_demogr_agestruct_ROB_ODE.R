@@ -1,13 +1,12 @@
 # wrapper file 
-lapply(c("tidyverse","deSolve","zoo","socialmixr","httr"), library, character.only=T)
-# ,"nleqslv","matlib","lhs"
+lapply(c("tidyverse","deSolve","zoo","socialmixr","httr"), library, character.only=T) # ,"nleqslv","matlib","lhs"
 # load bespoke functions
 source("fcns/main_fcns.R")
 
 # model specif
 n_subgrp <- 3
 varnames_all <- c("S","L_f","L_s",  "preP","preEP",  "P_u","EP_u","P_tr","EP_tr",   "R_t","R_l")
-sel_ethn_group <- c("Pakistan","India","Sub-Saharan-Africa","Bangladesh","China")[5]
+sel_ethn_group <- c("Pakistan","India","Sub-Saharan-Africa","Bangladesh","China")[1]
 
 # LOAD INPUTs
 # ONS DATA
@@ -49,7 +48,26 @@ agegroup_totals <- (ons_2011_ethn_age_ROB %>% filter(Ethnicity %in% sel_ethn_gro
 # init condition
 init_pop_demogr <- array(unlist(lapply(prop_uk_nonukborn_LT_ST_ons2011, 
                                        function(x) agegroup_totals*x)))
+### initial values for ST immigrants -----
+param_init <- params_demogr_agestruct_ROB_ODE; param_init$init_year <- 1990
+tic()
+matr_init_sim <- ode(y=rep(0,n_age*n_subgrp),times=seq(0,2011-param_init$init_year,by=1/12), 
+                     func=demogr_agestruct_ROB_ODE, parms=c(param_init,n_out=1),
+                     forcing_immigr_num=fcn_interp_immigr_num_visa,
+                     forcing_immigr_prob_LT=fcn_interp_immigr_p_LT_visa,
+                     forcing_births=fcn_interp_births)
+toc()
 
+# fill in last timepoint values to ST
+prop_uk_nonukborn_LT_ST_ons2011$nonukborn_ST <- array(
+  matr_init_sim[nrow(matr_init_sim),1+(2*n_age+1):(3*n_age)] )/agegroup_totals
+# remainder of 2011 popul is LT immigrant
+prop_uk_nonukborn_LT_ST_ons2011$nonukborn_LT <- 1-(prop_uk_nonukborn_LT_ST_ons2011$ukborn+
+                                                     prop_uk_nonukborn_LT_ST_ons2011$nonukborn_ST)
+init_pop_demogr <- array(unlist(lapply(prop_uk_nonukborn_LT_ST_ons2011, 
+                                       function(x) agegroup_totals*x))) 
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # compare with immigr data
 View(ons_data_2011_2021 %>% filter(Ethnicity %in% sel_ethn_group) %>% 
        select(!time) %>% pivot_wider(names_from = year) %>% mutate(diff=`2021`-`2011`))
@@ -66,32 +84,7 @@ xx <- immigr_flows_agedistrib %>%
   pivot_wider(names_from = Visa) %>% mutate(value_tot=FamilyAgg+Study+Work) %>%
   mutate_if(is.numeric, function(x) round(x, digits=0))
 View(xx)
-
-### manual adjustments -----
-# set init value of shortterm immigr box to ~0 (eg. 100)
-ST_adjust <- T
-if (ST_adjust) {
-  # set proportion of short-term migrants to 0 for init state
-  ll_prop <- prop_uk_nonukborn_LT_ST_ons2011
-  ll_prop$nonukborn_LT <- ll_prop$nonukborn_ST+ll_prop$nonukborn_LT
-  init_pop_demogr <- array(unlist(lapply(ll_prop, function(x) agegroup_totals*x)))
-  init_pop_demogr[(2*n_age+1):(3*n_age)] <- init_pop_demogr[(1*n_age+1):(2*n_age)]/100
-  init_pop_demogr[(1*n_age+1):(2*n_age)] <- init_pop_demogr[(1*n_age+1):(2*n_age)] - 
-                                                init_pop_demogr[(2*n_age+1):(3*n_age)]
-  # compare: 
-  paste0("diff: ",paste0(
-    round(rowSums(matrix(init_pop_demogr,nrow=n_age))-agegroup_totals),collapse="," ) )
-}
-
-### adjust emigr rate for ST -----
-emigr_adj <- F
-if (emigr_adj) {
-source("ODEs/params_demogr_agestruct_ROB_ODE.R")
-# params_demogr_agestruct_ROB_ODE$emigr_coeffs[(2*n_age+1):(3*n_age)] <- 0
-# params_demogr_agestruct_ROB_ODE$emigr_coeffs <- emig_rates_ukborn_nonukbLT_nonukb_ST
-# params_demogr_agestruct_ROB_ODE$emigr_coeffs[(1*n_age+1):(3*n_age)] <- emig_rates_ukborn_nonukbLT_nonukb_ST[1:8]
-params_demogr_agestruct_ROB_ODE$emigr_coeffs[(1*n_age+1):(2*n_age)] <- 0
-}
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 
 ### test ODE -----
 ODE_test_flag <- F
@@ -197,7 +190,7 @@ IBM_demogr <- IBM_demogXsections %>% ungroup() %>%
   mutate(agegroup = cut(Age,breaks=c(0,age_cutpoints,121),right=F)) %>%
   group_by(agegroup,ROB,Ethnicity,Year) %>%
   summarise(value=sum(Value)) %>%
-  mutate(agegroup=unique(sol_demogr$agegroup)[as.numeric(agegroup)],
+  mutate(agegroup=unique(ons_2011_ethn_age_ROB$agegroup)[as.numeric(agegroup)],
          Ethnicity=gsub("deshi","desh",Ethnicity))
 
 # join with ONS data
@@ -212,11 +205,14 @@ demogr_ONS_IBM <- bind_rows(
     pivot_wider(names_from=Year,names_prefix="value_") %>% 
     mutate(abs_diff_2021_2011=value_2021-value_2011,
     pct_diff_2021_2011=100*abs_diff_2021_2011/value_2011,source="ONS") )
-# run demogr ODE for all ethnicities, results in `ll_ODE_demogr_census` (list)
+
+### ### ### ### ### ### ### ### ### ### ### ### 
+### run demogr ODE for all ethnicities ----
+# results in `ll_ODE_demogr_census` (list)
 source("ODEs/run_demogr_all_ethn_groups.R")
 
 # PLOT
-sel_var <- c("abs_diff_2021_2011","pct_diff_2021_2011","value_2021")[2]
+sel_var <- c("abs_diff_2021_2011","pct_diff_2021_2011","value_2021")[3]
 p <- demogr_ONS_IBM %>% filter(!Ethnicity %in% "White" & source %in% "ONS") %>%
 ggplot(aes(x=agegroup,y=get(sel_var)/ifelse(grepl("abs_diff",sel_var),1e3,1),
            fill=source,color=source,group=source)) + # 
@@ -235,7 +231,7 @@ p <- p + geom_point(data=demogr_ONS_IBM %>% filter(!Ethnicity %in% "White" & sou
   scale_color_manual(values=c("ONS"=ifelse(grepl("value",sel_var),"black","grey"),"IBM"="red","ODE"="blue"))
 p
 # SAVE
-ggsave(paste0("output/ODEs/demogr/IBM_ODE_ONS_comp_",sel_var,ifelse(ST_adjust,"_ST_adj",""),".png"),
+ggsave(paste0("output/ODEs/demogr/IBM_ODE_ONS_comp_",sel_var,".png"), # ,ifelse(ST_adjust,"_ST_adj","")
        width=44,height=22,units="cm")
 
 # 2021 value deviation from data
@@ -260,3 +256,31 @@ if (grepl("prop",sel_var)) {p <- p + scale_y_log10()}; p
 # SAVE
 ggsave(paste0("output/ODEs/demogr/IBM_ODE_",sel_var,"_ONS2021.png"),
        width=44,height=22,units="cm")
+
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### manual adjustments -----
+# set init value of shortterm immigr box to ~0 (eg. 100)
+# ST_adjust <- T
+# if (ST_adjust) {
+#   # set proportion of short-term migrants to 0 for init state
+#   ll_prop <- prop_uk_nonukborn_LT_ST_ons2011
+#   ll_prop$nonukborn_LT <- ll_prop$nonukborn_ST+ll_prop$nonukborn_LT
+#   init_pop_demogr <- array(unlist(lapply(ll_prop, function(x) agegroup_totals*x)))
+#   init_pop_demogr[(2*n_age+1):(3*n_age)] <- init_pop_demogr[(1*n_age+1):(2*n_age)]/100
+#   init_pop_demogr[(1*n_age+1):(2*n_age)] <- init_pop_demogr[(1*n_age+1):(2*n_age)] - 
+#                                                 init_pop_demogr[(2*n_age+1):(3*n_age)]
+#   # compare: 
+#   paste0("diff: ",paste0(
+#     round(rowSums(matrix(init_pop_demogr,nrow=n_age))-agegroup_totals),collapse="," ) )
+# }
+
+### adjust emigr rate for ST -----
+# emigr_adj <- F
+# if (emigr_adj) {
+# source("ODEs/params_demogr_agestruct_ROB_ODE.R")
+# # params_demogr_agestruct_ROB_ODE$emigr_coeffs[(2*n_age+1):(3*n_age)] <- 0
+# # params_demogr_agestruct_ROB_ODE$emigr_coeffs <- emig_rates_ukborn_nonukbLT_nonukb_ST
+# # params_demogr_agestruct_ROB_ODE$emigr_coeffs[(1*n_age+1):(3*n_age)] <- emig_rates_ukborn_nonukbLT_nonukb_ST[1:8]
+# params_demogr_agestruct_ROB_ODE$emigr_coeffs[(1*n_age+1):(2*n_age)] <- 0
+# }
