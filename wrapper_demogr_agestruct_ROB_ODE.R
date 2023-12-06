@@ -1,15 +1,20 @@
 # wrapper file 
-lapply(c("tidyverse","deSolve","zoo","socialmixr","httr"), library, character.only=T) # ,"nleqslv","matlib","lhs"
+lapply(c("tidyverse","deSolve","zoo","socialmixr","httr"),library,character.only=T) # "nleqslv","matlib"
 # load bespoke functions
 source("fcns/main_fcns.R")
 
+### LOAD INPUTS ----
+
 # model specif
 n_subgrp <- 3
-varnames_all <- c("S","L_f","L_s",  "preP","preEP",  "P_u","EP_u","P_tr","EP_tr",   "R_t","R_l")
+varnames_all <- c("S","L_f","L_s",  
+                  "preP","preEP",  
+                  "P_u","EP_u","P_tr","EP_tr",
+                  "R_t","R_l")
+# (need to select one to load ONS data that uses global variables)
 sel_ethn_group <- c("Pakistan","India","Sub-Saharan-Africa","Bangladesh","China")[1]
 
-# LOAD INPUTs
-# ONS DATA
+# ONS CENSUS DATA
 source("fcns/load_ONS_data.R") # ons_2011_ethn_age_ROB
 # IMMIGR data and functions
 source("fcns/immigr_forcing_fcn.R")
@@ -36,10 +41,13 @@ source("ODEs/params_demogr_agestruct_ROB_ODE.R")
 ons_data_2011_2021 <- bind_rows(
   ons_2011_ethn_age_ROB %>% mutate(time=0,year=2011),
   ons_2021_ethn_age_ROB %>% mutate(time=10,year=2021)) %>% 
-  # filter(Ethnicity %in% sel_ethn_group) %>% 
   mutate(demogr=ifelse(grepl("foreign|Non-UK",ROB),"nonukborn","ukborn"),
          ROB_agegroup=paste0(agegroup," (",ifelse(grepl("foreign",ROB),"nonukb","ukb"),")"),
          ROB_agegroup=factor(ROB_agegroup,levels=unique(ROB_agegroup)))
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# CALCULATIONS for 1 ethnic group ------
 
 # totals per age group
 agegroup_totals <- (ons_2011_ethn_age_ROB %>% filter(Ethnicity %in% sel_ethn_group) %>% 
@@ -55,7 +63,8 @@ matr_init_sim <- ode(y=rep(0,n_age*n_subgrp),times=seq(0,2011-param_init$init_ye
                      func=demogr_agestruct_ROB_ODE, parms=c(param_init,n_out=1),
                      forcing_immigr_num=fcn_interp_immigr_num_visa,
                      forcing_immigr_prob_LT=fcn_interp_immigr_p_LT_visa,
-                     forcing_births=fcn_interp_births)
+                     forcing_births=fcn_interp_births,
+                     forcing_reimm=fcn_reimmigr_per_yr)
 toc()
 
 # fill in last timepoint values to ST
@@ -90,12 +99,13 @@ View(xx)
 ODE_test_flag <- F
 if (ODE_test_flag) {
 # derivatives
-  round(t(matrix(unlist(demogr_agestruct_ROB_ODE(time=0,
+  round(t(matrix(unlist( demogr_agestruct_ROB_ODE(time=0,
                          state_vars=init_pop_demogr, 
                          param_vals=c(params_demogr_agestruct_ROB_ODE,n_out=1), 
                          forcing_immigr_num=fcn_interp_immigr_num_visa,
                          forcing_immigr_prob_LT=fcn_interp_immigr_p_LT_visa,
-                         forcing_births=fcn_interp_births) ),nrow=n_age)))
+                         forcing_births=fcn_interp_births,
+                         forcing_reimm=fcn_reimmigr_per_yr) ),nrow=n_age)))
 # processes separately
 round( cbind(init=init_pop_demogr,
              demogr_agestruct_ROB_ODE(time=0,
@@ -103,7 +113,8 @@ round( cbind(init=init_pop_demogr,
                          param_vals=c(params_demogr_agestruct_ROB_ODE,n_out=2), 
                          forcing_immigr_num=fcn_interp_immigr_num_visa,
                          forcing_immigr_prob_LT=fcn_interp_immigr_p_LT_visa,
-                         forcing_births=fcn_interp_births) %>% data.frame())  %>%
+                         forcing_births=fcn_interp_births,
+                         forcing_reimm=fcn_reimmigr_per_yr) %>% data.frame())  %>%
          mutate(change=birth+immigr+death+emigr+age_out+age_in), 1)  %>% View()
 }
 
@@ -114,7 +125,8 @@ matr_sol_dem <- ode(y=init_pop_demogr,times=seq(0,20,by=1/12),
            parms=c(params_demogr_agestruct_ROB_ODE,n_out=1),
            forcing_immigr_num=fcn_interp_immigr_num_visa,
            forcing_immigr_prob_LT=fcn_interp_immigr_p_LT_visa,
-           forcing_births=fcn_interp_births)
+           forcing_births=fcn_interp_births,
+           forcing_reimm=fcn_reimmigr_per_yr)
 toc()
 
 # look at matrix
@@ -173,9 +185,11 @@ demogr_filename <- paste0("output/ODEs/demogr/",sel_ethn_group,"_age_ROB",
 # SAVE
 ggsave(gsub("-","_",demogr_filename), width=44,height=22,units="cm")
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-### compare to IBM output -----
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### calculation for all ethnic groups -----
 
+### IBM output -----
 # read in IBM
 IBM_demogXsections <- "output/demogr_migration_data_plots/IBM/IBM_demogXsections_sent20June2023.txt" %>% 
   read_tsv() %>% rowwise() %>%
@@ -185,6 +199,7 @@ IBM_demogXsections <- "output/demogr_migration_data_plots/IBM/IBM_demogXsections
                                            data_col_dict$num_value==Ethnicity],
          Sex=data_col_dict$meaning[data_col_dict$name %in% "Sex" & 
                                            data_col_dict$num_value==Sex]) 
+
 # aggregate to our age groups (sum separate sexes)
 IBM_demogr <- IBM_demogXsections %>% ungroup() %>% 
   mutate(agegroup = cut(Age,breaks=c(0,age_cutpoints,121),right=F)) %>%
@@ -212,6 +227,7 @@ demogr_ONS_IBM <- bind_rows(
 source("ODEs/run_demogr_all_ethn_groups.R")
 
 # PLOT
+log_flag <- T
 sel_var <- c("abs_diff_2021_2011","pct_diff_2021_2011","value_2021")[3]
 p <- demogr_ONS_IBM %>% filter(!Ethnicity %in% "White" & source %in% "ONS") %>%
 ggplot(aes(x=agegroup,y=get(sel_var)/ifelse(grepl("abs_diff",sel_var),1e3,1),
@@ -222,16 +238,19 @@ ggplot(aes(x=agegroup,y=get(sel_var)/ifelse(grepl("abs_diff",sel_var),1e3,1),
 if (!grepl("value",sel_var)) {
   p <- p + geom_bar(stat="identity",position="dodge",width=2/3) # ,color="ONS",fill="ONS"
 } else {
-  p <- p + geom_line(show.legend=F) + scale_y_log10()
+  p <- p + geom_line(show.legend=F) 
+  if (log_flag) {p <- p + scale_y_log10()} 
 }
 p <- p + geom_point(data=demogr_ONS_IBM %>% filter(!Ethnicity %in% "White" & source %in% "IBM"),
                     size=4,alpha=2/3) +
          geom_point(data=ll_ODE_demogr_census %>% bind_rows(),size=4,alpha=1/2) +
-  scale_fill_manual(values=c("ONS"=ifelse(grepl("value",sel_var),"black","grey"),"IBM"="red","ODE"="blue")) +
-  scale_color_manual(values=c("ONS"=ifelse(grepl("value",sel_var),"black","grey"),"IBM"="red","ODE"="blue"))
+  scale_fill_manual(values=c("ONS"=ifelse(grepl("value",sel_var),"black","grey"),
+                             "IBM"="red","ODE"="blue")) +
+  scale_color_manual(values=c("ONS"=ifelse(grepl("value",sel_var),"black","grey"),
+                              "IBM"="red","ODE"="blue"))
 p
 # SAVE
-ggsave(paste0("output/ODEs/demogr/IBM_ODE_ONS_comp_",sel_var,".png"), # ,ifelse(ST_adjust,"_ST_adj","")
+ggsave(paste0("output/ODEs/demogr/IBM_ODE_ONS_comp_",sel_var,ifelse(log_flag,"_log",""),".png"),
        width=44,height=22,units="cm")
 
 # 2021 value deviation from data

@@ -42,7 +42,8 @@ matr_init_sim <- ode(y=rep(0,n_age*n_subgrp),times=seq(0,2011-param_init$init_ye
                     func=demogr_agestruct_ROB_ODE, parms=c(param_init,n_out=1),
                     forcing_immigr_num=fcn_interp_immigr_num_visa,
                     forcing_immigr_prob_LT=fcn_interp_immigr_p_LT_visa,
-                    forcing_births=fcn_interp_births)
+                    forcing_births=fcn_interp_births,
+                    forcing_reimm=fcn_reimmigr_per_yr)
 toc()
 
 # fill in last timepoint values to ST
@@ -55,15 +56,6 @@ prop_uk_nonukborn_LT_ST_ons2011$nonukborn_LT <- 1-(prop_uk_nonukborn_LT_ST_ons20
 # init condition
 init_pop_demogr <- array(unlist(lapply(prop_uk_nonukborn_LT_ST_ons2011, 
                                        function(x) agegroup_totals*x)))
-# test
-# round( cbind(init=init_pop_demogr,
-#              demogr_agestruct_ROB_ODE(time=0,
-#                                       state_vars=init_pop_demogr,
-#                                       param_vals=c(params_demogr_agestruct_ROB_ODE,n_out=2),
-#                                       forcing_immigr_num=fcn_interp_immigr_num_visa,
-#                                       forcing_immigr_prob_LT=fcn_interp_immigr_p_LT_visa,
-#                                       forcing_births=fcn_interp_births) %>% data.frame())  %>%
-#          mutate(change=birth+immigr+death+emigr+age_out+age_in), 1)  %>% View()
 
 ### RUN ODE system -----
 tic()
@@ -72,7 +64,8 @@ matr_sol_dem <- ode(y=init_pop_demogr,times=seq(0,11,by=1/12),
                     parms=c(params_demogr_agestruct_ROB_ODE,n_out=1),
                     forcing_immigr_num=fcn_interp_immigr_num_visa,
                     forcing_immigr_prob_LT=fcn_interp_immigr_p_LT_visa,
-                    forcing_births=fcn_interp_births)
+                    forcing_births=fcn_interp_births,
+                    forcing_reimm=fcn_reimmigr_per_yr)
 toc()
 
 # PLOT dynamics
@@ -89,7 +82,8 @@ xx <- matr_sol_dem %>%
 xx %>%
 ggplot(aes(x=time,y=value,group=demogr,color=demogr)) + 
   geom_line(linewidth=1) +
-  geom_line(data=xx %>% filter(ROB %in% "foreign-born") %>% mutate(demogr="all_non_UK",value=value_tot_forborn) %>% unique(),
+  geom_line(data=xx %>% filter(ROB %in% "foreign-born") %>% 
+              mutate(demogr="all_non_UK",value=value_tot_forborn) %>% unique(),
             color="black") + 
   geom_point(data = ons_data_2011_2021 %>% filter(Ethnicity %in% sel_ethn_group),color="black") +
   facet_grid(ROB~agegroup,scales = "free_y") + ggtitle(sel_ethn_group) + # scale_y_log10() +

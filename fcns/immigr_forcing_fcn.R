@@ -75,7 +75,79 @@ fcn_interp_immigr_p_LT_visa <- lapply(unique(imm_LT_Visa_EntryYear$Visa),
                     y=imm_LT_Visa_EntryYear$p_synth[imm_LT_Visa_EntryYear$Visa %in% x], rule=2 ))
 names(fcn_interp_immigr_p_LT_visa) <- unique(imm_LT_Visa_EntryYear$Visa)
 
-# plot
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# re-immigration
+# this is UK-born people coming back and non-uk-born whites arriving
+
+reimmigr_rate_per_yr <- left_join(
+  fcn_readin_or_downloadgithub(
+    url_path=url_list[grepl("immigs_",url_list)],
+    folder_path="data/demogr_migration_data/IBM/reformat_txt_to_csv/",
+    filename="immigs_2011_2060_L_6c.csv"), 
+  starting_pop_2011_L_6c %>% rename(pop_size=Value)   ) %>% 
+  mutate(agegroup=cut(Age,breaks=c(0,age_cutpoints,121),right=F),
+         agegroup=unique(ons_2021_ethn_age_ROB$agegroup)[as.numeric(agegroup)]) %>%
+  group_by(Year,agegroup,Ethnicity,ROB) %>% summarise(value=sum(Value)) %>%
+  rowwise() %>% 
+  mutate(ROB=data_col_dict$meaning[data_col_dict$name %in% "ROB" & data_col_dict$num_value==ROB],
+         Ethnicity=gsub("_","-",Ethnicity))
+
+reimm_plot_flag <- F
+if (reimm_plot_flag) {
+reimmigr_rate_per_yr %>% filter(Year<2020) %>%
+  # filter(Ethnicity %in% "White" | ROB %in% "foreign-born")
+ggplot(aes(x=Year,y=value/1e3,group=agegroup,color=agegroup)) + geom_line(linewidth=1) + 
+  facet_grid(ROB~Ethnicity,scales="free_y") + 
+  scale_x_continuous(breaks=seq.default(2011,2020,by = 2)) + 
+  ylab("thousand ppl") + # scale_y_log10(breaks=c(0.1,1,2,5,10,20,50,100)) + 
+  theme_bw() + standard_theme + theme(legend.position="top")
+# SAVE
+ggsave("output/demogr_migration_data_plots/IBM/immigs_2011_2060_L_6c.png",
+       width=44,height=22,units="cm")
+}
+
+# age distribution does not change, so we only need the total number 
+# in the forcing function
+# age distr.
+reimm_age_distrib <- lapply(c("UK","foreign"), function(x)
+  (reimmigr_rate_per_yr %>%
+  filter(Year<2020 & (Ethnicity %in% "White" | grepl("UK",ROB))) %>%
+  filter(Ethnicity %in% sel_ethn_group & grepl(x,ROB)) %>%
+  group_by(Year,Ethnicity,ROB) %>%
+  mutate(prop=value/sum(value)) %>%
+  group_by(Ethnicity,ROB,agegroup) %>%
+  summarise(prop=mean(prop)))$prop )
+names(reimm_age_distrib) <- c("UKborn","foreignborn")
+if (length(reimm_age_distrib$foreignborn)==0) {reimm_age_distrib$foreignborn <- rep(0,n_age)}
+
+# forcing function with annual totals
+fcn_reimmigr_per_yr <- list()
+fcn_reimmigr_per_yr$UKborn <- approxfun(x=2011:2019,
+                      y=(reimmigr_rate_per_yr %>%
+                        filter(Year<2020 & Ethnicity %in% sel_ethn_group & grepl("UK",ROB)) %>%
+                        group_by(Year,Ethnicity,ROB) %>% summarise(value=sum(value)))$value, rule=2)
+if (sel_ethn_group %in% "White") {
+  fcn_reimmigr_per_yr$foreignborn <- approxfun(x=2011:2019,
+            y=(reimmigr_rate_per_yr %>%
+                 filter(Year<2020 & Ethnicity %in% sel_ethn_group & grepl("foreign",ROB)) %>%
+                 group_by(Year,Ethnicity,ROB) %>% summarise(value=sum(value)))$value, rule=2)
+} else {
+  fcn_reimmigr_per_yr$foreignborn <- approxfun(x=c(2011,2012),y=rep(0,2),rule=2)
+}
+
+message("loaded re-immigration rates")
+  
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# immediate settlement visas ---------
+
+immed_settle_visas <- fcn_readin_or_downloadgithub(
+  url_path=url_list[grepl("ImmediateSettlement",url_list)],
+  folder_path="data/demogr_migration_data/IBM/reformat_txt_to_csv/",
+  filename="ImmediateSettlement_6c_forIBM.csv")
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# plot immigr forcing ---------
+  
 plot_flag <- F
 if (plot_flag) {
 ll_immigr <- lapply(1:3, function(x) fcn_interp_immigr_num_visa[[x]](2e3+(4:21)))
@@ -84,7 +156,8 @@ data.frame(t=2e3+(4:21),ll_immigr) %>% pivot_longer(!t) %>%
   ggplot(aes(x=t,y=value/1e3,color=name)) +
   geom_line() + geom_point() + theme_bw() + ylab("thousands")
 
-plot(2010:2020,fcn_interp_immigr_num_visa$FamilyAgg(2010:2020)*age_distrib_visatype$FamilyAgg[1] +
+plot(2010:2020,
+  fcn_interp_immigr_num_visa$FamilyAgg(2010:2020)*age_distrib_visatype$FamilyAgg[1] +
   fcn_interp_immigr_num_visa$Study(2010:2020)*age_distrib_visatype$Study[1] +
   fcn_interp_immigr_num_visa$Work(2010:2020)*age_distrib_visatype$Work[1],type = "b",ylim = c(0,2e3))
 
@@ -99,4 +172,5 @@ left_join(
   ons_2021_ethn_age_ROB %>% filter(Ethnicity %in% "India") %>% 
     rename(value_2021=value),
   by=c("agegroup","Ethnicity","ROB")) %>% mutate(diff=value_2021-value_2011)
+
 }

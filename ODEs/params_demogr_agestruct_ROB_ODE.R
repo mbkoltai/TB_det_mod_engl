@@ -15,7 +15,8 @@ params_demogr_agestruct_ROB_ODE <- c(
     "aging_coeffs"=rep(rep(1/diff(c(0,age_cutpoints,100)),n_subgrp),length(varnames_all)),
     # emigr rates
     "emigr_coeffs"=emig_rates_ukborn_nonukbLT_nonukb_ST,
-    "n_age_dem"=n_subgrp*n_age),
+    "n_age_dem"=n_subgrp*n_age,
+    "reimm_age_distr"=reimm_age_distrib),
   # state_var_inds,
   list_uk_nonuk_inds
   )
