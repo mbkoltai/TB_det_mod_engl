@@ -143,7 +143,13 @@ message("loaded re-immigration rates")
 immed_settle_visas <- fcn_readin_or_downloadgithub(
   url_path=url_list[grepl("ImmediateSettlement",url_list)],
   folder_path="data/demogr_migration_data/IBM/reformat_txt_to_csv/",
-  filename="ImmediateSettlement_6c_forIBM.csv")
+  filename="ImmediateSettlement_6c_forIBM.csv") %>%
+  mutate(Ethnicity=gsub("_","-",Ethnicity))
+
+fcn_immed_settle <- approxfun(
+  x=(immed_settle_visas %>% filter(Ethnicity %in% sel_ethn_group))$Year,
+  y=(immed_settle_visas %>% filter(Ethnicity %in% sel_ethn_group))$Value,rule=2)
+# fcn_immed_settle()*matr_age_distrib_visatype[,"FamilyAgg"]
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # plot immigr forcing ---------
@@ -172,5 +178,4 @@ left_join(
   ons_2021_ethn_age_ROB %>% filter(Ethnicity %in% "India") %>% 
     rename(value_2021=value),
   by=c("agegroup","Ethnicity","ROB")) %>% mutate(diff=value_2021-value_2011)
-
 }

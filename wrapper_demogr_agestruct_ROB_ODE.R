@@ -64,7 +64,8 @@ matr_init_sim <- ode(y=rep(0,n_age*n_subgrp),times=seq(0,2011-param_init$init_ye
                      forcing_immigr_num=fcn_interp_immigr_num_visa,
                      forcing_immigr_prob_LT=fcn_interp_immigr_p_LT_visa,
                      forcing_births=fcn_interp_births,
-                     forcing_reimm=fcn_reimmigr_per_yr)
+                     forcing_reimm=fcn_reimmigr_per_yr,
+                     forcing_imm_settle=fcn_immed_settle)
 toc()
 
 # fill in last timepoint values to ST
@@ -105,7 +106,8 @@ if (ODE_test_flag) {
                          forcing_immigr_num=fcn_interp_immigr_num_visa,
                          forcing_immigr_prob_LT=fcn_interp_immigr_p_LT_visa,
                          forcing_births=fcn_interp_births,
-                         forcing_reimm=fcn_reimmigr_per_yr) ),nrow=n_age)))
+                         forcing_reimm=fcn_reimmigr_per_yr,
+                         forcing_imm_settle=fcn_immed_settle) ),nrow=n_age)))
 # processes separately
 round( cbind(init=init_pop_demogr,
              demogr_agestruct_ROB_ODE(time=0,
@@ -114,11 +116,12 @@ round( cbind(init=init_pop_demogr,
                          forcing_immigr_num=fcn_interp_immigr_num_visa,
                          forcing_immigr_prob_LT=fcn_interp_immigr_p_LT_visa,
                          forcing_births=fcn_interp_births,
-                         forcing_reimm=fcn_reimmigr_per_yr) %>% data.frame())  %>%
-         mutate(change=birth+immigr+death+emigr+age_out+age_in), 1)  %>% View()
+                         forcing_reimm=fcn_reimmigr_per_yr,
+                         forcing_imm_settle=fcn_immed_settle) %>% data.frame())  %>%
+         mutate(change=birth+immigr+reimmigr+immed_settle+death+emigr+age_out+age_in), 1)  %>% View()
 }
 
-### RUN ODE system -----
+### RUN ODE system 
 tic()
 matr_sol_dem <- ode(y=init_pop_demogr,times=seq(0,20,by=1/12), 
            func=demogr_agestruct_ROB_ODE,
@@ -126,7 +129,8 @@ matr_sol_dem <- ode(y=init_pop_demogr,times=seq(0,20,by=1/12),
            forcing_immigr_num=fcn_interp_immigr_num_visa,
            forcing_immigr_prob_LT=fcn_interp_immigr_p_LT_visa,
            forcing_births=fcn_interp_births,
-           forcing_reimm=fcn_reimmigr_per_yr)
+           forcing_reimm=fcn_reimmigr_per_yr,
+           forcing_imm_settle=fcn_immed_settle)
 toc()
 
 # look at matrix
@@ -224,16 +228,18 @@ demogr_ONS_IBM <- bind_rows(
 ### ### ### ### ### ### ### ### ### ### ### ### 
 ### run demogr ODE for all ethnicities ----
 # results in `ll_ODE_demogr_census` (list)
+lt_emigr_rate_to_ukborn <- F
 source("ODEs/run_demogr_all_ethn_groups.R")
 
 # PLOT
-log_flag <- T
+log_flag <- F
 sel_var <- c("abs_diff_2021_2011","pct_diff_2021_2011","value_2021")[3]
+scale_by_thous <- grepl("abs_diff",sel_var)|(!log_flag&grepl("value",sel_var))
 p <- demogr_ONS_IBM %>% filter(!Ethnicity %in% "White" & source %in% "ONS") %>%
-ggplot(aes(x=agegroup,y=get(sel_var)/ifelse(grepl("abs_diff",sel_var),1e3,1),
+ggplot(aes(x=agegroup,y=get(sel_var)/ifelse(scale_by_thous,1e3,1),
            fill=source,color=source,group=source)) + # 
   facet_grid(ROB~Ethnicity,scales="free_y") + 
-  xlab("") + ylab(paste0(sel_var,ifelse(grepl("abs_diff",sel_var)," (thousands)",""))) +
+  xlab("") + ylab(paste0(sel_var,ifelse(scale_by_thous," (thousands)",""))) +
   theme_bw() + standard_theme + theme(legend.position = "top")
 if (!grepl("value",sel_var)) {
   p <- p + geom_bar(stat="identity",position="dodge",width=2/3) # ,color="ONS",fill="ONS"
@@ -250,11 +256,14 @@ p <- p + geom_point(data=demogr_ONS_IBM %>% filter(!Ethnicity %in% "White" & sou
                               "IBM"="red","ODE"="blue"))
 p
 # SAVE
-ggsave(paste0("output/ODEs/demogr/IBM_ODE_ONS_comp_",sel_var,ifelse(log_flag,"_log",""),".png"),
+ggsave(paste0("output/ODEs/demogr/",ifelse(lt_emigr_rate_to_ukborn,"LT_emigr_adj/",""),
+              "IBM_ODE_ONS_comp_",sel_var,
+              ifelse(log_flag & grepl("value",sel_var),"_log",""),".png"),
        width=44,height=22,units="cm")
 
 # 2021 value deviation from data
 sel_var <- c("abs_diff","perc_dev","prop_data")[3]
+log_flag <- F
 ylab_txt <- paste0(sel_var, " (",ifelse(grepl(sel_var,"diff|dev"),"from","of"),
                    " ONS 2021 value", ifelse(grepl("abs_diff",sel_var)," (thous))",")"))
 p <- bind_rows( ll_ODE_demogr_census %>% bind_rows(), demogr_ONS_IBM )  %>%
@@ -270,10 +279,14 @@ ggplot(aes(x=agegroup,y=get(sel_var)/ifelse(sel_var %in% "abs_diff",1e3,1),
   geom_point(size=4,alpha=2/3) + geom_line(linewidth=1/2) +
   scale_color_manual(values=c("IBM"="red","ODE"="blue")) +
   geom_hline(yintercept=ifelse(grepl("prop",sel_var),1,0),linewidth=1/2) +
-  xlab("") + ylab(ylab_txt) + theme_bw() + standard_theme + theme(legend.position="top")
-if (grepl("prop",sel_var)) {p <- p + scale_y_log10()}; p
+  scale_y_continuous(limits = c(0,NA)) +
+  xlab("") + ylab(ylab_txt) + 
+  theme_bw() + standard_theme + theme(legend.position="top")
+if (grepl("prop",sel_var) & log_flag) {p <- p + scale_y_log10()}; 
+p
 # SAVE
-ggsave(paste0("output/ODEs/demogr/IBM_ODE_",sel_var,"_ONS2021.png"),
+ggsave(paste0("output/ODEs/demogr/",ifelse(lt_emigr_rate_to_ukborn,"LT_emigr_adj/",""),
+              "IBM_ODE_",sel_var,ifelse(log_flag & grepl("prop",sel_var),"_log",""),"_ONS2021.png"),
        width=44,height=22,units="cm")
 
 

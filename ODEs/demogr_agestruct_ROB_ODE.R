@@ -2,7 +2,7 @@
 
 demogr_agestruct_ROB_ODE <- function(time, state_vars, param_vals,
                                  forcing_immigr_num,forcing_immigr_prob_LT,
-                                 forcing_births,forcing_reimm) {
+                                 forcing_births,forcing_reimm,forcing_imm_settle) {
   with(as.list(c(state_vars,param_vals)),{
 
     # indexing # variable indices
@@ -27,7 +27,7 @@ demogr_agestruct_ROB_ODE <- function(time, state_vars, param_vals,
     # multiply by age distrib
     inflow_LT <- matr_age_distrib_visatype %*% visa_type_LT
     # matr_age_distrib_visatype %*% matrix(unlist(lapply(names(forcing_immigr_num), function(x)
-    #   forcing_immigr_num[[x]](2010)*forcing_immigr_prob_LT[[x]](2010) ) ))
+    #                                     forcing_immigr_num[[x]](2010)*forcing_immigr_prob_LT[[x]](2010) ) ))
     
     # ST immigr numbers
     visa_type_ST <- c( 
@@ -37,10 +37,15 @@ demogr_agestruct_ROB_ODE <- function(time, state_vars, param_vals,
     # multiply by age distrib
     inflow_ST <- matr_age_distrib_visatype %*% visa_type_ST
     all_immigr_inflow <- rbind(matrix(0,n_agegr),inflow_LT,inflow_ST)
+    
     # re-immigration
     reimm_rates <- c(forcing_reimm$UKborn(time+init_year)*reimm_age_distr$UKborn,
                      forcing_reimm$foreignborn(time+init_year)*reimm_age_distr$foreignborn,
                      rep(0,n_agegr) )
+    
+    imm_settle_rates <- c(rep(0,n_agegr),
+                          forcing_imm_settle(time+init_year)*matr_age_distrib_visatype[,"FamilyAgg"],
+                          rep(0,n_agegr))
     
     # print(round(reimm_rates))
     # print(forcing_reimm$UKborn(time+init_year))
@@ -58,17 +63,19 @@ demogr_agestruct_ROB_ODE <- function(time, state_vars, param_vals,
                         0,aging_out_rates[nonukb_ST_inds_aging])
     
     # print(emigr_coeffs*state_vars)
+    #
     all_proc <- cbind(
           birth=c(birth_vect),
           immigr=c(all_immigr_inflow),
           death=-death_rates,
           emigr=-emigr_coeffs*state_vars,
           reimmigr=reimm_rates,
+          immed_settle=imm_settle_rates,
           age_out=-aging_out_rates,
           age_in=aging_in_rates)
     
     # time derivatives
-    d_pop <- c(birth_vect) + c(all_immigr_inflow) + reimm_rates - 
+    d_pop <- c(birth_vect) + c(all_immigr_inflow) + reimm_rates + imm_settle_rates - 
       death_rates - emigr_coeffs*state_vars - aging_out_rates + aging_in_rates
     
     # print(paste0("age-out: ",round(aging_out_rates[6]),", age-in: ",round(aging_in_rates[7])))

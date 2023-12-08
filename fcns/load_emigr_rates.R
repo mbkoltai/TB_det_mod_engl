@@ -18,7 +18,7 @@ joint_estimates_cntr_visacat <- read_csv(
 
 ### emigration rates for UK-born ppl & LONG-TERM immigrants --------------
 baseline_emigr_aggr_SEL <- read_csv(
-  "output/demogr_migration_data_plots/IBM/baseline_emigr_aggr.csv",show_col_types = FALSE) %>%
+  "output/demogr_migration_data_plots/IBM/baseline_emigr_aggr.csv",show_col_types=FALSE) %>%
   mutate(agegroup=unique(ons_2011_ethn_age_ROB$agegroup)[as.numeric(factor(age_grp))]) %>% 
   select(!age_grp) %>%
   mutate(Ethnicity=gsub("_","-",Ethnicity)) %>% 
@@ -26,7 +26,7 @@ baseline_emigr_aggr_SEL <- read_csv(
   arrange(rev(ROB)) 
 
 # check if UK-born are first rows
-if (!unique(baseline_emigr_aggr_SEL$ROB[1:n_age]) %in% "UK") { 
+if (!unique(baseline_emigr_aggr_SEL$ROB[1:n_age]) %in% "UK") {
        message("first rows should be UK-born population rates")
   }
 
@@ -50,7 +50,23 @@ if (time_dep) {
               filter(nationality %in% sel_ethn_group & name %in% fit_type) %>%
               mutate(weight=(tot_visa_iss/n_yr)/sum((tot_visa_iss/n_yr))) %>%
               summarise(emigr_coeff_per_yr=sum(param_estim*weight))),n_age) )
+  if (ifelse(exists("lt_emigr_rate_to_ukborn"),lt_emigr_rate_to_ukborn,F)) {
+    emig_rates_ukborn_nonukbLT_nonukb_ST[(n_age+1):(2*n_age)] <- emig_rates_ukborn_nonukbLT_nonukb_ST[1:n_age]
+    message("emigr rates for LT immigrants set to same value as ukborn")
+  }
   
+}
+
+# plot
+emigr_plot_flag <- F
+if (emigr_plot_flag) {
+  data.frame(matrix(emig_rates_ukborn_nonukbLT_nonukb_ST,nrow=8)) %>% 
+    mutate(age=1:8) %>% 
+    rename(ukborn=X1,forborn_LT=X2) %>%
+    select(!X3) %>%
+    pivot_longer(!age) %>%
+    ggplot(aes(x=age,y=value,group=name,color=name)) + 
+    geom_line(linewidth=1) + theme_bw() + standard_theme
 }
 
 rm(list = c("ukborn_nonukbornLT_emigr_rates","baseline_emigr_aggr_SEL"))

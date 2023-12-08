@@ -6,8 +6,10 @@ for (k_sel_eth in 1:length(unique(ons_2011_ethn_age_ROB$Ethnicity)[-6])) {
 
 sel_ethn_group <- (unique(ons_2011_ethn_age_ROB$Ethnicity)[-6])[k_sel_eth]
 message(sel_ethn_group)
-# LOAD INPUTs
-# ONS DATA
+
+# LOAD INPUTs -----
+
+# ONS DATA -----
 source("fcns/load_ONS_data.R") # ons_2011_ethn_age_ROB
 # IMMIGR data and functions
 source("fcns/immigr_forcing_fcn.R")
@@ -43,7 +45,8 @@ matr_init_sim <- ode(y=rep(0,n_age*n_subgrp),times=seq(0,2011-param_init$init_ye
                     forcing_immigr_num=fcn_interp_immigr_num_visa,
                     forcing_immigr_prob_LT=fcn_interp_immigr_p_LT_visa,
                     forcing_births=fcn_interp_births,
-                    forcing_reimm=fcn_reimmigr_per_yr)
+                    forcing_reimm=fcn_reimmigr_per_yr,
+                    forcing_imm_settle=fcn_immed_settle)
 toc()
 
 # fill in last timepoint values to ST
@@ -65,7 +68,8 @@ matr_sol_dem <- ode(y=init_pop_demogr,times=seq(0,11,by=1/12),
                     forcing_immigr_num=fcn_interp_immigr_num_visa,
                     forcing_immigr_prob_LT=fcn_interp_immigr_p_LT_visa,
                     forcing_births=fcn_interp_births,
-                    forcing_reimm=fcn_reimmigr_per_yr)
+                    forcing_reimm=fcn_reimmigr_per_yr,
+                    forcing_imm_settle=fcn_immed_settle)
 toc()
 
 # PLOT dynamics

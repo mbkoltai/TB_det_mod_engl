@@ -37,7 +37,8 @@ ggsave("output/ETS_plots/ETS_total_TB_cases/totals_ethn_group.png",width=33,heig
 # # palette <- choose_palette("sequential", n=n_agegroups, type = "diverging", name = "Protanopia")
 # cbbPalette <- c("#000000", "#E69F00", "#56B4E9", "#009E73", "#F0E442", "#0072B2", "#D55E00", "#CC79A7")[1:n_agegroups]
 # by age groups
-age_grps_ordered <- sprintf("[%d,%d)", seq(0, 75, 5), seq(5, 80, 5)); age_grps_ordered <- c(age_grps_ordered,"80+")
+age_grps_ordered <- sprintf("[%d,%d)", seq(0, 75, 5), seq(5, 80, 5))
+age_grps_ordered <- c(age_grps_ordered,"80+")
 dec_groups <- sprintf("[%d,%d)", seq(0, 70, 10), seq(10, 80, 10)); dec_groups <- c(dec_groups,"80+")
 max_agelim <- tail(age_grps_ordered,1)
 sel_years <- c(2006,2010,2014,2018)
@@ -46,9 +47,9 @@ col_gradient <- colorRampPalette(c("blue", "red"))(length(sel_years))
 # AGE DISTRIBUTION OF CASES
 k_var=1
 ETS_total_TB_cases %>% filter(!is.na(age_grp5)) %>% # very few NAs in whole dataset
-  mutate(age_grp5=factor(ifelse(as.numeric(gsub("\\[(\\d+).*","\\1",age_grp5))>=as.numeric(gsub("\\+","",max_agelim)),
-                                max_agelim,age_grp5),
-                         levels=age_grps_ordered),
+  mutate(age_grp5=factor(ifelse(
+             as.numeric(gsub("\\[(\\d+).*","\\1",age_grp5))>=as.numeric(gsub("\\+","",max_agelim)),
+             max_agelim,age_grp5),levels=age_grps_ordered),
          age_grp10=dec_groups[floor((as.numeric(age_grp5)-1)/2)+1]) %>%
   group_by(year,ethgrp,age_grp10) %>% summarise(num_cases=n()) %>% 
   group_by(year,ethgrp) %>% mutate(perc_cases=100*num_cases/sum(num_cases)) %>% 
@@ -56,7 +57,8 @@ ETS_total_TB_cases %>% filter(!is.na(age_grp5)) %>% # very few NAs in whole data
   filter(name %in% c("num_cases","perc_cases")[k_var] & (year %in% sel_years) & 
            !ethgrp %in% c("missing","Mixed_Other","Black_Other")) %>%
 ggplot(aes(x=age_grp10,y=value,color=factor(year),group=year)) + facet_wrap(~ethgrp,scales="free_y") + # 
-  geom_line() + geom_point(shape=21) + geom_point(data=data.frame(year=2016,value=c(0,22),age_grp10=max_agelim),color=NA) +
+  geom_line() + 
+  geom_point(shape=21) + geom_point(data=data.frame(year=2016,value=c(0,22),age_grp10=max_agelim),color=NA) +
   scale_y_continuous(expand=expansion(0.01,0)) + # scale_x_continuous(breaks=2006:2018,expand=expansion(0.01,0)) + 
   # scale_color_gradient2(low="blue",high = "red",mid = "grey",midpoint = 2012) +
   scale_color_manual(values=col_gradient) +
