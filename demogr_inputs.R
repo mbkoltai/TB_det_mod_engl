@@ -59,6 +59,39 @@ ggsave(paste0("output/demogr_migration_data_plots/ONS_2021_census/ethnicity_",
        width=33,height=22,units="cm")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# ONS data: Indians ethnicity vs passports? --------------
+
+custom_filtered_2023_12_11T19_17_45Z <- read_csv(
+  "data/demogr_migration_data/ONS_demographics/custom-filtered-2023-12-11T19 17 45Z.csv")
+
+sel_ethn <- c("Pakistan","Bangladesh","Indian")[2]
+
+# plot
+subset(custom_filtered_2023_12_11T19_17_45Z,
+       grepl(sel_ethn,`Ethnic group (20 categories)` ) ) %>%
+  mutate(CoB=`Country of birth (60 categories)`, CoB=gsub(".*\\: ","",CoB),
+         CoB=gsub(" \\(.*","",CoB)) %>%
+  filter(!grepl("England|Scotland|Wales|Northern Ireland|Britain|United Kingdom",CoB)) %>% 
+  rowwise() %>%
+  mutate(region_of_birth=ifelse(grepl(sel_ethn,CoB),sel_ethn,
+                         strsplit(`Country of birth (60 categories)`,split = ":")[[1]][1]),
+         CoB_aggr=ifelse(grepl(sel_ethn,CoB),sel_ethn,"other"),
+         CoB_aggr=str_wrap(CoB_aggr,width=10),
+         region_of_birth=str_wrap(region_of_birth,width=15)) %>%
+  group_by(`Age (C) (8 categories)`,region_of_birth) %>%
+  summarise(Observation=sum(Observation),CoB_aggr=unique(CoB_aggr)) %>%
+  group_by(`Age (C) (8 categories)`,CoB_aggr) %>% 
+  mutate(value_aggr=ifelse(Observation==max(Observation),sum(Observation),NA)) %>%
+ggplot(aes(x=CoB_aggr,y=Observation/1e3,fill=region_of_birth)) + 
+  geom_bar(stat="identity",color="black") +
+  geom_text(aes(y=5+value_aggr/1e3,label=paste0(round(value_aggr/1e3),"k")),size=5) +
+  facet_wrap(~`Age (C) (8 categories)`,scales="free_y") + xlab("") + ylab("thousand ppl") +
+  theme_bw() + standard_theme + theme(axis.text.x = element_text(angle=0))
+# save
+ggsave(paste0("output/demogr_migration_data_plots/ONS_2021_census/",sel_ethn,"_Ethn_CoB.png"), 
+       width=40,height=22,units="cm")
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### starting popul (starting_pop_2011_L_6c.csv) --------------
 
 starting_pop_2011_L_6c <- fcn_readin_or_downloadgithub(
@@ -425,6 +458,81 @@ migrant_journey_detailed_datasets_MJ_D01 <- read_csv(
 
 migr_j_output_path <- "output/demogr_migration_data_plots/migrant_journey/"
 
+### others sources of Indian immigr? ------
+migrant_journey_detailed_datasets_MJ_D01 %>%
+  filter(grepl("Mauritius|Suriname|Guyana|Fiji|Trinidad|Seychelles|Singapore",Nationality) & 
+           `Year of initial leave`==Year & !grepl("Safe",`Initial leave type group`)) %>%
+  mutate(`Initial leave type group`=ifelse(grepl("joining",`Initial leave type group`),
+                                           "Family",`Initial leave type group`)) %>%
+  group_by(Year,Nationality,`Initial leave type group`) %>%
+  summarise(Journeys=sum(Journeys,na.rm = T)) %>%
+  filter(Year>2010 & Year<2022) %>%
+  pivot_wider(names_from=`Initial leave type group`,values_from=Journeys,values_fill = list(Journeys=0)) %>%
+  mutate(total=Family+Study+Work+Asylum) %>% 
+  pivot_longer(c(Family,Study,Work,Asylum,total),names_to ="Initial leave type group") %>%
+  group_by(Nationality,`Initial leave type group`) %>%
+  mutate(cumul_val=cumsum(value)) %>% # filter(cumul_val>0) %>%
+ggplot(aes(x=Year,y=cumul_val/1e3,color=`Initial leave type group`)) + geom_line() + geom_point() +
+  facet_wrap(~Nationality,scales = "free_y") + # scale_y_log10() +
+  ylab("thousand ppl") + theme_bw() # + standard_theme
+
+# total inflows?
+(migrant_journey_detailed_datasets_MJ_D01 %>%
+  filter(grepl("Mauritius|Suriname|Guyana|Fiji|Trinidad|Seychelles|Singapore",Nationality) & 
+           Year>2010 & Year<2022 & `Year of initial leave`==Year & 
+           !grepl("Safe",`Initial leave type group`)) %>%
+  group_by(`Initial leave type group`) %>%
+  summarise(Journeys=sum(Journeys)))$Journeys %>% sum()
+# 41k total arrivals, but many of these will have left. (and only some of them are Indian, in Singapore ~10%) 
+# our deficit for the 35-44y age group only is ~75k
+
+# `Leave type at end of year`: 20 subcategs
+# `Leave type group at end of year`: 10 subcategs
+#
+# `Initial leave type`: 
+# `Initial leave type group`: 6 (`Safe and legal (humanitarian) routes` is new)
+# `Immigration Status at end of year`: 3 values ("Expired","Valid leave to remain","Indefinite leave to remain")
+
+### India immigr (as an example to see switches between visa types)
+# initial and final leave type (`Initial leave type group` -> `Leave type group at end of year`)
+xx_ind  <- migrant_journey_detailed_datasets_MJ_D01 %>%
+  filter(grepl("India",Nationality) & !grepl("Safe",`Initial leave type group`) & 
+           `Year of initial leave`<2020 & !grepl("Safe",`Leave type group at end of year`)) %>%
+  group_by(`Year of initial leave`,Year,`Applicant type`,
+           `Initial leave type group`,`Leave type group at end of year`) %>%
+  summarise(Journeys=sum(Journeys)) %>%
+  mutate(`Initial leave type group`=str_wrap(`Initial leave type group`, width=15),
+         `Leave type group at end of year`=str_wrap(`Leave type group at end of year`,width=15)) 
+# plot
+xx_ind %>%
+ggplot(aes(x=Year,y=Journeys/1e3,group=interaction(`Year of initial leave`,`Applicant type`),
+           color=`Applicant type`)) + geom_line() + xlab("") + ylab("thousand") +
+  facet_grid(`Initial leave type group`~`Leave type group at end of year`,scales = "free") +
+  geom_rect(data=subset(xx_ind, `Initial leave type group`==`Leave type group at end of year`),
+            aes(xmin=-Inf,xmax=Inf,ymin=-Inf,ymax=Inf),fill=NA,color="black",show.legend=F,linewidth=1.8) +
+  geom_rect(data=subset(xx_ind, grepl("Expired|Indefinite",`Leave type group at end of year`)),
+            aes(xmin=-Inf,xmax=Inf,ymin=-Inf,ymax=Inf),fill=NA,color="grey",show.legend=F,linewidth=2.5) +
+  theme_bw() + standard_theme + theme(legend.position="top",axis.text.x=element_text(angle=90,vjust=1/2))
+# save
+ggsave(paste0(migr_j_output_path,"India_leave_type_group_initial_end.png"), width=44,height=22,units="cm")
+
+# initial leave type group -> immigr status
+migrant_journey_detailed_datasets_MJ_D01 %>%
+  filter(grepl("India",Nationality) & !grepl("Safe",`Initial leave type group`)) %>%
+  group_by(`Year of initial leave`,Year, # `Applicant type`,
+           `Initial leave type group`,`Immigration Status at end of year`) %>%
+  summarise(Journeys=sum(Journeys)) %>% 
+  mutate(point_val=ifelse(Year<as.numeric(`Year of initial leave`)+2,Journeys,NA)) %>%
+  filter(`Year of initial leave`<2020) %>%
+ggplot(aes(x=Year,y=Journeys/1e3,group=interaction(`Year of initial leave`,`Immigration Status at end of year`),
+             color=`Immigration Status at end of year`)) +
+  geom_line() + geom_point(aes(y=point_val/1e3),alpha=1/2) +
+  facet_wrap(~`Initial leave type group`,scales="free_y") + xlab("") + ylab("thousand") +
+  theme_bw() + theme(legend.position="top",axis.text.x=element_text(angle=90,vjust=1/2))
+# save
+ggsave(paste0(migr_j_output_path,"India_initial_leave_type_group_immigr_status_end_year.png"),
+       width=33,height=22,units="cm")
+
 ### European immigr in Migrant Journey ------
 # types of values per column
 bind_cols(col=colnames(migrant_journey_detailed_datasets_MJ_D01),
@@ -453,12 +561,13 @@ ggplot(aes(x=year,y=value,group=interaction(year_issued,visa_cat_broad),color=vi
 ggsave(paste0(migr_j_output_path,"migrant_journey2022_Eur_broad_visacat_min",cutoffval,".png"), 
        width=33,height=22,units="cm")
 
-### migrant_journey_2022 --------
+### migrant_journey_2022: 5 non-White ethn groups --------
 
 migrant_journey_2022 <- migrant_journey_detailed_datasets_MJ_D01 %>% 
   filter(grepl("Sub-Saharan",Region) | 
            Nationality %in% c("Bangladesh","India","Pakistan","China")) %>%
   mutate(nationality=ifelse(grepl("Sub-Saharan",Region),"Sub_Saharan_Africa",Nationality))
+
 # %>% filter(!grepl(paste0(c("Andorra","Cyprus","Iceland","Liechtenstein",
 #                         "Monaco","Norway","San Marino","Switzerland"),collapse = "|"),Nationality))
 
@@ -640,9 +749,8 @@ nls_sep_yr_fits <- lapply(unique(abs_val_data$year_issued), function(x)
 # fit all together
 joint_exp <- tryCatch({
   exp(nls(value_bsl_subtr ~ SSasymp(yr_from_issuance, yf, y0, log_alpha), 
-                             data=abs_val_data)$m$getAllPars()["log_alpha"])
-   # return( c(exp(nls_fit_alltogether)) )
-  }, error = function(e) {
+                             data=abs_val_data)$m$getAllPars()["log_alpha"])   },
+  error = function(e) { # return( c(exp(nls_fit_alltogether)) )
     message("joint fit failed"); 
     return(NA)   })
 

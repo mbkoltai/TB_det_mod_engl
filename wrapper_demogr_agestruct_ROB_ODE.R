@@ -244,7 +244,9 @@ ggplot(aes(x=agegroup,y=get(sel_var)/ifelse(scale_by_thous,1e3,1),
 if (!grepl("value",sel_var)) {
   p <- p + geom_bar(stat="identity",position="dodge",width=2/3) # ,color="ONS",fill="ONS"
 } else {
-  p <- p + geom_line(show.legend=F) 
+  p <- p + geom_line(show.legend=F) + geom_point(show.legend=F,shape=21) + 
+    geom_text(aes(y=5+get(sel_var)/ifelse(scale_by_thous,1e3,1),
+                  label=round(get(sel_var)/ifelse(scale_by_thous,1e3,1))))
   if (log_flag) {p <- p + scale_y_log10()} 
 }
 p <- p + geom_point(data=demogr_ONS_IBM %>% filter(!Ethnicity %in% "White" & source %in% "IBM"),
