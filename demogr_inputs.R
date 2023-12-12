@@ -59,10 +59,35 @@ ggsave(paste0("output/demogr_migration_data_plots/ONS_2021_census/ethnicity_",
        width=33,height=22,units="cm")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# ONS data: Indians ethnicity vs passports? --------------
+# ONS 2021 data: ethnicity vs country of birth --------------
 
 custom_filtered_2023_12_11T19_17_45Z <- read_csv(
-  "data/demogr_migration_data/ONS_demographics/custom-filtered-2023-12-11T19 17 45Z.csv")
+  "data/demogr_migration_data/ONS_demographics/custom-filtered-2023-12-11T19 17 45Z.csv") %>%
+  select(!contains("Code"))
+
+### ### ### ### ### ### ### ### ### ### ### ###
+# Africans 
+
+custom_filtered_2023_12_11T19_17_45Z %>% 
+  mutate(CoB=`Country of birth (60 categories)`, CoB=gsub(" \\(.*","",gsub(".*\\: ","",CoB))) %>%
+  filter(!grepl("England|Scotland|Wales|Northern Ireland|Britain|United Kingdom",CoB) & 
+         grepl("Africa",`Ethnic group (20 categories)`) & 
+         !grepl(": Caribbean",`Ethnic group (20 categories)`) & 
+           Observation>500) %>%
+  mutate(#`Ethnic group (20 categories)`=str_wrap(`Ethnic group (20 categories)`,width=25),
+         ethnicity=gsub(".*\\:","",`Ethnic group (20 categories)`),
+         CoB=str_wrap(CoB,width=15)) %>%
+  group_by(CoB,`Ethnic group (20 categories)`,ethnicity) %>%
+  summarise(Observation=sum(Observation)) %>%
+ggplot(aes(x=CoB,y=Observation/1e3)) + # ,fill=`Age (C) (8 categories)`
+  geom_bar(stat="identity",position = "dodge",width=5/6,color="black") + 
+  facet_wrap(~`Ethnic group (20 categories)`,scales="free",nrow = 3) + ylab("thousand ppl") + 
+  theme_bw() + theme(axis.text.x=element_text(size=7,vjust = 1/2),legend.position = "none")
+# ggsave
+ggsave(paste0("output/demogr_migration_data_plots/ONS_2021_census/ONS_Black_groups_ONS.png"),
+       width=40,height=22,units="cm")
+
+### ### ### ### ### ### ### ### ### ### ### ###
 
 sel_ethn <- c("Pakistan","Bangladesh","Indian")[2]
 
@@ -89,6 +114,48 @@ ggplot(aes(x=CoB_aggr,y=Observation/1e3,fill=region_of_birth)) +
   theme_bw() + standard_theme + theme(axis.text.x = element_text(angle=0))
 # save
 ggsave(paste0("output/demogr_migration_data_plots/ONS_2021_census/",sel_ethn,"_Ethn_CoB.png"), 
+       width=40,height=22,units="cm")
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# ONS 2021 data: ethnicity vs passport --------------
+
+custom_filtered_2023_12_12T14_20_16Z <- read_csv(
+  "data/demogr_migration_data/ONS_demographics/custom-filtered-2023-12-12T14 20 16Z.csv") %>%
+  select(!contains("Code"))
+
+sel_ethn <- c("Bangladesh","Indian","Pakistan","African","Chinese")[4]
+
+# plot
+custom_filtered_2023_12_12T14_20_16Z %>%
+  filter(grepl(ifelse(sel_ethn %in% "African","African: African",sel_ethn),`Ethnic group (20 categories)`) & 
+           grepl("outside",`Country of birth (UK) (3 categories)`) & Observation>0) %>% 
+  rowwise() %>% mutate(
+         n_passport=length(strsplit(`Passports held (18 categories)`,split = ":")[[1]]),
+         passport=strsplit(`Passports held (18 categories)`,split = ":")[[1]][n_passport],
+         passport=str_wrap(passport,width=15),
+         world_region=case_when(grepl("Southern Asia",`Passports held (18 categories)`) ~ "Southern Asia",
+                                grepl("Western Africa|South and Eastern Africa",`Passports held (18 categories)`) ~ "Sub-Sah Africa",
+                                grepl("Eastern Asia",`Passports held (18 categories)`) ~ "Eastern Asia"),
+         passport_aggr=ifelse(!is.na(world_region) | grepl("United Kingdom",`Passports held (18 categories)`), 
+                              paste0(sel_ethn,"_or_UK"),"other"),
+         passport_aggr=factor(passport_aggr,levels=c(paste0(sel_ethn,"_or_UK"),"other")),
+         passport=paste0(ifelse(grepl("other",passport_aggr),"0_","1_"),passport)) %>% 
+  select(!n_passport) %>%
+  group_by(`Age (C) (8 categories)`,passport_aggr) %>%
+  mutate(value_aggr=sum(Observation),passport=unique(passport),
+         value_aggr=ifelse(Observation==max(Observation),value_aggr,NA),
+         max_val=ifelse(is.na(value_aggr),NA,max(Observation)),
+         lw_val=ifelse(value_aggr %in% "other",NA,"black")) %>%
+  filter(Observation>500) %>%
+ggplot(aes(x=passport_aggr,y=Observation/1e3,fill=passport)) + 
+  geom_bar(stat="identity",position="dodge",color="black") +
+  geom_text(aes(y=1.1*max_val/1e3,label=paste0(round(value_aggr/1e3,1),"k")),size=5) +
+  facet_wrap(~`Age (C) (8 categories)`,scales="free_y") + # scale_color_manual(values = c("black",NA)) + labs(color="hh",fill="hh") +
+  xlab("") + ylab("thousand ppl") + geom_vline(xintercept=1.5) + 
+  scale_y_continuous(limits=c(0,NA),expand=expansion(mult=c(0,0.045))) +
+  theme_bw() + standard_theme + theme(axis.text.x=element_text(angle=0)) + ggtitle(sel_ethn)
+# save
+ggsave(paste0("output/demogr_migration_data_plots/ONS_2021_census/",sel_ethn,"_passport.png"),
        width=40,height=22,units="cm")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
