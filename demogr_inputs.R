@@ -218,6 +218,42 @@ custom_filtered_2023_12_13T19_32_56Z <- read_csv(
              max_val=ifelse(is.na(value_aggr),NA,max(Observation)),
              lw_val=ifelse(value_aggr %in% "other",NA,"black")) 
 
+# NO AGE RESOLUTION, but faceted by time of arrival
+sel_ethn <- c("Arab","Indian")[2]
+custom_filtered_2023_12_13T19_32_56Z %>%
+  filter(grepl(sel_ethn,`Ethnic group (20 categories)`) & 
+           !grepl("Born",`Year of arrival in the UK (6 categories)`)) %>%
+  mutate(passport=`Passports held (11 categories)`,
+         year_arrival=`Year of arrival in the UK (6 categories)`,
+         last_yr=as.numeric(str_extract(year_arrival, "\\d+$"))) %>%
+  filter(!is.na(last_yr)) %>%
+  ungroup() %>% mutate(last_yr=dense_rank(last_yr)) %>%
+  group_by(year_arrival) %>%
+  mutate(n_uk_passp=Observation[grepl("United K",passport)],
+         n_nonuk_passp=sum(Observation[!grepl("United K",passport)])) %>%
+  filter(!grepl("United K",passport)) %>%
+  mutate(passport=str_wrap(passport,width=10)) %>%
+  group_by(year_arrival) %>%
+  mutate(max_val=ifelse(max(Observation)==Observation,max(Observation),NA),
+         n_uk_passp=ifelse(!is.na(max_val),n_uk_passp,NA),
+         n_nonuk_passp=ifelse(!is.na(max_val),n_nonuk_passp,NA),
+         n_other_passports=n_nonuk_passp-max_val) %>%
+  ungroup() %>% filter(Observation>100) %>%
+  mutate(year_arrival=fct_reorder(year_arrival,last_yr)) %>%
+ggplot(aes(x=reorder(passport,Observation),y=Observation/1e3)) + 
+  geom_bar(stat="identity") + 
+  facet_wrap(~year_arrival,scale="free") + 
+  geom_text(aes(x=2,y=0.8*max_val/1e3,label=paste0(
+                round(n_uk_passp/1e3,1),"k UK passports\n",
+                round(n_other_passports/1e3,1),"k other passports\n",
+                round(max_val/1e3,1),"k ", sel_ethn," passports")), size=6) +
+  xlab("passport") + ylab("thousand ppl") + theme_bw() + standard_theme + 
+  theme(axis.text.x=element_text(size=13,angle=0)) + ggtitle(sel_ethn)
+# save
+ggsave(paste0("output/demogr_migration_data_plots/ONS_2021_census/ONS_",sel_ethn,"_groups_passport.png"),
+       width=40,height=25,units="cm")
+
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### starting popul (starting_pop_2011_L_6c.csv) --------------
 
