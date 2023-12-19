@@ -196,14 +196,14 @@ demogr_ONS_IBM <- bind_rows(
 ### ### ### ### ### ### ### ### ### ### ### ### 
 ### run demogr ODE for all ethnicities ----
 # results in `ll_ODE_demogr_census` (list)
-lt_emigr_rate_to_ukborn <- F
+lt_emigr_rate_to_ukborn <- T
 immigr_scaleup_other_source_cntrs <- T
 no_initial_ST <- T
 source("ODEs/run_demogr_all_ethn_groups.R")
 
 # PLOT
 log_flag <- F
-incl_IBM <- F
+incl_IBM <- T
 foreign_only <- T
 sel_var <- c("abs_diff_2021_2011","pct_diff_2021_2011","value_2021")[3]
 scale_by_thous <- grepl("abs_diff",sel_var)|(!log_flag&grepl("value",sel_var))
@@ -223,11 +223,12 @@ if (!grepl("value",sel_var)) {
                   label=round(get(sel_var)/ifelse(scale_by_thous,1e3,1))))
   if (log_flag) {p <- p + scale_y_log10()} 
 }
-p <- p + geom_point(data=ll_ODE_demogr_census %>% bind_rows() %>% filter(grepl(ifelse(foreign_only,"foreign","born"),ROB)),
-                    size=4,alpha=1/2) +
-         geom_line(data=ll_ODE_demogr_census %>% bind_rows() %>% filter(grepl(ifelse(foreign_only,"foreign","born"),ROB)),
-                   linewidth=1/4,alpha=1/2,show.legend=F) +
-         geom_text(data=ll_ODE_demogr_census %>% bind_rows() %>% filter(grepl(ifelse(foreign_only,"foreign","born"),ROB)),
+p <- p + geom_point(data=ll_ODE_demogr_census %>% bind_rows() %>% 
+                      filter(grepl(ifelse(foreign_only,"foreign","born"),ROB)),size=4,alpha=1/2) +
+         geom_line(data=ll_ODE_demogr_census %>% bind_rows() %>% 
+                     filter(grepl(ifelse(foreign_only,"foreign","born"),ROB)),linewidth=1/4,alpha=1/2) +
+         geom_text(data=ll_ODE_demogr_census %>% bind_rows() %>% 
+                     filter(grepl(ifelse(foreign_only,"foreign","born"),ROB)),
                   aes(y=-10+get(sel_var)/ifelse(scale_by_thous,1e3,1),
                   label=round(get(sel_var)/ifelse(scale_by_thous,1e3,1)))) + 
   scale_fill_manual(values=c("ONS"=ifelse(grepl("value",sel_var),"black","grey"),
@@ -236,9 +237,13 @@ p <- p + geom_point(data=ll_ODE_demogr_census %>% bind_rows() %>% filter(grepl(i
                               "IBM"="red","ODE"="blue"))
 p
 # SAVE
-ggsave(paste0("output/ODEs/demogr/",ifelse(no_initial_ST,"no_initial_ST/",""),ifelse(incl_IBM,"IBM_",""),
+ggsave(paste0("output/ODEs/demogr/",
+              ifelse(lt_emigr_rate_to_ukborn,"lt_emigr_rate_to_ukborn",""), ifelse(lt_emigr_rate_to_ukborn&no_initial_ST,"_","/"),
+              ifelse(no_initial_ST,"no_initial_ST/",""),
+              ifelse(incl_IBM,"IBM_",""),
               "ODE_ONS_comp_",sel_var, ifelse(log_flag & grepl("value",sel_var),"_log",""),
-              ifelse(foreign_only,"_for-born",""),".png"), width=44,height=22,units="cm")
+              ifelse(foreign_only,"_for-born",""),".png"), 
+       width=44,height=22,units="cm")
 
 # 2021 value as proportion of (OR: deviation from) data
 sel_var <- c("abs_diff","perc_dev","prop_data")[3]
@@ -267,9 +272,12 @@ ggplot(aes(x=agegroup,y=get(sel_var)/ifelse(sel_var %in% "abs_diff",1e3,1),
 if (grepl("prop",sel_var) & log_flag) {p <- p + scale_y_log10()}; 
 p
 # SAVE
-ggsave(paste0("output/ODEs/demogr/",ifelse(no_initial_ST,"no_initial_ST/",""),
+ggsave(paste0("output/ODEs/demogr/",
+              ifelse(lt_emigr_rate_to_ukborn,"lt_emigr_rate_to_ukborn",""), ifelse(lt_emigr_rate_to_ukborn&no_initial_ST,"_","/"),
+              ifelse(no_initial_ST,"no_initial_ST/",""),
                ifelse(incl_IBM,"IBM_",""),"ODE_",sel_var,ifelse(log_flag & grepl("prop",sel_var),"_log",""),
-               ifelse(foreign_only,"_for-born",""),"_ONS2021.png"), width=44,height=22,units="cm")
+               ifelse(foreign_only,"_for-born",""),"_ONS2021.png"), 
+       width=44,height=22,units="cm")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### manual adjustments -----
