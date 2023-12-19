@@ -41,7 +41,7 @@ agegroup_totals <- (ons_2011_ethn_age_ROB %>% filter(Ethnicity %in% sel_ethn_gro
                       group_by(agegroup) %>% summarise(value=sum(value)))$value
 
 # run the simulation 2004-2011 to get the numbers for ST immigrants
-param_init <- params_demogr_agestruct_ROB_ODE; param_init$init_year <- 1990
+param_init <- params_demogr_agestruct_ROB_ODE; param_init$init_year <- 1850
 tic()
 matr_init_sim <- ode(y=rep(0,n_age*n_subgrp),times=seq(0,2011-param_init$init_year,by=1/12), 
                     func=demogr_agestruct_ROB_ODE, parms=c(param_init,n_out=1),
@@ -52,12 +52,31 @@ matr_init_sim <- ode(y=rep(0,n_age*n_subgrp),times=seq(0,2011-param_init$init_ye
                     forcing_imm_settle=fcn_immed_settle)
 toc()
 
-# fill in last timepoint values to ST
-prop_uk_nonukborn_LT_ST_ons2011$nonukborn_ST <- array(
-  matr_init_sim[nrow(matr_init_sim),1+(2*n_age+1):(3*n_age)] )/agegroup_totals
+# plot
+if (F) {
+matr_init_sim %>% data.frame() %>% pivot_longer(!time) %>%
+    mutate(time=time+param_init$init_year) %>%
+    filter(time>1980) %>%
+  mutate(comp_number=as.numeric(gsub("X","",name)),
+         dem_group=ifelse(comp_number<=8,"ukborn",ifelse(comp_number<=16,"LT_immigr","ST_immigr")),
+         ROB=ifelse(comp_number<=8,"UK-born","foreign-born"),
+         agegroup=ifelse(comp_number %% 8 > 0,comp_number %% 8,8) ) %>%
+    filter(grepl("foreign",ROB)) %>%
+ggplot(aes(x=time,y=value/1e3,color=dem_group,group=dem_group)) + 
+    geom_line() + # geom_point() +
+    geom_hline(data=ons_2011_ethn_age_ROB %>% filter(grepl(sel_ethn_group,Ethnicity) & grepl("foreign",ROB)) %>% 
+                 mutate(agegroup=as.numeric(agegroup)),aes(yintercept = value/1e3),) +
+    facet_grid(ROB~agegroup,scales="free") + 
+    xlab("") + ylab("thousand ppl") + theme_bw()
+}
+
+# fill in values at last time point to ST
+t_end <- nrow(matr_init_sim)
+ST_props <- array(matr_init_sim[t_end,1+(2*n_age+1):(3*n_age)] / 
+  (matr_init_sim[t_end,1+(1*n_age+1):(2*n_age)] + matr_init_sim[t_end,1+(2*n_age+1):(3*n_age)]) )
+prop_uk_nonukborn_LT_ST_ons2011$nonukborn_ST <- ST_props * (1-prop_uk_nonukborn_LT_ST_ons2011$ukborn)
 # remainder of 2011 popul is LT immigrant
-prop_uk_nonukborn_LT_ST_ons2011$nonukborn_LT <- 1-(prop_uk_nonukborn_LT_ST_ons2011$ukborn+
-                                                  prop_uk_nonukborn_LT_ST_ons2011$nonukborn_ST)
+prop_uk_nonukborn_LT_ST_ons2011$nonukborn_LT <- (1-ST_props) * (1-prop_uk_nonukborn_LT_ST_ons2011$ukborn)
 
 # init condition
 init_pop_demogr <- array(unlist(lapply(prop_uk_nonukborn_LT_ST_ons2011, 
