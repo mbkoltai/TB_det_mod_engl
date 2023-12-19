@@ -29,6 +29,9 @@ source("fcns/births_forcing_fcn.R")
 
 # load ODE
 source("ODEs/demogr_agestruct_ROB_ODE.R")
+# scale up immigr flows?
+# immigr_scaleup_other_source_cntrs <- T
+source("fcns/immigr_scaleup_other_cntrs.R")
 # load params
 source("ODEs/params_demogr_agestruct_ROB_ODE.R")
 params_demogr_agestruct_ROB_ODE$init_year <- 2011

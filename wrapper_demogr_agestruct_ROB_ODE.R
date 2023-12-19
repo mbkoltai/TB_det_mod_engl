@@ -34,8 +34,12 @@ source("fcns/births_forcing_fcn.R")
 
 # load ODE
 source("ODEs/demogr_agestruct_ROB_ODE.R")
+# scale up immigr flows?
+immigr_scaleup_other_source_cntrs <- T
+source("fcns/immigr_scaleup_other_cntrs.R")
 # load params
 source("ODEs/params_demogr_agestruct_ROB_ODE.R")
+params_demogr_agestruct_ROB_ODE$init_year <- 2011
 
 # ONS age group sizes (not showing compartments)
 ons_data_2011_2021 <- bind_rows(
@@ -100,7 +104,8 @@ View(xx)
 ODE_test_flag <- F
 if (ODE_test_flag) {
 # derivatives
-  round(t(matrix(unlist( demogr_agestruct_ROB_ODE(time=0,
+  round(t(matrix(unlist( 
+    demogr_agestruct_ROB_ODE(time=0,
                          state_vars=init_pop_demogr, 
                          param_vals=c(params_demogr_agestruct_ROB_ODE,n_out=1), 
                          forcing_immigr_num=fcn_interp_immigr_num_visa,
@@ -164,7 +169,8 @@ sol_demogr <- matr_sol_dem %>% as.data.frame() %>% pivot_longer(!time) %>%
   arrange(agegroup,ROB,demogr,time)
 
 # plot
-sel_var <- c("value","value_norm")[2] # ,"value_norm_log2"
+sel_var <- c("value","value_norm")[1] # ,"value_norm_log2"
+ST_adjust <- F
 scaling_f <- c(1,1/1e3)[1]
 ylab_txt <- ifelse(grepl("norm",sel_var),"% of 2021 ONS value",
                    paste0("popul",ifelse(scaling_f<1," (thousand)","")))
@@ -235,7 +241,8 @@ source("ODEs/run_demogr_all_ethn_groups.R")
 log_flag <- F
 sel_var <- c("abs_diff_2021_2011","pct_diff_2021_2011","value_2021")[3]
 scale_by_thous <- grepl("abs_diff",sel_var)|(!log_flag&grepl("value",sel_var))
-p <- demogr_ONS_IBM %>% filter(!Ethnicity %in% "White" & source %in% "ONS") %>%
+p <- demogr_ONS_IBM %>% 
+  filter(!Ethnicity %in% "White" & source %in% "ONS") %>%
 ggplot(aes(x=agegroup,y=get(sel_var)/ifelse(scale_by_thous,1e3,1),
            fill=source,color=source,group=source)) + # 
   facet_grid(ROB~Ethnicity,scales="free_y") + 
@@ -252,6 +259,9 @@ if (!grepl("value",sel_var)) {
 p <- p + geom_point(data=demogr_ONS_IBM %>% filter(!Ethnicity %in% "White" & source %in% "IBM"),
                     size=4,alpha=2/3) +
          geom_point(data=ll_ODE_demogr_census %>% bind_rows(),size=4,alpha=1/2) +
+  geom_text(data=ll_ODE_demogr_census %>% bind_rows(),
+            aes(y=5+get(sel_var)/ifelse(scale_by_thous,1e3,1),
+                label=round(get(sel_var)/ifelse(scale_by_thous,1e3,1)))) + 
   scale_fill_manual(values=c("ONS"=ifelse(grepl("value",sel_var),"black","grey"),
                              "IBM"="red","ODE"="blue")) +
   scale_color_manual(values=c("ONS"=ifelse(grepl("value",sel_var),"black","grey"),

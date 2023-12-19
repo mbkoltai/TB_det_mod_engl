@@ -16,7 +16,13 @@ params_demogr_agestruct_ROB_ODE <- c(
     # emigr rates
     "emigr_coeffs"=emig_rates_ukborn_nonukbLT_nonukb_ST,
     "n_age_dem"=n_subgrp*n_age,
-    "reimm_age_distr"=reimm_age_distrib),
+    "reimm_age_distr"=reimm_age_distrib,
+    "flag_imm_scale"=immigr_scaleup_other_source_cntrs),
   # state_var_inds,
   list_uk_nonuk_inds
   )
+
+if(immigr_scaleup_other_source_cntrs) {
+  
+  params_demogr_agestruct_ROB_ODE[["imm_scale"]] <- immigr_scaling$scaling_fact
+  }

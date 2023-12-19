@@ -26,8 +26,6 @@ demogr_agestruct_ROB_ODE <- function(time, state_vars, param_vals,
       forcing_immigr_num$Work(time+init_year)*forcing_immigr_prob_LT$Work(time+init_year) ) 
     # multiply by age distrib
     inflow_LT <- matr_age_distrib_visatype %*% visa_type_LT
-    # matr_age_distrib_visatype %*% matrix(unlist(lapply(names(forcing_immigr_num), function(x)
-    #                                     forcing_immigr_num[[x]](2010)*forcing_immigr_prob_LT[[x]](2010) ) ))
     
     # ST immigr numbers
     visa_type_ST <- c( 
@@ -36,8 +34,15 @@ demogr_agestruct_ROB_ODE <- function(time, state_vars, param_vals,
       forcing_immigr_num$Work(time+init_year)*(1-forcing_immigr_prob_LT$Work(time+init_year)) ) 
     # multiply by age distrib
     inflow_ST <- matr_age_distrib_visatype %*% visa_type_ST
-    all_immigr_inflow <- rbind(matrix(0,n_agegr),inflow_LT,inflow_ST)
+    # scale up to account for eg. Indians coming from other countries than India
+    # (same for Bangl., Pakistan etc)
+    if (flag_imm_scale) {
+      inflow_ST <- inflow_ST*imm_scale
+      inflow_LT <- inflow_LT*imm_scale
+      }
     
+    all_immigr_inflow <- rbind(matrix(0,n_agegr),inflow_LT,inflow_ST)
+
     # re-immigration
     reimm_rates <- c(forcing_reimm$UKborn(time+init_year)*reimm_age_distr$UKborn,
                      forcing_reimm$foreignborn(time+init_year)*reimm_age_distr$foreignborn,
