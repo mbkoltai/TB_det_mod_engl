@@ -74,6 +74,10 @@ ggplot(aes(x=time,y=value/1e3,color=dem_group,group=dem_group)) +
 t_end <- nrow(matr_init_sim)
 ST_props <- array(matr_init_sim[t_end,1+(2*n_age+1):(3*n_age)] / 
   (matr_init_sim[t_end,1+(1*n_age+1):(2*n_age)] + matr_init_sim[t_end,1+(2*n_age+1):(3*n_age)]) )
+if (no_initial_ST) {
+  ST_props <- rep(0,n_age)
+}
+message(paste0(sel_ethn_group, ", % ST immigrants in 2011: ", paste0(round(100*ST_props,1),collapse="%, ")))
 prop_uk_nonukborn_LT_ST_ons2011$nonukborn_ST <- ST_props * (1-prop_uk_nonukborn_LT_ST_ons2011$ukborn)
 # remainder of 2011 popul is LT immigrant
 prop_uk_nonukborn_LT_ST_ons2011$nonukborn_LT <- (1-ST_props) * (1-prop_uk_nonukborn_LT_ST_ons2011$ukborn)

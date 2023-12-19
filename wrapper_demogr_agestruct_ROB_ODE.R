@@ -197,11 +197,13 @@ demogr_ONS_IBM <- bind_rows(
 ### run demogr ODE for all ethnicities ----
 # results in `ll_ODE_demogr_census` (list)
 lt_emigr_rate_to_ukborn <- F
+immigr_scaleup_other_source_cntrs <- T
+no_initial_ST <- T
 source("ODEs/run_demogr_all_ethn_groups.R")
 
 # PLOT
 log_flag <- F
-incl_IBM <- T
+incl_IBM <- F
 foreign_only <- T
 sel_var <- c("abs_diff_2021_2011","pct_diff_2021_2011","value_2021")[3]
 scale_by_thous <- grepl("abs_diff",sel_var)|(!log_flag&grepl("value",sel_var))
@@ -234,7 +236,7 @@ p <- p + geom_point(data=ll_ODE_demogr_census %>% bind_rows() %>% filter(grepl(i
                               "IBM"="red","ODE"="blue"))
 p
 # SAVE
-ggsave(paste0("output/ODEs/demogr/",ifelse(lt_emigr_rate_to_ukborn,"LT_emigr_adj/",""),ifelse(incl_IBM,"IBM_",""),
+ggsave(paste0("output/ODEs/demogr/",ifelse(no_initial_ST,"no_initial_ST/",""),ifelse(incl_IBM,"IBM_",""),
               "ODE_ONS_comp_",sel_var, ifelse(log_flag & grepl("value",sel_var),"_log",""),
               ifelse(foreign_only,"_for-born",""),".png"), width=44,height=22,units="cm")
 
@@ -259,17 +261,15 @@ ggplot(aes(x=agegroup,y=get(sel_var)/ifelse(sel_var %in% "abs_diff",1e3,1),
   geom_point(size=4,alpha=2/3) + geom_line(linewidth=1/2) +
   scale_color_manual(values=c("IBM"="red","ODE"="blue")) +
   geom_hline(yintercept=ifelse(grepl("prop",sel_var),1,0),linewidth=1/2) +
-  scale_y_continuous(limits = c(0,NA)) +
+  scale_y_continuous(limits=c(0,NA),breaks = (0:4)/2) +
   xlab("") + ylab(ylab_txt) + 
   theme_bw() + standard_theme + theme(legend.position="top")
 if (grepl("prop",sel_var) & log_flag) {p <- p + scale_y_log10()}; 
 p
 # SAVE
-ggsave(paste0("output/ODEs/demogr/",ifelse(lt_emigr_rate_to_ukborn,"LT_emigr_adj/",""),
+ggsave(paste0("output/ODEs/demogr/",ifelse(no_initial_ST,"no_initial_ST/",""),
                ifelse(incl_IBM,"IBM_",""),"ODE_",sel_var,ifelse(log_flag & grepl("prop",sel_var),"_log",""),
-               ifelse(foreign_only,"_for-born",""),"_ONS2021.png"),
-       width=44,height=22,units="cm")
-
+               ifelse(foreign_only,"_for-born",""),"_ONS2021.png"), width=44,height=22,units="cm")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### manual adjustments -----
