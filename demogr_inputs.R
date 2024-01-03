@@ -209,7 +209,7 @@ immigr_other_cntrs_scaling <- list_passport_props %>% bind_rows() %>%
   rowwise() %>%
   mutate(Ethnicity=case_when(
     Ethnicity %in% "African" ~ unique(ons_2011_ethn_age_ROB$Ethnicity)[
-                                                grepl("Afric",unique(ons_2011_ethn_age_ROB$Ethnicity))],
+                                      grepl("Afric",unique(ons_2011_ethn_age_ROB$Ethnicity))],
     Ethnicity %in% "Bangladesh" ~ unique(ons_2011_ethn_age_ROB$Ethnicity)[
       grepl("Bangl",unique(ons_2011_ethn_age_ROB$Ethnicity))],
     Ethnicity %in% "Chinese" ~ unique(ons_2011_ethn_age_ROB$Ethnicity)[
