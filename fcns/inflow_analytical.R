@@ -60,13 +60,12 @@ fcn_create_matrix <- function(max_age,max_t_fromimmigr,age_bracket_size,
 }
 
 # parameters
-# rough_estims <- c(2500,20e3,30e3,10e3,1e3,500,100,10)
 max_agelim <- 90
 age_resol <- 5
-# tot_immigr <- sum(c(2500,20e3,30e3,10e3,1e3,500,100,10))
-age_distr <- approx(x=seq_along(c(2500,20e3,30e3,10e3,1e3,500,100,10)),
-                    y=c(2500,20e3,30e3,10e3,1e3,500,100,10),n=max_agelim/age_resol)$y
-age_distr <- age_distr/(sum(age_distr)/sum(c(2500,20e3,30e3,10e3,1e3,500,100,10)))
+tot_immigr <- c(2500,20e3,30e3,10e3,1e3,500,100,10)
+age_distr <- approx(x=seq_along(tot_immigr),
+                    y=tot_immigr,n=max_agelim/age_resol)$y
+age_distr <- age_distr/(sum(age_distr)/sum(tot_immigr))
 # uniform or age dependent preval rate
 if (F) { 
 preval_rate = 1/4} else {
@@ -77,10 +76,10 @@ preval_rate = 1/4} else {
   }
   preval_rate <- ff()
 }
-prop_LT = 1/3
+prop_LT = 1/10
 sigma_val=1/10
 params <- fcn_create_matrix(max_age=max_agelim,max_t_fromimmigr=60,age_bracket_size=5, 
-                            lambda_vect=age_distr*preval_rate, # (1:30)*((30:1)-1)
+                            lambda_vect=age_distr*preval_rate*prop_LT, # (1:30)*((30:1)-1)
                             sigma_vect=rep(1/10,max_agelim/age_resol))
 
 # run ODE
@@ -94,8 +93,9 @@ solution_age_tfrom_imm <- ode(y=rep(0,nrow(params$inflow_vect)), times=times,
                               forcing_immigr=immigr_trend)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# plot
-solution_age_tfrom_imm %>% data.frame() %>% 
+# plot 
+
+solution_age_tfrom_imm %>% data.frame() %>%
   pivot_longer(!time) %>% 
   mutate(n_t_imm=ceiling(as.numeric(gsub("X","",name))/(max_agelim/age_resol)),
          t_imm=paste0((n_t_imm-1)*age_resol,"-",n_t_imm*age_resol),
@@ -103,26 +103,30 @@ solution_age_tfrom_imm %>% data.frame() %>%
          agegroup=ifelse(agegroup==0,max_agelim/age_resol,agegroup),
          age=paste0((agegroup-1)*age_resol,"-",agegroup*age_resol),
          age=factor(age,levels=unique(age))) %>%
-ggplot(aes(x=time,y=value*prop_LT*sigma_val,group=n_t_imm,color=n_t_imm)) + geom_line() + 
+ggplot(aes(x=time,y=value*sigma_val,group=n_t_imm,color=n_t_imm)) + geom_line() + # *prop_LT
   facet_wrap(~age,scales="free_y") + ylab("# cases") + theme_bw()
   
 # cumulative
-solution_age_tfrom_imm %>% data.frame() %>% 
+solution_age_tfrom_imm_aggr <- solution_age_tfrom_imm %>% data.frame() %>% 
   pivot_longer(!time) %>% 
   mutate(n_t_imm=ceiling(as.numeric(gsub("X","",name))/(max_agelim/age_resol)),
          t_imm=paste0((n_t_imm-1)*age_resol,"-",n_t_imm*age_resol),
          agegroup=as.numeric(gsub("X","",name)) %% (max_agelim/age_resol),
          agegroup=ifelse(agegroup==0,max_agelim/age_resol,agegroup),
          age=paste0("[",(agegroup-1)*age_resol,"-",agegroup*age_resol,")"),
-         agegroup=ifelse(agegroup>=16,16,agegroup),
-         age=ifelse(agegroup>=16,"80+",age)) %>%
+         agegroup=ifelse(agegroup>16,17,agegroup),
+         age=ifelse(agegroup>16,"80+",age)) %>%
   filter(time>(max_t-12)) %>%
   group_by(n_t_imm,age,agegroup) %>%
-  summarise(value=sum(value)) %>%
+  # INCIDENT cases: # ppl in age/t-since group x progression rate
+  summarise(value=sum(value)*sigma_val) %>%
   ungroup() %>% arrange(n_t_imm,agegroup) %>%
-  mutate(age=factor(age,levels=unique(age))) %>%
-  filter(n_t_imm<10) %>%
-ggplot(aes(x=n_t_imm*age_resol,y=value*prop_LT*sigma_val)) + 
+  mutate(age=factor(age,levels=unique(age)))
+# filter(n_t_imm<10) %>%
+
+# plot
+solution_age_tfrom_imm_aggr %>%
+ggplot(aes(x=n_t_imm*age_resol,y=value)) + # *prop_LT
   geom_line() + geom_point(size=2) +
   facet_wrap(~age,scales="free_y") + scale_y_continuous(limits=c(0,NA)) +
   xlab("yrs since immigr") + ylab("Σ cases in last 10 yrs") + 
@@ -142,17 +146,76 @@ ETS_aggr <- ETS_total_TB_cases %>%
   mutate(age_max=as.numeric(gsub(".*,","",gsub(")","",age_grp5))),
          age_max=ifelse(age_max>80,80,age_max),
          age_grp5=ifelse(age_max>=80,"80+",age_grp5)) %>%
-  group_by(age_max,age_grp5) %>% 
+  group_by(age_max,age_grp5) %>%
   summarise(value=sum(value)) %>%
   mutate(age_grp5=reorder(age_grp5,age_max),
          age=factor(gsub(",","-",age_grp5)))
 # plot
 ETS_aggr %>%
-  ggplot(aes(x=age_grp5,y=value,group=1)) + 
+ggplot(aes(x=age_grp5,y=value,group=1)) + 
   geom_point() + geom_line() +
   theme_bw() + standard_theme + ggtitle("ETS cases 2006-2020: foreign-born Indians")
 ggsave("output/ODEs/time_since_immigr/ETS_cumul_cases_age.png",
        width=44,height=22,units="cm")
+
+# by time since entry
+ETS_time_since_entry <- read_csv("data/ETS files/ETS_time_since_entry.csv")
+
+ETS_time_since_entry_aggr <- ETS_time_since_entry %>% 
+  filter(!is.na(timesinceent) & !is.na(age) & 
+           grepl("Indian|Bangl|Black_Afr|Pakist",ethgrp)) %>% # 
+  mutate(age_grp5_num=floor(age/5),
+         age_grp5=paste0("[",age_grp5_num*5,"-",(age_grp5_num+1)*5,")"),
+         age_grp5=ifelse(age_grp5_num>15,"80+",age_grp5),
+         age_grp5=reorder(age_grp5,age_grp5_num),
+         yr_since_imm=floor(timesinceent/5)*5+5,
+         yr_since_imm=ifelse(yr_since_imm>60,60,yr_since_imm)) %>%
+  group_by(age_grp5,yr_since_imm,ethgrp) %>%
+  summarise(n=sum(n)) %>%
+  group_by(age_grp5,ethgrp) %>%
+  mutate(n_norm=n/sum(n),n_sum=ifelse(yr_since_imm==60,sum(n),NA)) %>%
+  group_by(age_grp5) %>% mutate(n_max=max(n_norm))
+# plot
+sel_var <- c("n","n_norm")[1]
+ETS_time_since_entry_aggr %>%
+ggplot(aes(x=yr_since_imm,y=get(sel_var),fill=ethgrp,color=ethgrp,group=ethgrp)) + 
+  geom_line() + geom_point() +
+  geom_point(data=ETS_time_since_entry_aggr %>% filter(yr_since_imm==max(yr_since_imm)) %>%
+               mutate(n_norm=0.3,n=100),color=NA) +
+  # geom_bar(stat = "identity",position = "dodge") +
+  # geom_text(aes(x=50,label=n_sum,y=n_max-as.numeric(factor(ethgrp))/20)) +
+  facet_wrap(~age_grp5,scales = "free_y") + 
+  scale_y_continuous(limits = c(0,NA)) +
+  xlab("years since entry") + ylab(sel_var) +
+  theme_bw() + standard_theme + theme(legend.position="top")
+# ETS time since entry
+ggsave(paste0("output/ODEs/time_since_immigr/ETS_cumul_cases_yr_since_imm_allethn_",sel_var,".png"),
+       width=44,height=22,units="cm")
+
+# together with model
+# scaling factors
+scaling_fact_per_agegr <- left_join(solution_age_tfrom_imm_aggr %>% 
+  rename(age_grp5=age) %>% mutate(yr_since_imm=5*n_t_imm),
+  ETS_time_since_entry_aggr) %>% 
+  mutate(r_simul_data=value/n) %>%
+  select(age_grp5,yr_since_imm,r_simul_data) %>%
+  filter(yr_since_imm==5)
+
+bind_rows(solution_age_tfrom_imm_aggr %>% 
+            rename(age_grp5=age,n=value) %>%
+  mutate(yr_since_imm=5*n_t_imm,type="simul",n=5*n),
+  # n=n/scaling_fact_per_agegr$r_simul_data[
+  # scaling_fact_per_agegr$age_grp5 %in% age_grp5]
+  ETS_time_since_entry_aggr %>% mutate(type="data")) %>%
+ggplot(aes(x=yr_since_imm,y=n,color=type)) + 
+  geom_line() + geom_point() +
+  facet_wrap(~age_grp5,scales = "free_y") + 
+  scale_y_continuous(limits = c(0,NA)) +
+  xlab("years since entry") + theme_bw() + standard_theme
+# save
+ggsave("output/ODEs/time_since_immigr/ETS_cumul_cases_comp_with_model_yr_since_imm.png",
+       width=44,height=22,units="cm")
+
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 
@@ -171,7 +234,7 @@ xx <- solution_age_tfrom_imm %>% data.frame() %>%
   summarise(value=sum(value)) %>%
   ungroup() %>% arrange(n_t_imm,agegroup) %>%
   mutate(age=factor(age,levels=unique(age)),
-         scaled_value=value*prop_LT*sigma_val) %>%
+         scaled_value=value*sigma_val) %>% # *prop_LT
   group_by(age) %>%
   mutate(total=sum(scaled_value),total=ifelse(n_t_imm==min(n_t_imm),total,NA)) %>%
   filter(n_t_imm<10) 
@@ -187,8 +250,8 @@ ggplot(aes(x=age,group=n_t_imm)) + #
   geom_line(aes(y=data,color="ETS (cumulative)")) +
   scale_color_manual(values=c("simulated cases (cumulative)"="black","ETS (cumulative)"="red")) + 
   xlab("age") + ylab("Σ cases in last 12 yrs") + 
-  labs(color="") + # time since immigr
-  theme_bw() + standard_theme + theme(legend.position = "top")
+  labs(color="") + ggtitle("foreign-born Indians 2006-2018") + # time since immigr
+  theme_bw() + standard_theme + theme(legend.position="top")
 # save
 ggsave("output/ODEs/time_since_immigr/cumul_cases_age.png",width=33,height=18,units="cm")
 
