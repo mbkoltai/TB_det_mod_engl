@@ -173,7 +173,8 @@ ETS_time_since_entry_aggr <- ETS_time_since_entry %>%
   group_by(age_grp5,yr_since_imm,ethgrp) %>%
   summarise(n=sum(n)) %>%
   group_by(age_grp5,ethgrp) %>%
-  mutate(n_norm=n/sum(n),n_sum=ifelse(yr_since_imm==60,sum(n),NA)) %>%
+  mutate(n_norm=n/sum(n),
+         n_sum=ifelse(yr_since_imm==max(yr_since_imm),sum(n),NA)) %>%
   group_by(age_grp5) %>% mutate(n_max=max(n_norm))
 # plot
 sel_var <- c("n","n_norm")[1]
