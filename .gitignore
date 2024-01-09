@@ -8,6 +8,7 @@ output/ODE_tests/old/
 # somereading/
 # first_notes/
 TB-IBM-main/
+output/drafts_manuscr/
 
 # FILES/fileTYPES
 # *.pdf
@@ -20,3 +21,4 @@ github_download.R
 rsync_smb*.sh
 .Rhistory
 .RData
+
