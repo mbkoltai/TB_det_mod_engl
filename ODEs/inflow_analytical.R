@@ -85,7 +85,7 @@ ggsave(paste0("output/ODEs/time_since_immigr/ETS_cumul_cases_age_at_imm_allethn_
 fcn_create_matrix <- function(max_age,max_t_fromimmigr,age_bracket_size,
                               tot_imm,sigma_vect,emigr_rate,
                               death_rates,decay_coeff,
-                              preval_uniform,preval_max) {
+                              preval_uniform,preval_max,preval_age_coeff) {
 
   n_age_compartm <- length(seq.default(from=0,to=max_age,by=age_bracket_size))-1
   n_timefromimmigr_compartm <- length(seq.default(from=0,to=max_t_fromimmigr,by=age_bracket_size))-1
@@ -111,7 +111,7 @@ fcn_create_matrix <- function(max_age,max_t_fromimmigr,age_bracket_size,
   if (preval_uniform) { 
     preval_by_age = preval_max } else {
     ff <- function() { # preval_max <- 1/2
-      cumul_attack_rate <- 1 - exp(-(0:(max_agelim/age_resol-1))/8)
+      cumul_attack_rate <- 1 - exp(-(0:(max_agelim/age_resol-1))/preval_age_coeff)
       preval_by_age <- (cumul_attack_rate/max(cumul_attack_rate))*preval_max 
       return(preval_by_age)
     }
@@ -160,13 +160,16 @@ immigr_agedistrib_aggr <- immigr_flows_agedistrib %>%
             total=st+lt,
             lt_prop=lt/total)
 
-# age distrib of immigrants
+
 tot_immigr <- sum(unique((read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>% 
                             filter(grepl("India",Country) & EntryYear==2019))$I0)) 
-# c(2500,20e3,30e3,10e3,1e3,500,100,10)
+# age distrib of immigrants
+stat_age_distr=F # 
+if (stat_age_distr) {
 age_distr <- unlist(lapply(1:nrow(immigr_agedistrib_aggr), function(x)
-  rep( immigr_agedistrib_aggr$total[x]/(sum(immigr_agedistrib_aggr$total)),
-      c(3,rep(2,6),3)[x])/c(3,rep(2,6),3)[x] ) )
+   rep( immigr_agedistrib_aggr$total[x]/(sum(immigr_agedistrib_aggr$total)),
+       c(3,rep(2,6),3)[x])/c(3,rep(2,6),3)[x] ) )
+}
 
 # plot time trend
 immigr_flows_agedistrib %>% 
@@ -202,7 +205,7 @@ names(deathrates_by1000pop_by_age) <- uk_death_rate_byage$Age
 sigma_val=1/10
 LT_emigr <- 1 # if set to 2 -> no LT emigration
 # define parameters
-params <- fcn_create_matrix(max_age=max_agelim,max_t_fromimmigr=60,age_bracket_size=5, 
+params <- fcn_create_matrix(max_age=max_agelim,max_t_fromimmigr=70,age_bracket_size=5, 
               tot_imm=tot_immigr, # age_dist=age_distr,
         sigma_vect=rep(1/10,max_agelim/age_resol),
         emigr_rate=list(
@@ -213,21 +216,26 @@ params <- fcn_create_matrix(max_age=max_agelim,max_t_fromimmigr=60,age_bracket_s
                         rep((-log(immigr_agedistrib_aggr$lt_prop)/5)[x],c(3,rep(2,6),3)[x]))) ),
         death_rates=c(sum(uk_death_rate_byage$deaths_per_person[1:2]*c(1/5,4/5)),
                       uk_death_rate_byage$deaths_per_person[3:(nrow(uk_death_rate_byage)-1)], 0.06, 0.18),
-        decay_coeff=2.75, preval_uniform=F, preval_max=3/4)
+        decay_coeff=2.75, preval_uniform=F, preval_max=1,preval_age_coeff=8)
 params$last_yr <- 2019
 
 # forcing fcn for age distrib
-xx <- immigr_flows_agedistrib %>% 
-  group_by(EntryYear,agegroup) %>% 
-  summarise(longterm_imm=sum(longterm_imm),shortterm_imm=sum(shortterm_imm)) %>%
-  mutate(tot=longterm_imm+shortterm_imm) %>%
-  group_by(EntryYear) %>% mutate(age_share=tot/sum(tot)) %>%
-  filter(!is.na(age_share) & EntryYear < 2015)
-dyn_age_distrib <- lapply(2004:2014, function(yy) data.frame(year=yy,age_group=1:(max_agelim/age_resol),
-                age_share=unlist(lapply(1:length(unique(immigr_agedistrib_aggr$agegroup)), function(n_age)
-                rep((xx %>% filter(EntryYear %in% yy))$age_share[n_age], 
+
+if (!exists("dyn_age_distrib")) {
+dyn_age_distrib <- lapply(2004:2014, 
+                          function(yy) data.frame(year=yy,age_group=1:(max_agelim/age_resol),
+                age_share=unlist(lapply(1:length(unique(immigr_agedistrib_aggr$agegroup)), 
+                          function(n_age) 
+                rep((immigr_flows_agedistrib %>% 
+                       group_by(EntryYear,agegroup) %>% 
+                       summarise(longterm_imm=sum(longterm_imm),shortterm_imm=sum(shortterm_imm)) %>%
+                       mutate(tot=longterm_imm+shortterm_imm) %>%
+                       group_by(EntryYear) %>% mutate(age_share=tot/sum(tot)) %>%
+                       filter(!is.na(age_share) & EntryYear < 2015) %>% 
+                       filter(EntryYear %in% yy))$age_share[n_age], 
                 c(3,rep(2,6),3)[n_age])/c(3,rep(2,6),3)[n_age]))) ) %>% 
   bind_rows()
+}
 # forcing function
 fcn_dyn_agedistrib <- lapply(unique(dyn_age_distrib$age_group), 
                              function(x) approxfun(
@@ -237,20 +245,114 @@ fcn_dyn_agedistrib <- lapply(unique(dyn_age_distrib$age_group),
 params$dyn_age_dist <- T
 params$forcing_age_distr <- fcn_dyn_agedistrib
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # time trend of total immigration volume
+south_asian_immigr_1975_2015 <- read_csv(
+  "data/demogr_migration_data/ONS_migration_tables/south_asian_immigr_1975_2015.csv") %>%
+  filter(agegroup %in% "All" & type %in% "inflow") %>%
+  mutate(year=min(year,na.rm=T):max(year,na.rm=T),
+         mean=as.numeric(mean)*1e3)
+# plot(south_asian_immigr_1975_2015$year,south_asian_immigr_1975_2015$mean,type="b")
+
+# Migrant Journey data
+migrant_journey_totals <- read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>%
+  filter(grepl("India|Pakis|Bangl",Country) & EntryYear<2020) %>%
+  group_by(EntryYear,Visa,Country) %>%
+  summarise(value=unique(I0)) %>%
+  group_by(EntryYear,Country) %>%
+  summarise(value=sum(value))
+# migrant journey all South Asia
+
+# totals from Intern Pass T
+India_immigration_1975_2000 <- read_csv(
+  "data/demogr_migration_data/ONS_migration_tables/India_immigration_1975_2000.csv")
+# plot
+if (plot_flag) {
+all_immigr_sources <- bind_rows(
+      south_asian_immigr_1975_2015 %>% 
+                select(year,mean) %>% rename(value=mean) %>% mutate(name="South_Asia_IPS"),
+      migrant_journey_totals %>% filter(Country %in% "India") %>% select(!Country) %>%
+        rename(year=EntryYear) %>% mutate(name="India_MigrantJ"),
+      migrant_journey_totals %>% group_by(EntryYear) %>% summarise(value=sum(value)) %>%
+        rename(year=EntryYear) %>% mutate(name="South_Asia_MigrantJ"),
+      immigration_1964_to_2019 %>% select(year,Non_EU) %>% 
+        mutate(value=Non_EU*1e3) %>% select(!Non_EU) %>% mutate(name="Non-EU"),
+  India_immigration_1975_2000 %>% mutate(value=value*1e3) %>% mutate(name="India_IPS")) %>%
+  filter(!is.na(value)) %>%
+  group_by(name) %>%
+  mutate(norm_val=value/value[year==max(year)]) %>%
+  filter(!grepl("Non",name)) 
+all_immigr_sources %>%
+ggplot(aes(x=year,y=value,color=name)) + geom_line() + geom_point() +
+  xlab("") + ylab("normalised value") +
+  scale_x_continuous(breaks=1964+c(0:11)*5,expand=expansion(0.01,0.01)) +
+  theme_bw() + standard_theme
+# save
+ggsave("output/ODEs/time_since_immigr/immigr_data_sources_absval.png",
+       width=44,height=22,units="cm")
+}
+
 immigration_1964_to_2019 <- read_csv(
   "data/demogr_migration_data/ONS_migration_tables/immigration_1964_to_2019.csv")
-# trend of total immigration numbers
-immigr_trend <- approxfun(
-  x=1:params$max_t,
-  y=c( # before 1964
-  seq.default(0,1/3,length.out=length((params$last_yr-params$max_t):1963)-1),
-  immigration_1964_to_2019$immigration/max(immigration_1964_to_2019$immigration) ),
-                          rule=2)
-# plot
-plot(1960:2019,immigr_trend(1:60),
-     xlab="",ylab="immigration level (as prop. of 2019 value)",type="b")
+# analyse EU/non-EU immigr
+plot_flag = F
+if (plot_flag) {
+immigration_1964_to_2019 %>%
+  pivot_longer(!year) %>%
+  group_by(name) %>%
+  mutate(norm_val=value/tail(value,1)) %>%
+  filter(grepl("Non",name)) %>%
+ggplot(aes(x=year,y=norm_val,color=name)) + geom_line() + 
+  xlab("") + ylab("normalised value") +
+  scale_x_continuous(breaks=1964+c(0:11)*5,expand=expansion(0.01,0.01)) +
+  theme_bw() + standard_theme
+# save
+ggsave("output/ODEs/time_since_immigr/immigr_trend_by_origin.png",
+       width=44,height=22,units="cm")
+}
 
+# trend of total immigration numbers
+params$data_start_year <- 1975
+  # min(which(!is.na(immigration_1964_to_2019$Non_EU))) + 
+  #                        min(immigration_1964_to_2019$year)
+# normalised values
+ratio_migrant_j <- (all_immigr_sources %>% select(!norm_val) %>% pivot_wider() %>% 
+  filter(!is.na(South_Asia_MigrantJ) & !is.na(South_Asia_IPS)) %>% 
+  summarise(MJ=sum(South_Asia_MigrantJ),IPS=sum(South_Asia_IPS),ratio=MJ/IPS))$ratio
+india_total_immigr <- c(India_immigration_1975_2000$value*1e3*ratio_migrant_j*2/
+                          migrant_journey_totals$value[migrant_journey_totals$Country %in% "India" & 
+                            migrant_journey_totals$EntryYear==2019],
+                        rep(NA,length(2001:2003)),
+                        migrant_journey_totals$value[migrant_journey_totals$Country %in% "India"]/
+                          migrant_journey_totals$value[migrant_journey_totals$EntryYear==2019 & 
+                                                         migrant_journey_totals$Country %in% "India"])
+india_total_immigr[is.na(india_total_immigr)] <- approx(
+  x=which(!is.na(india_total_immigr)), 
+  y=india_total_immigr[!is.na(india_total_immigr)],
+  xout=seq_along(india_total_immigr))$y[is.na(india_total_immigr)]
+
+use_first_val <- T
+if (use_first_val){
+    params$immigr_start_val <- india_total_immigr[1]
+      # c(immigration_1964_to_2019$Non_EU[
+  # min(which(!is.na(immigration_1964_to_2019$Non_EU)))]/tail(immigration_1964_to_2019$Non_EU,1))
+    } else {
+    params$immigr_start_val <- 0
+}
+
+immigr_trend <- approxfun(
+  x=0:params$max_t,
+  y=c( # before 1975
+  rep(params$immigr_start_val,length.out=length((params$last_yr-params$max_t):(params$data_start_year-1))),
+  india_total_immigr), rule=2)
+# immigration_1964_to_2019$Non_EU[!is.na(immigration_1964_to_2019$Non_EU)]/tail(
+#   immigration_1964_to_2019$Non_EU,1)
+# plot
+plot_flag=F
+if (plot_flag) {
+plot(1949:2019,immigr_trend(0:70),
+     xlab="",ylab="immigration level (as prop. of 2019 value)",type="b")
+}
 # SOLVE ODE SYSTEM
 solution_age_tfrom_imm <- ode(y=rep(0,nrow(params$inflow_vect)), times=0:params$max_t, 
                               func=linear_age_timefromimmigr_ODE, parms=params,
@@ -304,7 +406,7 @@ df_model_ETS_comb %>%
             age_grp5_num=unique(age_grp5_num)) %>%
 ggplot(aes(x=age_at_immigr,y=n,color=type)) + 
   geom_line() + geom_point() +
-  geom_text(aes(x=75,y=ifelse(grepl("data",type),0.82,0.95)*n_max,label=round(n_sum)),
+  geom_text(aes(x=75,y=ifelse(grepl("data",type),0.8,0.95)*n_max,label=round(n_sum)),
             show.legend=FALSE) +
   geom_vline(aes(xintercept=age_grp5_num*age_resol),linetype="dashed") +
   facet_wrap(~age_grp5,scales="free_y") +
@@ -318,10 +420,11 @@ ggsave("output/ODEs/time_since_immigr/cumul_cases_age_at_imm_preval_expdecay_age
 # plot sums by age only
 df_model_ETS_comb %>% group_by(type,age_grp5) %>%
   summarise(n_sum=sum(n)) %>%
-ggplot(aes(x=age_grp5,fill=type,y=n_sum)) + geom_bar(stat="identity",position="dodge") + 
-  theme_bw() + standard_theme
+ggplot(aes(x=age_grp5,fill=type,y=n_sum)) + 
+  geom_bar(stat="identity",position="dodge") +
+  xlab("") + theme_bw() + standard_theme
 # save
-ggsave("output/ODEs/time_since_immigr/ETS_cumul_cases_model_byage_preval_exp_decay_agedistr_dyn.png",
+ggsave("output/ODEs/time_since_immigr/cumul_cases_age_preval_exp_decay_agedistr_dyn.png",
        width=44,height=22,units="cm")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ###
