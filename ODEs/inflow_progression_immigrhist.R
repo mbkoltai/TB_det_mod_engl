@@ -1,6 +1,16 @@
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 source("fcns/main_fcns.R")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# British colonies in Sub-Sah Africa
+# library(wpp2019); data(pop)
+pop %>% select(name,`2020`) %>% 
+  filter(grepl("Sierra|Ghana|Nigeria|Cameroon|Gambia|Sudan|Somalia|
+               Uganda|Kenya|Tanzania|Zambia|Zimbabwe|Botswana|Eswatini|
+               Lesotho|Mauritius|Seychelles",name)) %>% 
+  mutate(value=round(`2020`/1e3,2))
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # compare to ETS data
 # -> India
 ETS_aggr <- read_csv("data/ETS files/ETS_total_TB_cases.csv") %>%
@@ -206,6 +216,7 @@ names(deathrates_by1000pop_by_age) <- uk_death_rate_byage$Age
 # latent -> disease progression rate coeff (per year)
 sigma_val <- 1/10
 LT_emigr <- 1 # if set to 2 -> no LT emigration
+flag_preval_decay <- T
 # define parameters
 params <- fcn_create_matrix(max_age=max_agelim,max_t_fromimmigr=70,age_bracket_size=5, 
               tot_imm=tot_immigr, # age_dist=age_distr,
@@ -218,12 +229,13 @@ params <- fcn_create_matrix(max_age=max_agelim,max_t_fromimmigr=70,age_bracket_s
                         rep((-log(immigr_agedistrib_aggr$lt_prop)/5)[x],c(3,rep(2,6),3)[x]))) ),
         death_rates=c(sum(uk_death_rate_byage$deaths_per_person[1:2]*c(1/5,4/5)),
                       uk_death_rate_byage$deaths_per_person[3:(nrow(uk_death_rate_byage)-1)], 0.06, 0.18),
-        decay_coeff=2.75, preval_uniform=F, preval_max=1,preval_age_coeff=8)
+        decay_coeff=ifelse(flag_preval_decay,2.75,0), preval_uniform=F, 
+        preval_max=1,preval_age_coeff=8)
 params$last_yr <- 2019
 
 # forcing fcn for age distrib
-
-if (!exists("dyn_age_distrib")) {
+flag_dyn_agestruct <- T
+if (!exists("dyn_age_distrib") & flag_dyn_agestruct) {
 dyn_age_distrib <- lapply(unique(immigr_flows_agedistrib$EntryYear), 
                           function(yy) data.frame(year=yy,age_group=1:(max_agelim/age_resol),
                 age_share=unlist(lapply(1:length(unique(immigr_agedistrib_aggr$agegroup)), 
@@ -415,10 +427,14 @@ ETS_time_since_entry_aggr %>% filter(age_grp5_num>0 & grepl("India",ethgrp)) %>%
   group_by(age_grp5,type) %>%
   mutate(n_sum=sum(n)) %>%
   group_by(age_grp5) %>%
-  mutate(n_max=max(n))
+  mutate(n_max=max(n)) 
 
 ###
 # plot AGE AT ENTRY on X-AXIS
+text_subtitle <- paste0("fudgefactor=",max(fudge_factor_pre1980),
+                        ifelse(flag_dyn_agestruct,", dyn_agestr=T",""),
+                        ifelse(flag_preval_decay,paste0(", preval_decay=",params$decay_coeff),""))
+
 df_model_ETS_comb %>%
   group_by(age_grp5,type) %>%
   mutate(n_max=ifelse(age_at_immigr==max(age_at_immigr),n_max,NA),
@@ -436,12 +452,16 @@ ggplot(aes(x=age_at_immigr,y=n,color=type)) +
   xlab("age AT immigr") + theme_bw() + 
   standard_theme + theme(legend.position="top")
 # save
-ggsave(paste0(folder_path,"cumul_cases_age_at_imm_preval_expdecay_agedistr_dyn.png"),
+ggsave(paste0(folder_path,"cumul_cases_age_at_imm",
+              ifelse(all(fudge_factor_pre1980==1),"","_fudgef"),
+              max(fudge_factor_pre1980),".png"),
        width=44,height=22,units="cm")
 
 ### ### ### ### ### ### ### ###
 # plot YRS SINCE ENTRY on X-AXIS
+
 df_model_ETS_comb %>%
+  mutate(n_t_imm=ifelse(n_t_imm>60,60,n_t_imm)) %>%
   group_by(age_grp5,type) %>%
   mutate(n_max=ifelse(n_t_imm==max(n_t_imm),n_max,NA),
          n_sum=ifelse(n_t_imm==max(n_t_imm),n_sum,NA)) %>%
@@ -450,19 +470,19 @@ df_model_ETS_comb %>%
             n_max=unique(n_max),age_grp5_num=unique(age_grp5_num)) %>%
 ggplot(aes(x=n_t_imm,y=n,color=type)) +
   geom_line() + geom_point() +
-  geom_text(aes(x=75,y=ifelse(grepl("data",type),0.8,0.95)*n_max,label=round(n_sum)),
+  geom_text(aes(x=50,y=ifelse(grepl("data",type),0.8,0.95)*n_max,label=round(n_sum)),
             show.legend=FALSE) +
   # geom_vline(aes(xintercept=age_grp5_num*age_resol),linetype="dashed") +
   facet_wrap(~age_grp5,scales="free_y") +
-  scale_y_continuous(limits = c(0,NA)) +
+  scale_x_continuous(breaks=(0:6)*10) + scale_y_continuous(limits=c(0,NA)) +
   xlab("yrs since entry") + theme_bw() + labs(color="") +
   ggtitle(label="",subtitle=text_subtitle) +
   standard_theme + theme(legend.position="top",
-    plot.subtitle = element_text(margin=margin(-20,0,-20,0)))
+    plot.subtitle=element_text(margin=margin(-20,0,-20,0)))
 # save
 ggsave(paste0(folder_path,"cumul_cases_yrs_since_imm",
-              ifelse(all(fudge_factor_pre1980==1),"","_fudgef"),max(fudge_factor_pre1980),".png"),
-       width=44,height=22,units="cm")
+              ifelse(all(fudge_factor_pre1980==1),"","_fudgef"),
+              max(fudge_factor_pre1980),".png"), width=44,height=22,units="cm")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # plot sums by age only
@@ -470,7 +490,7 @@ df_model_ETS_comb %>% group_by(type,age_grp5) %>%
   summarise(n_sum=sum(n)) %>%
 ggplot(aes(x=age_grp5,fill=type,y=n_sum)) + 
   geom_bar(stat="identity",position="dodge") +
-  ggtitle(label = "",subtitle=paste0("fudgefactor=",max(fudge_factor_pre1980))) +
+  ggtitle(label="",subtitle=paste0("fudgefactor=",max(fudge_factor_pre1980))) +
   xlab("") + theme_bw() + standard_theme + theme(
     plot.title = element_text(margin=margin(0,0,-10,0)))
 # save
