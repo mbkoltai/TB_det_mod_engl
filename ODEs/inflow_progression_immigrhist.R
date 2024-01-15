@@ -1,13 +1,15 @@
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 source("fcns/main_fcns.R")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # British colonies in Sub-Sah Africa
-# library(wpp2019); data(pop)
+library(wpp2019); data(pop)
 pop %>% select(name,`2020`) %>% 
   filter(grepl("Sierra|Ghana|Nigeria|Cameroon|Gambia|Sudan|Somalia|
                Uganda|Kenya|Tanzania|Zambia|Zimbabwe|Botswana|Eswatini|
                Lesotho|Mauritius|Seychelles",name)) %>% 
-  mutate(value=round(`2020`/1e3,2))
+  mutate(value_million=round(`2020`/1e3,2)) %>% select(!`2020`)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -25,15 +27,130 @@ ETS_aggr <- read_csv("data/ETS files/ETS_total_TB_cases.csv") %>%
   mutate(age_grp5=reorder(age_grp5,age_max),
          age=factor(gsub(",","-",age_grp5)))
 # plot
+plot_flag=F
+if (plot_flag) {
 ETS_aggr %>%
   ggplot(aes(x=age_grp5,y=value,group=1)) + 
   geom_point() + geom_line() +
   theme_bw() + standard_theme + ggtitle("ETS cases 2006-2020: foreign-born Indians")
 ggsave("output/ODEs/time_since_immigr/ETS_cumul_cases_age.png",
        width=44,height=22,units="cm")
+}
 
-# by time since entry
-ETS_time_since_entry_aggr <- read_csv("data/ETS files/ETS_time_since_entry.csv") %>%
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+
+# all cases
+ETS_total_TB_cases <- read_csv("data/ETS files/ETS_total_TB_cases.csv")
+ETS_total_TB_cases_aggr <- ETS_total_TB_cases %>%
+  filter(grepl("non",ukborn) & 
+           grepl("Indian|Bangl|Black_Afr|Pakist|White|Chin",ethgrp) & !is.na(age_grp5)) %>%
+  mutate(age_grp5_num=as.numeric(gsub("\\D*(\\d+).*", "\\1", age_grp5))/5,
+         age_grp5_num=ifelse(age_grp5_num>17,17,age_grp5_num),
+         age_grp5=ifelse(age_grp5_num>=17,"85+",age_grp5),
+         age_grp5=reorder(age_grp5,age_grp5_num)) %>%
+  group_by(year,ethgrp,age_grp5,age_grp5_num) %>%
+  summarise(n=sum(n)) %>%
+  group_by(year,ethgrp) %>%
+  mutate(prop_per_yr=n/sum(n),year_tot=sum(n)) 
+# plot shares
+ETS_total_TB_cases_aggr %>%
+ggplot(aes(x=age_grp5,y=prop_per_yr,color=year,group=year)) + 
+  geom_line() + facet_wrap(~ethgrp) +
+  geom_point(data=ETS_total_TB_cases_aggr %>% group_by(age_grp5,ethgrp) %>%
+               summarise(n=sum(n)) %>% group_by(ethgrp) %>%
+               mutate(prop_all=n/sum(n),year=2010), aes(y=prop_all),color="red",size=2) + 
+  geom_text(data=ETS_total_TB_cases_aggr %>% group_by(ethgrp) %>% summarise(tot=sum(n)),
+            aes(x="[10,15)",y=0.22,label=paste0("2006-18 Σ: \n",tot),group=1),color="black") + # 
+  xlab("") + ylab("proportion of cases") + theme_bw() + standard_theme
+# save
+if (F) {
+  ggsave(paste0("output/ODEs/time_since_immigr/ETS_age_distrib_by_year",".png"),
+         width=44,height=22,units="cm")
+}
+
+# average across years
+ETS_total_TB_cases_aggr %>% group_by(age_grp5,ethgrp) %>%
+  summarise(n=sum(n)) %>% group_by(ethgrp) %>%
+  mutate(prop_all=n/sum(n),
+         burden_group=ifelse(grepl("Pakis|India|Bangl|Afr",ethgrp),"main burden","other")) %>%
+ggplot(aes(x=age_grp5,y=prop_all,fill=ethgrp,group=ethgrp)) + 
+  geom_bar(stat="identity",position="dodge",color="black",linewidth=1/5) + 
+  facet_wrap(~burden_group,nrow = 2) + xlab("") + ylab("prop of all cases") +
+  geom_text(data=ETS_total_TB_cases_aggr %>% 
+              group_by(ethgrp) %>% summarise(tot=sum(n)) %>%
+              mutate(burden_group=ifelse(grepl("Pakis|India|Bangl|Afr",ethgrp),
+                                         "main burden","other")),
+            aes(x="[5,10)",y=0.17-as.numeric(factor(ethgrp))*0.02,
+                label=paste0(ethgrp,": ",tot),group=1)) + # 
+  scale_y_continuous(expand=expansion(0.01,0)) +
+  theme_bw() + standard_theme
+if (F) {
+  ggsave(paste0("output/ODEs/time_since_immigr/ETS_age_distrib_all_years",".png"),
+         width=44,height=22,units="cm")
+}
+
+### ### ### ### ### ### ### ### ###
+# per capita rates
+
+# ONS 2021 census: 6 ethnicity of interest, foreign-born/UK-born
+#  (White, Indian, Bangl, Pakistani, Black-Afr, Chinese)
+sel_ethn_code <- c("African: African","Bangladeshi","Chinese","Indian","Pakistani",
+                   "White") # "White: Other White","White: English"
+# 10-15 yr age groups
+ons_custom_filtered_2021 <- read_csv(
+  "data/demogr_migration_data/ONS_demographics/custom-filtered-2024-01-15T22 02 47Z.csv") 
+ons_2021_ethn_age_ROB <- fcn_ons_census_agegr_ethn(ons_custom_filtered_2021,
+      sel_ethn_grps_ins_code = c("African: African","Bangladeshi",
+      "Chinese","Indian","Pakistani","White")) %>%
+  group_by(Ethnicity,ROB,agegroup) %>%
+  summarise(value=sum(Observation))
+
+# ONS 2011
+# read in 2011 ONS data
+starting_pop_2011_L_6c <- fcn_readin_or_downloadgithub(url_path = url_list[1],
+                              folder_path="data/demogr_migration_data/IBM/reformat_txt_to_csv/",
+                              filename="starting_pop_2011_L_6c.csv")
+# aggregate
+# mapping for IBM input files
+data_col_dict <- read_csv("data/demogr_migration_data/IBM/reformat_txt_to_csv/data_col_dict.csv",
+                          show_col_types = F)
+age_cutpoints <- as.numeric(gsub(".*?([0-9]+).*", "\\1", 
+                                 unique(ons_2021_ethn_age_ROB$agegroup))[-1])
+ons_2011_ethn_age_ROB <- left_join(
+  starting_pop_2011_L_6c,
+  data_col_dict %>% filter(name %in% "ROB") %>% 
+    select(num_value,meaning) %>% rename(ROB=num_value)) %>% 
+  select(!ROB) %>% rename(ROB=meaning) %>%
+  mutate(age_grp=cut(Age,breaks=c(0,age_cutpoints,121),right=F),
+         agegroup=unique(ons_2021_ethn_age_ROB$agegroup)[as.numeric(age_grp)]) %>%
+  group_by(Ethnicity,ROB,agegroup) %>% summarise(value=sum(Value)) %>%
+  mutate(# ROB=paste0(ifelse(grepl("Non",ROB),"foreign",ROB),"-born"),
+    Ethnicity=gsub("_","-",Ethnicity))
+
+# join ONS and ETS data
+left_join(
+ETS_total_TB_cases_aggr,
+bind_rows(
+    ons_2011_ethn_age_ROB %>% filter(grepl("foreign",ROB)) %>% mutate(year=2011),
+    ons_2021_ethn_age_ROB %>% filter(grepl("foreign",ROB)) %>% mutate(year=2021) ) %>%
+  arrange(Ethnicity,agegroup,year) %>% select(!ROB) %>%
+  pivot_wider(names_from=year,names_prefix="pop_") %>% 
+  mutate(age_grp5_num=as.numeric(agegroup)-1,
+         Ethnicity=case_when(grepl("Bangl",Ethnicity) ~ "Bangladeshi",
+                             grepl("Pakis",Ethnicity) ~ "Pakistani",
+                             grepl("Chin",Ethnicity) ~ "Chinese",
+                             grepl("Afric",Ethnicity) ~ "Black_African",
+                             .default = Ethnicity)) %>% rename(ethgrp=Ethnicity)
+) %>%
+  filter(year %in% c(2010,2011,2018)) %>%
+  
+
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# ETS data by time since entry
+ETS_time_since_entry <- read_csv("data/ETS files/ETS_time_since_entry.csv")
+# aggregate (cumulative numbers 2006-2018)
+ETS_time_since_entry_aggr <-  ETS_time_since_entry %>% 
   filter(!is.na(timesinceent) & !is.na(age) & 
            grepl("Indian|Bangl|Black_Afr|Pakist",ethgrp)) %>% # 
   mutate(age_grp5_num=floor(age/5),
@@ -54,18 +171,22 @@ ETS_time_since_entry_aggr %>%
   mutate(n_norm=n/sum(n),
          n_sum=ifelse(yr_since_imm==max(yr_since_imm),sum(n),NA)) %>%
   group_by(age_grp5) %>% mutate(n_max=max(n_norm)) %>%
-  ggplot(aes(x=yr_since_imm,y=get(sel_var),fill=ethgrp,color=ethgrp,group=ethgrp)) + 
+  # filter(!"[0-5)" %in% age_grp5) %>%
+ggplot(aes(x=yr_since_imm,y=get(sel_var),color=ethgrp,group=ethgrp)) + 
   geom_line() + geom_point() +
   geom_point(data=ETS_time_since_entry_aggr %>% filter(yr_since_imm==max(yr_since_imm)) %>%
-               mutate(n_norm=0.3,n=100),color=NA) +
-  facet_wrap(~age_grp5,scales="free_y") +
+               mutate(n_norm=0.3,n=100),color=NA,show.legend = F) +
+  facet_wrap(~age_grp5,scales="free_y") + labs(color="") + ggtitle("panels: age at diagnosis") +
   scale_y_continuous(limits=c(0,NA)) + xlab("years since entry") + ylab(sel_var) +
   theme_bw() + standard_theme + theme(legend.position="top")
 # ETS time since entry
+if (F) {
 ggsave(paste0("output/ODEs/time_since_immigr/ETS_cumul_cases_yr_since_imm_allethn_",sel_var,".png"),
        width=44,height=22,units="cm")
+}
 
 # plot by age AT immigr on x axis
+age_resol <- 5 # max_agelim <- 90
 sel_var <- c("n","n_norm")[1]
 ETS_time_since_entry_aggr %>%
   filter(age_grp5_num>0) %>%
@@ -75,12 +196,12 @@ ETS_time_since_entry_aggr %>%
   group_by(age_grp5,ethgrp) %>%
   mutate(n_norm=n/sum(n), n_sum=ifelse(age_at_immigr==max(age_at_immigr),sum(n),NA)) %>%
   group_by(age_grp5) %>% mutate(n_max=max(n_norm)) %>%
-  ggplot(aes(x=age_at_immigr,y=get(sel_var),fill=ethgrp,color=ethgrp,group=ethgrp)) + 
+ggplot(aes(x=age_at_immigr,y=get(sel_var),color=ethgrp,group=ethgrp)) + 
   geom_line() + geom_point() +
   geom_point(data=ETS_time_since_entry_aggr %>% filter(yr_since_imm==max(yr_since_imm)) %>%
-               mutate(n_norm=0.3,n=100),color=NA) +
+               mutate(n_norm=0.3,n=100),color=NA,show.legend=F) +
   geom_vline(aes(xintercept=age_grp5_num*age_resol)) +
-  facet_wrap(~age_grp5,scales="free_y") +
+  facet_wrap(~age_grp5,scales="free_y") + labs(color="") + ggtitle("panels: age at diagnosis") +
   scale_y_continuous(limits=c(0,NA)) + xlab("age at immigr") + ylab(sel_var) +
   theme_bw() + standard_theme + theme(legend.position="top")
 # ETS time since entry
@@ -294,41 +415,47 @@ migrant_journey_totals <- read_csv("data/demogr_migration_data/immigr_flows_aged
 # migrant journey all South Asia
 
 # totals from Intern Pass T
-India_immigration_1975_2000 <- read_csv(
-  "data/demogr_migration_data/ONS_migration_tables/India_immigration_1975_2000.csv")
+India_immigration_1975_2000_datarequest <- read_csv(
+  "data/demogr_migration_data/ONS_migration_tables/India_immigration_1975_2000_datarequest.csv")
 # plot
 if (plot_flag) {
   sel_var <- c("value","norm_val")[1]
 all_immigr_sources <- bind_rows(
-      south_asian_immigr_1975_2015 %>% 
-                select(year,mean) %>% rename(value=mean) %>% mutate(name="South_Asia_IPS"),
+      south_asian_immigr_1975_2015 %>% select(year,mean) %>% 
+        rename(value=mean) %>% mutate(name="IPS_LTIM",region="South Asia"),
       migrant_journey_totals %>% filter(Country %in% "India") %>% select(!Country) %>%
-        rename(year=EntryYear) %>% mutate(name="India_MigrantJ"),
+        rename(year=EntryYear) %>% mutate(region="India",name="MigrantJ"),
       migrant_journey_totals %>% group_by(EntryYear) %>% summarise(value=sum(value)) %>%
-        rename(year=EntryYear) %>% mutate(name="South_Asia_MigrantJ"),
+        rename(year=EntryYear) %>% mutate(region="South Asia",name="MigrantJ"),
       immigration_1964_to_2019 %>% select(year,Non_EU) %>% 
-        mutate(value=Non_EU*1e3) %>% select(!Non_EU) %>% mutate(name="Non-EU"),
-  India_immigration_1975_2000 %>% mutate(value=value*1e3) %>% mutate(name="India_IPS")) %>%
-  filter(!is.na(value)) %>%
+        mutate(value=Non_EU*1e3) %>% select(!Non_EU) %>% mutate(region="Non-EU",name="IPS_combined"),
+  India_immigration_1975_2000_datarequest %>% mutate(value=value*1e3,name="IPS",region="India"),
+  read_csv(paste0( "data/demogr_migration_data/ONS_migration_tables/",
+                   "International Passenger Survey 4.07, sex by age by citizenship/",
+                   "India_2000_2019_IPS_LTIM.csv")) %>% 
+    mutate(name="IPS_LTIM",region="India",value=mean*1e3) %>% select(!c(CI,mean))
+  ) %>%
+    filter(!is.na(value)) %>%
   group_by(name) %>%
-  mutate(norm_val=value/value[year==max(year)]) %>%
-  filter(!grepl("Non",name)) 
+  mutate(norm_val=value/value[year==max(year)]) 
 all_immigr_sources %>%
+  filter(!grepl("Non",region)) %>%
 ggplot(aes(x=year,y=get(sel_var)/ifelse(grepl("norm",sel_var),1,1e3),color=name)) + 
-  geom_line() + geom_point() +
+  geom_line() + geom_point() + facet_wrap(~region) + 
   xlab("") + ylab(ifelse(grepl("norm",sel_var),"normalised value","thousand ppl")) +
   scale_x_continuous(breaks=1964+c(0:11)*5,expand=expansion(0.01,0.01)) +
   theme_bw() + standard_theme
 # save
-ggsave(paste0(folder_path,"immigr_data_sources_absval.png"),
+ggsave(paste0(folder_path,"immigr_data_sources_",
+              ifelse(grepl("norm",sel_var),"normalised value","thousand ppl"),".png"),
        width=44,height=22,units="cm")
 }
 
-immigration_1964_to_2019 <- read_csv(
-  "data/demogr_migration_data/ONS_migration_tables/immigration_1964_to_2019.csv")
 # analyse EU/non-EU immigr
 plot_flag = F
 if (plot_flag) {
+  immigration_1964_to_2019 <- read_csv(
+    "data/demogr_migration_data/ONS_migration_tables/immigration_1964_to_2019.csv")
 immigration_1964_to_2019 %>%
   pivot_longer(!year) %>%
   group_by(name) %>%
@@ -347,9 +474,10 @@ ggsave(paste0(folder_path,"immigr_trend_by_origin.png"),
 params$data_start_year <- 1975
 # min(which(!is.na(immigration_1964_to_2019$Non_EU))) + min(immigration_1964_to_2019$year)
 # normalised values
-ratio_MigrJ_IPS <- (all_immigr_sources %>% select(!norm_val) %>% pivot_wider() %>% 
-  filter(!is.na(South_Asia_MigrantJ) & !is.na(South_Asia_IPS)) %>% 
-  summarise(MJ=sum(South_Asia_MigrantJ),IPS=sum(South_Asia_IPS),ratio=MJ/IPS))$ratio
+ratio_MigrJ_IPS <- mean((all_immigr_sources %>% filter(region %in% "India") %>% 
+                      select(!c(norm_val,region)) %>% pivot_wider() %>% 
+                      filter(!is.na(MigrantJ)) %>% select(!IPS) %>%
+  mutate(ratio=MigrantJ/IPS_LTIM))$ratio) # MJ=sum(South_Asia_MigrantJ),IPS=sum(South_Asia_IPS),/IPS)
 fudge_factor_pre1980 <- c(rep(5,length(1975:1980)),rep(1,length(1981:2000)))
 india_total_immigr <- c(
   India_immigration_1975_2000$value*1e3*ratio_MigrJ_IPS*fudge_factor_pre1980/
@@ -447,10 +575,12 @@ ggplot(aes(x=age_at_immigr,y=n,color=type)) +
   geom_text(aes(x=75,y=ifelse(grepl("data",type),0.8,0.95)*n_max,label=round(n_sum)),
             show.legend=FALSE) +
   # geom_vline(aes(xintercept=age_grp5_num*age_resol),linetype="dashed") +
+  ggtitle(label="",subtitle=text_subtitle) +
   facet_wrap(~age_grp5,scales="free_y") +
   scale_y_continuous(limits = c(0,NA)) +
   xlab("age AT immigr") + theme_bw() + 
-  standard_theme + theme(legend.position="top")
+  standard_theme + theme(
+    legend.position="top",plot.subtitle=element_text(margin=margin(-20,0,-20,0)))
 # save
 ggsave(paste0(folder_path,"cumul_cases_age_at_imm",
               ifelse(all(fudge_factor_pre1980==1),"","_fudgef"),
@@ -482,7 +612,8 @@ ggplot(aes(x=n_t_imm,y=n,color=type)) +
 # save
 ggsave(paste0(folder_path,"cumul_cases_yrs_since_imm",
               ifelse(all(fudge_factor_pre1980==1),"","_fudgef"),
-              max(fudge_factor_pre1980),".png"), width=44,height=22,units="cm")
+              max(fudge_factor_pre1980),".png"),
+       width=44,height=22,units="cm")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # plot sums by age only
