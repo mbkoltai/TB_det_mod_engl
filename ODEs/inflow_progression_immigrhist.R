@@ -110,12 +110,12 @@ ons_2021_ethn_age_ROB <- fcn_ons_census_agegr_ethn(ons_custom_filtered_2021,
 starting_pop_2011_L_6c <- fcn_readin_or_downloadgithub(url_path = url_list[1],
                               folder_path="data/demogr_migration_data/IBM/reformat_txt_to_csv/",
                               filename="starting_pop_2011_L_6c.csv")
-# aggregate
 # mapping for IBM input files
 data_col_dict <- read_csv("data/demogr_migration_data/IBM/reformat_txt_to_csv/data_col_dict.csv",
                           show_col_types = F)
 age_cutpoints <- as.numeric(gsub(".*?([0-9]+).*", "\\1", 
                                  unique(ons_2021_ethn_age_ROB$agegroup))[-1])
+# aggregate/format
 ons_2011_ethn_age_ROB <- left_join(
   starting_pop_2011_L_6c,
   data_col_dict %>% filter(name %in% "ROB") %>% 
@@ -128,7 +128,7 @@ ons_2011_ethn_age_ROB <- left_join(
     Ethnicity=gsub("_","-",Ethnicity))
 
 # join ONS and ETS data
-left_join(
+ETS_rates <- left_join(
 ETS_total_TB_cases_aggr,
 bind_rows(
     ons_2011_ethn_age_ROB %>% filter(grepl("foreign",ROB)) %>% mutate(year=2011),
@@ -140,10 +140,24 @@ bind_rows(
                              grepl("Pakis",Ethnicity) ~ "Pakistani",
                              grepl("Chin",Ethnicity) ~ "Chinese",
                              grepl("Afric",Ethnicity) ~ "Black_African",
-                             .default = Ethnicity)) %>% rename(ethgrp=Ethnicity)
-) %>%
-  filter(year %in% c(2010,2011,2018)) %>%
-  
+                             grepl("India",Ethnicity) ~ "Indian",
+                             .default = Ethnicity)) %>% rename(ethgrp=Ethnicity) ) %>% 
+  filter(year %in% c(2009:2013,2018)) %>%
+  mutate(rate_per_pop=1e3*n/ifelse(year<=2013,pop_2011,pop_2021),
+         year_groups=ifelse(year<=2013,"2009-2013 (ONS2011)","2018 (ONS2021)")) 
+# plot
+ETS_rates %>%
+ggplot(aes(x=age_grp5,y=rate_per_pop,color=factor(year_groups),group=year)) + 
+  geom_line() + geom_point() +
+  facet_wrap(~ethgrp,scales = "free_y") + labs(color="") +
+  xlab("") + ylab("rate per 1000 pop") + theme_bw() + standard_theme + 
+  theme(legend.position="top")
+# save
+if (F) {
+  ggsave(paste0("output/ODEs/time_since_immigr/ETS_rates_per_age_group_sep_years.png"),
+         width=44,height=22,units="cm")
+}
+
 
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -417,27 +431,33 @@ migrant_journey_totals <- read_csv("data/demogr_migration_data/immigr_flows_aged
 # totals from Intern Pass T
 India_immigration_1975_2000_datarequest <- read_csv(
   "data/demogr_migration_data/ONS_migration_tables/India_immigration_1975_2000_datarequest.csv")
-# plot
-if (plot_flag) {
-  sel_var <- c("value","norm_val")[1]
+immigration_1964_to_2019 <- read_csv(
+  "data/demogr_migration_data/ONS_migration_tables/immigration_1964_to_2019.csv")
+# all immigr sources
+if (!exists("all_immigr_sources")) {
 all_immigr_sources <- bind_rows(
-      south_asian_immigr_1975_2015 %>% select(year,mean) %>% 
-        rename(value=mean) %>% mutate(name="IPS_LTIM",region="South Asia"),
-      migrant_journey_totals %>% filter(Country %in% "India") %>% select(!Country) %>%
-        rename(year=EntryYear) %>% mutate(region="India",name="MigrantJ"),
-      migrant_journey_totals %>% group_by(EntryYear) %>% summarise(value=sum(value)) %>%
-        rename(year=EntryYear) %>% mutate(region="South Asia",name="MigrantJ"),
-      immigration_1964_to_2019 %>% select(year,Non_EU) %>% 
-        mutate(value=Non_EU*1e3) %>% select(!Non_EU) %>% mutate(region="Non-EU",name="IPS_combined"),
+  south_asian_immigr_1975_2015 %>% select(year,mean) %>% 
+    rename(value=mean) %>% mutate(name="IPS_LTIM",region="South Asia"),
+  migrant_journey_totals %>% filter(Country %in% "India") %>% select(!Country) %>%
+    rename(year=EntryYear) %>% mutate(region="India",name="MigrantJ"),
+  migrant_journey_totals %>% group_by(EntryYear) %>% summarise(value=sum(value)) %>%
+    rename(year=EntryYear) %>% mutate(region="South Asia",name="MigrantJ"),
+  immigration_1964_to_2019 %>% select(year,Non_EU) %>% 
+    mutate(value=Non_EU*1e3) %>% select(!Non_EU) %>% mutate(region="Non-EU",name="IPS_combined"),
   India_immigration_1975_2000_datarequest %>% mutate(value=value*1e3,name="IPS",region="India"),
   read_csv(paste0( "data/demogr_migration_data/ONS_migration_tables/",
                    "International Passenger Survey 4.07, sex by age by citizenship/",
                    "India_2000_2019_IPS_LTIM.csv")) %>% 
-    mutate(name="IPS_LTIM",region="India",value=mean*1e3) %>% select(!c(CI,mean))
-  ) %>%
-    filter(!is.na(value)) %>%
+    mutate(name="IPS_LTIM",region="India",value=mean*1e3) %>% select(!c(CI,mean)) ) %>%
+  filter(!is.na(value)) %>%
   group_by(name) %>%
-  mutate(norm_val=value/value[year==max(year)]) 
+  mutate(norm_val=value/value[year==max(year)])
+}
+
+# plot
+if (plot_flag) {
+# plot
+sel_var <- c("value","norm_val")[1]
 all_immigr_sources %>%
   filter(!grepl("Non",region)) %>%
 ggplot(aes(x=year,y=get(sel_var)/ifelse(grepl("norm",sel_var),1,1e3),color=name)) + 
@@ -454,8 +474,7 @@ ggsave(paste0(folder_path,"immigr_data_sources_",
 # analyse EU/non-EU immigr
 plot_flag = F
 if (plot_flag) {
-  immigration_1964_to_2019 <- read_csv(
-    "data/demogr_migration_data/ONS_migration_tables/immigration_1964_to_2019.csv")
+  
 immigration_1964_to_2019 %>%
   pivot_longer(!year) %>%
   group_by(name) %>%
@@ -478,9 +497,10 @@ ratio_MigrJ_IPS <- mean((all_immigr_sources %>% filter(region %in% "India") %>%
                       select(!c(norm_val,region)) %>% pivot_wider() %>% 
                       filter(!is.na(MigrantJ)) %>% select(!IPS) %>%
   mutate(ratio=MigrantJ/IPS_LTIM))$ratio) # MJ=sum(South_Asia_MigrantJ),IPS=sum(South_Asia_IPS),/IPS)
+# underestimating pre-1980 immigration?
 fudge_factor_pre1980 <- c(rep(5,length(1975:1980)),rep(1,length(1981:2000)))
 india_total_immigr <- c(
-  India_immigration_1975_2000$value*1e3*ratio_MigrJ_IPS*fudge_factor_pre1980/
+  India_immigration_1975_2000_datarequest$value*1e3*ratio_MigrJ_IPS*fudge_factor_pre1980/
         migrant_journey_totals$value[migrant_journey_totals$Country %in% "India" & 
                             migrant_journey_totals$EntryYear==2019],
                         rep(NA,length(2001:2003)),
@@ -586,6 +606,46 @@ ggsave(paste0(folder_path,"cumul_cases_age_at_imm",
               ifelse(all(fudge_factor_pre1980==1),"","_fudgef"),
               max(fudge_factor_pre1980),".png"),
        width=44,height=22,units="cm")
+
+# normalise by ONS pop denominators
+ons_denoms <- bind_rows(
+  ons_2011_ethn_age_ROB %>% filter(grepl("foreign",ROB)) %>% mutate(year=2011),
+  ons_2021_ethn_age_ROB %>% filter(grepl("foreign",ROB)) %>% mutate(year=2021) ) %>%
+  arrange(Ethnicity,agegroup,year) %>% select(!ROB) %>%
+  pivot_wider(names_from=year,names_prefix="pop_") %>% 
+  mutate(age_grp5_num=as.numeric(agegroup)-1 ) %>%
+  filter(grepl("India",Ethnicity) )
+
+# 
+sol_last_yr <- solution_age_tfrom_imm %>% data.frame() %>% 
+  pivot_longer(!time) %>% 
+  mutate(n_t_imm=ceiling(as.numeric(gsub("X","",name))/(max_agelim/age_resol))*age_resol,
+         age_grp5_num=as.numeric(gsub("X","",name)) %% (max_agelim/age_resol),
+         age_grp5_num=ifelse(age_grp5_num==0,max_agelim/age_resol,age_grp5_num),
+         age=paste0("[",(age_grp5_num-1)*age_resol,",",age_grp5_num*age_resol,")"),
+         age_grp5_num=age_grp5_num-1,
+         age_grp5_num=ifelse(age_grp5_num>=17,17,age_grp5_num),
+         age=ifelse(age_grp5_num>=17,"85+",age)) %>%
+  filter(time==(params$max_t)) %>%
+  group_by(n_t_imm,age,age_grp5_num) %>%
+  # INCIDENT cases: # [ppl in age/t-since group] x [progression rate]
+  summarise(value=sum(value)*sigma_val) %>%
+  ungroup() %>% arrange(n_t_imm,age_grp5_num) %>%
+  mutate(age_grp5=factor(age,levels=unique(age))) # filter(n_t_imm<10) %>%
+# plot
+left_join(sol_last_yr %>% group_by(age_grp5,age_grp5_num) %>% 
+            summarise(value=sum(value)),
+          ons_denoms %>% ungroup %>% select(age_grp5_num,pop_2021)) %>%
+  mutate(rate_per_pop=1e3*value/pop_2021) %>%
+ggplot(aes(x=age_grp5,y=rate_per_pop,group=1)) + 
+  geom_line() + geom_point() +
+  geom_line(data=ETS_rates %>% filter(grepl("India",ethgrp) & year==2018),color="red") +
+  geom_point(data=ETS_rates %>% filter(grepl("India",ethgrp) & year==2018),color="red") +
+  theme_bw() + standard_theme
+# save
+ggsave(paste0(folder_path,"ETS_model_rates",
+              ifelse(all(fudge_factor_pre1980==1),"",paste0("_fudgef",max(fudge_factor_pre1980))),
+              ".png"), width=44,height=22,units="cm")
 
 ### ### ### ### ### ### ### ###
 # plot YRS SINCE ENTRY on X-AXIS
