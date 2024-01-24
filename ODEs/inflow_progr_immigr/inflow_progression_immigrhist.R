@@ -1,243 +1,6 @@
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 source("fcns/main_fcns.R")
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# British colonies in Sub-Sah Africa
-if (f) {
-library(wpp2019); data(pop)
-pop %>% select(name,`2020`) %>% 
-  filter(grepl("Sierra|Ghana|Nigeria|Cameroon|Gambia|Sudan|Somalia|
-               Uganda|Kenya|Tanzania|Zambia|Zimbabwe|Botswana|Eswatini|
-               Lesotho|Mauritius|Seychelles",name)) %>% 
-  mutate(value_million=round(`2020`/1e3,2)) %>% select(!`2020`)
-}
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# compare to ETS data
-# -> India
-
-# plot
-plot_flag=F
-if (plot_flag) {
-  read_csv("data/ETS files/ETS_total_TB_cases.csv") %>%
-    filter(grepl("India",ethgrp) & ukborn %in% "non_uk_born") %>%
-    group_by(age_grp5) %>%
-    summarise(value=sum(n)) %>%
-    mutate(age_max=as.numeric(gsub(".*,","",gsub(")","",age_grp5))),
-           age_max=ifelse(age_max>80,80,age_max),
-           age_grp5=ifelse(age_max>=80,"80+",age_grp5)) %>%
-    group_by(age_max,age_grp5) %>%
-    summarise(value=sum(value)) %>%
-    mutate(age_grp5=reorder(age_grp5,age_max),
-           age=factor(gsub(",","-",age_grp5))) %>%
-ggplot(aes(x=age_grp5,y=value,group=1)) + 
-  geom_point() + geom_line() +
-  theme_bw() + standard_theme + ggtitle("ETS cases 2006-2020: foreign-born Indians")
-# save
-ggsave("output/ODEs/time_since_immigr/ETS_cumul_cases_age.png",
-       width=44,height=22,units="cm")
-}
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-
-# all cases
-ETS_total_TB_cases_aggr <- read_csv("data/ETS files/ETS_total_TB_cases.csv") %>%
-  filter( grepl("born",ukborn) & 
-           grepl("Indian|Bangl|Black_Afr|Pakist|White|Chin",ethgrp) & !is.na(age_grp5)) %>%
-  mutate(age_grp5_num=as.numeric(gsub("\\D*(\\d+).*", "\\1", age_grp5))/5,
-         age_grp5_num=ifelse(age_grp5_num>17,17,age_grp5_num),
-         age_grp5=ifelse(age_grp5_num>=17,"85+",age_grp5),
-         age_grp5=reorder(age_grp5,age_grp5_num)) %>%
-  group_by(year,ethgrp,ukborn,age_grp5,age_grp5_num) %>%
-  summarise(n=sum(n)) %>% 
-  group_by(year,ukborn,ethgrp) %>%
-  mutate(prop_per_yr=n/sum(n),year_tot=sum(n))
-
-age_distr_over_yrs <- ETS_total_TB_cases_aggr %>% 
-  group_by(age_grp5,ethgrp,ukborn) %>% # filter(!grepl("Chin",ethgrp)) %>% 
-  summarise(n=sum(n)) %>% group_by(ethgrp,ukborn) %>% # filter(grepl("non",ukborn)) %>%
-  mutate(prop_all=n/sum(n),year=2010)
-
-# plot shares
-ETS_total_TB_cases_aggr %>%
-  filter(!grepl("Chin",ethgrp)) %>% # grepl("non",ukborn)
-ggplot(aes(x=age_grp5,y=prop_per_yr,color=year,group=year)) + 
-  geom_line() + facet_grid(ukborn~ethgrp) +
-  geom_point(data=age_distr_over_yrs %>% filter(!grepl("Chin",ethgrp)), aes(y=prop_all),color="red",size=2) +
-  geom_line(data=age_distr_over_yrs %>% filter(!grepl("Chin",ethgrp)), aes(y=prop_all),color="red") + 
-  geom_text(data=ETS_total_TB_cases_aggr %>% filter(!grepl("Chin",ethgrp)) %>% 
-              group_by(ethgrp,ukborn) %>% summarise(tot=sum(n)),
-            aes(x="[60,65)",y=0.22,label=paste0("Σ2006-18: ",tot),group=1),color="black") + # 
-  xlab("") + ylab("proportion of cases") + labs(color="") +
-  theme_bw() + standard_theme # + theme(legend.position="top")
-# save
-if (F) {
-  ggsave(paste0("output/ODEs/time_since_immigr/ETS_age_distrib_by_year",".png"),
-         width=44,height=22,units="cm")
-}
-# averages only
-age_distr_over_yrs %>%
-ggplot(aes(x=age_grp5,y=prop_all,color=ukborn,group=ukborn)) + 
-  geom_line() + geom_point() + facet_wrap(~ethgrp,nrow=2) +
-  geom_text(data=ETS_total_TB_cases_aggr %>%
-              group_by(ethgrp,ukborn) %>% summarise(tot=sum(n)),
-            aes(x="[60,65)",y=0.22+(as.numeric(factor(ukborn))-1)/40,
-                label=paste0("Σ2006-18: ",tot),group=1),show.legend=F) + # 
-  xlab("") + ylab("proportion of cases") + labs(color="") +
-  theme_bw() + standard_theme + theme(legend.position="top")
-if (F) {
-  ggsave(paste0("output/ODEs/time_since_immigr/ETS_age_distrib_all_years",".png"),
-         width=44,height=22,units="cm")
-}
-
-### ### ### ### ### ### ### ### ###
-# per capita rates by connecting w/ ONS census 2011-2001
-
-# ONS 2021 census: 6 ethnicity of interest, foreign-born/UK-born
-#  (White, Indian, Bangl, Pakistani, Black-Afr, Chinese)
-sel_ethn_code <- c("African: African","Bangladeshi","Chinese","Indian","Pakistani",
-                   "White") # "White: Other White","White: English"
-# aggregate
-ons_2021_ethn_age_ROB <- fcn_ons_census_agegr_ethn(ons_custom_data=read_csv(
-   "data/demogr_migration_data/ONS_demographics/custom-filtered-2024-01-15T22 02 47Z.csv"),
-      sel_ethn_grps_ins_code = c("African: African","Bangladeshi",
-      "Chinese","Indian","Pakistani","White")) %>%
-  group_by(Ethnicity,ROB,agegroup) %>%
-  summarise(value=sum(Observation))
-
-# mapping for IBM input files
-data_col_dict <- read_csv("data/demogr_migration_data/IBM/reformat_txt_to_csv/data_col_dict.csv",
-                          show_col_types = F)
-age_cutpoints <- as.numeric(gsub(".*?([0-9]+).*", "\\1", unique(ons_2021_ethn_age_ROB$agegroup))[-1])
-# read in 2011 ONS data
-ons_2011_ethn_age_ROB <- left_join(
-  fcn_readin_or_downloadgithub(url_path = url_list[1],
-                               folder_path="data/demogr_migration_data/IBM/reformat_txt_to_csv/",
-                               filename="starting_pop_2011_L_6c.csv"),
-  data_col_dict %>% filter(name %in% "ROB") %>% 
-    select(num_value,meaning) %>% rename(ROB=num_value)) %>% 
-  select(!ROB) %>% rename(ROB=meaning) %>%
-  mutate(age_grp=cut(Age,breaks=c(0,age_cutpoints,121),right=F),
-         agegroup=unique(ons_2021_ethn_age_ROB$agegroup)[as.numeric(age_grp)]) %>%
-  group_by(Ethnicity,ROB,agegroup) %>% summarise(value=sum(Value)) %>%
-  mutate(Ethnicity=gsub("_","-",Ethnicity))
-# ROB=paste0(ifelse(grepl("Non",ROB),"foreign",ROB),"-born"),
-
-# join ONS and ETS data
-ETS_rates_per_pop <- left_join(
-ETS_total_TB_cases_aggr,
-bind_rows(
-    ons_2011_ethn_age_ROB %>% mutate(year=2011), # filter(grepl("foreign",ROB)) %>%
-    ons_2021_ethn_age_ROB %>% mutate(year=2021) ) %>% # filter(grepl("foreign",ROB)) %>%
-  arrange(Ethnicity,agegroup,year) %>% # select(!ROB) %>%
-  pivot_wider(names_from=year,names_prefix="pop_") %>% 
-  mutate(age_grp5_num=as.numeric(agegroup)-1,
-         Ethnicity=case_when(grepl("Bangl",Ethnicity) ~ "Bangladeshi",
-                             grepl("Pakis",Ethnicity) ~ "Pakistani",
-                             grepl("Chin",Ethnicity) ~ "Chinese",
-                             grepl("Afric",Ethnicity) ~ "Black_African",
-                             grepl("India",Ethnicity) ~ "Indian",
-                             .default = Ethnicity),
-         ROB=ifelse(grepl("foreign",ROB),"non_uk_born","uk-born")) %>% 
-  rename(ethgrp=Ethnicity,ukborn=ROB) %>% select(!agegroup) ) %>% # , by=c("ethgrp","ukborn","age_grp5_num") 
-  filter(year %in% c(2010:2012,2018)) %>%
-  mutate(rate_per_pop=1e5*n/ifelse(year<=2013,pop_2011,pop_2021),
-         year_groups=ifelse(year<=2013,"2010-2012 (ONS2011)","2018 (ONS2021)")) 
-# plot
-summ_stats <- left_join(ETS_total_TB_cases_aggr %>% 
-                          filter(n>=5 & !grepl("Chin",ethgrp)) %>% group_by(ethgrp,ukborn) %>% 
-                          summarise(tot=sum(n)) %>% 
-                          mutate(ethgrp_rob=paste0(ethgrp," (",ifelse(grepl("non",ukborn),"nonUKb","UKb"),")")), 
-                        ETS_rates_per_pop %>%
-                          mutate(ethgrp_rob=paste0(ethgrp," (",ifelse(grepl("non",ukborn),"nonUKb","UKb"),")")) %>%
-                          filter(n>=5 & !grepl("Chin",ethgrp)) %>%
-                          group_by(ethgrp_rob) %>% summarise(ethgrp=unique(ethgrp),max_val=max(rate_per_pop)) %>%
-                          group_by(ethgrp) %>% mutate(max_val=max(max_val)) ) %>%
-  mutate(age_grp5="[0-5)")
-# plot
-ETS_rates_per_pop %>%
-    mutate(ethgrp_rob=paste0(ethgrp," (",ifelse(grepl("non",ukborn),"nonUKb","UKb"),")")) %>%
-    filter(n>=5 & !grepl("Chin",ethgrp)) %>%
-    group_by(ethgrp) %>%
-    mutate(max_val=max(rate_per_pop),min_val=min(rate_per_pop) ) %>%
-ggplot(aes(x=age_grp5,y=rate_per_pop,color=factor(year_groups),group=year)) + 
-  geom_line() + geom_point() +
-  geom_point(aes(y=max_val),color=NA) + geom_point(aes(y=min_val),color=NA) + 
-  facet_wrap(~ethgrp_rob,scales="free_y") + labs(color="") + # ukborn~ethgrp ,ncol=4
-  geom_text(data=summ_stats, aes(x="[10,15)",y=max_val*0.75,
-                label=paste0("Σ2006-18: \n",tot),group=1),color="black",show.legend=F) + # 
-  xlab("") + ylab("rate per 100k pop") + scale_y_log10() + 
-  theme_bw() + standard_theme + theme(legend.position="top")
-# save
-if (F) {
-  ggsave(paste0("output/ODEs/time_since_immigr/ETS_rates_per_age_group_sep_years.png"),
-         width=44,height=22,units="cm")
-}
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# ETS data by time since entry
-ETS_time_since_entry <- read_csv("data/ETS files/ETS_time_since_entry.csv")
-# aggregate (cumulative numbers 2006-2018)
-ETS_time_since_entry_aggr <-  ETS_time_since_entry %>% 
-  filter(!is.na(timesinceent) & !is.na(age) & 
-           grepl("Indian|Bangl|Black_Afr|Pakist",ethgrp)) %>% # 
-  mutate(age_grp5_num=floor(age/5),
-         age_grp5=paste0("[",age_grp5_num*5,"-",(age_grp5_num+1)*5,")"),
-         age_grp5=ifelse(age_grp5_num>15,"80+",age_grp5),
-         age_grp5=reorder(age_grp5,age_grp5_num),
-         yr_since_imm=floor(timesinceent/5)*5+5,
-         yr_since_imm=ifelse(yr_since_imm>60,60,yr_since_imm),
-         age_at_immigr=(floor(age/5)-floor(timesinceent/5))*5,
-         age_at_immigr=ifelse(age_at_immigr>80,80,age_at_immigr))
-
-# plot by yrs since immigr on x axis
-sel_var <- c("n","n_norm")[1]
-ETS_time_since_entry_aggr %>%
-  group_by(age_grp5,yr_since_imm,ethgrp) %>%
-  summarise(n=sum(n)) %>%
-  group_by(age_grp5,ethgrp) %>%
-  mutate(n_norm=n/sum(n),
-         n_sum=ifelse(yr_since_imm==max(yr_since_imm),sum(n),NA)) %>%
-  group_by(age_grp5) %>% mutate(n_max=max(n_norm)) %>%
-  # filter(!"[0-5)" %in% age_grp5) %>%
-ggplot(aes(x=yr_since_imm,y=get(sel_var),color=ethgrp,group=ethgrp)) + 
-  geom_line() + geom_point() +
-  geom_point(data=ETS_time_since_entry_aggr %>% filter(yr_since_imm==max(yr_since_imm)) %>%
-               mutate(n_norm=0.3,n=100),color=NA,show.legend = F) +
-  facet_wrap(~age_grp5,scales="free_y") + labs(color="") + ggtitle("panels: age at diagnosis") +
-  scale_y_continuous(limits=c(0,NA)) + xlab("years since entry") + ylab(sel_var) +
-  theme_bw() + standard_theme + theme(legend.position="top")
-# ETS time since entry
-if (F) {
-ggsave(paste0("output/ODEs/time_since_immigr/ETS_cumul_cases_yr_since_imm_allethn_",sel_var,".png"),
-       width=44,height=22,units="cm")
-}
-
-# plot by age AT immigr on x axis
-age_resol <- 5 # max_agelim <- 90
-sel_var <- c("n","n_norm")[1]
-ETS_time_since_entry_aggr %>%
-  filter(age_grp5_num>0) %>%
-  mutate(age_grp5_num=ifelse(age_grp5_num>16,16,age_grp5_num)) %>%
-  group_by(age_grp5,age_grp5_num,age_at_immigr,ethgrp) %>% # ,
-  summarise(n=sum(n)) %>% 
-  group_by(age_grp5,ethgrp) %>%
-  mutate(n_norm=n/sum(n), n_sum=ifelse(age_at_immigr==max(age_at_immigr),sum(n),NA)) %>%
-  group_by(age_grp5) %>% mutate(n_max=max(n_norm)) %>%
-ggplot(aes(x=age_at_immigr,y=get(sel_var),color=ethgrp,group=ethgrp)) + 
-  geom_line() + geom_point() +
-  geom_point(data=ETS_time_since_entry_aggr %>% filter(yr_since_imm==max(yr_since_imm)) %>%
-               mutate(n_norm=0.3,n=100),color=NA,show.legend=F) +
-  geom_vline(aes(xintercept=age_grp5_num*age_resol)) +
-  facet_wrap(~age_grp5,scales="free_y") + labs(color="") + ggtitle("panels: age at diagnosis") +
-  scale_y_continuous(limits=c(0,NA)) + xlab("age at immigr") + ylab(sel_var) +
-  theme_bw() + standard_theme + theme(legend.position="top")
-# ETS time since entry
-ggsave(paste0("output/ODEs/time_since_immigr/ETS_cumul_cases_age_at_imm_allethn_",sel_var,".png"),
-       width=44,height=22,units="cm")
-
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # ODE system with age AND time since immigr
@@ -245,7 +8,7 @@ ggsave(paste0("output/ODEs/time_since_immigr/ETS_cumul_cases_age_at_imm_allethn_
 folder_path <- "output/ODEs/time_since_immigr/"
 
 # create matrices for ageing and disease progression
-fcn_create_matrix <- function(max_age,max_t_fromimmigr,age_bracket_size,
+fcn_params_list_create <- function(max_age,max_t_fromimmigr,age_bracket_size,
                               tot_imm,sigma_vect,emigr_rate,
                               death_rates,decay_coeff,
                               preval_uniform,preval_max,preval_age_coeff) {
@@ -282,29 +45,45 @@ fcn_create_matrix <- function(max_age,max_t_fromimmigr,age_bracket_size,
     }
   # age_dist <- unlist(lapply(1:(max_agelim/age_resol), function(x) fcn_dyn_agedistrib[[x]](1)))
   lambda_vect <- tot_imm*preval_by_age # age_dist=age_distr,tot_imm=tot_immigr
-  
-  params <- list(inflow_vect=matrix(c(lambda_vect,rep(0,n_dim-n_age_compartm)),ncol=1),
+  # matrix(c(lambda_vect,rep(0,n_dim-n_age_compartm)),ncol=1)
+  params <- list(inflow_vect=matrix(0,nrow = n_dim,ncol=1),
                  K_age=K_age,K_progr=K_progr,K_emigr=K_emigr,K_death=K_death,
                  max_t=max_t_fromimmigr,decay_coeff=decay_coeff,
-                 preval_by_age=preval_by_age)
+                 preval_by_age=preval_by_age,tot_imm=tot_imm)
   return(params)
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### 
-# ODE system
+# ODE system for latent cases
 linear_age_timefromimmigr_ODE <- function(time, state_vars, params, 
-                                          forcing_immigr) {
+                                          forcing_immigr_tot_prop_lastval) {
   with(as.list(c(state_vars,params)),{
-    
+    x_t <- state_vars[1:nrow(K_progr)]
+    # preval_vect_t <- preval_by_age*exp(-decay_coeff*time/max_t)
     if (dyn_age_dist) {
     inflow_vect[1:length(preval_by_age)] <- unlist(
         lapply(1:length(preval_by_age), 
-          function(x) forcing_age_distr[[x]](time)))*inflow_vect[1:length(preval_by_age)]
+          function(x) forcing_age_distr[[x]](time)))*tot_imm*preval_by_age*fcn_preval_vect_t(time)
     }
-    
     # output derivatives
-    dx_dt <- inflow_vect*forcing_immigr(time)*exp(-decay_coeff*time/max_t) + 
-                (K_progr+K_age+K_emigr+K_death) %*% state_vars
+    dx_dt <- inflow_vect*forcing_immigr_tot_prop_lastval(time) + 
+                (K_progr+K_age+K_emigr+K_death) %*% x_t
+    incid_progr <- -K_progr %*% x_t
+    return(list(rbind(dx_dt,incid_progr)))
+  })
+}
+
+# ODE system for whole immigrant population
+pop_linear_age_timefromimmigr_ODE <- function(time, state_vars, params, 
+                                          forcing_immigr_tot_prop_lastval) {
+  with(as.list(c(state_vars,params)),{
+    if (dyn_age_dist) {
+      inflow_vect[1:length(preval_by_age)] <- unlist(
+        lapply(1:length(preval_by_age), 
+               function(x) forcing_age_distr[[x]](time)))*tot_imm
+    }
+    # output derivatives
+    dx_dt <- inflow_vect*forcing_immigr_tot_prop_lastval(time) + (K_age+K_emigr+K_death) %*% state_vars
     return(list(dx_dt))
   })
 }
@@ -323,7 +102,7 @@ immigr_agedistrib_aggr <- immigr_flows_agedistrib %>%
             total=st+lt,
             lt_prop=lt/total)
 
-
+# total immigration (from India) in 2019
 tot_immigr <- sum(unique((read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>% 
                             filter(grepl("India",Country) & EntryYear==2019))$I0)) 
 # age distrib of immigrants
@@ -335,6 +114,7 @@ age_distr <- unlist(lapply(1:nrow(immigr_agedistrib_aggr), function(x)
 }
 
 # plot time trend
+if (F) {
 immigr_flows_agedistrib %>% 
   group_by(EntryYear,agegroup) %>% 
   summarise(longterm_imm=sum(longterm_imm),shortterm_imm=sum(shortterm_imm)) %>%
@@ -351,6 +131,7 @@ ggplot(aes(x=EntryYear,y=value,color=name)) +
 # save
 ggsave(paste0(folder_path,"age_distrib_dynamics.png"),
        width=44,height=22,units="cm")
+}
 
 # longterm emigration rates
 baseline_emigr_aggr <- (read_csv(
@@ -368,10 +149,19 @@ names(deathrates_by1000pop_by_age) <- uk_death_rate_byage$Age
 sigma_val <- 1/10
 LT_emigr <- 1 # if set to 2 -> no LT emigration
 flag_preval_decay <- T
+# decay coeff estimate:
+# https://www.thelancet.com/journals/laninf/article/PIIS1473-3099(18)30625-X/fulltext
+# estimates -1.7%/yr for 1990-2006, -1.8%/yr decay for 2006-2016
+# prod(c(rep((100-1.7)/100,16), rep((100-1.8)/100,10))) -> 63.38% of init value
+# -(params$max_t/26)*log(0.6338276) -> coeff=1.227634
+
 # define parameters
-params <- fcn_create_matrix(max_age=max_agelim,max_t_fromimmigr=70,age_bracket_size=5, 
-              tot_imm=tot_immigr, # age_dist=age_distr,
-        sigma_vect=rep(1/10,max_agelim/age_resol),
+params <- fcn_params_list_create(
+        max_age=max_agelim,
+        max_t_fromimmigr=70,age_bracket_size=5,
+        tot_imm=tot_immigr, # age_dist=age_distr,
+        sigma_vect=list(rep(1/10,max_agelim/age_resol),
+                        c(rep(1/35,max_agelim/age_resol-5), 1/(30-(1:5)*3) ) )[[2]],
         emigr_rate=list(
                       slow=list(unlist(lapply(1:length(baseline_emigr_aggr), function(x)
                                     rep(baseline_emigr_aggr[x],c(3,rep(2,6),3)[x]))),
@@ -380,8 +170,8 @@ params <- fcn_create_matrix(max_age=max_agelim,max_t_fromimmigr=70,age_bracket_s
                         rep((-log(immigr_agedistrib_aggr$lt_prop)/5)[x],c(3,rep(2,6),3)[x]))) ),
         death_rates=c(sum(uk_death_rate_byage$deaths_per_person[1:2]*c(1/5,4/5)),
                       uk_death_rate_byage$deaths_per_person[3:(nrow(uk_death_rate_byage)-1)], 0.06, 0.18),
-        decay_coeff=ifelse(flag_preval_decay,2.75,0), preval_uniform=F, 
-        preval_max=1,preval_age_coeff=8)
+        decay_coeff=ifelse(flag_preval_decay,1.4,0), preval_uniform=F, 
+        preval_max=3/4,preval_age_coeff=4)
 params$last_yr <- 2019
 
 # forcing fcn for age distrib
@@ -395,14 +185,13 @@ dyn_age_distrib <- lapply(unique(immigr_flows_agedistrib$EntryYear),
                   (immigr_flows_agedistrib %>% mutate(value=I0*age_share) %>%
                        group_by(EntryYear,agegroup) %>% 
                        summarise(value=sum(value)) %>%
-                       # mutate(tot=longterm_imm+shortterm_imm) %>%
                        group_by(EntryYear) %>% mutate(age_share=value/sum(value)) %>%
-                       # filter(!is.na(age_share) & EntryYear < 2015) %>% 
                        filter(EntryYear %in% yy)
                    )$age_share[n_age], 
                 c(3,rep(2,6),3)[n_age])/c(3,rep(2,6),3)[n_age]))) ) %>% 
   bind_rows()
 }
+
 plot_flag=F
 if (plot_flag) {
   dyn_age_distrib %>%
@@ -422,9 +211,6 @@ fcn_dyn_agedistrib <- lapply(unique(dyn_age_distrib$age_group),
                              function(x) approxfun(
               x=dyn_age_distrib$year[dyn_age_distrib$age_group %in% x]-(params$last_yr-params$max_t),
               y=dyn_age_distrib$age_share[dyn_age_distrib$age_group %in% x], rule=2) )
-# include in parameters
-params$dyn_age_dist <- T
-params$forcing_age_distr <- fcn_dyn_agedistrib
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # time trend of total immigration volume
@@ -442,7 +228,6 @@ migrant_journey_totals <- read_csv("data/demogr_migration_data/immigr_flows_aged
   summarise(value=unique(I0)) %>%
   group_by(EntryYear,Country) %>%
   summarise(value=sum(value))
-# migrant journey all South Asia
 
 # totals from Intern Pass T
 India_immigration_1975_2000_datarequest <- read_csv(
@@ -505,16 +290,15 @@ ggsave(paste0(folder_path,"immigr_trend_by_origin.png"),
        width=44,height=22,units="cm")
 }
 
-# trend of total immigration numbers
-params$data_start_year <- 1975
-# min(which(!is.na(immigration_1964_to_2019$Non_EU))) + min(immigration_1964_to_2019$year)
 # normalised values
 ratio_MigrJ_IPS <- mean((all_immigr_sources %>% filter(region %in% "India") %>% 
                       select(!c(norm_val,region)) %>% pivot_wider() %>% 
                       filter(!is.na(MigrantJ)) %>% select(!IPS) %>%
   mutate(ratio=MigrantJ/IPS_LTIM))$ratio) # MJ=sum(South_Asia_MigrantJ),IPS=sum(South_Asia_IPS),/IPS)
 # underestimating pre-1980 immigration?
-fudge_factor_pre1980 <- c(rep(5,length(1975:1980)),rep(1,length(1981:2000)))
+fudge_on=F
+fudge_factor_pre1980 <- c( rep(ifelse(fudge_on,5,1),length(1975:1980)),
+                           rep(1,length(1981:2000)) )
 india_total_immigr <- c(
   India_immigration_1975_2000_datarequest$value*1e3*ratio_MigrJ_IPS*fudge_factor_pre1980/
         migrant_journey_totals$value[migrant_journey_totals$Country %in% "India" & 
@@ -528,48 +312,124 @@ india_total_immigr[is.na(india_total_immigr)] <- approx(
   y=india_total_immigr[!is.na(india_total_immigr)],
   xout=seq_along(india_total_immigr))$y[is.na(india_total_immigr)]
 
+# INCLUDE OTHER PARAMETERS in `params` list
+params$dyn_age_dist <- T
+params$forcing_age_distr <- fcn_dyn_agedistrib
+params$data_start_year <- 1975
 use_first_val <- T
 if (use_first_val){
-    params$immigr_start_val <- india_total_immigr[1]
-      # c(immigration_1964_to_2019$Non_EU[
-  # min(which(!is.na(immigration_1964_to_2019$Non_EU)))]/tail(immigration_1964_to_2019$Non_EU,1))
-    } else {
-    params$immigr_start_val <- 0
+  params$immigr_start_val <- india_total_immigr[1] 
+  } else {
+  params$immigr_start_val <- 0
 }
+# forcing for decay of prevalence
+params$fcn_preval_vect_t <- approxfun(
+  x=0:params$max_t,
+  y=cumprod(c(1, rep(1-0.5/100,21),  # 1949-1970
+              rep(1-2.5/100,20), # 1971-1990
+       rep(1-3/100,10), # 1991-2000
+       rep(1-5/100,19) ) ), # 2001-2019
+  rule=2)
 
+# trend of total immigration
 immigr_trend <- approxfun(
   x=0:params$max_t,
-  y=c( # before 1975
-  rep(params$immigr_start_val,length.out=length((params$last_yr-params$max_t):(params$data_start_year-1))),
-  india_total_immigr), rule=2)
-# immigration_1964_to_2019$Non_EU[!is.na(immigration_1964_to_2019$Non_EU)]/tail(
-#   immigration_1964_to_2019$Non_EU,1)
+  y=c( rep(params$immigr_start_val,  # before 1975
+           length.out=length((params$last_yr-params$max_t):(params$data_start_year-1))),
+       india_total_immigr), rule=2)
 # plot
-plot_flag=F
-if (plot_flag) {
-plot(1949:2019,immigr_trend(0:70),
-     xlab="",ylab="immigration level (as prop. of 2019 value)",type="b")
-}
-# SOLVE ODE SYSTEM
-solution_age_tfrom_imm <- ode(y=rep(0,nrow(params$inflow_vect)), times=0:params$max_t, 
-                              func=linear_age_timefromimmigr_ODE, parms=params,
-                              forcing_immigr=immigr_trend)
+# plot_flag=F
+# if (plot_flag) {
+#   plot(1949:2019,immigr_trend(0:70),
+#        xlab="",ylab="immigration level (as prop. of 2019 value)",type="b")
+# }
 
-# cumulative case numbers
-solution_age_tfrom_imm_aggr <- solution_age_tfrom_imm %>% data.frame() %>% 
+# SOLVE ODE SYSTEM
+# for latents and incident cases
+solution_age_tfrom_imm <- ode(y=rep(0,nrow(params$inflow_vect)*2), 
+                              times=0:params$max_t, 
+                              func=linear_age_timefromimmigr_ODE, parms=params,
+                              forcing_immigr_tot_prop_lastval=immigr_trend)
+# for whole population
+pop_dyn <- ode(y=rep(0,nrow(params$inflow_vect)), times=0:params$max_t, 
+                              func=pop_linear_age_timefromimmigr_ODE, parms=params,
+                              forcing_immigr_tot_prop_lastval=immigr_trend)
+
+# whole pop
+pop_age_tfrom_imm <- pop_dyn %>% data.frame() %>% 
   pivot_longer(!time) %>% 
   mutate(n_t_imm=ceiling(as.numeric(gsub("X","",name))/(max_agelim/age_resol))*age_resol,
          agegroup=as.numeric(gsub("X","",name)) %% (max_agelim/age_resol),
          agegroup=ifelse(agegroup==0,max_agelim/age_resol,agegroup),
-         age=paste0("[",(agegroup-1)*age_resol,"-",agegroup*age_resol,")"),
-         agegroup=ifelse(agegroup>16,17,agegroup),
-         age=ifelse(agegroup>16,"80+",age)) %>%
-  filter(time>=(params$max_t-12)) %>%
-  group_by(n_t_imm,age,agegroup) %>%
-  # INCIDENT cases: # [ppl in age/t-since group] x [progression rate]
-  summarise(value=sum(value)*sigma_val) %>%
+         age=paste0("[",(agegroup-1)*age_resol,",",agegroup*age_resol,")"),
+         agegroup=ifelse(agegroup>17,18,agegroup),
+         age=ifelse(agegroup>17,"85+",age)) %>%
   ungroup() %>% arrange(n_t_imm,agegroup) %>%
-  mutate(age=factor(age,levels=unique(age))) # filter(n_t_imm<10) %>%
+  mutate(age=factor(age,levels=unique(age))) 
+
+# calculate INCIDENT cases
+incid_age_tfrom_imm <- solution_age_tfrom_imm[,
+                          c(1,(nrow(params$K_progr)+2):ncol(solution_age_tfrom_imm))] %>% 
+  data.frame() %>% 
+  pivot_longer(!time) %>% 
+  mutate(name=paste0("X",as.numeric(gsub("X","",name))-nrow(params$K_progr)),
+         n_t_imm=ceiling(as.numeric(gsub("X","",name))/(max_agelim/age_resol))*age_resol,
+         agegroup=as.numeric(gsub("X","",name)) %% (max_agelim/age_resol),
+         agegroup=ifelse(agegroup==0,max_agelim/age_resol,agegroup),
+         age=paste0("[",(agegroup-1)*age_resol,",",agegroup*age_resol,")"),
+         agegroup=ifelse(agegroup>17,18,agegroup),
+         age=ifelse(agegroup>17,"85+",age)) %>%
+  ungroup() %>% arrange(time,n_t_imm,agegroup) %>%
+  mutate(age=factor(age,levels=unique(age)))  %>%
+  group_by(n_t_imm,agegroup,age) %>% 
+  mutate(value=value-lag(value,n=1L)) %>%
+  relocate(c(value),.after=age)
+
+# join with popul estimates to calc rates
+ets_india_per_cap <- ETS_rates_per_pop %>%
+  filter(year %in% c(2011,2018) & grepl("India",ethgrp) & grepl("non",ukborn)) %>%
+  mutate(source="ETS",pop_data=ifelse(year==2011,"ONS2011","ONS2021")) %>% 
+  rename(age=age_grp5)
+
+# plot
+left_join(incid_age_tfrom_imm,
+          pop_age_tfrom_imm %>% rename(pop=value)) %>%
+  mutate(year=time+(params$last_yr-params$max_t)) %>% # rate=1e5*value/pop
+  select(!name) %>% relocate(year,.before=time) %>%
+  filter(year %in% c(2011,2019)) %>%
+  group_by(age,year) %>%
+  summarise(value=sum(value),pop=sum(pop)) %>%
+  mutate(rate_per_pop=1e5*value/pop,source="model",
+         pop_data=ifelse(year==2011,"ONS2011","ONS2021")) %>%
+ggplot(aes(x=age,y=rate_per_pop,group=year,color=factor(year),linetype=source)) + 
+  facet_wrap(~pop_data) +
+  geom_line() + geom_point(shape=21) + 
+  geom_line(data=ets_india_per_cap,aes(group=year)) + 
+  geom_point(data=ets_india_per_cap,aes(group=year)) +
+  scale_y_continuous(limits=c(0,NA),expand = expansion(0.01,0)) + 
+  ggtitle("India TB case rates: ETS data vs model, 2011 & 2018/19") +
+  xlab("") + ylab("cases per 100k pop") + labs(color="",linetype="") + 
+  theme_bw() + standard_theme + theme(legend.position="top")
+# ggsave
+ggsave(paste0(folder_path,"cumul_cases_byage_agedep_progr.png"),
+       width=44,height=22,units="cm")
+
+# plot incidence dynamics (abs numbers)
+incid_age_tfrom_imm %>%
+  group_by(time,age) %>% 
+  summarise(value=sum(value)) %>%
+ggplot(aes(x=time,y=value)) + # ,color=n_t_imm,group=n_t_imm
+  geom_line() + facet_wrap(~age,scales = "free_y") +
+  theme_bw() + standard_theme
+
+# # plot popul dynamics
+# pop_age_tfrom_imm %>%
+#   group_by(time,age) %>% 
+#   summarise(value=sum(value)) %>%
+#   ggplot(aes(x=time+(params$last_yr-params$max_t),y=value/1e3)) + # ,color=n_t_imm,group=n_t_imm
+#   geom_line() + facet_wrap(~age,scales = "free_y") + 
+#   xlab("") + ylab("thousand ppl") + theme_bw() + standard_theme
+
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -706,7 +566,8 @@ ggsave(paste0(folder_path,"cumul_cases_age_preval_exp_decay_agedistr_dyn",
        width=44,height=22,units="cm")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# plot sums by age only
+# plot sums by yrs since immigr only
+
 df_model_ETS_comb %>% rowwise() %>%
   group_by(type,n_t_imm) %>%
   summarise(n_sum=sum(n)) %>%
@@ -766,9 +627,24 @@ solution_age_tfrom_imm_aggr %>%
 ggsave("output/ODEs/time_since_immigr/cumul_cases_age_ageAtImmigr.png",
        width=44,height=22,units="cm")
 
-
-
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# population of LATENTS (by age/t-since-immigr groups)
+# latents_age_tfrom_imm <- solution_age_tfrom_imm[,1:(nrow(params$K_progr)+1)] %>% 
+#   data.frame() %>% 
+#   pivot_longer(!time) %>% 
+#   mutate(n_t_imm=ceiling(as.numeric(gsub("X","",name))/(max_agelim/age_resol))*age_resol,
+#          agegroup=as.numeric(gsub("X","",name)) %% (max_agelim/age_resol),
+#          agegroup=ifelse(agegroup==0,max_agelim/age_resol,agegroup),
+#          age=paste0("[",(agegroup-1)*age_resol,"-",agegroup*age_resol,")"),
+#          agegroup=ifelse(agegroup>17,18,agegroup),
+#          age=ifelse(agegroup>16,"85+",age)) %>%
+#   ungroup() %>% arrange(n_t_imm,agegroup) %>%
+#   mutate(age=factor(age,levels=unique(age))) 
+# filter(time>=(params$max_t-12)) %>%
+# group_by(n_t_imm,age,agegroup) %>%
+# summarise(value=sum(value)) %>%
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # linear system test
 # Define the initial conditions

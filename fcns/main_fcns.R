@@ -110,7 +110,7 @@ fcn_objs_mem_use <- function(min_size){
 
 ### aggregate ONS data --------------
 
-fcn_ons_census_agegr_ethn <- function(ons_custom_data,sel_ethn_grps_ins_code) {
+fcn_ons_census_agegr_ethn <- function(ons_custom_data,extra_cols,sel_ethn_grps_ins_code) {
   
 eth_name_col <- colnames(ons_custom_data)[grepl("Ethnic",colnames(ons_custom_data)) & 
                           !grepl("Code",colnames(ons_custom_data))] # `Ethnic group (20 categories)`
@@ -144,7 +144,7 @@ ons_custom_data %>%
                              grepl("Pakistani",ethnicity) ~ "Pakistan",
                              grepl("Africa",ethnicity) ~ "Sub-Saharan-Africa",
                              .default = ethnicity ) ) %>% 
-  group_by(Ethnicity,ROB,agegroup,!!sym(eth_name_col)) %>% 
+  group_by(Ethnicity,ROB,agegroup,!!sym(eth_name_col),!!sym(extra_cols)) %>% 
   summarise(Observation=sum(Observation)) %>%
   group_by(Ethnicity,ROB) %>% mutate(perc_pop=Observation/sum(Observation))
 
