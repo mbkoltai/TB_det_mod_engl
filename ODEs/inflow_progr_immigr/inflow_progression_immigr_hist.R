@@ -8,10 +8,20 @@ source("ODEs/inflow_progr_immigr/ets_data_ons_denoms.R")
 # source Ls/LF prevalence rates in country of origin
 source("ODEs/inflow_progr_immigr/source_country.R")
 
+# data in `sol_latent_fast_slow_decl_foi`
+
+sol_latent_fast_slow_decl_foi %>% filter(year>=1950) %>%
+  select(!c(value,pop,name)) %>% 
+  pivot_wider(names_from = L_type,values_from = rate_per_cap)
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # ODE system with age AND time since immigr
 
 folder_path <- "output/ODEs/time_since_immigr/"
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# functions to create params and ODE system
 
 # create matrices for ageing and disease progression
 fcn_params_list_create <- function(max_age,max_t_fromimmigr,age_bracket_size,
@@ -59,7 +69,7 @@ fcn_params_list_create <- function(max_age,max_t_fromimmigr,age_bracket_size,
   return(params)
 }
 
-### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # ODE system for latent cases
 linear_age_timefromimmigr_ODE <- function(time, state_vars, params, 
                                           forcing_immigr_tot_prop_lastval) {
@@ -93,7 +103,9 @@ pop_linear_age_timefromimmigr_ODE <- function(time, state_vars, params,
     return(list(dx_dt))
   })
 }
-
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+#
 # model parameters (dimensions)
 max_agelim <- 90; age_resol <- 5
 
@@ -198,8 +210,7 @@ dyn_age_distrib <- lapply(unique(immigr_flows_agedistrib$EntryYear),
   bind_rows()
 }
 
-plot_flag=F
-if (plot_flag) {
+if (F) {
   dyn_age_distrib %>%
 ggplot(aes(x=year,y=age_share*100)) + geom_line() + # ,color=factor(age_group),group=age_group
     facet_wrap(~age_group,scales="free_y") + 
@@ -212,7 +223,7 @@ ggplot(aes(x=year,y=age_share*100)) + geom_line() + # ,color=factor(age_group),g
   
 }
 
-# forcing function
+# forcing function for age distribution (values are proportions of total inflows)
 fcn_dyn_agedistrib <- lapply(unique(dyn_age_distrib$age_group), 
                              function(x) approxfun(
               x=dyn_age_distrib$year[dyn_age_distrib$age_group %in% x]-(params$last_yr-params$max_t),
@@ -278,24 +289,6 @@ ggsave(paste0(folder_path,"immigr_data_sources_",
        width=44,height=22,units="cm")
 }
 
-# analyse EU/non-EU immigr
-plot_flag = F
-if (plot_flag) {
-  
-immigration_1964_to_2019 %>%
-  pivot_longer(!year) %>%
-  group_by(name) %>%
-  mutate(norm_val=value/tail(value,1)) %>%
-  filter(grepl("Non",name)) %>%
-ggplot(aes(x=year,y=norm_val,color=name)) + geom_line() + 
-  xlab("") + ylab("normalised value") +
-  scale_x_continuous(breaks=1964+c(0:11)*5,expand=expansion(0.01,0.01)) +
-  theme_bw() + standard_theme
-# save
-ggsave(paste0(folder_path,"immigr_trend_by_origin.png"),
-       width=44,height=22,units="cm")
-}
-
 # normalised values
 ratio_MigrJ_IPS <- mean((all_immigr_sources %>% filter(region %in% "India") %>% 
                       select(!c(norm_val,region)) %>% pivot_wider() %>% 
@@ -313,16 +306,15 @@ india_total_immigr <- c(
                         migrant_journey_totals$value[migrant_journey_totals$Country %in% "India"]/
                           migrant_journey_totals$value[migrant_journey_totals$EntryYear==2019 & 
                                                          migrant_journey_totals$Country %in% "India"])
+# fill
 india_total_immigr[is.na(india_total_immigr)] <- approx(
   x=which(!is.na(india_total_immigr)), 
   y=india_total_immigr[!is.na(india_total_immigr)],
   xout=seq_along(india_total_immigr))$y[is.na(india_total_immigr)]
 
 # INCLUDE OTHER PARAMETERS in `params` list
-params$dyn_age_dist <- T
-params$forcing_age_distr <- fcn_dyn_agedistrib
-params$data_start_year <- 1975
-use_first_val <- T
+params$dyn_age_dist <- T; params$forcing_age_distr <- fcn_dyn_agedistrib
+params$data_start_year <- 1975; use_first_val <- T
 if (use_first_val){
   params$immigr_start_val <- india_total_immigr[1] 
   } else {
@@ -634,6 +626,23 @@ ggsave("output/ODEs/time_since_immigr/cumul_cases_age_ageAtImmigr.png",
        width=44,height=22,units="cm")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# analyse EU/non-EU immigr
+# plot_flag = F
+# if (plot_flag) {
+#   
+#   immigration_1964_to_2019 %>%
+#     pivot_longer(!year) %>%
+#     group_by(name) %>%
+#     mutate(norm_val=value/tail(value,1)) %>%
+#     filter(grepl("Non",name)) %>%
+#     ggplot(aes(x=year,y=norm_val,color=name)) + geom_line() + 
+#     xlab("") + ylab("normalised value") +
+#     scale_x_continuous(breaks=1964+c(0:11)*5,expand=expansion(0.01,0.01)) +
+#     theme_bw() + standard_theme
+#   # save
+#   ggsave(paste0(folder_path,"immigr_trend_by_origin.png"),
+#          width=44,height=22,units="cm")
+# }
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # population of LATENTS (by age/t-since-immigr groups)
 # latents_age_tfrom_imm <- solution_age_tfrom_imm[,1:(nrow(params$K_progr)+1)] %>% 

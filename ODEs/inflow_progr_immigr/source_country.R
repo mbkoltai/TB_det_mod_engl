@@ -179,25 +179,26 @@ pop_params$alpha_time=1/2
 ode_sol_Ls_Lf <- ode(y=(init_equil %>% filter(time==max(time)))$value, 
                      times=0:pop_params$t_max,
                      func=ode_fast_slow_latent_exp_FoI, parms=pop_params)
-
-sol_latent_fast_slow_decl_foi <- ode_sol_Ls_Lf %>% 
-  data.frame() %>% pivot_longer(!time) %>% 
-  mutate( # n_t_imm=ceiling(as.numeric(gsub("X","",name))/(max_agelim/age_resol))*age_resol,
-    age_num=as.numeric(gsub("X","",name)) %% pop_params$n_age,
-    age_num=ifelse(age_num==0,pop_params$n_age,age_num),
-    L_type=ifelse(ceiling(as.numeric(gsub("X","",name))/pop_params$n_age)==1,"L_s","L_f"),
-    age=paste0("[",(age_num-1)*age_resol,",",age_num*age_resol,")")) %>%
-  mutate(age=factor(age,levels=unique(age)),year=time+1949) %>%
-  relocate(year,.after=time) %>% relocate(c(L_type,value),.after = age)
-
-# plot L_s and L_f rates (% pop), by age groups
-if (plot_flag){
-left_join(sol_latent_fast_slow_decl_foi,
-          bind_rows(lapply(1:18, function(x) 
+# process output, calculate rates per pop
+sol_latent_fast_slow_decl_foi <- left_join(
+  ode_sol_Ls_Lf %>% 
+            data.frame() %>% pivot_longer(!time) %>% 
+            mutate( # n_t_imm=ceiling(as.numeric(gsub("X","",name))/(max_agelim/age_resol))*age_resol,
+              age_num=as.numeric(gsub("X","",name)) %% pop_params$n_age,
+              age_num=ifelse(age_num==0,pop_params$n_age,age_num),
+              L_type=ifelse(ceiling(as.numeric(gsub("X","",name))/pop_params$n_age)==1,"L_s","L_f"),
+              age=paste0("[",(age_num-1)*age_resol,",",age_num*age_resol,")")) %>%
+            mutate(age=factor(age,levels=unique(age)),year=time+1949) %>%
+            relocate(year,.after=time) %>% relocate(c(L_type,value),.after = age),
+  bind_rows(lapply(1:18, function(x) 
             data.frame(year=1950:2020,age_num=x,
                        pop=pop_params$pop_forcing[[x]](0:70)))) ) %>%
-  mutate(rate_per_cap=100*value/pop) %>%
-ggplot(aes(x=year,y=rate_per_cap,group=L_type,color=L_type)) + 
+  mutate(rate_per_cap=value/pop)
+
+# plot L_s and L_f rates (% pop), by age groups (x:time, y: rates, color: Ls/Lf, facets: age groups)
+if (plot_flag){
+sol_latent_fast_slow_decl_foi %>%
+ggplot(aes(x=year,y=100*rate_per_cap,group=L_type,color=L_type)) + 
   facet_wrap(~age) + geom_line() + xlab("") + ylab("% of pop latent") +
   scale_y_log10(limits=c(NA,100)) + theme_bw() + standard_theme
 # save
@@ -205,11 +206,26 @@ ggsave("output/ODEs/time_since_immigr/india_domestic/Ls_Lf_rates_1950_2020_age_d
        width=33,height=22,units="cm")
 }
 
+if (F) {
+# age distrib changing in time (x:age groups, y: rates, color: time, facets: Ls/Lf)
+sol_latent_fast_slow_decl_foi %>%
+  filter(year %% 10 == 0) %>% # mutate(age_year=paste0(age,"_",year)) %>%
+ggplot(aes(x=age,y=100*rate_per_cap,color=year,group=year)) + 
+  facet_wrap(~L_type,scales="free_y",nrow=2) + 
+  geom_point(position=position_dodge(width=0.8),alpha=1/2) + 
+  geom_line(aes(x=as.numeric(age)-0.4+(year-1950)/(70/0.8),group=age)) +
+  xlab("") + ylab("% of pop latent") + # scale_y_log10() + 
+  theme_bw() + standard_theme #  + theme(legend.position="top")
+# save
+ggsave("output/ODEs/time_since_immigr/india_domestic/Ls_Lf_rates_1950_2020_age_distrib_shift.png",
+       width=33,height=22,units="cm")
+}
+
 # # plot L_s/L_f ratio, by age groups
 if (plot_flag){
-sol_latent_fast_slow_decl_foi %>% select(!name) %>% 
+sol_latent_fast_slow_decl_foi %>% select(!c(name,pop,rate_per_cap)) %>% 
   pivot_wider(names_from=L_type) %>% mutate(ratio_Ls_Lf=L_s/L_f) %>%
-ggplot(aes(x=year,y=ratio_Ls_Lf)) + facet_wrap(~age) +  # ,scales="free_y"
+ggplot(aes(x=year,y=ratio_Ls_Lf,group=age,color=age_num)) + # facet_wrap(~age) +  # ,scales="free_y"
   geom_line() + xlab("") + ylab("L_s/L_f ratio") + 
   scale_y_log10(breaks=round(10^seq.default(1,2,length.out=5))) + 
   theme_bw() + standard_theme #
@@ -217,3 +233,4 @@ ggplot(aes(x=year,y=ratio_Ls_Lf)) + facet_wrap(~age) +  # ,scales="free_y"
 ggsave("output/ODEs/time_since_immigr/india_domestic/Ls_Lf_ratio_1950_2020_age_distrib.png",
        width=33,height=22,units="cm")
 }
+
