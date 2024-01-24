@@ -104,7 +104,8 @@ sel_ethn_code <- c("African: African","Bangladeshi","Chinese","Indian","Pakistan
 ons_2021_ethn_age_ROB <- fcn_ons_census_agegr_ethn(ons_custom_data=read_csv(
   "data/demogr_migration_data/ONS_demographics/custom-filtered-2024-01-15T22 02 47Z.csv"),
   sel_ethn_grps_ins_code = c("African: African","Bangladeshi",
-                             "Chinese","Indian","Pakistani","White")) %>%
+                             "Chinese","Indian","Pakistani","White"),
+  extra_cols = "") %>%
   group_by(Ethnicity,ROB,agegroup) %>%
   summarise(value=sum(Observation))
 
@@ -159,6 +160,7 @@ summ_stats <- left_join(
     group_by(ethgrp) %>% mutate(max_val=max(max_val)) ) %>%
   mutate(age_grp5="[0-5)")
 # plot
+if (F) {
 ETS_rates_per_pop %>%
   mutate(ethgrp_rob=paste0(ethgrp," (",ifelse(grepl("non",ukborn),"nonUKb","UKb"),")"),
          rate_per_pop=ifelse(n>=5,rate_per_pop,NA)) %>%
@@ -181,6 +183,7 @@ if (F) {
   ggsave(paste0(
     "output/ODEs/time_since_immigr/ETS_rates_per_age_group_sep_years_atleast5cases_sameaxes.png"),
     width=44,height=22,units="cm")
+}
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -210,7 +213,7 @@ ons_2021_ethn_age_ROB_yrarriv <- fcn_ons_census_agegr_ethn(
 
 # sort(as.numeric(unlist( strsplit(x=unique(ons_2021_ethn_age_ROB_yrarriv$yrs_since_arr_bracket),"-"))))
 ons_imm_cutpoints <- unique(sort(as.numeric(unlist( 
-  strsplit(x=unique(ons_2021_ethn_age_ROB_yrarriv$yrs_since_arr_bracket),"-")))))
+  strsplit(x=as.character(unique(ons_2021_ethn_age_ROB_yrarriv$yrs_since_arr_bracket)),"-")))))
 
 # aggregate ETS into these yrs-since-immigr brackets
 # unlist(lapply(ETS_time_since_entry_aggr$timesinceent, function(x_ets) which(
@@ -240,6 +243,7 @@ ETS_time_since_entry_aggr <-  read_csv("data/ETS files/ETS_time_since_entry.csv"
 
 # plot by yrs since immigr on x axis, absolute numbers
 sel_var <- c("n","n_norm")[1]
+if (F) {
 ETS_time_since_entry_aggr %>%
   group_by(age_grp5,yr_since_imm,ethgrp) %>%
   summarise(n=sum(n)) %>%
@@ -248,7 +252,7 @@ ETS_time_since_entry_aggr %>%
          n_sum=ifelse(yr_since_imm==max(yr_since_imm),sum(n),NA)) %>%
   group_by(age_grp5) %>% mutate(n_max=max(n_norm)) %>%
   # filter(!"[0-5)" %in% age_grp5) %>%
-  ggplot(aes(x=yr_since_imm,y=get(sel_var),color=ethgrp,group=ethgrp)) + 
+ggplot(aes(x=yr_since_imm,y=get(sel_var),color=ethgrp,group=ethgrp)) + 
   geom_line() + geom_point() +
   geom_point(data=ETS_time_since_entry_aggr %>% filter(yr_since_imm==max(yr_since_imm)) %>%
                mutate(n_norm=0.3,n=100),color=NA,show.legend = F) +
@@ -260,10 +264,12 @@ if (F) {
   ggsave(paste0("output/ODEs/time_since_immigr/ETS_cumul_cases_yr_since_imm_allethn_",sel_var,".png"),
          width=44,height=22,units="cm")
 }
+}
 
 # plot by age AT immigr on x axis
 age_resol <- 5 # max_agelim <- 90
 sel_var <- c("n","n_norm")[1]
+if (F) {
 ETS_time_since_entry_aggr %>%
   filter(age_grp5_num>0) %>%
   mutate(age_grp5_num=ifelse(age_grp5_num>16,16,age_grp5_num)) %>%
@@ -284,6 +290,7 @@ ggplot(aes(x=age_at_immigr,y=get(sel_var),color=ethgrp,group=ethgrp)) +
 if (F) {
 ggsave(paste0("output/ODEs/time_since_immigr/ETS_cumul_cases_age_at_imm_allethn_",sel_var,".png"),
        width=44,height=22,units="cm")
+  }
 }
 
 # join with time-since-entry brackets of ONS data
@@ -320,6 +327,7 @@ ETS_timesinceentr_popnorm <- left_join(
 
 
 # plot
+if (F) {
 ETS_timesinceentr_popnorm %>%
   filter(year>=2017) %>%
   mutate(rate=1e5*n/pop_size,
@@ -331,7 +339,7 @@ ETS_timesinceentr_popnorm %>%
   mutate(rate=1e5*n/pop_size) %>%
   group_by(broad_age,ethgrp) %>%
   mutate(mean_rate_age=sum(rate*n/sum(n))) %>%
-  ggplot(aes(x=w_mean_tsinceent,y=rate,color=factor(year),group=year)) + 
+ggplot(aes(x=w_mean_tsinceent,y=rate,color=factor(year),group=year)) + 
   geom_line() + 
   geom_point(aes(size=log10(n)),shape=21) + scale_size_continuous(range=c(1/2,3)) +
   facet_grid(ethgrp~broad_age,scales="free_x") + # 
@@ -343,5 +351,5 @@ ETS_timesinceentr_popnorm %>%
 if (F) {
 ggsave(paste0("output/ODEs/time_since_immigr/ETS_age_yrsincearr_rate_per_pop_from2016.png"),
        width=44,height=22,units="cm")
-
+} 
 }

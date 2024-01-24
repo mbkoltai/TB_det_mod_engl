@@ -165,10 +165,10 @@ ggplot(aes(x=age,y=value,group=L_type,color=L_type)) +
   geom_line() + geom_point() + facet_wrap(~name,scales = "free_y") + 
   xlab("") + ylab("prop. latent") + scale_y_log10() + # limits=c(NA,1)
   theme_bw() + standard_theme
-  }
 # save
 ggsave("output/ODEs/time_since_immigr/india_domestic/Ls_Lf_ratio_fixed_age_distrib_1950.png",
-       width=33,height=16,units="cm")
+         width=33,height=16,units="cm")
+}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # with time-varying FoI
