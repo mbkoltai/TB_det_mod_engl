@@ -10,9 +10,17 @@ source("ODEs/inflow_progr_immigr/source_country.R")
 
 # data in `sol_latent_fast_slow_decl_foi`
 
+
 sol_latent_fast_slow_decl_foi %>% filter(year>=1950) %>%
   select(!c(value,pop,name)) %>% 
   pivot_wider(names_from = L_type,values_from = rate_per_cap)
+
+# forcing function for L_s and L_f prevalence by age (values are proportions of total inflows)
+fcn_dyn_agedistrib <- lapply( unique(dyn_age_distrib$age_group), 
+                             function(x) approxfun(
+    x=dyn_age_distrib$year[dyn_age_distrib$age_group %in% x]-(params$last_yr-params$max_t),
+    y=dyn_age_distrib$age_share[dyn_age_distrib$age_group %in% x], 
+    rule=2) )
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -20,6 +28,7 @@ sol_latent_fast_slow_decl_foi %>% filter(year>=1950) %>%
 
 folder_path <- "output/ODEs/time_since_immigr/"
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # functions to create params and ODE system
 
@@ -70,6 +79,7 @@ fcn_params_list_create <- function(max_age,max_t_fromimmigr,age_bracket_size,
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # ODE system for latent cases
 linear_age_timefromimmigr_ODE <- function(time, state_vars, params, 
                                           forcing_immigr_tot_prop_lastval) {
@@ -103,10 +113,12 @@ pop_linear_age_timefromimmigr_ODE <- function(time, state_vars, params,
     return(list(dx_dt))
   })
 }
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-#
-# model parameters (dimensions)
+# model parameters
+
+# dimensions
 max_agelim <- 90; age_resol <- 5
 
 # immigr age distrib
@@ -214,13 +226,7 @@ if (F) {
   dyn_age_distrib %>%
 ggplot(aes(x=year,y=age_share*100)) + geom_line() + # ,color=factor(age_group),group=age_group
     facet_wrap(~age_group,scales="free_y") + 
-    theme_bw() + standard_theme # scale_y_log10() + 
-  # 
-#   immigr_flows_agedistrib %>% 
-# ggplot(aes(x=EntryYear,y=age_share,color=Visa,group=Visa)) +
-#     geom_line() + facet_wrap(~agegroup,scales = "free_y") + 
-#     theme_bw() + standard_theme
-  
+    theme_bw() + standard_theme # scale_y_log10()
 }
 
 # forcing function for age distribution (values are proportions of total inflows)
