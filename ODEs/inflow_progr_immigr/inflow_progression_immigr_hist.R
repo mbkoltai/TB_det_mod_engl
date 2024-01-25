@@ -9,18 +9,16 @@ source("ODEs/inflow_progr_immigr/ets_data_ons_denoms.R")
 source("ODEs/inflow_progr_immigr/source_country.R")
 
 # data in `sol_latent_fast_slow_decl_foi`
-
-
-sol_latent_fast_slow_decl_foi %>% filter(year>=1950) %>%
-  select(!c(value,pop,name)) %>% 
-  pivot_wider(names_from = L_type,values_from = rate_per_cap)
-
 # forcing function for L_s and L_f prevalence by age (values are proportions of total inflows)
-fcn_dyn_agedistrib <- lapply( unique(dyn_age_distrib$age_group), 
-                             function(x) approxfun(
-    x=dyn_age_distrib$year[dyn_age_distrib$age_group %in% x]-(params$last_yr-params$max_t),
-    y=dyn_age_distrib$age_share[dyn_age_distrib$age_group %in% x], 
-    rule=2) )
+fcn_Ls_Lf_preval_age_distr <- lapply(c("L_s","L_f"), function(L_class)
+    lapply( unique(sol_latent_fast_slow_decl_foi$age_num), 
+            function(x) approxfun(
+              x=unique((sol_latent_fast_slow_decl_foi %>% filter(year>=1950))$time)-1,
+              y=unlist(array((sol_latent_fast_slow_decl_foi %>% filter(year>=1950) %>%
+                                select(!c(value,pop,name)) %>% 
+                                pivot_wider(names_from=L_type,values_from=rate_per_cap) %>%
+                                filter(age_num %in% x))[L_class])), rule=2) ))
+names(fcn_Ls_Lf_preval_age_distr) <- c("L_s","L_f")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
