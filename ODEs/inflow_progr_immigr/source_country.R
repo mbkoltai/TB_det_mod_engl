@@ -73,6 +73,7 @@ ode_fast_slow_latent_exp_FoI <- function(time, state_vars, pop_params) {
       }
     # time-dep FoI
     if (foi_time_var) {
+      # if (time>41) {decay_acc <- 2} else {decay_acc <- 1} # decay_acc*
       lambda <- foi_init*exp(-alpha_time*(time/t_max))} else { lambda <- foi_init }
     # time-dep mortality
     if (deaths_time_var) {
@@ -100,11 +101,11 @@ ode_fast_slow_latent_exp_FoI <- function(time, state_vars, pop_params) {
 # params
 pop_params <- list(n_age=18,d_age=5,t_max=70,
                    alpha_age=1/2,alpha_time=1/6,
-                   p_F=0.1,sigma_F=0.086,sigma_S_val=1/1e3,
+                   p_F=0.3,sigma_F=0.1,sigma_S_val=10/1e3,
                    pop_forcing=fcn_india_agedistrib,
                    death_forcing=fcn_india_deaths_agedistrib,
                    slow_prograte_age_dep=T,prograte_turnpoint=13,prograte_rel_incr=0.3,
-                   foi_init=1/250,
+                   foi_init=1/100,
                    foi_time_var=T,pop_time_var=T,deaths_time_var=T)
 # slow progr-rate changes with age
 slow_prograte_age_dep=T
@@ -138,19 +139,13 @@ init_equil <- left_join(
 # plot L_s, L_f dynamics
 # plot_flag=F
 if (F){
+# dynamics of rates
 init_equil %>%
+    filter(time>1) %>%
 ggplot(aes(x=year,y=rate_per_cap*100,group=L_type,color=L_type)) + 
   geom_line() + # geom_point() + 
   facet_wrap(~age) + 
   xlab("") + ylab("% latent (of pop. group)") + scale_y_log10(limits=c(NA,1e2)) + 
-  theme_bw() + standard_theme
-
-# plot L_s, L_f ratio dynamics
-init_equil %>% select(!c(rate_per_cap,pop,name)) %>% filter(time>0) %>%
-  pivot_wider(names_from = L_type,values_from = value) %>%
-  mutate(ratio=L_s/L_f) %>%
-ggplot(aes(x=year,y=ratio,group=age,color=age_num)) + geom_line() + # facet_wrap(~age) + 
-  xlab("") + ylab("prop. latent") + scale_y_continuous(limits=c(0,NA),breaks=(0:15)*10) + 
   theme_bw() + standard_theme
 
 # plot final distrib
@@ -159,17 +154,29 @@ init_equil %>% filter(time==max(time,na.rm=T)) %>%
   mutate(ratio_slow_fast=ifelse(L_type %in% "L_s",
                                 value[L_type %in% "L_s"]/value[L_type %in% "L_f"],NA)) %>%
   select(age,L_type,rate_per_cap,ratio_slow_fast) %>% 
-  pivot_longer(c(rate_per_cap,ratio_slow_fast)) %>%
-ggplot(aes(x=age,y=value,group=L_type,color=L_type)) + 
+  rename(`percentage latent`=rate_per_cap) %>%
+  pivot_longer(c(`percentage latent`,ratio_slow_fast)) %>%
+ggplot(aes(x=age,y=value*ifelse(grepl("percentage",name),100,1),group=L_type,color=L_type)) + 
   geom_line() + geom_point() + facet_wrap(~name,scales="free_y") + 
-  geom_point(data=data.frame(age=c("[0,5)","[0,5)"),name=c("rate_per_cap","ratio_slow_fast"),
-                             value=c(1,10),L_type="L_slow"),color=NA) +
-  xlab("") + ylab("prop. latent") + scale_y_log10() + # limits=c(NA,1)
+  xlab("") + ylab("") + scale_y_log10() + # limits=c(NA,1)
   theme_bw() + standard_theme
+# geom_point(data=data.frame(age=c("[0,5)","[0,5)"),
+#                            name=c("rate_per_cap","ratio_slow_fast"),
+#                            value=c(1,10),L_type="L_slow"),color=NA)
 # save
 if (F) {
-ggsave("output/ODEs/time_since_immigr/india_domestic/Ls_Lf_ratio_fixed_age_distrib_1950.png",
-         width=33,height=16,units="cm")}
+  dom_folder <- "output/ODEs/time_since_immigr/india_domestic/pF_0.3/"
+ggsave(paste0(dom_folder,"Ls_Lf_ratio_fixed_age_distrib_1950.png"),
+         width=33,height=16,units="cm") }
+
+# plot L_s, L_f ratio dynamics
+init_equil %>% select(!c(rate_per_cap,pop,name)) %>% filter(time>0) %>%
+  pivot_wider(names_from = L_type,values_from = value) %>%
+  mutate(ratio=L_s/L_f) %>%
+  ggplot(aes(x=year,y=ratio,group=age,color=age_num)) + geom_line() + # facet_wrap(~age) + 
+  xlab("") + ylab("prop. latent") + scale_y_continuous(limits=c(0,NA),breaks=(0:15)*10) + 
+  theme_bw() + standard_theme
+
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -185,7 +192,7 @@ tic(); ode_sol_Ls_Lf <- ode(y=(init_equil %>% filter(time==max(time)))$value,
 sol_latent_fast_slow_decl_foi <- left_join(
   ode_sol_Ls_Lf %>% 
             data.frame() %>% pivot_longer(!time) %>% 
-            mutate( # n_t_imm=ceiling(as.numeric(gsub("X","",name))/(max_agelim/age_resol))*age_resol,
+            mutate(
               age_num=as.numeric(gsub("X","",name)) %% pop_params$n_age,
               age_num=ifelse(age_num==0,pop_params$n_age,age_num),
               L_type=ifelse(ceiling(as.numeric(gsub("X","",name))/pop_params$n_age)==1,"L_s","L_f"),
@@ -196,7 +203,7 @@ sol_latent_fast_slow_decl_foi <- left_join(
             data.frame(year=1950:2020,age_num=x,
                        pop=pop_params$pop_forcing[[x]](0:70)))) ) %>%
   mutate(rate_per_cap=value/pop)
-
+# n_t_imm=ceiling(as.numeric(gsub("X","",name))/(max_agelim/age_resol))*age_resol,
 # inspect
 View(sol_latent_fast_slow_decl_foi %>% 
        select(!c(name,age_num,pop,value,time)) %>% 
@@ -209,7 +216,7 @@ ggplot(aes(x=year,y=100*rate_per_cap,group=L_type,color=L_type)) +
   facet_wrap(~age) + geom_line() + xlab("") + ylab("% of pop latent") +
   scale_y_log10(limits=c(NA,100)) + theme_bw() + standard_theme
 # save
-ggsave("output/ODEs/time_since_immigr/india_domestic/Ls_Lf_rates_1950_2020_age_distrib.png",
+ggsave(paste0(dom_folder,"Ls_Lf_rates_1950_2020_age_distrib.png"),
        width=33,height=22,units="cm")
 }
 
@@ -224,7 +231,7 @@ ggplot(aes(x=age,y=100*rate_per_cap,color=year,group=year)) +
   xlab("") + ylab("% of pop latent") + # scale_y_log10() + 
   theme_bw() + standard_theme #  + theme(legend.position="top")
 # save
-ggsave("output/ODEs/time_since_immigr/india_domestic/Ls_Lf_rates_1950_2020_age_distrib_shift.png",
+ggsave(paste0(dom_folder,"Ls_Lf_rates_1950_2020_age_distrib_shift.png"),
        width=33,height=22,units="cm")
 }
 
@@ -240,4 +247,3 @@ ggplot(aes(x=year,y=ratio_Ls_Lf,group=age,color=age_num)) + # facet_wrap(~age) +
 ggsave("output/ODEs/time_since_immigr/india_domestic/Ls_Lf_ratio_1950_2020_age_distrib.png",
        width=33,height=22,units="cm")
 }
-
