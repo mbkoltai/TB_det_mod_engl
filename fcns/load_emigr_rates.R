@@ -49,9 +49,11 @@ if (time_dep) {
           joint_estimates_cntr_visacat %>% 
               filter(nationality %in% sel_ethn_group & name %in% fit_type) %>%
               mutate(weight=(tot_visa_iss/n_yr)/sum((tot_visa_iss/n_yr))) %>%
-              summarise(emigr_coeff_per_yr=sum(param_estim*weight))),n_age) )
+              summarise(emigr_coeff_per_yr=sum(param_estim*weight)) ),n_age) )
+  
   if (ifelse(exists("lt_emigr_rate_to_ukborn"),lt_emigr_rate_to_ukborn,F)) {
-    emig_rates_ukborn_nonukbLT_nonukb_ST[(n_age+1):(2*n_age)] <- emig_rates_ukborn_nonukbLT_nonukb_ST[1:n_age]
+    emig_rates_ukborn_nonukbLT_nonukb_ST[(n_age+1):(2*n_age)] <- 
+      emig_rates_ukborn_nonukbLT_nonukb_ST[1:n_age]
     message("emigr rates for LT immigrants set to same value as ukborn")
   }
   

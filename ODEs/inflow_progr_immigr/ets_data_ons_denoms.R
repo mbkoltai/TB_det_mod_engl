@@ -144,7 +144,7 @@ ETS_rates_per_pop <- left_join(
                                .default = Ethnicity),
            ROB=ifelse(grepl("foreign",ROB),"non_uk_born","uk-born")) %>% 
     rename(ethgrp=Ethnicity,ukborn=ROB) %>% select(!agegroup) ) %>% 
-  filter(year %in% c(2010:2012,2018)) %>%
+  filter(year %in% c(2010:2012,2017:2018)) %>%
   mutate(rate_per_pop=1e5*n/ifelse(year<=2013,pop_2011,pop_2021),
          year_groups=ifelse(year<=2013,"2010-2012 (ONS2011)","2018 (ONS2021)")) 
 # plot

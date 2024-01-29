@@ -66,14 +66,6 @@ fcn_india_deaths_agedistrib <- lapply(unique(annual_deaths_by_age$age_num),
 # ODE system
 ode_fast_slow_latent_exp_FoI <- function(time, state_vars, pop_params) {
   with(as.list(c(state_vars,pop_params)),{
-    # slow progr-rate changes with age
-    if (slow_prograte_age_dep) {
-      # slow_prograte_age_dep=T,prograte_turnpoint=13,prograte_incr=2
-      sigma_S <- c(rep(sigma_S_val,prograte_turnpoint-1),
-                   sigma_S_val*prograte_incr*(1:((n_age-prograte_turnpoint)+1))) } else {
-                     sigma_S <- sigma_S_val 
-                   }
-    
     # time-dep population size and agedistr
     if (pop_time_var) {
       pop_vect <- unlist(lapply(1:n_age, function(x) pop_forcing[[x]](time))) } else {
@@ -106,12 +98,23 @@ ode_fast_slow_latent_exp_FoI <- function(time, state_vars, pop_params) {
 # ggplot(aes(x=age,y=susc,color=yr,group=yr)) + geom_line() + theme_bw()
 
 # params
-pop_params <- list(n_age=18,d_age=5,alpha_age=1,alpha_time=1/2,t_max=70,
-                   p_F=0.09,sigma_F=0.086,sigma_S_val=1/1e3,
+pop_params <- list(n_age=18,d_age=5,t_max=70,
+                   alpha_age=1/2,alpha_time=1/6,
+                   p_F=0.1,sigma_F=0.086,sigma_S_val=1/1e3,
                    pop_forcing=fcn_india_agedistrib,
                    death_forcing=fcn_india_deaths_agedistrib,
-                   slow_prograte_age_dep=T,prograte_turnpoint=13,prograte_incr=2,
-                   foi_init=1/3e2,foi_time_var=T,pop_time_var=T,deaths_time_var=T)
+                   slow_prograte_age_dep=T,prograte_turnpoint=13,prograte_rel_incr=0.3,
+                   foi_init=1/250,
+                   foi_time_var=T,pop_time_var=T,deaths_time_var=T)
+# slow progr-rate changes with age
+slow_prograte_age_dep=T
+if (slow_prograte_age_dep) {
+  # slow_prograte_age_dep=T,prograte_turnpoint=13,prograte_incr=2
+  pop_params$sigma_S <- rep(pop_params$sigma_S_val,pop_params$n_age)
+  pop_params$sigma_S[pop_params$prograte_turnpoint:pop_params$n_age] <- pop_params$sigma_S_val + 
+      (1:(1+pop_params$n_age-pop_params$prograte_turnpoint)
+       )*pop_params$prograte_rel_incr*pop_params$sigma_S_val
+  } else { pop_params$sigma_S <- sigma_S_val }
 
 # without changing FoI and pop to get initial distrib
 pop_params$foi_time_var=F; pop_params$pop_time_var=F; pop_params$deaths_time_var=F
@@ -133,28 +136,24 @@ init_equil <- left_join(
   mutate(rate_per_cap=value/pop)
 
 # plot L_s, L_f dynamics
-plot_flag=F
-if (plot_flag){
+# plot_flag=F
+if (F){
 init_equil %>%
-ggplot(aes(x=year,y=rate_per_cap,group=L_type,color=L_type)) + 
+ggplot(aes(x=year,y=rate_per_cap*100,group=L_type,color=L_type)) + 
   geom_line() + # geom_point() + 
   facet_wrap(~age) + 
-  xlab("") + ylab("prop. latent") + scale_y_log10(limits=c(NA,1)) + 
+  xlab("") + ylab("% latent (of pop. group)") + scale_y_log10(limits=c(NA,1e2)) + 
   theme_bw() + standard_theme
-}
 
 # plot L_s, L_f ratio dynamics
-if (plot_flag){
 init_equil %>% select(!c(rate_per_cap,pop,name)) %>% filter(time>0) %>%
   pivot_wider(names_from = L_type,values_from = value) %>%
   mutate(ratio=L_s/L_f) %>%
 ggplot(aes(x=year,y=ratio,group=age,color=age_num)) + geom_line() + # facet_wrap(~age) + 
   xlab("") + ylab("prop. latent") + scale_y_continuous(limits=c(0,NA),breaks=(0:15)*10) + 
   theme_bw() + standard_theme
-}
 
 # plot final distrib
-if (plot_flag){
 init_equil %>% filter(time==max(time,na.rm=T)) %>%
   group_by(age) %>% 
   mutate(ratio_slow_fast=ifelse(L_type %in% "L_s",
@@ -162,23 +161,26 @@ init_equil %>% filter(time==max(time,na.rm=T)) %>%
   select(age,L_type,rate_per_cap,ratio_slow_fast) %>% 
   pivot_longer(c(rate_per_cap,ratio_slow_fast)) %>%
 ggplot(aes(x=age,y=value,group=L_type,color=L_type)) + 
-  geom_line() + geom_point() + facet_wrap(~name,scales = "free_y") + 
+  geom_line() + geom_point() + facet_wrap(~name,scales="free_y") + 
+  geom_point(data=data.frame(age=c("[0,5)","[0,5)"),name=c("rate_per_cap","ratio_slow_fast"),
+                             value=c(1,10),L_type="L_slow"),color=NA) +
   xlab("") + ylab("prop. latent") + scale_y_log10() + # limits=c(NA,1)
   theme_bw() + standard_theme
 # save
+if (F) {
 ggsave("output/ODEs/time_since_immigr/india_domestic/Ls_Lf_ratio_fixed_age_distrib_1950.png",
-         width=33,height=16,units="cm")
+         width=33,height=16,units="cm")}
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # with time-varying FoI
 pop_params$foi_time_var=T; pop_params$pop_time_var=T; pop_params$deaths_time_var=T
-# rate of decline for FoI (FoI(t) = exp(-coeff*t/70))
-pop_params$alpha_time=1/2
+# rate of decline for FoI (FoI(t) = exp(-(pop_params$alpha_time)*t/70) )
+# pop_params$alpha_time=1/3
 # as init value we use the equil distrib from previous simul (`init_equil`)
-ode_sol_Ls_Lf <- ode(y=(init_equil %>% filter(time==max(time)))$value, 
+tic(); ode_sol_Ls_Lf <- ode(y=(init_equil %>% filter(time==max(time)))$value, 
                      times=0:pop_params$t_max,
-                     func=ode_fast_slow_latent_exp_FoI, parms=pop_params)
+                     func=ode_fast_slow_latent_exp_FoI, parms=pop_params); toc()
 # process output, calculate rates per pop
 sol_latent_fast_slow_decl_foi <- left_join(
   ode_sol_Ls_Lf %>% 
@@ -190,13 +192,18 @@ sol_latent_fast_slow_decl_foi <- left_join(
               age=paste0("[",(age_num-1)*age_resol,",",age_num*age_resol,")")) %>%
             mutate(age=factor(age,levels=unique(age)),year=time+1949) %>%
             relocate(year,.after=time) %>% relocate(c(L_type,value),.after = age),
-  bind_rows(lapply(1:18, function(x) 
+  bind_rows(lapply(1:18, function(x)
             data.frame(year=1950:2020,age_num=x,
                        pop=pop_params$pop_forcing[[x]](0:70)))) ) %>%
   mutate(rate_per_cap=value/pop)
 
+# inspect
+View(sol_latent_fast_slow_decl_foi %>% 
+       select(!c(name,age_num,pop,value,time)) %>% 
+       pivot_wider(names_from=L_type,values_from=rate_per_cap))
+
 # plot L_s and L_f rates (% pop), by age groups (x:time, y: rates, color: Ls/Lf, facets: age groups)
-if (plot_flag){
+if (F){
 sol_latent_fast_slow_decl_foi %>%
 ggplot(aes(x=year,y=100*rate_per_cap,group=L_type,color=L_type)) + 
   facet_wrap(~age) + geom_line() + xlab("") + ylab("% of pop latent") +
