@@ -205,18 +205,74 @@ sol_latent_fast_slow_decl_foi <- left_join(
   mutate(rate_per_cap=value/pop)
 # n_t_imm=ceiling(as.numeric(gsub("X","",name))/(max_agelim/age_resol))*age_resol,
 # inspect
+if (F) {
 View(sol_latent_fast_slow_decl_foi %>% 
        select(!c(name,age_num,pop,value,time)) %>% 
-       pivot_wider(names_from=L_type,values_from=rate_per_cap))
+       pivot_wider(names_from=L_type,values_from=rate_per_cap)) }
 
-# plot L_s and L_f rates (% pop), by age groups (x:time, y: rates, color: Ls/Lf, facets: age groups)
+# plot L_s and L_f rates (% pop), by age groups
+# x:time, y: rates, connected by age groups (across years)
 if (F){
 sol_latent_fast_slow_decl_foi %>%
 ggplot(aes(x=year,y=100*rate_per_cap,group=L_type,color=L_type)) + 
-  facet_wrap(~age) + geom_line() + xlab("") + ylab("% of pop latent") +
+  facet_wrap(~age) + geom_line() + 
+    xlab("") + ylab("% of pop latent") +
   scale_y_log10(limits=c(NA,100)) + theme_bw() + standard_theme
 # save
 ggsave(paste0(dom_folder,"Ls_Lf_rates_1950_2020_age_distrib.png"),
+       width=33,height=22,units="cm")
+}
+
+if (F) {
+  # x:time, y: rates, connected by YEARS (across agegroups), facets: L_type
+sol_latent_fast_slow_decl_foi %>%
+  filter(year %% 10 == 0) %>% # mutate(age_year=paste0(age,"_",year)) %>%
+ggplot(aes(x=age,y=100*rate_per_cap,color=factor(year),group=year)) + 
+  facet_wrap(~L_type,scales="free_y") + 
+  geom_point() + geom_line() +
+  geom_point(data=data.frame(year=1950,L_type=c("L_s","L_f"),
+                             rate_per_cap=0,age="[0,5)"),color=NA) +
+  scale_color_manual(values=colorRampPalette(colors=c("blue","red"))(7)) +
+  xlab("") + ylab("% of pop latent") + # scale_y_log10() + 
+  theme_bw() + standard_theme #  + theme(legend.position="top")
+  # save
+  ggsave(paste0(dom_folder,"Ls_Lf_preval_rates_age_distrib_byyears.png"),
+         width=33,height=22,units="cm")
+}
+
+if (F) {
+  # ALL LATENTS 
+sel_var <- c("rate_per_cap","incid_per_100k")[2]
+# x:time, y: rates, connected by YEARS (across agegroups), facets: L_type
+sol_latent_fast_slow_decl_foi %>% 
+  filter(year %in% c(seq.default(1950,2010,by=10),2019)) %>% rowwise() %>% 
+  mutate(incid_per_100k=1e5*rate_per_cap*ifelse(L_type %in% "L_s",
+                pop_params$sigma_S[age_num],pop_params$sigma_F)) %>%
+ggplot(aes(x=age,y=ifelse(grepl("rate",sel_var),100,1)*get(sel_var),
+           fill=factor(L_type),group=L_type)) + 
+    facet_wrap(~year) + # ,scales="free_y"
+    geom_area(position = "stack") +
+    xlab("") + ylab(ifelse(grepl("rate",sel_var),"% of pop latent","cases per 100k pop")) + 
+    scale_x_discrete(expand=expansion(0.01,0)) + theme_bw() + standard_theme
+  # save
+  ggsave(paste0(dom_folder,"Ls_Lf_",sel_var,"_age_distrib_byyears.png"),
+         width=33,height=22,units="cm")
+  
+  # L_t incid
+sol_latent_fast_slow_decl_foi %>%
+  filter(year %in% c(seq.default(1950,2010,by=10),2019)) %>% 
+  rowwise() %>%
+  mutate(incid_cases=value*ifelse(
+           L_type %in% "L_s",pop_params$sigma_S[age_num],pop_params$sigma_F)) %>%
+  group_by(age,year) %>%
+  summarise(incid_per_100k=1e5*sum(incid_cases)/unique(pop)) %>%
+ggplot(aes(x=age,y=incid_per_100k,color=factor(year),group=year)) + 
+    geom_line() + geom_point() +
+    scale_color_manual(values=colorRampPalette(colors=c("blue","red"))(8)) +
+    xlab("") + ylab(ifelse(grepl("rate",sel_var),"% of pop latent","cases per 100k pop")) + 
+    scale_x_discrete(expand=expansion(0.01,0)) + theme_bw() + standard_theme
+# save
+ggsave(paste0(dom_folder,"Lt_incid_age_distrib_byyears.png"),
        width=33,height=22,units="cm")
 }
 
