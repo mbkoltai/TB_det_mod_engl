@@ -68,13 +68,15 @@ ode_fast_slow_latent_exp_FoI <- function(time, state_vars, pop_params) {
   with(as.list(c(state_vars,pop_params)),{
     # time-dep population size and agedistr
     if (pop_time_var) {
-      pop_vect <- unlist(lapply(1:n_age, function(x) pop_forcing[[x]](time))) } else {
-        pop_vect <- unlist(lapply(1:n_age, function(x) pop_forcing[[x]](0)))
+      pop_vect <- unlist(lapply(1:n_age, function(x) pop_forcing[[x]](time))) 
+      } else {
+      pop_vect <- unlist(lapply(1:n_age, function(x) pop_forcing[[x]](0)))
       }
     # time-dep FoI
     if (foi_time_var) {
       # if (time>41) {decay_acc <- 2} else {decay_acc <- 1} # decay_acc*
-      lambda <- foi_init*exp(-alpha_time*(time/t_max))} else { lambda <- foi_init }
+      lambda <- foi_init*forcing_foi(time) } else { lambda <- foi_init }
+    # exp(-alpha_time*(time/t_max))
     # time-dep mortality
     if (deaths_time_var) {
       death_rates <- unlist(lapply(1:n_age, function(x) death_forcing[[x]](time))) } else { 
@@ -98,12 +100,46 @@ ode_fast_slow_latent_exp_FoI <- function(time, state_vars, pop_params) {
 #              susc=exp(-(exp(-(0:70)/70)[x+1])*((1:18)-1)/10)) )) %>%
 # ggplot(aes(x=age,y=susc,color=yr,group=yr)) + geom_line() + theme_bw()
 
+# estimates from Houben-Dodd 2016
+# ARI estimates
+# load("data/Houben_Dodd_2016/zrundata.Rdata")
+# houben_dodd_interim <- rundata %>% filter(iso3 %in% "IND"); rm(rundata)
+# houben_dodd_interim %>% pivot_longer(c(P,P1,P2,INH,pop)) %>%
+  # filter(name %in% c("P","INH")) %>%
+ggplot(aes(x=acat,y=value,group=replicate)) + geom_line(alpha=1/3) + # 
+  facet_wrap(~name,scales = "free_y") + theme_bw()
+# linear fit for 2014-19
+houben_dodd_prevalence_estim <- read_csv("data/Houben_Dodd_2016/S1 Data.CSV") %>% 
+                                  filter(iso3 %in% "India")
+Houben_Dodd_2016_S3_Data <- read_csv("data/Houben_Dodd_2016/S3 Data.CSV")
+if (F){
+prev_coeffs_lin <- lapply(list(1990:1997,2001:2014), function(yrs_input)
+  lm(formula = y ~ x, data=data.frame(x = yrs_input,
+    y = (houben_dodd_prevalence_estim %>% filter(year %in% yrs_input))$e_prev_100k))$coefficients )
+names(prev_coeffs_lin) <- c("pre2000","from2000")
+}
+# plot
+plot(c(1950:1989,houben_dodd_prevalence_estim$year,2015:2020), 
+     c(rep(NA,length(1950:1989)),houben_dodd_prevalence_estim$e_prev_100k,rep(NA,length(2015:2020))),
+     type="b",xlab="",ylab="prevalence/100k",ylim = c(0,600))
+# lines(1950:1999, prev_coeffs_lin$pre2000[[1]] + prev_coeffs_lin$pre2000[[2]]*(1950:1999),col="blue")
+# lines(2001:2019, prev_coeffs_lin$from2000[[1]] + prev_coeffs_lin$from2000[[2]]*(2001:2019),col="red")
+# logistic curve fit: Asym/(1+exp((xmid-input)/scal))
+log_coeffs <- coef(nls(e_prev_100k ~ SSlogis(input=year, Asy, xmid, scal), 
+    data = houben_dodd_prevalence_estim[,c("year","e_prev_100k")]) )
+lines(1950:2019,log_coeffs[["Asy"]]/(1+exp((log_coeffs[["xmid"]]-(1950:2019))/log_coeffs[["scal"]])),
+      col="darkgreen")
+pred_nls <- log_coeffs[["Asy"]]/(exp((log_coeffs[["xmid"]]-(1949:2019))/log_coeffs[["scal"]])+1)
+# forcing function for FoI
+forcing_foi <- approxfun( x=(1949:2019)-1949, y=pred_nls/pred_nls[1], rule=2)
+
 # params
 pop_params <- list(n_age=18,d_age=5,t_max=70,
                    alpha_age=1/2,alpha_time=1/6,
                    p_F=0.3,sigma_F=0.1,sigma_S_val=10/1e3,
                    pop_forcing=fcn_india_agedistrib,
                    death_forcing=fcn_india_deaths_agedistrib,
+                   forcing_foi=forcing_foi,
                    slow_prograte_age_dep=T,prograte_turnpoint=13,prograte_rel_incr=0.3,
                    foi_init=1/100,
                    foi_time_var=T,pop_time_var=T,deaths_time_var=T)
@@ -160,22 +196,19 @@ ggplot(aes(x=age,y=value*ifelse(grepl("percentage",name),100,1),group=L_type,col
   geom_line() + geom_point() + facet_wrap(~name,scales="free_y") + 
   xlab("") + ylab("") + scale_y_log10() + # limits=c(NA,1)
   theme_bw() + standard_theme
-# geom_point(data=data.frame(age=c("[0,5)","[0,5)"),
-#                            name=c("rate_per_cap","ratio_slow_fast"),
-#                            value=c(1,10),L_type="L_slow"),color=NA)
 # save
 if (F) {
   dom_folder <- "output/ODEs/time_since_immigr/india_domestic/pF_0.3/"
 ggsave(paste0(dom_folder,"Ls_Lf_ratio_fixed_age_distrib_1950.png"),
          width=33,height=16,units="cm") }
 
-# plot L_s, L_f ratio dynamics
-init_equil %>% select(!c(rate_per_cap,pop,name)) %>% filter(time>0) %>%
-  pivot_wider(names_from = L_type,values_from = value) %>%
-  mutate(ratio=L_s/L_f) %>%
-  ggplot(aes(x=year,y=ratio,group=age,color=age_num)) + geom_line() + # facet_wrap(~age) + 
-  xlab("") + ylab("prop. latent") + scale_y_continuous(limits=c(0,NA),breaks=(0:15)*10) + 
-  theme_bw() + standard_theme
+# # plot L_s, L_f ratio dynamics
+# init_equil %>% select(!c(rate_per_cap,pop,name)) %>% filter(time>0) %>%
+#   pivot_wider(names_from = L_type,values_from = value) %>%
+#   mutate(ratio=L_s/L_f) %>%
+#   ggplot(aes(x=year,y=ratio,group=age,color=age_num)) + geom_line() + # facet_wrap(~age) + 
+#   xlab("") + ylab("prop. latent") + scale_y_continuous(limits=c(0,NA),breaks=(0:15)*10) + 
+#   theme_bw() + standard_theme
 
 }
 
@@ -226,17 +259,17 @@ ggsave(paste0(dom_folder,"Ls_Lf_rates_1950_2020_age_distrib.png"),
 if (F) {
   # x:time, y: rates, connected by YEARS (across agegroups), facets: L_type
 sol_latent_fast_slow_decl_foi %>%
-  filter(year %% 10 == 0) %>% # mutate(age_year=paste0(age,"_",year)) %>%
+  filter(year %in% c(1950+(0:6)*10,2019)) %>% # mutate(age_year=paste0(age,"_",year)) %>%
 ggplot(aes(x=age,y=100*rate_per_cap,color=factor(year),group=year)) + 
   facet_wrap(~L_type,scales="free_y") + 
   geom_point() + geom_line() +
   geom_point(data=data.frame(year=1950,L_type=c("L_s","L_f"),
                              rate_per_cap=0,age="[0,5)"),color=NA) +
-  scale_color_manual(values=colorRampPalette(colors=c("blue","red"))(7)) +
+  scale_color_manual(values=colorRampPalette(colors=c("blue","red"))(8)) +
   xlab("") + ylab("% of pop latent") + # scale_y_log10() + 
   theme_bw() + standard_theme #  + theme(legend.position="top")
-  # save
-  ggsave(paste0(dom_folder,"Ls_Lf_preval_rates_age_distrib_byyears.png"),
+# save
+ggsave(paste0(dom_folder,"Ls_Lf_preval_rates_age_distrib_byyears.png"),
          width=33,height=22,units="cm")
 }
 
@@ -303,3 +336,47 @@ ggplot(aes(x=year,y=ratio_Ls_Lf,group=age,color=age_num)) + # facet_wrap(~age) +
 ggsave("output/ODEs/time_since_immigr/india_domestic/Ls_Lf_ratio_1950_2020_age_distrib.png",
        width=33,height=22,units="cm")
 }
+
+# ARI estimates
+# Houben_Dodd_2016_S1_Results <- read_csv("data/Houben_Dodd_2016/S1 Results.CSV",skip = 1) %>%
+#   filter(iso3 %in% "IND") # %>% arrange(year)
+#
+# Houben_Dodd_2016_S2_Data <- read_csv("data/Houben_Dodd_2016/S2 Data.CSV") %>%
+#   filter(iso3 %in% "IND") %>% arrange(year)
+# Houben_Dodd_2016_S3_Data <- read_csv("data/Houben_Dodd_2016/S3 Data.CSV") %>%
+#   filter(iso3 %in% "IND") %>% arrange(year)
+# plot(c(Houben_Dodd_2016_S2_Data$year,Houben_Dodd_2016_S3_Data$year),
+#      c(Houben_Dodd_2016_S2_Data$ARI,Houben_Dodd_2016_S3_Data$ARI),type="b")
+# from https://github.com/petedodd/LTBIest/
+# load("data/Houben_Dodd_2016/All_3.Rdata")
+# All %>% filter(iso3 %in% "IND") %>%
+# ggplot(aes(x=year,y=ari*100,color=type)) + geom_line() + geom_point() +
+#   ylab("annual risk of infection (%)") + theme_bw() + standard_theme
+
+# compare to WHO data
+# read_csv("data/WHO/TB_burden_age_sex_2024-01-30.csv") %>%
+#   filter(country %in% "India" & !(age_group %in% c("15plus","18plus","all")))
+# read_csv("data/WHO/TB_notifications_2024-01-30.csv")
+# 
+# load("data/WHO/pdodd/global_incidence_disaggregated_age_sex.Rdata")
+# TB_burden_age_sex_2024 <- read_csv("data/WHO/")
+# # prevalence estim
+# houben_dodd_prevalence_estim <- read_csv("data/Houben_Dodd_2016/S1 Data.CSV")
+# has data of prevalence 1990-2014 (no age structure)
+# who_incid <- read_csv("data/WHO/incidence-of-tuberculosis-sdgs.csv") 
+# plot
+# bind_rows(
+# houben_dodd_prevalence_estim %>% filter(grepl("IND",iso3)) %>%
+#   mutate(value_norm=e_prev_100k/e_prev_100k[year==2000],source="preval_dodd"),
+# who_incid %>% filter(Entity %in% "India") %>% 
+#   rename(incid_100k=`Estimated incidence of all forms of tuberculosis`,year=Year) %>%
+#   mutate(value_norm=incid_100k/incid_100k[year==2000],source="incid_who")) %>%
+# ggplot(aes(x=year,y=value_norm,color=source)) + 
+#   geom_line() + geom_point() + theme_bw()
+# # preval/incid ratio - is it ~constant?
+# plot(1990:2014,(left_join(
+#   houben_dodd_prevalence_estim %>% filter(grepl("IND",iso3)),
+#   who_incid %>% filter(Entity %in% "India") %>% 
+#     rename(incid_100k=`Estimated incidence of all forms of tuberculosis`,year=Year)) %>%
+#   mutate(r=e_prev_100k/incid_100k))$r,type="b",ylab="preval/incid",ylim=c(0,1.4))
+
