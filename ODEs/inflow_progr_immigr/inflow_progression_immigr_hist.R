@@ -199,11 +199,16 @@ if (flag_initcond_adj) {
   # we want to add longterms immigrs in t_since_imm>params$fast_emigr_dur groups
   corr_vals <- (unlist(lapply(demogr_mismatch_2011$diff_ons_sim, function(x) 
     rep(ifelse(x>0,x,0),params$fast_emigr_dur/params$age_resol) ) )/(params$fast_emigr_dur/params$age_resol))
-  corr_age_inds <- which(corr_vals>0) - round((2011-params$data_start_year)/params$age_resol)
-  corr_age_inds <- corr_age_inds[corr_age_inds>0] # +(params$fast_emigr_dur/params$age_resol)*params$n_age
-  pop_dyn[1,corr_age_inds+(params$fast_emigr_dur/params$age_resol)*params$n_age] <- 
-    corr_vals[round((2011-params$data_start_year)/params$age_resol) + corr_age_inds]
-  # barplot(pop_dyn[1,(72:108)+1],ylim=c(0,3e4)); axis(side=1,at=(0:36)*2.5)
+  age_corr_shift <- round((2011-params$data_start_year)/params$age_resol)
+  corr_age_inds <- which(corr_vals>0) - age_corr_shift
+  corr_age_inds <- corr_age_inds[corr_age_inds>0]
+  corr_age_inds_shifted <- corr_age_inds + (params$fast_emigr_dur/params$age_resol)*params$n_age
+  pop_dyn[1,corr_age_inds_shifted] <- corr_vals[age_corr_shift + corr_age_inds]
+  # last 4 age groups increase further because of deaths
+  pop_dyn[1,tail(corr_age_inds_shifted,8)] <- corr_vals[tail(age_corr_shift + corr_age_inds,8)] + 
+    unlist(lapply(c(10,7,5,4)*1e3, function(x) rep(x,2)))
+  # 
+  barplot(pop_dyn[1,(72:108)+1],ylim=c(0,3e4)); axis(side=1,at=(0:36)*2.5)
 }
 # RUN
 tic()
