@@ -192,9 +192,29 @@ message(paste0("scaling up immigration flows from ",scale_start_yr))
 }
 
 # aggreate forcing functions into as few as poss
-params$fcn_inflow_byage_volumes <- lapply(1:params$n_age, function(x)
+
+# volume inflows: total immigrants
+params$fcn_inflow_total_volumes <- lapply(1:params$n_age, function(x)
   approxfun(x=0:params$max_t,
             y=params$tot_imm*params$forcing_immigr_tot_prop_lastval(
-              0:params$max_t)*params$forcing_age_distr[[x]](0:params$max_t)*( immigr_scaling_reps[[x]]^exp_series),
+       0:params$max_t)*params$forcing_age_distr[[x]](0:params$max_t)*( immigr_scaling_reps[[x]]^exp_series),
             rule = 2    ) )
+# volume inflows: L_s
+params$fcn_inflow_Ls_volumes <- lapply(1:params$n_age, function(x)
+  approxfun(
+    x=0:params$max_t,
+    y=params$fcn_inflow_total_volumes[[x]](
+      0:params$max_t)*params$fcn_latent_inflow_forcing$L_s[[x]](0:params$max_t),
+    rule=2 ) )
+# volume inflows: L_s
+params$fcn_inflow_Lf_volumes <- lapply(1:params$n_age, function(x)
+  approxfun(
+    x=0:params$max_t,
+    y=params$fcn_inflow_total_volumes[[x]](
+      0:params$max_t)*params$fcn_latent_inflow_forcing$L_f[[x]](0:params$max_t),
+    rule=2 ) )
 
+# remove unused fcns from params
+params$forcing_age_distr <- NULL
+params$fcn_latent_inflow_forcing <- NULL
+params$forcing_immigr_tot_prop_lastval <- NULL
