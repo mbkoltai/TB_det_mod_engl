@@ -1,4 +1,12 @@
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# short-term emigr rates from data
+joint_estimates_cntr_visacat <- read_csv(
+  "output/demogr_migration_data_plots/migrant_journey/fits/joint_estimates_cntr_visacat.csv",
+  show_col_types=FALSE) %>% 
+  filter(nationality %in% "India" & name %in% "sep_yr") %>%
+  mutate(weight=(tot_visa_iss/n_yr)/sum((tot_visa_iss/n_yr))) %>%
+  summarise(emigr_coeff_per_yr=sum(param_estim*weight))
+
 # time trend of total immigration volume
 south_asian_immigr_1975_2015 <- read_csv(
   "data/demogr_migration_data/ONS_migration_tables/south_asian_immigr_1975_2015.csv") %>%

@@ -95,20 +95,17 @@ linear_age_timefromimmigr_ODE <- function(time, state_vars, params) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # ODE system for whole immigrant population
 pop_linear_age_timefromimmigr_deriv <- function(time, state_vars, params) {
-  with(as.list(c(state_vars,params)),{
-    if (dyn_age_dist) {
-      inflow_vect <- matrix(0,nrow = nrow(K_age),ncol = 1) 
-      inflow_vect[1:n_age,] <- unlist(
-        lapply(1:n_age, function(x) fcn_inflow_byage_volumes[[x]](time)) ) # *tot_imm
-    }
-    
-    if (dyn_prop_LT) {
+  with(params,{ # as.list(c(state_vars,
+    # if (dyn_age_dist) { # }
+      # inflow_vect <- matrix(0,nrow = nrow(K_age),ncol = 1) 
+      # inflow_vect <-  # *tot_imm
+      # if (dyn_prop_LT) { # }
       n_fast <- fast_emigr_dur/age_resol
       diag(K_emigr)[1:(n_fast*n_age)] <- rep(log(unlist(lapply(1:n_age, 
                         function(x) forcing_LT_prop[[x]](time))) )/fast_emigr_dur,n_fast)
-    }
     # output derivatives
-    dx_dt <- inflow_vect + (K_age+K_emigr+K_death) %*% state_vars
+    dx_dt <- c(unlist( lapply(1:n_age, function(x) fcn_inflow_byage_volumes[[x]](time)) ),rep(0,n_dim-n_age)) + 
+      (K_age+K_emigr+K_death) %*% state_vars
     return(dx_dt) # list()
   })
 }
@@ -138,15 +135,6 @@ LT_emigr <- 2 # if set to 2 -> no LT emigration
 # prod(c(rep((100-1.7)/100,16), rep((100-1.8)/100,10))) -> 63.38% of init value
 # -(params$max_t/26)*log(0.6338276) -> coeff=1.227634
 # sigma_S_vect
-
-# short-term emigr rates from data
-joint_estimates_cntr_visacat <- read_csv(
-  "output/demogr_migration_data_plots/migrant_journey/fits/joint_estimates_cntr_visacat.csv",
-  show_col_types=FALSE) %>% 
-  filter(nationality %in% "India" & name %in% "sep_yr") %>%
-  mutate(weight=(tot_visa_iss/n_yr)/sum((tot_visa_iss/n_yr))) %>%
-  summarise(emigr_coeff_per_yr=sum(param_estim*weight))
-
 
 # dimensions
 max_agelim <- 90; age_resol <- 2.5
@@ -205,34 +193,22 @@ if (flag_initcond_adj) {
   corr_age_inds_shifted <- corr_age_inds + (params$fast_emigr_dur/params$age_resol)*params$n_age
   pop_dyn[1,corr_age_inds_shifted] <- corr_vals[age_corr_shift + corr_age_inds]
   # last 4 age groups increase further because of deaths
-  pop_dyn[1,tail(corr_age_inds_shifted,8)] <- corr_vals[tail(age_corr_shift + corr_age_inds,8)] + 
-    unlist(lapply(c(10,7,5,4)*1e3, function(x) rep(x,2)))
+  pop_dyn[1,tail(corr_age_inds_shifted,12)] <- corr_vals[tail(age_corr_shift + corr_age_inds,12)] + 
+    unlist(lapply(c(15,10,10,7,5,4)*1e3, function(x) rep(x,2)))
   # 
-  barplot(pop_dyn[1,(72:108)+1],ylim=c(0,3e4)); axis(side=1,at=(0:36)*2.5)
+  barplot(pop_dyn[1,(72:108)+1],xlim = c(0,28),ylim=c(0,3e4),xlab="age",ylab="value in 1975"); 
+  axis(side=1,at=(0:28),labels = (0:28)*2.5)
 }
-# RUN
+# RUN (0.2 - 1s)
 tic()
 for (n_t in 2:nrow(pop_dyn)) {
     pop_dyn[n_t,] <- pop_dyn[n_t-1,] + pop_linear_age_timefromimmigr_deriv(
-      time=n_t-1,state_vars=pop_dyn[n_t-1,],params=params) } 
+      time=n_t,state_vars=pop_dyn[n_t-1,],params=params) } 
 toc()
-# name columns, add time
-if (n_t==nrow(pop_dyn) & is.null(colnames(pop_dyn))) {
-  pop_dyn <- cbind(0:(nrow(pop_dyn)-1),pop_dyn); colnames(pop_dyn) <- c("time",1:params$n_dim) 
-}
-
-### ### ### ### ### ### ### ### ### ### ### ### 
-# solve as ODE
-# init_forborn_pop <- rep(0,nrow(params$K_age))
-# # init_forborn_pop[1:20+(4*max_agelim/age_resol)] <- 10e3
-# tic(); pop_dyn <- ode(y=init_forborn_pop,
-#                       times=seq.default(0,params$max_t+2,by=1),
-#                       func=pop_linear_age_timefromimmigr_deriv,
-#                       parms=params); toc()
-### ### ### ### ### ### ### ### ### ### ### ### 
 
 # dataframe for whole pop dynamics
 pop_age_tfrom_imm <- pop_dyn %>% data.frame() %>%
+  mutate(time=0:(nrow(pop_dyn)-1)) %>%
   pivot_longer(!time) %>% 
   mutate(n_t_imm=ceiling(as.numeric(gsub("X","",name))/(params$max_t/age_resol))*age_resol,
          agegroup=as.numeric(gsub("X","",name)) %% (max_agelim/age_resol),
@@ -278,6 +254,33 @@ ggsave(paste0(folder_path,"pop_dynamics_byage_ONS",
   ifelse(sum(pop_dyn[1,])>0,"_initcondcorr",""),".png"),
   width=44,height=22,units="cm")
 }
+
+# plot distrib
+left_join(
+pop_age_tfrom_imm %>% 
+  select(!c(age_5yr)) %>%group_by(age,time) %>%
+  summarise(value=sum(value)) %>%
+  mutate(year=time+params$data_start_year) %>%
+  filter(year %in% c(2011,2021)) %>% rename(simul=value),
+bind_rows(
+  ons_2011_ethn_age_ROB %>% mutate(year=2011),
+  ons_2021_ethn_age_ROB %>% mutate(year=2021)) %>%
+  filter(grepl("India",Ethnicity) & grepl("foreign",ROB)) %>%
+  mutate(age=unique(pop_age_tfrom_imm$age)[as.numeric(agegroup)]) %>%
+  rename(ONS=value) ) %>% 
+  pivot_longer(c(simul,ONS)) %>%
+ggplot(aes(x=age,y=value/1e3,fill=name,group=name)) + facet_wrap(~year,nrow = 2) +
+  geom_bar(stat="identity",position="dodge",color="black",linewidth=1/3) +
+  scale_y_continuous(limits = c(0,NA),expand=expansion(add=c(1/5,2))) +
+  labs(fill="") + xlab("") + ylab("thousands") + 
+  theme_bw() + standard_theme + theme(legend.position="top",axis.text.x = element_text(angle = 0)) # 
+# save
+if (F) {
+  ggsave(paste0(folder_path,"pop_distrib_simul_ONS_2011_2021",
+                ifelse(sum(pop_dyn[1,])>0,"_initcondcorr",""),".png"),
+         width=33,height=22,units="cm")
+}
+
 
 ## mismatch in 2011
 demogr_mismatch_2011 <- left_join(
@@ -671,6 +674,15 @@ ggsave("output/ODEs/time_since_immigr/cumul_cases_age_ageAtImmigr.png",
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### 
+# solve as ODE
+# init_forborn_pop <- rep(0,nrow(params$K_age))
+# # init_forborn_pop[1:20+(4*max_agelim/age_resol)] <- 10e3
+# tic(); pop_dyn <- ode(y=init_forborn_pop,
+#                       times=seq.default(0,params$max_t+2,by=1),
+#                       func=pop_linear_age_timefromimmigr_deriv,
+#                       parms=params); toc()
+### ### ### ### ### ### ### ### ### ### ### ### 
 # fcn_params_list_create <- function(max_age,max_t_fromimmigr,age_bracket_size,
 #                                    tot_imm,emigr_rate,fast_rate_dur,death_rates,
 #                                    sigma_S_vect,sigma_F,last_yr) {

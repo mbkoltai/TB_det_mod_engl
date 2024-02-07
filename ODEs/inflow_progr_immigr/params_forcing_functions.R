@@ -195,6 +195,6 @@ message(paste0("scaling up immigration flows from ",scale_start_yr))
 params$fcn_inflow_byage_volumes <- lapply(1:params$n_age, function(x)
   approxfun(x=0:params$max_t,
             y=params$tot_imm*params$forcing_immigr_tot_prop_lastval(
-              0:params$max_t)*params$forcing_age_distr[[x]](0:params$max_t)*( immigr_scaling_reps[[x]]^exp_series)
-              ) )
+              0:params$max_t)*params$forcing_age_distr[[x]](0:params$max_t)*( immigr_scaling_reps[[x]]^exp_series),
+            rule = 2    ) )
 
