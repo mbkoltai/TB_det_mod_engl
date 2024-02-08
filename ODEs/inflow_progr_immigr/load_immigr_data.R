@@ -86,3 +86,31 @@ india_total_immigr[is.na(india_total_immigr)] <- approx(
   x=which(!is.na(india_total_immigr)), 
   y=india_total_immigr[!is.na(india_total_immigr)],
   xout=seq_along(india_total_immigr))$y[is.na(india_total_immigr)]
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+
+if (F) {
+  
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+  # historical data
+  # 1961 CENSUS
+  countryofbirth_1961 <- read_csv(
+    "data/demogr_migration_data/ONS_demographics/1961census/countryofbirth.csv")
+  #
+  (countryofbirth_1961 %>% select(geography,date,contains("India")) %>% 
+      pivot_longer(!c(date,geography)) %>% filter(grepl("Sex: All",name)) %>% 
+      unique() )$value %>% sum(na.rm=T)
+  foreignborn_nationality <- read_csv(
+    "data/demogr_migration_data/ONS_demographics/1961census/nationality.csv")
+  # 
+  (foreignborn_nationality %>% select(geography,date,contains("Aliens")) %>% 
+      pivot_longer(!c(date,geography)) %>% filter(grepl("Sex: All",name)) %>% 
+      unique())$value %>% sum(na.rm=T)
+  #
+  foreignborn_nationality %>% select(geography,contains("Sex: All")) %>% 
+    unique() %>% pivot_longer(!geography) %>% 
+    group_by(name) %>% summarise(sum(value,na.rm=T))
+
+}
