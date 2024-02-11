@@ -100,16 +100,16 @@ params$data_start_year <- 1975 # use_first_val <- T
 # forcing function for age distribution (values are proportions of total inflows)
 fcn_dyn_agedistrib <- lapply(unique(dyn_age_distrib$age_group), 
                              function(x) approxfun(
-                               x=dyn_age_distrib$year[dyn_age_distrib$age_group %in% x]-(params$last_yr-params$max_t),
-                               y=dyn_age_distrib$age_share[dyn_age_distrib$age_group %in% x], rule=2) )
+      x=dyn_age_distrib$year[dyn_age_distrib$age_group %in% x]-(params$last_yr-params$max_t),
+      y=dyn_age_distrib$age_share[dyn_age_distrib$age_group %in% x], rule=2) )
 
 # trend of proportion long-term
 # forcing function for proportion of longterm immigrants
 prop_LT_tspan <- LT_prop$EntryYear[LT_prop$n_agegroup %in% 1]-params$data_start_year
 forcing_prop_LT <- lapply(unlist(lapply(unique(LT_prop$n_agegroup), 
-                                        function(x) rep(x, age_rep_struct[x] ))), function(n_age)
-                                          approxfun( x=prop_LT_tspan,
-                                                     y=LT_prop$prop_LT[LT_prop$n_agegroup %in% n_age], rule=2) )
+                            function(x) rep(x, age_rep_struct[x] ))), function(n_age)
+                    approxfun( x=prop_LT_tspan,
+                               y=LT_prop$prop_LT[LT_prop$n_agegroup %in% n_age], rule=2) )
 # smoothing
 forcing_prop_LT_smooth <- lapply(1:length(forcing_prop_LT), function(n_age)
   approxfun( x=prop_LT_tspan,
@@ -179,8 +179,8 @@ rep_immigr_scale <- unlist(lapply(immigr_scaling$age_num, function(x)
               length(seq.default(immigr_scaling$age_low_lim[x],
                                  immigr_scaling$age_up_lim[x],by=2.5))-1 ))
 # with repetitions
-immigr_scaling_reps <- unlist(lapply(
-              immigr_scaling$age_num, function(x) rep(immigr_scaling$scaling_fact[x],rep_immigr_scale[x])))
+immigr_scaling_reps <- unlist(lapply( immigr_scaling$age_num, 
+              function(x) rep(immigr_scaling$scaling_fact[x],rep_immigr_scale[x])))
 # scaling?
 exp_series <- rep(0,length(0:params$max_t))
 flag_imm_scaling=T
@@ -197,7 +197,8 @@ message(paste0("scaling up immigration flows from ",scale_start_yr))
 params$fcn_inflow_total_volumes <- lapply(1:params$n_age, function(x)
   approxfun(x=0:params$max_t,
             y=params$tot_imm*params$forcing_immigr_tot_prop_lastval(
-       0:params$max_t)*params$forcing_age_distr[[x]](0:params$max_t)*( immigr_scaling_reps[[x]]^exp_series),
+       0:params$max_t)*params$forcing_age_distr[[x]](0:params$max_t)*(
+         immigr_scaling_reps[[x]]^exp_series),
             rule = 2    ) )
 # volume inflows: L_s
 params$fcn_inflow_Ls_volumes <- lapply(1:params$n_age, function(x)

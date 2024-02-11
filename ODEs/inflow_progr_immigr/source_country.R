@@ -16,6 +16,14 @@
 # ODE system with two latent classes, 
 # time-dependent FoI, pop sizes as external input
 
+# flag_preval_decay <- T
+# decay coeff estimate:
+# https://www.thelancet.com/journals/laninf/article/PIIS1473-3099(18)30625-X/fulltext
+# estimates -1.7%/yr for 1990-2006, -1.8%/yr decay for 2006-2016
+# prod(c(rep((100-1.7)/100,16), rep((100-1.8)/100,10))) -> 63.38% of init value
+# -(params$max_t/26)*log(0.6338276) -> coeff=1.227634
+# sigma_S_vect
+
 india_pop_age_struct <- left_join(
   popF %>% filter(grepl("India",name)) %>% select(!country_code) %>%
     pivot_longer(!c(age,name),names_to = "year") %>% rename(value_F=value),
