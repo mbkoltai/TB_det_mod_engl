@@ -26,7 +26,8 @@ baseline_emigr_aggr <- (read_csv(
   filter(grepl("India",Ethnicity) & grepl("Non",ROB) & Year<2020) %>%
   group_by(age_grp) %>% summarise(value=mean(value_trunc)))$value
 # death rates (by age groups)
-uk_death_rate_byage <- read_csv("data/demogr_migration_data/uk_death_rate_byage.csv")
+# uk_death_rate_byage <- read_csv("data/demogr_migration_data/uk_death_rate_byage.csv")
+source("ODEs/inflow_progr_immigr/mortality_calc.R")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # load immigration data
 source("ODEs/inflow_progr_immigr/load_immigr_data.R")

@@ -50,7 +50,8 @@ if (!exists("dyn_age_distrib") & flag_dyn_agestruct) {
                             function(yy) data.frame(year=yy,age_group=1:(max_agelim/age_resol),
                               age_share=unlist(lapply(1:length(unique(immigr_agedistrib_aggr$agegroup)), 
                                       function(n_age) 
-                                      rep( (immigr_flows_agedistrib %>% mutate(value=I0*age_share) %>%
+                                      rep( (immigr_flows_agedistrib %>% 
+                                        mutate(value=I0*age_share) %>%
                                         group_by(EntryYear,agegroup) %>% 
                                         summarise(value=sum(value)) %>%
                                         group_by(EntryYear) %>% mutate(age_share=value/sum(value)) %>%
@@ -71,19 +72,22 @@ if (!exists("dyn_age_distrib") & flag_dyn_agestruct) {
 # (aggregating visa categories, but not years)
 
 if (F) {
-  # shortterm/longterm proportion in time
-  immigr_flows_agedistrib %>%
+# shortterm/longterm proportion in time
+immigr_flows_agedistrib %>%
     group_by(EntryYear,agegroup) %>%
     mutate(prop_LT=sum(longterm_imm)/sum(longterm_imm+shortterm_imm),
            prop_LT=ifelse(grepl("Study",Visa),prop_LT,NA)) %>%
-    ggplot(aes(x=EntryYear,y=p,color=Visa)) +
+    filter(EntryYear<2018) %>%
+ggplot(aes(x=EntryYear,y=p,color=Visa)) +
     geom_line() + geom_point() + facet_wrap(~agegroup,scales="free_y") + 
     geom_line(aes(x=EntryYear,y=prop_LT,group=Visa),color="grey") +
     geom_point(aes(x=EntryYear,y=prop_LT,group=Visa),color="black") +
-    scale_y_continuous(limits=c(0,NA)) +
-    xlab("") + ylab("% long-term") + theme_bw() + standard_theme
+    scale_y_continuous(limits=c(0,NA)) + # scale_x_continuous(limits = c(2004,2018)) + 
+    xlab("") + ylab("proportion long-term") + theme_bw() + standard_theme + 
+    theme(axis.text.x=element_text(angle=0))
   # save
-  ggsave(paste0(folder_path,"prop_LT_dynamics.png"), width=44,height=22,units="cm")
+  ggsave("output/ODEs/time_since_immigr/model_inputs/prop_LT_dynamics_byvisatype.png", 
+         width=44,height=22,units="cm")
 }
 
 # proprtional longterm immigrants
