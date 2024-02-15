@@ -94,3 +94,28 @@ pop_linear_age_timefromimmigr_deriv <- function(time, state_vars, parms) {
     return(dx_dt)
   })
 }
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# country of origin
+deriv_fast_slow_latent_exp_FoI <- function(time, state_vars, pop_params) {
+  with(pop_params,{
+    # time-dep population size and agedistr
+    pop_vect <- m_india_agestruct[time,]
+    # time-dep FoI
+    lambda <- foi_init*vect_foi[time]
+    # exp(-alpha_time*(time/t_max))
+    # time-dep mortality
+    death_rates <- m_india_deaths_by_age[time,]
+    
+    # susceptible pop by age groups
+    suscept_vect <- pop_vect*exp(-(alpha_age*((1:n_age)-1))*lambda )
+    # output derivatives
+    dLs_dt <- lambda*(1-p_F)*suscept_vect + (1/(d_age))*c(0,state_vars[1:(n_age-1)]) - 
+      ((1/(d_age)) + death_rates)*state_vars[1:n_age] - sigma_S*state_vars[1:n_age]
+    dLf_dt <- lambda*p_F*suscept_vect + (1/(d_age))*c(0,state_vars[(1:(n_age-1))+n_age]) - 
+      (sigma_F + (1/(d_age)) + death_rates)*state_vars[(1:n_age)+n_age]
+    # output
+    return(c(dLs_dt,dLf_dt))
+  })
+}
+

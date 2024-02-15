@@ -3,8 +3,8 @@
 # Domestic prevalence model for source countries
 #
 # For immigration inflows we need to have proportion of 
-# latent cases that are in the slow vs fast (latent; Ls and Lf) compartment.
-# To have this, we need to have a model of Ls/Lf prevalence
+# latent cases in the slow vs fast (latent; Ls and Lf) compartments.
+# For this, we need a model of Ls/Lf prevalence
 # in the country of origin (here India). 
 # Model below is a catalytic model with declining FoI,
 # and susceptible population modelled as ~
@@ -41,9 +41,47 @@ fcn_india_agedistrib <- lapply(unique(india_pop_age_struct$age_num),
         function(x) approxfun(
           x=as.numeric(unique(india_pop_age_struct$year))-1950,
           y=india_pop_age_struct$value[india_pop_age_struct$age_num %in% x], rule=2) )
+# split 5yr age groups to 2.5yr-groups
+plot(seq.default(2.5,87.5,5),unlist(lapply(1:length(fcn_india_agedistrib),
+                                           function(x) fcn_india_agedistrib[[x]](0) ) ),type="b")
+ss <- smooth.spline(seq.default(2.5,87.5,by=5), 
+                    unlist(lapply(1:length(fcn_india_agedistrib), 
+                    function(x) fcn_india_agedistrib[[x]](0))) )
+points(seq.default(1.25,88.75,2.5),
+       predict(object=ss,x=seq.default(1.25,88.75,2.5))$y,type="b",col="blue")
+
+finer_age_resol <- seq.default(1.25,88.75,2.5)
+split_pop_props <- lapply(0:70, function(t) ( (predict(object=smooth.spline(seq.default(2.5,87.5,by=5), 
+                      unlist(lapply(1:length(fcn_india_agedistrib), 
+                        function(x) fcn_india_agedistrib[[x]](t))) ),
+                           x=finer_age_resol)$y)/(rep(sapply(seq(1,length(finer_age_resol),by=2), 
+             function(x) sum(predict(object=smooth.spline(seq.default(2.5,87.5,by=5), 
+                           unlist(lapply(1:length(fcn_india_agedistrib), 
+                            function(x) fcn_india_agedistrib[[x]](t))) ),
+                                     x=finer_age_resol)$y[x:(x+1)])),each=2)) ) )
+to_split_pop_sizes <- lapply(0:70, function(t_x) unlist(lapply(1:length(fcn_india_agedistrib), 
+              function(x) rep(fcn_india_agedistrib[[x]](t_x),2) ) ))
+
+# plot(seq.default(1.25,88.75,2.5), unlist(lapply(1:length(fcn_india_agedistrib), 
+#              function(x) rep(fcn_india_agedistrib[[x]](0),2) ) )*split_pop_props,type="b")
+
+# we need to break the 5-yr brackets into 2.5-yr
+# matrix of pop size values
+matr_india_agestruct <- t(bind_cols(lapply((0:70)+1, function(x) 
+  to_split_pop_sizes[[x]]*split_pop_props[[x]] ) )) %>% as.matrix()
+rownames(matr_india_agestruct) <- c()
+# plot
+data.frame(year=1950:2020,matr_india_agestruct) %>%
+  filter(year %% 3==0) %>%
+  pivot_longer(!year) %>% 
+  mutate(age=as.numeric(gsub("X","",name))*2.5,decade=floor(year/10)*10) %>%
+ggplot(aes(x=age,y=value/1e3,group=year,color=factor(year-decade))) + 
+  facet_wrap(~decade,scales = "free_y") +
+  geom_line() + geom_point(size=1/3,shape=21) + ylab("million") +
+  theme_bw() + standard_theme
 
 # death rates
-annual_deaths_by_age <- left_join(
+india_annual_deaths_by_age <- left_join(
   read_csv("data/mortality/annual-deaths-by-age.csv") %>%
     filter(grepl("India",Entity)) %>% select(!c(Code)) %>%
     pivot_longer(!c(Entity,Year),names_to = "agegroup") %>%
@@ -55,128 +93,80 @@ annual_deaths_by_age <- left_join(
     group_by(Entity,Year,age_num,agegroup) %>%
     summarise(value=sum(value)) %>% # ungroup() %>%
     mutate(agegroup=reorder(agegroup,age_num)) %>% filter(Year<=2020),
-  bind_rows(lapply(1:18, function(x) data.frame(Year=1950:2020,age_num=x,
-                                                pop=pop_params$pop_forcing[[x]](0:70)*1e3))) ) %>%
+  # pop sizes by yr
+  india_pop_age_struct %>% select(!age) %>% 
+    rename(Year=year,pop=value) %>% 
+    mutate(pop=pop*1e3,Year=as.numeric(Year)) ) %>%
   mutate(rate_per_cap=value/pop)
+# bind_rows(lapply(1:18, function(x) 
+#   data.frame(Year=1950:2020,age_num=x,
+#              pop=pop_params$pop_forcing[[x]](0:70)*1e3)))
 # forcing function (deaths)
-fcn_india_deaths_agedistrib <- lapply(unique(annual_deaths_by_age$age_num), 
-                                      function(x) approxfun(
-        x=as.numeric(unique(annual_deaths_by_age$Year))-1950,
-        y=annual_deaths_by_age$rate_per_cap[annual_deaths_by_age$age_num %in% x], rule=2) )
+fcn_india_death_rate_byage <- lapply(unique(india_annual_deaths_by_age$age_num), 
+                                     function(x) approxfun(
+        x=as.numeric(unique(india_annual_deaths_by_age$Year))-1950,
+        y=india_annual_deaths_by_age$rate_per_cap[india_annual_deaths_by_age$age_num %in% x],
+        rule=2) )
+# by year
+fcn_india_death_rate_by_year <- lapply(unique(india_annual_deaths_by_age$Year), 
+              function(x) approxfun(
+                x=unique(india_annual_deaths_by_age$age_num),
+                y=unlist(lapply(unique(india_annual_deaths_by_age$age_num), function(x_age)
+                         fcn_india_death_rate_byage[[x_age]](x-1950))),rule=1) )
+# values in matrix
+matr_india_deaths_by_age <- t(bind_cols(
+  lapply(1:length(unique(india_annual_deaths_by_age$Year)),
+         function(x_yr) smooth.spline(
+           x=1:(2*(max(india_annual_deaths_by_age$age_num))),
+           y=rep(fcn_india_death_rate_by_year[[x_yr]](1:max(india_annual_deaths_by_age$age_num)),each=2),
+            nknots=2*max(india_annual_deaths_by_age$age_num))$y) )) %>% as.matrix()
+colnames(matr_india_deaths_by_age) <- c()
+# lapply(1:length(fcn_india_death_rate_byage), function(x)
+#   matrix(rep(fcn_india_death_rate_byage[[x]](0:70),2),ncol=2))
 
-# plot
-# annual_deaths_by_age %>%
-# ggplot(aes(x=Year,y=rate_per_cap)) + facet_wrap(~agegroup) + geom_line() + 
-#   geom_point(data=data.frame(Year=1950:2020,agegroup="0-4",rate_per_cap=
-#             fcn_india_deaths_agedistrib[[1]](0:70)),color="red",alpha=1/4) +
-#   scale_y_log10() + theme_bw()
-
-# ODE system
-ode_fast_slow_latent_exp_FoI <- function(time, state_vars, pop_params) {
-  with(as.list(c(state_vars,pop_params)),{
-    # time-dep population size and agedistr
-    if (pop_time_var) {
-      pop_vect <- unlist(lapply(1:n_age, function(x) pop_forcing[[x]](time))) 
-      } else {
-      pop_vect <- unlist(lapply(1:n_age, function(x) pop_forcing[[x]](0)))
-      }
-    # time-dep FoI
-    if (foi_time_var) {
-      # if (time>41) {decay_acc <- 2} else {decay_acc <- 1} # decay_acc*
-      lambda <- foi_init*forcing_foi(time) } else { lambda <- foi_init }
-    # exp(-alpha_time*(time/t_max))
-    # time-dep mortality
-    if (deaths_time_var) {
-      death_rates <- unlist(lapply(1:n_age, function(x) death_forcing[[x]](time))) } else { 
-        death_rates <- unlist(lapply(1:n_age, function(x) death_forcing[[x]](0))) 
-      }
-    
-    # susceptible pop by age groups
-    suscept_vect <- pop_vect*exp(-(alpha_age*((1:n_age)-1))*lambda )
-    # output derivatives
-    dLs_dt <- lambda*(1-p_F)*suscept_vect + (1/(d_age))*c(0,state_vars[1:(n_age-1)]) - 
-      ((1/(d_age)) + death_rates)*state_vars[1:n_age] - sigma_S*state_vars[1:n_age]
-    dLf_dt <- lambda*p_F*suscept_vect + (1/(d_age))*c(0,state_vars[(1:(n_age-1))+n_age]) - 
-      (sigma_F + (1/(d_age)) + death_rates)*state_vars[(1:n_age)+n_age]
-    return(list(c(dLs_dt,dLf_dt)))
-  })
-}
-
-# suscept with falling FoI
-# bind_rows(lapply(0:70, function(x) 
-#   data.frame(yr=x,age=1:18,
-#              susc=exp(-(exp(-(0:70)/70)[x+1])*((1:18)-1)/10)) )) %>%
-# ggplot(aes(x=age,y=susc,color=yr,group=yr)) + geom_line() + theme_bw()
-
-# estimates from Houben-Dodd 2016
-# ARI estimates
-# load("data/Houben_Dodd_2016/zrundata.Rdata")
-# houben_dodd_interim <- rundata %>% filter(iso3 %in% "IND"); rm(rundata)
-# houben_dodd_interim %>% pivot_longer(c(P,P1,P2,INH,pop)) %>%
-  # filter(name %in% c("P","INH")) %>%
-ggplot(aes(x=acat,y=value,group=replicate)) + geom_line(alpha=1/3) + # 
-  facet_wrap(~name,scales = "free_y") + theme_bw()
-# linear fit for 2014-19
-houben_dodd_prevalence_estim <- read_csv("data/Houben_Dodd_2016/S1 Data.CSV") %>% 
-                                  filter(iso3 %in% "India")
-Houben_Dodd_2016_S3_Data <- read_csv("data/Houben_Dodd_2016/S3 Data.CSV")
-if (F){
-prev_coeffs_lin <- lapply(list(1990:1997,2001:2014), function(yrs_input)
-  lm(formula = y ~ x, data=data.frame(x = yrs_input,
-    y = (houben_dodd_prevalence_estim %>% filter(year %in% yrs_input))$e_prev_100k))$coefficients )
-names(prev_coeffs_lin) <- c("pre2000","from2000")
-}
-# plot
-plot(c(1950:1989,houben_dodd_prevalence_estim$year,2015:2020), 
-     c(rep(NA,length(1950:1989)),houben_dodd_prevalence_estim$e_prev_100k,rep(NA,length(2015:2020))),
-     type="b",xlab="",ylab="prevalence/100k",ylim = c(0,600))
-# lines(1950:1999, prev_coeffs_lin$pre2000[[1]] + prev_coeffs_lin$pre2000[[2]]*(1950:1999),col="blue")
-# lines(2001:2019, prev_coeffs_lin$from2000[[1]] + prev_coeffs_lin$from2000[[2]]*(2001:2019),col="red")
-# logistic curve fit: Asym/(1+exp((xmid-input)/scal))
-log_coeffs <- coef(nls(e_prev_100k ~ SSlogis(input=year, Asy, xmid, scal), 
-    data = houben_dodd_prevalence_estim[,c("year","e_prev_100k")]) )
-lines(1950:2019,log_coeffs[["Asy"]]/(1+exp((log_coeffs[["xmid"]]-(1950:2019))/log_coeffs[["scal"]])),
-      col="darkgreen")
-pred_nls <- log_coeffs[["Asy"]]/(exp((log_coeffs[["xmid"]]-(1949:2019))/log_coeffs[["scal"]])+1)
-# forcing function for FoI
-forcing_foi <- approxfun( x=(1949:2019)-1949, y=pred_nls/pred_nls[1], rule=2)
+# FORCE OF INFECTION
+source("ODEs/inflow_progr_immigr/foi_estimates.R")
+v_foi <- list(ARI_dodd2016,pred_nls/pred_nls[1])[[1]]
 
 # params
-pop_params <- list(n_age=18,d_age=5,t_max=70,
+pop_params <- list(n_age=36,d_age=2.5,t_max=70,
                    alpha_age=1/2,alpha_time=1/6,
-                   p_F=0.3,sigma_F=0.1,sigma_S_val=10/1e3,
-                   pop_forcing=fcn_india_agedistrib,
-                   death_forcing=fcn_india_deaths_agedistrib,
-                   forcing_foi=forcing_foi,
-                   slow_prograte_age_dep=T,prograte_turnpoint=13,prograte_rel_incr=0.3,
-                   foi_init=1/100,
-                   foi_time_var=T,pop_time_var=T,deaths_time_var=T)
-# slow progr-rate changes with age
+                   p_F=0.3,sigma_F=0.1,sigma_S_val=1/100,
+                   m_india_agestruct=matr_india_agestruct,
+                   m_india_deaths_by_age=matr_india_deaths_by_age,
+                   vect_foi=v_foi/v_foi[1],foi_init=1/100,
+                   prograte_turnpoint=25,prograte_rel_incr=0.3)
+#
 slow_prograte_age_dep=T
 if (slow_prograte_age_dep) {
-  # slow_prograte_age_dep=T,prograte_turnpoint=13,prograte_incr=2
   pop_params$sigma_S <- rep(pop_params$sigma_S_val,pop_params$n_age)
   pop_params$sigma_S[pop_params$prograte_turnpoint:pop_params$n_age] <- pop_params$sigma_S_val + 
       (1:(1+pop_params$n_age-pop_params$prograte_turnpoint)
        )*pop_params$prograte_rel_incr*pop_params$sigma_S_val
   } else { pop_params$sigma_S <- sigma_S_val }
+# plot(pop_params$sigma_S,type = "b")
 
-# without changing FoI and pop to get initial distrib
-pop_params$foi_time_var=F; pop_params$pop_time_var=F; pop_params$deaths_time_var=F
-# run ODE
-init_ode_sol <- ode(y=rep(0,pop_params$n_age*2), times=0:200,
-                    func=ode_fast_slow_latent_exp_FoI, parms=pop_params) 
+# constant FoI&pop to get initial distrib
+init_dde_sol <- matrix(0,nrow = 201,ncol=pop_params$n_age*2)
+tic()
+for (t_k in 2:201) {
+  init_dde_sol[t_k,] <- init_dde_sol[t_k-1,] + deriv_fast_slow_latent_exp_FoI(
+    time=1,state_vars=init_dde_sol[t_k-1,], pop_params=pop_params)  }
+toc()
+
+# convert to datafr, add pop sizes
 init_equil <- left_join(
-  init_ode_sol %>% data.frame() %>% pivot_longer(!time) %>% 
+  init_dde_sol %>% data.frame() %>% 
+    mutate(time=0:(nrow(init_dde_sol)-1)) %>% pivot_longer(!time) %>% 
     mutate(age_num=as.numeric(gsub("X","",name)) %% pop_params$n_age,
            age_num=ifelse(age_num==0,pop_params$n_age,age_num),
            L_type=ifelse(ceiling(as.numeric(gsub("X","",name))/pop_params$n_age)==1,"L_s","L_f"),
-           age=paste0("[",(age_num-1)*age_resol,",",age_num*age_resol,")"),
-           age=factor(age,levels=unique(age)),year=time+1949) %>%
-    relocate(year,.after=time) %>% relocate(c(L_type,value),.after = age),
-  bind_rows(india_pop_age_struct %>% mutate(L_type="L_s"), 
-            india_pop_age_struct %>% mutate(L_type="L_f")) %>% ungroup() %>%
-    filter(year==1950) %>% select(!c(age,year)) %>% rename(pop=value), 
+           age=paste0("[",(age_num-1)*pop_params$d_age,",",age_num*pop_params$d_age,")"),
+           age=factor(age,levels=unique(age)),year=time+1950) %>%
+    relocate(year,.after=time) %>% relocate(c(L_type,value),.after=age),
+  data.frame(age_num=rep(1:pop_params$n_age,2),
+             pop=rep(matr_india_agestruct[1,],2),
+             L_type=unlist(lapply(c("L_s","L_f"), function(x) rep(x,pop_params$n_age))) ),
   by=c("age_num","L_type")) %>%
   mutate(rate_per_cap=value/pop)
 
@@ -184,8 +174,7 @@ init_equil <- left_join(
 # plot_flag=F
 if (F){
 # dynamics of rates
-init_equil %>%
-    filter(time>1) %>%
+init_equil %>% filter(time>1) %>%
 ggplot(aes(x=year,y=rate_per_cap*100,group=L_type,color=L_type)) + 
   geom_line() + # geom_point() + 
   facet_wrap(~age) + 
@@ -202,11 +191,13 @@ init_equil %>% filter(time==max(time,na.rm=T)) %>%
   pivot_longer(c(`percentage latent`,ratio_slow_fast)) %>%
 ggplot(aes(x=age,y=value*ifelse(grepl("percentage",name),100,1),group=L_type,color=L_type)) + 
   geom_line() + geom_point() + facet_wrap(~name,scales="free_y") + 
-  xlab("") + ylab("") + scale_y_log10() + # limits=c(NA,1)
+  xlab("") + ylab("") + scale_y_log10(breaks=round(10^((0:4)/2),1)) + # limits=c(NA,1)
   theme_bw() + standard_theme
 # save
 if (F) {
-  dom_folder <- "output/ODEs/time_since_immigr/india_domestic/pF_0.3/"
+  # pF0.3_FoI0.01_sigmaS0.01
+  dom_folder <- paste0("output/ODEs/time_since_immigr/india_domestic/pF_",
+        pop_params$p_F,"_FoIinit",pop_params$foi_init,"_sigmaS",pop_params$sigma_S_val,"/")
 ggsave(paste0(dom_folder,"Ls_Lf_ratio_fixed_age_distrib_1950.png"),
          width=33,height=16,units="cm") }
 
@@ -222,34 +213,39 @@ ggsave(paste0(dom_folder,"Ls_Lf_ratio_fixed_age_distrib_1950.png"),
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # with time-varying FoI
-pop_params$foi_time_var=T; pop_params$pop_time_var=T; pop_params$deaths_time_var=T
 # rate of decline for FoI (FoI(t) = exp(-(pop_params$alpha_time)*t/70) )
 # pop_params$alpha_time=1/3
 # as init value we use the equil distrib from previous simul (`init_equil`)
-tic(); ode_sol_Ls_Lf <- ode(y=(init_equil %>% filter(time==max(time)))$value, 
-                     times=0:pop_params$t_max,
-                     func=ode_fast_slow_latent_exp_FoI, parms=pop_params); toc()
+dde_sol_Ls_Lf <- matrix(0,nrow=71,ncol=pop_params$n_age*2)
+dde_sol_Ls_Lf[1,] <- init_dde_sol[nrow(init_dde_sol),]
+tic()
+for (t_k in 2:71) {
+  dde_sol_Ls_Lf[t_k,] <- dde_sol_Ls_Lf[t_k-1,] + deriv_fast_slow_latent_exp_FoI(
+    time=t_k,state_vars=dde_sol_Ls_Lf[t_k-1,], pop_params=pop_params)  }
+toc()
+# tic(); ode_sol_Ls_Lf <- ode(y=(init_equil %>% filter(time==max(time)))$value, 
+#                      times=0:pop_params$t_max,
+#                      func=ode_fast_slow_latent_exp_FoI, parms=pop_params); toc()
 # process output, calculate rates per pop
 sol_latent_fast_slow_decl_foi <- left_join(
-  ode_sol_Ls_Lf %>% 
-            data.frame() %>% pivot_longer(!time) %>% 
+  dde_sol_Ls_Lf %>% data.frame() %>% mutate(time=0:70) %>% pivot_longer(!time) %>% 
             mutate(
               age_num=as.numeric(gsub("X","",name)) %% pop_params$n_age,
               age_num=ifelse(age_num==0,pop_params$n_age,age_num),
               L_type=ifelse(ceiling(as.numeric(gsub("X","",name))/pop_params$n_age)==1,"L_s","L_f"),
-              age=paste0("[",(age_num-1)*age_resol,",",age_num*age_resol,")")) %>%
-            mutate(age=factor(age,levels=unique(age)),year=time+1949) %>%
+              age=paste0("[",(age_num-1)*pop_params$d_age,",",age_num*pop_params$d_age,")")) %>%
+            mutate(age=factor(age,levels=unique(age)),year=time+1950) %>%
             relocate(year,.after=time) %>% relocate(c(L_type,value),.after = age),
-  bind_rows(lapply(1:18, function(x)
-            data.frame(year=1950:2020,age_num=x,
-                       pop=pop_params$pop_forcing[[x]](0:70)))) ) %>%
+  data.frame(year=1950:2020,matr_india_agestruct) %>% 
+    pivot_longer(!year,values_to = "pop") %>%
+    mutate(age_num=as.numeric(gsub("X","",name))) %>% select(!name) )  %>%
   mutate(rate_per_cap=value/pop)
 # n_t_imm=ceiling(as.numeric(gsub("X","",name))/(max_agelim/age_resol))*age_resol,
 # inspect
 if (F) {
 View(sol_latent_fast_slow_decl_foi %>% 
-       select(!c(name,age_num,pop,value,time)) %>% 
-       pivot_wider(names_from=L_type,values_from=rate_per_cap)) }
+          select(!c(name,age_num,pop,value,time)) %>% 
+          pivot_wider(names_from=L_type,values_from=rate_per_cap) )    }
 
 # plot L_s and L_f rates (% pop), by age groups
 # x:time, y: rates, connected by age groups (across years)
@@ -267,13 +263,13 @@ ggsave(paste0(dom_folder,"Ls_Lf_rates_1950_2020_age_distrib.png"),
 if (F) {
   # x:time, y: rates, connected by YEARS (across agegroups), facets: L_type
 sol_latent_fast_slow_decl_foi %>%
-  filter(year %in% c(1950+(0:6)*10,2019)) %>% # mutate(age_year=paste0(age,"_",year)) %>%
+  filter(year %in% c(1950+(0:3)*20,2019)) %>% # mutate(age_year=paste0(age,"_",year)) %>%
 ggplot(aes(x=age,y=100*rate_per_cap,color=factor(year),group=year)) + 
   facet_wrap(~L_type,scales="free_y") + 
   geom_point() + geom_line() +
-  geom_point(data=data.frame(year=1950,L_type=c("L_s","L_f"),
-                             rate_per_cap=0,age="[0,5)"),color=NA) +
-  scale_color_manual(values=colorRampPalette(colors=c("blue","red"))(8)) +
+  # geom_point(data=data.frame(year=1950,L_type=c("L_s","L_f"),
+  #                            rate_per_cap=0,age="[0,5)"),color=NA) +
+  scale_color_manual(values=colorRampPalette(colors=c("blue","red"))(length(c(1950+(0:3)*20,2019)))) +
   xlab("") + ylab("% of pop latent") + # scale_y_log10() + 
   theme_bw() + standard_theme #  + theme(legend.position="top")
 # save
@@ -294,14 +290,14 @@ ggplot(aes(x=age,y=ifelse(grepl("rate",sel_var),100,1)*get(sel_var),
     facet_wrap(~year) + # ,scales="free_y"
     geom_area(position = "stack") +
     xlab("") + ylab(ifelse(grepl("rate",sel_var),"% of pop latent","cases per 100k pop")) + 
-    scale_x_discrete(expand=expansion(0.01,0)) + theme_bw() + standard_theme
+    scale_x_discrete(expand=expansion(0.01,0),breaks=show_every_nth(n=3)) + theme_bw() + standard_theme
   # save
   ggsave(paste0(dom_folder,"Ls_Lf_",sel_var,"_age_distrib_byyears.png"),
          width=33,height=22,units="cm")
   
-  # L_t incid
+# L_t incid
 sol_latent_fast_slow_decl_foi %>%
-  filter(year %in% c(seq.default(1950,2010,by=10),2019)) %>% 
+  filter(year %in% c(seq.default(1950,2010,by=20),2019) ) %>% 
   rowwise() %>%
   mutate(incid_cases=value*ifelse(
            L_type %in% "L_s",pop_params$sigma_S[age_num],pop_params$sigma_F)) %>%
@@ -309,7 +305,8 @@ sol_latent_fast_slow_decl_foi %>%
   summarise(incid_per_100k=1e5*sum(incid_cases)/unique(pop)) %>%
 ggplot(aes(x=age,y=incid_per_100k,color=factor(year),group=year)) + 
     geom_line() + geom_point() +
-    scale_color_manual(values=colorRampPalette(colors=c("blue","red"))(8)) +
+    scale_color_manual(values=colorRampPalette(colors=c("blue","red"))(
+      length(c(seq.default(1950,2010,by=20),2019)))) +
     xlab("") + ylab(ifelse(grepl("rate",sel_var),"% of pop latent","cases per 100k pop")) + 
     scale_x_discrete(expand=expansion(0.01,0)) + theme_bw() + standard_theme
 # save
@@ -338,13 +335,52 @@ sol_latent_fast_slow_decl_foi %>% select(!c(name,pop,rate_per_cap)) %>%
   pivot_wider(names_from=L_type) %>% mutate(ratio_Ls_Lf=L_s/L_f) %>%
 ggplot(aes(x=year,y=ratio_Ls_Lf,group=age,color=age_num)) + # facet_wrap(~age) +  # ,scales="free_y"
   geom_line() + xlab("") + ylab("L_s/L_f ratio") + 
-  scale_y_log10(breaks=round(10^seq.default(1,2,length.out=5))) + 
+  scale_y_log10(breaks=round(10^seq.default(0,2,length.out=10))) + 
   theme_bw() + standard_theme #
 # save
-ggsave("output/ODEs/time_since_immigr/india_domestic/Ls_Lf_ratio_1950_2020_age_distrib.png",
+ggsave(paste0(dom_folder,"Ls_Lf_ratio_1950_2020_age_distrib.png"),
        width=33,height=22,units="cm")
 }
 
+### ### ### ### ### ### 
+
+# ODE system
+# ode_fast_slow_latent_exp_FoI <- function(time, state_vars, pop_params) {
+#   with(as.list(c(state_vars,pop_params)),{
+#     # time-dep population size and agedistr
+#     if (pop_time_var) {
+#       pop_vect <- unlist(lapply(1:n_age, function(x) pop_forcing[[x]](time))) 
+#     } else {
+#       pop_vect <- unlist(lapply(1:n_age, function(x) pop_forcing[[x]](0)))
+#     }
+#     # time-dep FoI
+#     if (foi_time_var) {
+#       # if (time>41) {decay_acc <- 2} else {decay_acc <- 1} # decay_acc*
+#       lambda <- foi_init*forcing_foi(time) } else { lambda <- foi_init }
+#     # exp(-alpha_time*(time/t_max))
+#     # time-dep mortality
+#     if (deaths_time_var) {
+#       death_rates <- unlist(lapply(1:n_age, function(x) death_forcing[[x]](time))) } else { 
+#         death_rates <- unlist(lapply(1:n_age, function(x) death_forcing[[x]](0))) 
+#       }
+#     
+#     # susceptible pop by age groups
+#     suscept_vect <- pop_vect*exp(-(alpha_age*((1:n_age)-1))*lambda )
+#     # output derivatives
+#     dLs_dt <- lambda*(1-p_F)*suscept_vect + (1/(d_age))*c(0,state_vars[1:(n_age-1)]) - 
+#       ((1/(d_age)) + death_rates)*state_vars[1:n_age] - sigma_S*state_vars[1:n_age]
+#     dLf_dt <- lambda*p_F*suscept_vect + (1/(d_age))*c(0,state_vars[(1:(n_age-1))+n_age]) - 
+#       (sigma_F + (1/(d_age)) + death_rates)*state_vars[(1:n_age)+n_age]
+#     return(list(c(dLs_dt,dLf_dt)))
+#   })
+# }
+#
+# pop_params$foi_time_var=F; pop_params$pop_time_var=F; pop_params$deaths_time_var=F
+# # run ODE
+# init_ode_sol <- ode(y=rep(0,pop_params$n_age*2), times=0:200,
+#                     func=ode_fast_slow_latent_exp_FoI, parms=pop_params) 
+
+### ### ### ### ### ### ### ### 
 # ARI estimates
 # Houben_Dodd_2016_S1_Results <- read_csv("data/Houben_Dodd_2016/S1 Results.CSV",skip = 1) %>%
 #   filter(iso3 %in% "IND") # %>% arrange(year)
