@@ -70,7 +70,7 @@ pop_dyn <- matrix(0,ncol=params$n_dim,nrow=params$max_t+1)
 # adjust init values
 flag_initcond_adj <- T
 source("ODEs/inflow_progr_immigr/corr_init_val.R")
-# RUN (0.2 - 1s)
+# RUN (~0.2s)
 tic()
 for (n_t in 2:nrow(pop_dyn)) {
     pop_dyn[n_t,] <- pop_dyn[n_t-1,] + pop_linear_age_timefromimmigr_deriv(
@@ -79,23 +79,8 @@ toc()
 
 # dataframe for whole pop dynamics
 # wrangling
-pop_age_tfrom_imm <- pop_dyn %>% data.frame() %>%
-  mutate(time=0:(nrow(pop_dyn)-1)) %>%
-  pivot_longer(!time) %>% 
-  mutate(n_t_imm=ceiling(as.numeric(gsub("X","",name))/params$n_age)*age_resol,
-         agegroup=as.numeric(gsub("X","",name)) %% (max_agelim/age_resol),
-         agegroup=ifelse(agegroup==0,max_agelim/age_resol,agegroup),
-         age_val=agegroup*age_resol,
-         n_t_5yr=ceiling(n_t_imm/5)*5,
-         age_5yr=ceiling(age_val/5)) %>%
-  group_by(time,n_t_5yr,age_5yr) %>%
-  summarise(value=sum(value)) %>%
-  mutate(age=paste0("[",(age_5yr-1)*5,",",age_5yr*5,")"),
-         age_5yr=ifelse(age_5yr>(max_agelim/5-1),max_agelim/5,age_5yr),
-         age=factor(ifelse(age_5yr>=max_agelim/5,"85+",age))) %>%
-  ungroup() %>% arrange(n_t_5yr,age_5yr) %>%
-  mutate(age=factor(age,levels=unique(age))) %>%
-  relocate(value,.after = last_col())
+pop_age_tfrom_imm <- fcn_wrangle_popdyn_to_df(pop_dyn_matr=pop_dyn,
+                                              pop_dom_pars=params,age_max=90)
 
 # PLOT (aggregate ONLY by age, not time since immigr)
 pop_age_tfrom_imm %>% select(!c(age_5yr)) %>%

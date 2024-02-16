@@ -43,8 +43,10 @@ if (flag_initcond_adj) {
   l_corr_vals <- list()
   for (k_corr_yr in 1:2) {
     corr_yr <- c(2011,2021)[k_corr_yr]
-    off_vals <- unlist(lapply( (demogr_mismatch %>% filter(year==corr_yr))$diff_ons_sim, function(x) 
-      rep(ifelse(x>0,x,0),params$fast_emigr_dur/params$age_resol) ) )/(params$fast_emigr_dur/params$age_resol)
+    off_vals <- unlist(lapply( 
+      (demogr_mismatch %>% filter(year==corr_yr))$diff_ons_sim, function(x) 
+      rep(ifelse(x>0,x,0),
+          params$fast_emigr_dur/params$age_resol) ) )/(params$fast_emigr_dur/params$age_resol)
     age_corr_shift <- round((corr_yr-params$data_start_year)/params$age_resol)
     corr_age_inds <- (which(off_vals>0)-age_corr_shift)[(which(off_vals>0)-age_corr_shift)>0]
     # correct for fast emigration (5 years) and deaths
@@ -67,18 +69,3 @@ if (flag_initcond_adj) {
           ylim=c(0,ceiling(max(pop_dyn[1,corr_age_inds])/1e4)*1e4) ) 
   # axis(side=1,at=1:params$n_age,labels=1:params$n_age)
 }
-
-
-
-#
-# if (F) {
-# corr_ratios = (ons_2021_ethn_age_ROB %>% filter(grepl("India",Ethnicity) & grepl("foreign",ROB)))$value / 
-#   (pop_age_tfrom_imm %>% mutate(year=time+ params$data_start_year) %>% 
-#      filter(year==2021) %>% group_by(age) %>% summarise(value=sum(value)))$value
-# # plot(corr_ratios, type="b", ylab="data/simul ratio")
-# 
-# inds_corr_ratio <- tail(which(pop_dyn[1,]>1),12)
-# pop_dyn[1,inds_corr_ratio] <- unlist(lapply(tail(corr_ratios,6),function(x) rep(x,2)))*
-#                                                 pop_dyn[1,inds_corr_ratio]
-# 
-# }

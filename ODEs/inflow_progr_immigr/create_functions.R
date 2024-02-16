@@ -49,8 +49,53 @@ fcn_params_list_create <- function(max_age,max_t_fromimmigr,age_bracket_size,
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# ODE system for whole immigrant population
+pop_linear_age_timefromimmigr_deriv <- function(time, state_vars, parms) {
+  # params$m_forcing_LT_prop # params$m_inflow_total_volumes 
+  with(params,{
+    n_fast <- fast_emigr_dur/age_resol
+    if (time>t_emigr_data_start) { # n_fast*age_resol
+      diag(K_emigr)[1:(n_fast*n_age)] <- m_fast_emigr_exps[time,]
+        # -rep(1-m_forcing_LT_prop[time,]^(1/fast_emigr_dur),n_fast)
+    }
+    # output derivatives
+    dx_dt <- c( m_inflow_total_volumes[time,], rep(0,n_dim-n_age)) + 
+      (K_age+K_emigr+K_death) %*% state_vars
+
+    return(dx_dt)
+  })
+}
+
+# unlist(lapply(1:n_age, function(x) 1-(forcing_LT_prop[[x]](time))^(1/fast_emigr_dur) ) )
+# unlist(lapply(1:n_age, function(x)  fcn_inflow_total_volumes[[x]](time)))
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# ODE system for latent cases
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+fcn_wrangle_popdyn_to_df <- function(pop_dyn_matr,pop_dom_pars,age_max) {
+
+pop_dyn_matr %>% data.frame() %>%
+  mutate(time=0:(nrow(pop_dyn)-1)) %>%
+  pivot_longer(!time) %>% 
+  mutate(n_t_imm=ceiling(as.numeric(gsub("X","",name))/pop_dom_pars$n_age)*pop_dom_pars$age_resol,
+         agegroup=as.numeric(gsub("X","",name)) %% (age_max/pop_dom_pars$age_resol),
+         agegroup=ifelse(agegroup==0,age_max/pop_dom_pars$age_resol,agegroup),
+         age_val=agegroup*pop_dom_pars$age_resol,
+         n_t_5yr=ceiling(n_t_imm/5)*5,
+         age_5yr=ceiling(age_val/5)) %>%
+  group_by(time,n_t_5yr,age_5yr) %>%
+  summarise(value=sum(value)) %>%
+  mutate(age=paste0("[",(age_5yr-1)*5,",",age_5yr*5,")"),
+         age_5yr=ifelse(age_5yr>(age_max/5-1),age_max/5,age_5yr),
+         age=factor(ifelse(age_5yr>=age_max/5,"85+",age))) %>%
+  ungroup() %>% arrange(n_t_5yr,age_5yr) %>%
+  mutate(age=factor(age,levels=unique(age))) %>%
+  relocate(value,.after=last_col())
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# dynamical system for latent cases
+
 latents_age_timefromimmigr_deriv <- function(time, state_vars, parms) {
   with(parms,{
     # inflow of latents ### if (dyn_age_dist) {}
@@ -74,22 +119,6 @@ latents_age_timefromimmigr_deriv <- function(time, state_vars, parms) {
   })
 }
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# ODE system for whole immigrant population
-pop_linear_age_timefromimmigr_deriv <- function(time, state_vars, parms) {
-  with(params,{
-    n_fast <- fast_emigr_dur/age_resol
-    if (time>n_fast*age_resol) {
-    diag(K_emigr)[1:(n_fast*n_age)] <- -rep(
-      unlist(lapply(1:n_age, function(x) 1-(forcing_LT_prop[[x]](time))^(1/fast_emigr_dur) ) ),n_fast)
-    }
-    # output derivatives
-    dx_dt <- c(unlist( lapply(1:n_age, function(x) 
-      fcn_inflow_total_volumes[[x]](time)) ),rep(0,n_dim-n_age)) + 
-      (K_age+K_emigr+K_death) %*% state_vars
-    return(dx_dt)
-  })
-}
 
 # exponential:
 # log(unlist(lapply(1:n_age, function(x) forcing_LT_prop[[x]](time) ) ) )/fast_emigr_dur

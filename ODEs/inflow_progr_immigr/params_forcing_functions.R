@@ -121,6 +121,21 @@ forcing_prop_LT_smooth <- lapply(1:length(forcing_prop_LT), function(n_age)
              rule=2) )
 params$forcing_LT_prop <- forcing_prop_LT_smooth
 params$dyn_prop_LT <- T
+# matrix of values
+# plot(1975:2020,params$forcing_LT_prop[[1]](0:45),
+#      type="b",ylim=c(0,1))
+# lapply(2:36, function(x) points(1975:2020,params$forcing_LT_prop[[x]](0:45),
+#      type="b",ylim=c(0,1),col="blue"))
+params$m_forcing_LT_prop <- lapply(
+  1:length(params$forcing_LT_prop), function(x)
+  params$forcing_LT_prop[[x]](0:params$max_t) ) %>%
+  bind_cols() %>% as.matrix(); colnames(params$m_forcing_LT_prop) <- c()
+
+params$m_fast_emigr_exps <- matrix(0,nrow = params$max_t+1,ncol = params$n_age*2)
+for (k_t in (params$t_emigr_data_start):(params$max_t+1)) {
+  params$m_fast_emigr_exps[k_t,] <- -rep(1-params$m_forcing_LT_prop[k_t,]^(1/params$fast_emigr_dur),2)
+}
+
 # exponents for fast emigr
 # fcn_exp_fast_emigr <- function(time) {
 #   if (time<min(prop_LT_tspan)) {time=min(prop_LT_tspan)} 
@@ -204,6 +219,13 @@ params$fcn_inflow_total_volumes <- lapply(1:params$n_age, function(x)
        0:params$max_t)*params$forcing_age_distr[[x]](0:params$max_t)*(
          immigr_scaling_reps[[x]]^exp_series),
             rule = 2    ) )
+
+# generate matrix
+mm <- lapply(1:length(params$fcn_inflow_total_volumes), function(x)
+  params$fcn_inflow_total_volumes[[x]](0:params$max_t)) %>% bind_cols() %>% as.matrix()
+colnames(mm) <- c()
+params$m_inflow_total_volumes <- mm
+
 # volume inflows: L_s
 params$fcn_inflow_Ls_volumes <- lapply(1:params$n_age, function(x)
   approxfun(
@@ -223,3 +245,5 @@ params$fcn_inflow_Lf_volumes <- lapply(1:params$n_age, function(x)
 params$forcing_age_distr <- NULL
 params$fcn_latent_inflow_forcing <- NULL
 params$forcing_immigr_tot_prop_lastval <- NULL
+params$forcing_LT_prop <- NULL
+params$fcn_inflow_total_volumes <- NULL
