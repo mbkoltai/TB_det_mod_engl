@@ -48,29 +48,7 @@ age_rep_struct <- c(3,rep(2,6),3)*5
 
 fast_emigr_dur <- 5
 LT_emigr <- 1 # if set to 2 -> no LT emigration
-# define list of parameters
-params <- fcn_params_list_create(
-  max_age=max_agelim,
-  max_t_fromimmigr=50,
-  age_bracket_size=age_resol,
-  tot_imm=tot_immigr_india_2019, # age_dist=age_distr,
-  sigma_S_vect=unlist(lapply(pop_params$sigma_S, rep, 2)),
-  sigma_F=pop_params$sigma_F,
-  # emigr/yr/person (fast emigr rate forces % of immigrants leave in first 5 OR 10 yrs, 
-  # so that at t=5 the % staying = % long-term immigr in each age group)
-  fast_rate_dur=fast_emigr_dur,
-  emigr_rate=list(
-    slow=list(unlist(lapply(1:length(baseline_emigr_aggr), function(x)
-      rep(baseline_emigr_aggr[x],age_rep_struct[x]))),
-      rep(0,max_agelim/age_resol) )[[LT_emigr]],
-    fast=unlist(lapply(1:length(immigr_agedistrib_aggr$lt_prop), function(x)
-      rep( 1- immigr_agedistrib_aggr$lt_prop[x]^(1/fast_emigr_dur),age_rep_struct[x]))) ),
-  # deaths/yr/person
-  death_rates=(death_rate_per_yr %>% filter(year==2020 & age<90) %>% ungroup() %>% 
-                 select(year,age_group,rate_per_yr_aggr) %>% unique())$rate_per_yr_aggr,
-  last_yr=2019,
-  emigr_data_startyear=min(immigr_flows_agedistrib$EntryYear),
-  imm_data_start_year=1975)
+source("ODEs/inflow_progr_immigr/construc_param_list.R")
 
 folder_path <- paste0("output/ODEs/time_since_immigr/model_data_comp/",
                       ifelse(LT_emigr==1,"LTemig",""),
@@ -144,7 +122,7 @@ if (F) {
 }
 
 # plot distrib (in 2011 and 2021)
-left_join( pop_age_tfrom_imm %>% 
+left_join( pop_age_tfrom_imm %>%
             select(!c(age_5yr)) %>% group_by(age,time) %>%
             summarise(value=sum(value)) %>%
             mutate(year=time+params$data_start_year) %>%
@@ -154,7 +132,8 @@ bind_rows( ons_2011_ethn_age_ROB %>% mutate(year=2011),
   filter(grepl("India",Ethnicity) & grepl("foreign",ROB)) %>%
   mutate(age=unique(pop_age_tfrom_imm$age)[as.numeric(agegroup)]) %>%
   rename(ONS=value) ) %>% 
-  pivot_longer(c(simul,ONS)) %>%
+  pivot_longer(c(simul,ONS)) %>% 
+  mutate(age=factor(gsub(",","-\n",age),levels=unique(gsub(",","-\n",age)))) %>%
 ggplot(aes(x=age,y=value/1e3,color=name,group=name)) + # ,fill=name
   facet_wrap(~year,nrow=2,scales="free_y") +
   # geom_bar(stat="identity",position="dodge",color="black",linewidth=1/3,alpha=1/2) +
@@ -164,8 +143,10 @@ ggplot(aes(x=age,y=value/1e3,color=name,group=name)) + # ,fill=name
   labs(fill="",color="") + xlab("") + ylab("thousands") + 
   scale_color_manual(values = c("black","red")) + # scale_fill_manual(values = c("black","red")) +
   theme_bw() + standard_theme + 
-  theme(legend.position="top",axis.text.x=element_text(angle=0,size=14),
-          axis.text.y=element_text(size=16),legend.text=element_text(size=19))
+  theme(legend.position="top",legend.text=element_text(size=19),
+        strip.text.x=element_text(size=20),
+        axis.text.x=element_text(angle=0,size=18),
+        axis.text.y=element_text(size=18))
 # save
 if (F) {
   ggsave(paste0(folder_path,"pop_distrib_simul_ONS_2011_2021",
@@ -176,12 +157,27 @@ if (F) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# for latents and incident cases
+# dynamics for latents/incident cases
+# first L_s, then L_f in any row
 
+# source params
+source("ODEs/inflow_progr_immigr/construc_param_list.R")
+# plot()
+# source forcing functions to have correct latent inflows
 source("ODEs/inflow_progr_immigr/params_forcing_functions.R")
 
 # SOLVE system
-solution_age_tfrom_imm <- matrix(0,ncol=params$n_dim*4,nrow=params$max_t)
+# ncol = n_age*n_t_since_imm
+solution_age_tfrom_imm <- matrix(0,ncol=params$n_dim*2,nrow=params$max_t)
+# set initial condition
+# we (initially) assume that in starting yr (1975) 
+# prevalence of L_s, L_f same as in cntr of orig
+if (F) {
+solution_age_tfrom_imm[1,c(1:params$n_age,1:params$n_age+params$n_dim)] <- unlist(
+  lapply(c("L_s","L_f"), function(x) pop_dyn[1,1:params$n_age]*(
+    sol_latent_fast_slow_decl_foi %>% filter(year==1975 & L_type %in% x))$rate_per_cap ))
+}
+# barplot(solution_age_tfrom_imm[1,c(1:params$n_age,1:params$n_age+params$n_dim)])
 # ~0.5 sec
 tic()
 for (t_val in 2:params$max_t) {
@@ -192,7 +188,7 @@ solution_age_tfrom_imm[t_val,] <- solution_age_tfrom_imm[t_val-1,] +
 toc() 
 
 # dataframe of prevalence dynamics
-preval_age_tfrom_imm <- solution_age_tfrom_imm[,1:(2*ncol(params$K_progr_slow))] %>% 
+incid_age_tfrom_imm <- solution_age_tfrom_imm %>% # 
   data.frame() %>% mutate(time=0:(nrow(solution_age_tfrom_imm)-1)) %>%
   pivot_longer(!time) %>% 
   mutate(var_num=as.numeric(gsub("X","",name)) - 
@@ -203,43 +199,21 @@ preval_age_tfrom_imm <- solution_age_tfrom_imm[,1:(2*ncol(params$K_progr_slow))]
          age_val=agegroup*age_resol,
          n_t_5yr=ceiling(n_t_imm/5)*5,
          age_5yr=ceiling(age_val/5),
-         L_type=ifelse(as.numeric(gsub("X","",name))<=params$n_dim,"L_s","L_f") ) %>% 
+         L_type=ifelse(as.numeric(gsub("X","",name))<=params$n_dim,"L_s","L_f"),
+         value=ifelse(as.numeric(gsub("X","",name))<=params$n_dim,
+                      value*pop_params$sigma_S[agegroup],value*pop_params$sigma_F)) %>%
     relocate(value,.after=last_col() ) %>%
     group_by(time,n_t_5yr,age_5yr,L_type) %>%
     summarise(value=sum(value)) %>%
     mutate(age=paste0("[",(age_5yr-1)*5,",",age_5yr*5,")"),
          age_5yr=ifelse(age_5yr>(max_agelim/5-1),max_agelim/5,age_5yr),
-         age=ifelse(age_5yr>max_agelim/5,"85+",age)) 
+         age=ifelse(age_5yr>=max_agelim/5,"85+",age),
+         age=factor(age,levels=unique(age))) 
 # inspect
 # preval_age_tfrom_imm %>% select(!c(agegroup,name,var_num)) %>% pivot_wider(names_from=age)
 
-# dataframe of INCIDENT cases
-incid_age_tfrom_imm <- solution_age_tfrom_imm[,
-                   (2*nrow(params$K_progr_slow)+1):ncol(solution_age_tfrom_imm)] %>% 
-  data.frame() %>% mutate(time=0:(nrow(solution_age_tfrom_imm)-1)) %>%
-  pivot_longer(!time) %>% 
-  mutate(var_num=as.numeric(gsub("X","",name)),
-         L_type=ifelse(var_num<=params$n_dim,"L_s","L_f"),
-         var_num=var_num - ifelse(var_num<=params$n_dim,0,1)*params$n_dim,
-         n_t_imm=ceiling(var_num/params$n_age)*age_resol,
-         agegroup=var_num %% (max_agelim/age_resol),
-         agegroup=ifelse(agegroup==0,max_agelim/age_resol,agegroup),
-         age_val=agegroup*age_resol,
-         n_t_5yr=ceiling(n_t_imm/5)*5,
-         age_5yr=ceiling(age_val/5) ) %>% 
-  relocate(value,.after=last_col() ) %>%
-  group_by(time,n_t_5yr,age_5yr,L_type) %>%
-  summarise(value=sum(value)) %>%
-  mutate(age=paste0("[",(age_5yr-1)*5,",",age_5yr*5,")"),
-         age_5yr=ifelse(age_5yr>(max_agelim/5-1),max_agelim/5,age_5yr),
-         age=factor(ifelse(age_5yr>=max_agelim/5,"85+",age))) %>%
-  group_by(L_type,n_t_5yr,age,age_5yr) %>% 
-  mutate(value=value-lag(value,n=1L)) %>%
-  relocate(c(value),.after=age)
 
-# modelled rates per latent type
-# per capita incident rates, modelled
-if (F) {
+# PLOT modelled per capita incidence
 left_join(incid_age_tfrom_imm,
           pop_age_tfrom_imm %>% rename(pop=value)) %>%
   mutate(year=time+params$data_start_year) %>% # rate=1e5*value/pop
@@ -261,6 +235,7 @@ ggplot(aes(x=age,y=rate_per_pop,group=interaction(year,L_type),color=factor(L_ty
   ggtitle("India TB case rates: modelled, 2011 & 2018/19") +
   xlab("") + ylab("cases per 100k pop") + labs(color="",linetype="") + 
   theme_bw() + standard_theme + theme(legend.position="top")
+if (F) {
 # save
 ggsave(paste0(folder_path,"annualcases_byage_agedep_progr_model.png"),
        width=44,height=22,units="cm")
@@ -268,13 +243,6 @@ ggsave(paste0(folder_path,"annualcases_byage_agedep_progr_model.png"),
 
 # check population dynamics against ONS
 # View(pop_age_tfrom_imm)
-
-# join ETS with popul estimates to calc rates
-ets_india_per_cap <- ETS_rates_per_pop %>%
-  filter(year %in% c(2010:2012,2017:2018) & 
-           grepl("India",ethgrp) & grepl("non",ukborn)) %>%
-  mutate(source="ETS",pop_data=ifelse(year<=2012,"ONS2011","ONS2021")) %>% 
-  rename(age=age_grp5,`number of cases`=n,`rate per 100k pop`=rate_per_pop)
 
 # per capita rates (modelled)
 df_modelled_rates <- left_join(incid_age_tfrom_imm,
@@ -287,36 +255,23 @@ df_modelled_rates <- left_join(incid_age_tfrom_imm,
   summarise(value=sum(value),population=sum(pop[L_type %in% "L_s"])) %>%
   mutate(rate_per_pop=1e5*value/population,source="model",
          pop_data=ifelse(year<=2012,"ONS2011","ONS2021")) 
-# ets input
-ets_input <- bind_rows(
-ets_india_per_cap %>% 
-  filter(age_grp5_num>=2) %>% 
-  select(!c(ukborn,age_grp5_num,prop_per_yr,year_tot,pop_2011,pop_2021,year_groups)) %>% 
-  pivot_longer(c(`rate per 100k pop`,`number of cases`),
-               names_to="vartype"),
-ets_india_per_cap %>% filter(age_grp5_num>=2 & year %in% c(2011,2018)) %>% 
-  select(year,age,pop_2011,pop_2021) %>% 
-  pivot_longer(c(pop_2011,pop_2021)) %>% 
-  mutate(vartype="population",yearname=as.numeric(gsub("pop_","",name)),
-         yearname=ifelse(yearname>2011,2018,yearname)) %>%
-  filter(yearname==year) %>% select(!c(yearname)) %>%
-  mutate(pop_data=gsub("pop_","ONS",name),source="ETS") %>% select(!name)
-)
 
 # generate plot (modelled vs data)
 df_modelled_rates %>%
-  rename(`rate per 100k pop`=rate_per_pop,`number of cases`=value) %>%
-  pivot_longer(c(`rate per 100k pop`,`number of cases`,population),names_to="vartype") %>%
-  mutate(vartype=factor(vartype,levels=c("rate per 100k pop","number of cases","population"))) %>%
+  rename(`rate/100k`=rate_per_pop,`number of cases`=value) %>%
+  pivot_longer(c(`rate/100k`,`number of cases`,population),names_to="vartype") %>%
+  mutate(vartype=factor(vartype,levels=c("rate/100k","number of cases","population")),
+         plot_name=paste0(vartype," (",pop_data,")")) %>%
 ggplot(aes(x=age,y=value,group=year,color=source)) + # ,color=factor(year)
-  facet_grid(vartype~pop_data,scales="free_y") + # L_type
-  geom_line() + geom_point(size=2) + 
+  # facet_grid(vartype~pop_data,scales="free_y") + # L_type
+  facet_wrap(~plot_name,nrow = 3,scales = "free_y") +
+  geom_line() + geom_point(size=2) +
   geom_line(data=ets_input,alpha=1/3) + geom_point(data=ets_input,shape=21,size=3) +
-  scale_y_log10() + # scale_y_continuous(limits=c(0,NA),expand=expansion(0.01,0)) + # 
+  scale_y_continuous(limits=c(0,NA),expand=expansion(0.01,0)) + # scale_y_log10() + # 
   ggtitle("India TB case rates: ETS data vs model, 2011 & 2018/19") +
   scale_color_manual(values = c("black","red")) +
   xlab("") + ylab("") + labs(color="",linetype="") + 
-  theme_bw() + standard_theme + theme(legend.position="top")
+  theme_bw() + standard_theme # + theme(legend.position="top")
 # if (F) {
 #   p <- p + geom_text(
 #     data=ets_india_per_cap %>% filter(age_grp5_num>=2 & year %in% c(2011,2018)),
@@ -568,6 +523,31 @@ ggsave("output/ODEs/time_since_immigr/cumul_cases_age_ageAtImmigr.png",
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # retired code (dustbin of history)
+
+# # dataframe of INCIDENT cases
+# incid_age_tfrom_imm <- solution_age_tfrom_imm[,
+#                    (2*nrow(params$K_progr_slow)+1):ncol(solution_age_tfrom_imm)] %>% 
+#   data.frame() %>% mutate(time=0:(nrow(solution_age_tfrom_imm)-1)) %>%
+#   pivot_longer(!time) %>% 
+#   mutate(var_num=as.numeric(gsub("X","",name)),
+#          L_type=ifelse(var_num<=params$n_dim,"L_s","L_f"),
+#          var_num=var_num - ifelse(var_num<=params$n_dim,0,1)*params$n_dim,
+#          n_t_imm=ceiling(var_num/params$n_age)*age_resol,
+#          agegroup=var_num %% (max_agelim/age_resol),
+#          agegroup=ifelse(agegroup==0,max_agelim/age_resol,agegroup),
+#          age_val=agegroup*age_resol,
+#          n_t_5yr=ceiling(n_t_imm/5)*5,
+#          age_5yr=ceiling(age_val/5) ) %>% 
+#   relocate(value,.after=last_col() ) %>%
+#   group_by(time,n_t_5yr,age_5yr,L_type) %>%
+#   summarise(value=sum(value)) %>%
+#   mutate(age=paste0("[",(age_5yr-1)*5,",",age_5yr*5,")"),
+#          age_5yr=ifelse(age_5yr>(max_agelim/5-1),max_agelim/5,age_5yr),
+#          age=factor(ifelse(age_5yr>=max_agelim/5,"85+",age))) %>%
+#   group_by(L_type,n_t_5yr,age,age_5yr) %>% 
+#   mutate(value=value-lag(value,n=1L)) %>%
+#   relocate(c(value),.after=age)
+#
 #
 # correction of initial values
 # lapply(ceiling(corr_age_inds/2)*2,function(x) prod(exp(-diag(params$K_death)[x:(n_corr_steps+x)])) )

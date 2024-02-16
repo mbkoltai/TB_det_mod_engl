@@ -393,3 +393,26 @@ ggsave(paste0("output/ODEs/time_since_immigr/ETS_age_yrsincearr_rate_per_pop_fro
        width=44,height=22,units="cm")
 } 
 }
+
+# join ETS with popul estimates to calc rates
+ets_india_per_cap <- ETS_rates_per_pop %>%
+  filter(year %in% c(2010:2012,2017:2018) & 
+           grepl("India",ethgrp) & grepl("non",ukborn)) %>%
+  mutate(source="ETS",pop_data=ifelse(year<=2012,"ONS2011","ONS2021")) %>% 
+  rename(age=age_grp5,`number of cases`=n,`rate/100k`=rate_per_pop)
+
+# ets input
+ets_input <- bind_rows(
+  ets_india_per_cap %>% 
+    filter(age_grp5_num>=2) %>% 
+    select(!c(ukborn,age_grp5_num,prop_per_yr,year_tot,pop_2011,pop_2021,year_groups)) %>% 
+    pivot_longer(c(`rate/100k`,`number of cases`),
+                 names_to="vartype"),
+  ets_india_per_cap %>% filter(age_grp5_num>=2 & year %in% c(2011,2018)) %>% 
+    select(year,age,pop_2011,pop_2021) %>% 
+    pivot_longer(c(pop_2011,pop_2021)) %>% 
+    mutate(vartype="population",yearname=as.numeric(gsub("pop_","",name)),
+           yearname=ifelse(yearname>2011,2018,yearname)) %>%
+    filter(yearname==year) %>% select(!c(yearname)) %>%
+    mutate(pop_data=gsub("pop_","ONS",name),source="ETS") %>% select(!name) ) %>% 
+  mutate(plot_name=paste0(vartype," (",pop_data,")"))

@@ -16,12 +16,13 @@ ARI_dodd2016 <- exp((lari_dodd_bycntr %>%
                        group_by(year) %>%
                        summarise(val_med=median(lari),val_mean=mean(lari)))$val_mean)
 if (length(1950:2020)>length(ARI_dodd2016)) {
-  ARI_dodd2016 <- c(ARI_dodd2016,rep(tail(ARI_dodd2016,1),length(1950:2020)-length(ARI_dodd2016)))
+  ARI_dodd2016 <- c(ARI_dodd2016,
+                    rep(NA,length(1950:2020)-length(ARI_dodd2016)))
 }
 
 if (F) {
 plot(1950:2020,ARI_dodd2016,type="b",ylab = "ARI")
-points(1950:2020,pred_nls/(pred_nls[1]/0.017397263),col="blue",type = "b")
+points(1950:2020,pred_nls/(pred_nls[1]/0.017397263),col="blue",type="b")
 }
 
 # ARI estimates

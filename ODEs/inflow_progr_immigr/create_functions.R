@@ -58,7 +58,7 @@ latents_age_timefromimmigr_deriv <- function(time, state_vars, parms) {
       unlist( lapply(1:n_age, function(x) fcn_inflow_Ls_volumes[[x]](time)) ), rep(0,n_dim-n_age),
       unlist( lapply(1:n_age, function(x) fcn_inflow_Lf_volumes[[x]](time)) ), rep(0,n_dim-n_age) )
     # if (dyn_prop_LT) { }
-    # n_fast <- fast_emigr_dur/age_resol
+    n_fast <- fast_emigr_dur/age_resol
     if (time>t_emigr_data_start) { # n_fast*age_resol
     diag(K_emigr)[1:(n_fast*n_age)] <- -rep(
       unlist(lapply(1:n_age, function(x) 1-(forcing_LT_prop[[x]](time))^(1/fast_emigr_dur) ) ), n_fast) }
@@ -68,9 +68,9 @@ latents_age_timefromimmigr_deriv <- function(time, state_vars, parms) {
     x_t <- state_vars[1:(n_dim*2)]
     dx_dt <- inflow_vect + rbind( (K_progr_slow+K_age+K_emigr+K_death) %*% x_t[1:n_dim],
                                   (K_progr_fast+K_age+K_emigr+K_death) %*% x_t[(1:n_dim)+n_dim] )
-    incid_progr = -rbind(K_progr_slow %*% x_t[1:n_dim], K_progr_fast %*% x_t[(1:n_dim)+n_dim])
+    # incid_progr = -rbind(K_progr_slow %*% x_t[1:n_dim], K_progr_fast %*% x_t[(1:n_dim)+n_dim])
     # output derivatives and incident cases
-    return(rbind(dx_dt,incid_progr))
+    return(dx_dt) # rbind(,incid_progr)
   })
 }
 
@@ -83,10 +83,6 @@ pop_linear_age_timefromimmigr_deriv <- function(time, state_vars, parms) {
     diag(K_emigr)[1:(n_fast*n_age)] <- -rep(
       unlist(lapply(1:n_age, function(x) 1-(forcing_LT_prop[[x]](time))^(1/fast_emigr_dur) ) ),n_fast)
     }
-    # exponential:
-    # log(unlist(lapply(1:n_age, function(x) forcing_LT_prop[[x]](time) ) ) )/fast_emigr_dur
-    # unlist(lapply(1:length(immigr_agedistrib_aggr$lt_prop), function(x)
-    #    rep( 1- immigr_agedistrib_aggr$lt_prop[x]^(1/(n_fast)),age_rep_struct[x])))
     # output derivatives
     dx_dt <- c(unlist( lapply(1:n_age, function(x) 
       fcn_inflow_total_volumes[[x]](time)) ),rep(0,n_dim-n_age)) + 
@@ -94,6 +90,11 @@ pop_linear_age_timefromimmigr_deriv <- function(time, state_vars, parms) {
     return(dx_dt)
   })
 }
+
+# exponential:
+# log(unlist(lapply(1:n_age, function(x) forcing_LT_prop[[x]](time) ) ) )/fast_emigr_dur
+# unlist(lapply(1:length(immigr_agedistrib_aggr$lt_prop), function(x)
+#    rep( 1- immigr_agedistrib_aggr$lt_prop[x]^(1/(n_fast)),age_rep_struct[x])))
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # country of origin
@@ -111,11 +112,10 @@ deriv_fast_slow_latent_exp_FoI <- function(time, state_vars, pop_params) {
     suscept_vect <- pop_vect*exp(-(alpha_age*((1:n_age)-1))*lambda )
     # output derivatives
     dLs_dt <- lambda*(1-p_F)*suscept_vect + (1/(d_age))*c(0,state_vars[1:(n_age-1)]) - 
-      ((1/(d_age)) + death_rates)*state_vars[1:n_age] - sigma_S*state_vars[1:n_age]
+      (sigma_S + (1/(d_age)) + death_rates)*state_vars[1:n_age]
     dLf_dt <- lambda*p_F*suscept_vect + (1/(d_age))*c(0,state_vars[(1:(n_age-1))+n_age]) - 
       (sigma_F + (1/(d_age)) + death_rates)*state_vars[(1:n_age)+n_age]
     # output
     return(c(dLs_dt,dLf_dt))
   })
 }
-

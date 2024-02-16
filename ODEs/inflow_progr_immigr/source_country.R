@@ -127,24 +127,26 @@ colnames(matr_india_deaths_by_age) <- c()
 # FORCE OF INFECTION
 source("ODEs/inflow_progr_immigr/foi_estimates.R")
 v_foi <- list(ARI_dodd2016,pred_nls/pred_nls[1])[[1]]
-
+if (any(is.na(v_foi))) {
+  # from https://ourworldindata.org/grapher/incidence-of-tuberculosis-sdgs
+  v_foi[is.na(v_foi)] <- tail(v_foi[!is.na(v_foi)],1)*c(217,208,202,197)/225
+}
 # params
 pop_params <- list(n_age=36,d_age=2.5,t_max=70,
-                   alpha_age=1/2,alpha_time=1/6,
-                   p_F=0.3,sigma_F=0.1,sigma_S_val=1/100,
+                   alpha_age=1/3, # alpha_time=1/6,
+                   p_F=0.4,sigma_F=1/10,sigma_S_val=1/100,
                    m_india_agestruct=matr_india_agestruct,
                    m_india_deaths_by_age=matr_india_deaths_by_age,
-                   vect_foi=v_foi/v_foi[1],foi_init=1/100,
-                   prograte_turnpoint=25,prograte_rel_incr=0.3)
+                   vect_foi=v_foi/v_foi[1],foi_init=1/50,
+                   prograte_turnpoint=62.5/2.5,prograte_exp=1/3)
 #
 slow_prograte_age_dep=T
 if (slow_prograte_age_dep) {
-  pop_params$sigma_S <- rep(pop_params$sigma_S_val,pop_params$n_age)
-  pop_params$sigma_S[pop_params$prograte_turnpoint:pop_params$n_age] <- pop_params$sigma_S_val + 
-      (1:(1+pop_params$n_age-pop_params$prograte_turnpoint)
-       )*pop_params$prograte_rel_incr*pop_params$sigma_S_val
+  pop_params$sigma_S <- rep(pop_params$sigma_S_val,params$n_age)
+  pop_params$sigma_S[with(pop_params,prograte_turnpoint:n_age)] <- with(
+            pop_params, sigma_S_val*exp(prograte_exp*((prograte_turnpoint:n_age)-prograte_turnpoint)))
   } else { pop_params$sigma_S <- sigma_S_val }
-# plot(pop_params$sigma_S,type = "b")
+# plot(pop_params$sigma_S,type = "b",ylim=c(0,max(pop_params$sigma_S)*1.1))
 
 # constant FoI&pop to get initial distrib
 init_dde_sol <- matrix(0,nrow = 201,ncol=pop_params$n_age*2)
@@ -253,8 +255,9 @@ if (F){
 sol_latent_fast_slow_decl_foi %>%
 ggplot(aes(x=year,y=100*rate_per_cap,group=L_type,color=L_type)) + 
   facet_wrap(~age) + geom_line() + 
-    xlab("") + ylab("% of pop latent") +
-  scale_y_log10(limits=c(NA,100)) + theme_bw() + standard_theme
+  xlab("") + ylab("% of pop latent") +
+  scale_y_log10(limits=c(NA,100)) + 
+  theme_bw() + standard_theme
 # save
 ggsave(paste0(dom_folder,"Ls_Lf_rates_1950_2020_age_distrib.png"),
        width=33,height=22,units="cm")
