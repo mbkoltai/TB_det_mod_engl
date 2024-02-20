@@ -99,27 +99,35 @@ pop_dyn_matr %>% data.frame() %>%
 latents_age_timefromimmigr_deriv <- function(time, state_vars, parms) {
   with(parms,{
     # inflow of latents ### if (dyn_age_dist) {}
-    inflow_vect <- c(
-      unlist( lapply(1:n_age, function(x) fcn_inflow_Ls_volumes[[x]](time)) ), rep(0,n_dim-n_age),
-      unlist( lapply(1:n_age, function(x) fcn_inflow_Lf_volumes[[x]](time)) ), rep(0,n_dim-n_age) )
-    # if (dyn_prop_LT) { }
+    inflow_vect <- c(m_inflow_Ls_volumes[time,], rep(0,n_dim-n_age), 
+                     m_inflow_Lf_volumes[time,], rep(0,n_dim-n_age)) # matrix()
+    
     n_fast <- fast_emigr_dur/age_resol
     if (time>t_emigr_data_start) { # n_fast*age_resol
-    diag(K_emigr)[1:(n_fast*n_age)] <- -rep(
-      unlist(lapply(1:n_age, function(x) 1-(forcing_LT_prop[[x]](time))^(1/fast_emigr_dur) ) ), n_fast) }
-    # log(unlist(lapply(1:n_age, function(x) forcing_LT_prop[[x]](time))))/fast_emigr_dur,
-    
+    diag(K_emigr)[1:(n_fast*n_age)] <- m_fast_emigr_exps[time,] # rep(, n_fast)
+    }
+    # print(dim(inflow_vect)); print(dim(K_progr_slow)); print(dim(K_progr_fast)); print(dim(K_emigr))
     # output derivatives
     x_t <- state_vars[1:(n_dim*2)]
-    dx_dt <- inflow_vect + rbind( (K_progr_slow+K_age+K_emigr+K_death) %*% x_t[1:n_dim],
+    dx_dt <- inflow_vect +  rbind( (K_progr_slow+K_age+K_emigr+K_death) %*% x_t[1:n_dim], # 
                                   (K_progr_fast+K_age+K_emigr+K_death) %*% x_t[(1:n_dim)+n_dim] )
-    # incid_progr = -rbind(K_progr_slow %*% x_t[1:n_dim], K_progr_fast %*% x_t[(1:n_dim)+n_dim])
     # output derivatives and incident cases
-    return(dx_dt) # rbind(,incid_progr)
+    return(dx_dt)
   })
 }
 
-
+# K_emigr
+# unlist(lapply(1:n_age, function(x) 1-(forcing_LT_prop[[x]](time))^(1/fast_emigr_dur) ) )
+# log(unlist(lapply(1:n_age, function(x) forcing_LT_prop[[x]](time))))/fast_emigr_dur,
+#
+# m_inflow_Ls_volumes | m_inflow_Lf_volumes
+# c( unlist( lapply(1:n_age, function(x) fcn_inflow_Ls_volumes[[x]](time)) ), rep(0,n_dim-n_age),
+#    unlist( lapply(1:n_age, function(x) fcn_inflow_Lf_volumes[[x]](time)) ), rep(0,n_dim-n_age) )
+# if (dyn_prop_LT) { }
+#
+# incid_progr = -rbind(K_progr_slow %*% x_t[1:n_dim], K_progr_fast %*% x_t[(1:n_dim)+n_dim])
+# rbind(,incid_progr)
+#
 # exponential:
 # log(unlist(lapply(1:n_age, function(x) forcing_LT_prop[[x]](time) ) ) )/fast_emigr_dur
 # unlist(lapply(1:length(immigr_agedistrib_aggr$lt_prop), function(x)
@@ -148,3 +156,50 @@ deriv_fast_slow_latent_exp_FoI <- function(time, state_vars, pop_params) {
     return(c(dLs_dt,dLf_dt))
   })
 }
+
+
+##
+fcn_local_matr <- function(time, state_vars, parms,
+                           n_dim,n_age,n_fast,t_emigr_data_start,
+                           K_progr_slow,K_progr_fast,K_age,K_emigr,K_death,
+                           m_fast_emigr_exps,m_inflow_Ls_volumes,m_inflow_Lf_volumes) {
+  # with(parms,{
+  # inflow of latents ### if (dyn_age_dist) {}
+  inflow_vect <- c(m_inflow_Ls_volumes[time,], rep(0,n_dim-n_age), 
+                   m_inflow_Lf_volumes[time,], rep(0,n_dim-n_age)) # matrix()
+  
+  # n_fast <- fast_emigr_dur/age_resol
+  if (time>t_emigr_data_start) { # n_fast*age_resol
+    diag(K_emigr)[1:(n_fast*n_age)] <- m_fast_emigr_exps[time,] # rep(, n_fast)
+  }
+  # print(dim(inflow_vect)); print(dim(K_progr_slow)); print(dim(K_progr_fast)); print(dim(K_emigr))
+  # output derivatives
+  x_t <- state_vars[1:(n_dim*2)]
+  dx_dt <- inflow_vect +  rbind( (K_progr_slow+K_age+K_emigr+K_death) %*% x_t[1:n_dim], # 
+                                 (K_progr_fast+K_age+K_emigr+K_death) %*% x_t[(1:n_dim)+n_dim] )
+  # output derivatives and incident cases
+  return(dx_dt)
+  # })
+}
+
+###
+# tic()
+# for (t_val in 2:params$max_t) {
+#   solution_age_tfrom_imm[t_val,] <- solution_age_tfrom_imm[t_val-1,] + 
+#     fcn_local_matr(time=t_val,state_vars=solution_age_tfrom_imm[t_val-1,],
+#                    parms=params,
+#                    n_dim=params$n_dim,
+#                    n_age=params$n_age,
+#                    n_fast=params$fast_emigr_dur/params$age_resol,
+#                    t_emigr_data_start=params$t_emigr_data_start,
+#                    K_progr_slow=params$K_progr_slow,
+#                    K_progr_fast=params$K_progr_fast,
+#                    K_age=params$K_age,
+#                    K_emigr=params$K_emigr,
+#                    K_death=params$K_death,
+#                    m_fast_emigr_exps = params$m_fast_emigr_exps,
+#                    m_inflow_Ls_volumes = params$m_inflow_Ls_volumes, 
+#                    m_inflow_Lf_volumes = params$m_inflow_Lf_volumes)
+# }
+# toc() 
+# 

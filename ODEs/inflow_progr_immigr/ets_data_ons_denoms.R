@@ -416,3 +416,43 @@ ets_input <- bind_rows(
     filter(yearname==year) %>% select(!c(yearname)) %>%
     mutate(pop_data=gsub("pop_","ONS",name),source="ETS") %>% select(!name) ) %>% 
   mutate(plot_name=paste0(vartype," (",pop_data,")"))
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# long-term emigration rates
+baseline_emigr_aggr <- (read_csv(
+  "output/demogr_migration_data_plots/IBM/baseline_emigr_aggr.csv") %>% 
+    filter(grepl("India",Ethnicity) & grepl("Non",ROB) & Year<2020) %>%
+    group_by(age_grp) %>% summarise(value=mean(value_trunc)))$value
+
+# death rates (by age groups)
+# uk_death_rate_byage <- read_csv("data/demogr_migration_data/uk_death_rate_byage.csv")
+# unlist(lapply(
+#   c(sum(uk_death_rate_byage$deaths_per_person[1:2]*c(1/5,4/5)),
+#     uk_death_rate_byage$deaths_per_person[3:(nrow(uk_death_rate_byage)-1)],
+#     0.06, 0.15),rep, 5/age_resol))
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# older censuses
+if (F) {
+
+eth_1981census <- read_csv("data/demogr_migration_data/ONS_demographics/1981census/2061701259218807.csv",
+                           skip = 6) %>% rename(categ=Cell,value=England)
+# plot
+eth_1981census %>% filter(grepl("New Comm",categ) & grepl("Aged",categ)) %>%
+  separate_wider_delim(cols=categ,delim = ": ",names = c("age","CoB","eth")) %>%
+  mutate(age=factor(age,levels=unique(age))) %>%
+ggplot(aes(x=age,y=value/1e3,fill=CoB)) + geom_bar(stat = "identity",position = "dodge") + 
+  xlab("") + ylab("(thousands)") + ggtitle("1981 census: Household Head born in New Commonwealth and Pakistan") +
+  theme_bw() # + standard_theme
+ggsave("output/ODEs/time_since_immigr/model_inputs/1981_census.png",
+       width=44,height=30,units="cm")
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# 1991 census
+eth_1981census <- read_csv("data/demogr_migration_data/ONS_demographics/19/2061701259218807.csv",
+                           skip = 6) %>% rename(categ=Cell,value=England)
+
+
+}

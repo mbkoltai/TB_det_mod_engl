@@ -25,6 +25,7 @@ plot(1950:2020,ARI_dodd2016,type="b",ylab = "ARI")
 points(1950:2020,pred_nls/(pred_nls[1]/0.017397263),col="blue",type="b")
 }
 
+if (F) {
 # ARI estimates
 # load("data/Houben_Dodd_2016/zrundata.Rdata")
 # houben_dodd_interim <- rundata %>% filter(iso3 %in% "IND"); rm(rundata)
@@ -67,3 +68,4 @@ lines(1950:2019,log_coeffs[["Asy"]]/(1+exp((log_coeffs[["xmid"]]-(1950:2019))/lo
 
 # v_foi <- pred_nls/pred_nls[1]
 
+}

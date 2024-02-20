@@ -112,5 +112,15 @@ if (F) {
   foreignborn_nationality %>% select(geography,contains("Sex: All")) %>% 
     unique() %>% pivot_longer(!geography) %>% 
     group_by(name) %>% summarise(sum(value,na.rm=T))
-
 }
+
+
+# immigr age distrib
+immigr_flows_agedistrib <- read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>%
+  filter(grepl("India",Country) & EntryYear<2020)
+immigr_agedistrib_aggr <- immigr_flows_agedistrib %>%
+  # filter(grepl("India",Country) & EntryYear<2020) %>% 
+  group_by(agegroup) %>% 
+  summarise(lt=sum(longterm_imm,na.rm=T),
+            st=sum(shortterm_imm,na.rm=T),
+            total=st+lt, lt_prop=lt/total)

@@ -1,14 +1,5 @@
 # add forcing functions to params
 
-# immigr age distrib
-immigr_flows_agedistrib <- read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>%
-  filter(grepl("India",Country) & EntryYear<2020)
-immigr_agedistrib_aggr <- immigr_flows_agedistrib %>%
-  # filter(grepl("India",Country) & EntryYear<2020) %>% 
-  group_by(agegroup) %>% 
-  summarise(lt=sum(longterm_imm,na.rm=T),
-            st=sum(shortterm_imm,na.rm=T),
-            total=st+lt, lt_prop=lt/total)
 
 # total immigration (from India) in 2019
 tot_immigr_india_2019 <- sum(
@@ -98,7 +89,6 @@ LT_prop <- immigr_flows_agedistrib %>%
   filter(EntryYear<=2016)
 
 
-params$dyn_age_dist <- T; params$forcing_age_distr <- fcn_dyn_agedistrib
 params$data_start_year <- 1975 # use_first_val <- T
 # 
 # forcing function for age distribution (values are proportions of total inflows)
@@ -106,6 +96,7 @@ fcn_dyn_agedistrib <- lapply(unique(dyn_age_distrib$age_group),
                              function(x) approxfun(
       x=dyn_age_distrib$year[dyn_age_distrib$age_group %in% x]-(params$last_yr-params$max_t),
       y=dyn_age_distrib$age_share[dyn_age_distrib$age_group %in% x], rule=2) )
+params$dyn_age_dist <- T # ; params$forcing_age_distr <- fcn_dyn_agedistrib
 
 # trend of proportion long-term
 # forcing function for proportion of longterm immigrants
@@ -216,7 +207,7 @@ message(paste0("scaling up immigration flows from ",scale_start_yr))
 params$fcn_inflow_total_volumes <- lapply(1:params$n_age, function(x)
   approxfun(x=0:params$max_t,
             y=params$tot_imm*params$forcing_immigr_tot_prop_lastval(
-       0:params$max_t)*params$forcing_age_distr[[x]](0:params$max_t)*(
+       0:params$max_t)*fcn_dyn_agedistrib[[x]](0:params$max_t)*(
          immigr_scaling_reps[[x]]^exp_series),
             rule = 2    ) )
 
@@ -226,20 +217,36 @@ mm <- lapply(1:length(params$fcn_inflow_total_volumes), function(x)
 colnames(mm) <- c()
 params$m_inflow_total_volumes <- mm
 
+### ### ### ### ### ### ### ### 
 # volume inflows: L_s
-params$fcn_inflow_Ls_volumes <- lapply(1:params$n_age, function(x)
-  approxfun(
-    x=0:params$max_t,
-    y=params$fcn_inflow_total_volumes[[x]](
-      0:params$max_t)*params$fcn_latent_inflow_forcing$L_s[[x]](0:params$max_t),
-    rule=2 ) )
+# params$fcn_inflow_Ls_volumes <- lapply(1:params$n_age, function(x)
+#   approxfun(
+#     x=0:params$max_t,
+#     y=params$fcn_inflow_total_volumes[[x]](
+#       0:params$max_t)*params$fcn_latent_inflow_forcing$L_s[[x]](0:params$max_t),
+#     rule=2 ) )
+
+params$m_inflow_Ls_volumes <- lapply(1:params$n_age, function(x)
+params$fcn_inflow_total_volumes[[x]](
+  0:params$max_t)*params$fcn_latent_inflow_forcing$L_s[[x]](0:params$max_t) ) %>%
+  bind_cols() %>% as.matrix(); colnames(params$m_inflow_Ls_volumes) <- c()
+
 # volume inflows: L_s
-params$fcn_inflow_Lf_volumes <- lapply(1:params$n_age, function(x)
-  approxfun(
-    x=0:params$max_t,
-    y=params$fcn_inflow_total_volumes[[x]](
-      0:params$max_t)*params$fcn_latent_inflow_forcing$L_f[[x]](0:params$max_t),
-    rule=2 ) )
+params$m_inflow_Lf_volumes <- lapply(1:params$n_age, function(x)
+  params$fcn_inflow_total_volumes[[x]](
+    0:params$max_t)*params$fcn_latent_inflow_forcing$L_f[[x]](0:params$max_t) ) %>%
+  bind_cols() %>% as.matrix(); colnames(params$m_inflow_Lf_volumes) <- c()
+
+# fcn_inflow_Lf_volumes <- lapply(1:params$n_age, function(x)
+  # approxfun(
+  #   x=0:params$max_t,
+  #   y=params$fcn_inflow_total_volumes[[x]](
+  #     0:params$max_t)*params$fcn_latent_inflow_forcing$L_f[[x]](0:params$max_t),
+  #   rule=2 ) )
+# 
+# inflow_vect <- c(
+#   unlist( lapply(1:n_age, function(x) fcn_inflow_Ls_volumes[[x]](time)) ), rep(0,n_dim-n_age),
+#   unlist( lapply(1:n_age, function(x) fcn_inflow_Lf_volumes[[x]](time)) ), rep(0,n_dim-n_age) )
 
 # remove unused fcns from params
 params$forcing_age_distr <- NULL
@@ -247,3 +254,4 @@ params$fcn_latent_inflow_forcing <- NULL
 params$forcing_immigr_tot_prop_lastval <- NULL
 params$forcing_LT_prop <- NULL
 params$fcn_inflow_total_volumes <- NULL
+params$fcn_inflow_Ls_volumes  <- NULL; params$fcn_inflow_Lf_volumes <- NULL
