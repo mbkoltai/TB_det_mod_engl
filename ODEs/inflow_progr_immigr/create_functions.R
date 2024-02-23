@@ -158,29 +158,29 @@ deriv_fast_slow_latent_exp_FoI <- function(time, state_vars, pop_params) {
 }
 
 
-##
-fcn_local_matr <- function(time, state_vars, parms,
-                           n_dim,n_age,n_fast,t_emigr_data_start,
-                           K_progr_slow,K_progr_fast,K_age,K_emigr,K_death,
-                           m_fast_emigr_exps,m_inflow_Ls_volumes,m_inflow_Lf_volumes) {
-  # with(parms,{
-  # inflow of latents ### if (dyn_age_dist) {}
-  inflow_vect <- c(m_inflow_Ls_volumes[time,], rep(0,n_dim-n_age), 
-                   m_inflow_Lf_volumes[time,], rep(0,n_dim-n_age)) # matrix()
-  
-  # n_fast <- fast_emigr_dur/age_resol
-  if (time>t_emigr_data_start) { # n_fast*age_resol
-    diag(K_emigr)[1:(n_fast*n_age)] <- m_fast_emigr_exps[time,] # rep(, n_fast)
-  }
-  # print(dim(inflow_vect)); print(dim(K_progr_slow)); print(dim(K_progr_fast)); print(dim(K_emigr))
-  # output derivatives
-  x_t <- state_vars[1:(n_dim*2)]
-  dx_dt <- inflow_vect +  rbind( (K_progr_slow+K_age+K_emigr+K_death) %*% x_t[1:n_dim], # 
-                                 (K_progr_fast+K_age+K_emigr+K_death) %*% x_t[(1:n_dim)+n_dim] )
-  # output derivatives and incident cases
-  return(dx_dt)
-  # })
-}
+# ##
+# fcn_local_matr <- function(time, state_vars, parms,
+#                            n_dim,n_age,n_fast,t_emigr_data_start,
+#                            K_progr_slow,K_progr_fast,K_age,K_emigr,K_death,
+#                            m_fast_emigr_exps,m_inflow_Ls_volumes,m_inflow_Lf_volumes) {
+#   # with(parms,{
+#   # inflow of latents ### if (dyn_age_dist) {}
+#   inflow_vect <- c(m_inflow_Ls_volumes[time,], rep(0,n_dim-n_age), 
+#                    m_inflow_Lf_volumes[time,], rep(0,n_dim-n_age)) # matrix()
+#   
+#   # n_fast <- fast_emigr_dur/age_resol
+#   if (time>t_emigr_data_start) { # n_fast*age_resol
+#     diag(K_emigr)[1:(n_fast*n_age)] <- m_fast_emigr_exps[time,] # rep(, n_fast)
+#   }
+#   # print(dim(inflow_vect)); print(dim(K_progr_slow)); print(dim(K_progr_fast)); print(dim(K_emigr))
+#   # output derivatives
+#   x_t <- state_vars[1:(n_dim*2)]
+#   dx_dt <- inflow_vect +  rbind( (K_progr_slow+K_age+K_emigr+K_death) %*% x_t[1:n_dim], # 
+#                                  (K_progr_fast+K_age+K_emigr+K_death) %*% x_t[(1:n_dim)+n_dim] )
+#   # output derivatives and incident cases
+#   return(dx_dt)
+#   # })
+# }
 
 ###
 # tic()

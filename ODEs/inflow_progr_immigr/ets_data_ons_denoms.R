@@ -437,22 +437,200 @@ baseline_emigr_aggr <- (read_csv(
 if (F) {
 
 eth_1981census <- read_csv("data/demogr_migration_data/ONS_demographics/1981census/2061701259218807.csv",
-                           skip = 6) %>% rename(categ=Cell,value=England)
-# plot
-eth_1981census %>% filter(grepl("New Comm",categ) & grepl("Aged",categ)) %>%
-  separate_wider_delim(cols=categ,delim = ": ",names = c("age","CoB","eth")) %>%
-  mutate(age=factor(age,levels=unique(age))) %>%
-ggplot(aes(x=age,y=value/1e3,fill=CoB)) + geom_bar(stat = "identity",position = "dodge") + 
-  xlab("") + ylab("(thousands)") + ggtitle("1981 census: Household Head born in New Commonwealth and Pakistan") +
-  theme_bw() # + standard_theme
-ggsave("output/ODEs/time_since_immigr/model_inputs/1981_census.png",
-       width=44,height=30,units="cm")
+                           skip=6) %>% rename(categ=Cell,value=England)
+# ethn_1981_tot <- eth_1981census %>% filter(grepl("New Comm",categ) & grepl("Aged|Pensionable",categ)) %>%
+#   separate_wider_delim(cols=categ,delim = ": ",names = c("age","CoB","eth")) %>%
+#   mutate(age=factor(age,levels=unique(age))) %>% 
+#   group_by(CoB) %>% summarise(value=sum(value))
+#
+# plot ethnicities
+eth_1981census %>%
+  filter(grepl("New Comm",categ) & grepl("Aged|Pensionable",categ)) %>%
+  separate_wider_delim(cols=categ,delim = ": ",names=c("age","CoB","eth")) %>%
+  mutate(age=gsub(" - ","-",age),age=factor(age,levels=unique(age))) %>%
+  group_by(CoB) %>% mutate(prop=value/sum(value)) %>%
+ggplot(aes(x=age,y=value/1e3,fill=CoB)) + 
+  geom_bar(stat="identity",position="dodge") +
+  geom_text(aes(y=10+value/1e3,label=paste0(round(value/1e3)," (",round(prop*100),"%)")),
+            position=position_dodge(width=1)) +
+  xlab("") + ylab("(thousands)") + scale_y_continuous(expand=expansion(add=c(3,10))) +
+  ggtitle("1981 census: Household Head born in New Commonwealth and Pakistan") +
+  scale_x_discrete(labels=label_wrap(12)) +
+  theme_bw() + standard_theme + theme(axis.text.x=element_text(angle=0))
+# save
+ggsave("output/ODEs/time_since_immigr/model_inputs/1981_census_newcommwealth_agedistr.png",
+       width=30,height=24,units="cm")
+
+# 'East Africa' and 'Africa Remainder' are part of the New Commonwealth
+# from that I assume that
+# 'East Africa' = Kenya,Uganda,Tanzania,Zambia,Zimbabwe,Botswana (?)
+# 'Africa Remainder' = Nigeria, Sierra Leone, Ghana, The Gambia
+# country of birth
+cntr_of_birth_1981census <- read_csv(
+  "data/demogr_migration_data/ONS_demographics/1981census/2408700702853367_country_of_birth.csv",
+  skip=4)
+
+cntr_of_birth_1981census %>%
+  filter(!grepl("Males|Females",Cell) &
+          grepl("Africa|Bangl|India|Pakist",Cell)) %>%
+  mutate(region=trimws(gsub(": Total","",Cell)),
+         meta_region=ifelse(grepl("Africa",region),"Africa",region)) %>%
+  group_by(meta_region) %>% mutate(total=sum(England)) %>%
+ggplot(aes(x=meta_region,y=England/1e3,fill=ifelse(grepl("Africa",region),region,NA))) + 
+  geom_bar(stat="identity",position="stack") + 
+  geom_text(aes(label=ifelse(!grepl("Remainder",region),paste0(round(England/1e3),"k"),NA),
+                y=20+England/1e3),size=6) +
+  geom_text(aes(label=ifelse(grepl("Africa",region),paste0(round(total/1e3),"k"),NA),
+                y=20+total/1e3),size=6) +
+  xlab("") + ylab("thousands") + scale_y_continuous(expand=expansion(add=c(3,20)) ) +
+  ggtitle("1981 census: country of birth") + labs(fill="") +
+  scale_x_discrete(labels=label_wrap(8)) + # scale_fill_manual(values = ) +
+  theme_bw() + standard_theme + theme(axis.text.x=element_text(angle=0))
+# save
+ggsave("output/ODEs/time_since_immigr/model_inputs/1981_CoB_noageres.png",
+       width=30,height=24,units="cm")
+
+# using the age distrib for all FB 'new commonwealth'
+for (k_eth in 1:4) {
+  val_eth <- (cntr_of_birth_1981census %>%
+    filter(!grepl("Males|Females",Cell) & 
+             grepl("Africa|Bangl|India|Pakist",Cell)) %>%
+    mutate(region=trimws(gsub(": Total","",Cell)),
+           region=ifelse(grepl("Africa",region),"Africa",region)) %>% 
+    group_by(region) %>% summarise(value=sum(England)))[k_eth,c("region","value")]
+  if (!exists("l_eth_1981census")) {l_eth_1981census <- list()}
+  l_eth_1981census[[k_eth]] <- eth_1981census %>%
+    filter(grepl("New Comm",categ) & grepl("Aged|Pensionable",categ)) %>%
+    separate_wider_delim(cols=categ,delim = ": ",names=c("age","CoB","eth")) %>%
+    mutate(age=gsub(" - ","-",age),age=factor(age,levels=unique(age))) %>%
+    filter(grepl("outside",CoB)) %>%
+    mutate(value=val_eth$value*value/sum(value),CoB=val_eth$region) %>% 
+    select(age,value,CoB)
+}
+
+l_eth_1981census %>% bind_rows() %>%
+ggplot(aes(x=age,y=value/1e3)) + 
+  facet_wrap(~CoB,scales = "free_y") +
+  geom_bar(stat="identity",position="dodge") +
+  xlab("") + ylab("(thousands)") + 
+  ggtitle("1981 census country of origin (using age distribution of New CommW.)") +
+  scale_x_discrete(labels=label_wrap(10)) + 
+  theme_bw() + standard_theme + theme(axis.text.x=element_text(angle=0))
+# save
+ggsave("output/ODEs/time_since_immigr/model_inputs/1981_census_CoB_inferred_age_distr.png",
+       width=34,height=24,units="cm")
+
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # 1991 census
-eth_1981census <- read_csv("data/demogr_migration_data/ONS_demographics/19/2061701259218807.csv",
-                           skip = 6) %>% rename(categ=Cell,value=England)
+eth_1991census <- read_csv(
+  "data/demogr_migration_data/ONS_demographics/1991census/10447041229909982_age_info.csv")
+
+eth_1991census %>%
+  filter(grepl("pakist|bangl|black afr|india",categ)) %>% select(!id) %>%
+  mutate(age=factor(age,levels=unique(age))) %>%
+  group_by(categ) %>% 
+  mutate(prop=value/sum(value),
+         ethn_total=ifelse(grepl("over",age),sum(value),NA)) %>%
+ggplot(aes(x=age,y=value/1e3)) + facet_wrap(~categ,scales = "free_y") +
+  geom_bar(stat="identity",position="dodge") +
+  geom_text(aes(label=paste0(round(value/1e3),"k (",round(prop*100),"%)"),y=10+value/1e3)) +
+  geom_text(aes(y=max(value)/1e3,label=ifelse(!is.na(ethn_total),
+              paste0("Σ: ",round(ethn_total/1e3),"k"),""))) +
+  xlab("") + ylab("thousands") + ggtitle("1991 census") +
+  scale_x_discrete(labels=label_wrap(10)) + scale_y_continuous(expand=expansion(add=c(3,10))) +
+  theme_bw() + standard_theme + theme(axis.text.x=element_text(angle=0))
+# save
+ggsave("output/ODEs/time_since_immigr/model_inputs/1991_ethn_by_age_coarse.png",
+       width=34,height=24,units="cm")
+
+# ethnicity data fine grained
+ethn_age_1991census <- read_csv(
+  "data/demogr_migration_data/ONS_demographics/1991census/13380141499762671.csv",skip=6)
+
+# plot
+ethn_age_1991census_4groups <-  ethn_age_1991census %>%
+  filter(grepl("Bangl|India|Black Afric|Pakis",Cell) & grepl("aged",Cell)) %>%
+  mutate(Cell=gsub(" - | -  ","-",gsub(" )","",gsub("\\(","",trimws(Cell))))) %>%
+  separate_wider_delim(cols=Cell,delim=" : ",names=c("sex","age","id2","ethn")) %>%
+  select(!c(id2)) %>%
+  mutate(sex=ifelse(grepl("Males",sex),"male","female"),
+    age=gsub("aged    |aged   ","",age),
+    age=factor(age,levels=unique(age))) %>%
+  group_by(age,ethn) %>%
+  summarise(value=sum(England)) 
+# plot
+ethn_age_1991census_4groups %>%
+ggplot(aes(x=age,y=value/1e3)) + facet_wrap(~ethn,scales = "free_y") +
+  geom_bar(stat="identity",position="dodge") +
+  geom_text(data=ethn_age_1991census_4groups %>% group_by(ethn) %>% summarise(age="70-74",value=sum(value)),
+            aes(y=value/1e4,label=paste0("Σ: ",round(value/1e3),"k") ) ) +
+  xlab("") + ylab("(thousands)") + ggtitle("1991 census: ethnicity (UK+non-UK-born)") +
+  scale_x_discrete(labels=label_wrap(10)) + 
+  theme_bw() + standard_theme # + theme(axis.text.x=element_text(angle=0))
+# save
+ggsave("output/ODEs/time_since_immigr/model_inputs/1991_ethn_by_age_finegrained.png",
+       width=34,height=24,units="cm")
+
+# country of birth
+cntr_birth_1991 <- read_csv(
+  "data/demogr_migration_data/ONS_demographics/1991census/29218031039725703.csv",skip=6)
+
+cntr_birth_1991 %>%
+  filter(grepl("Born in",Cell) & grepl("India|Pakis|Bangl|Afric",Cell)) %>%
+  separate_wider_delim(cols=Cell,delim=" : ",names=c("CoB","sex")) %>%
+  mutate(CoB=case_when(grepl("India",CoB) ~ "India",
+                       grepl("Pakist",CoB) ~ "Pakistan",
+                       grepl("Bangl",CoB) ~ "Bangladesh",
+                       grepl("Eastern Afr",CoB) ~ "Eastern Africa",
+                       grepl("Other Afr",CoB) ~ "Africa Remainder") ) %>%
+  group_by(CoB) %>% summarise(value=sum(England)) %>%
+  mutate(meta_region=ifelse(grepl("Africa",CoB),"Africa",CoB)) %>%
+  group_by(meta_region) %>% mutate(total=sum(value)) %>%
+ggplot(aes(x=meta_region,y=value/1e3,fill=ifelse(grepl("Afric",meta_region),CoB,NA))) + 
+  geom_bar(stat="identity",position="stack") + labs(fill="") +
+  geom_text(aes(label=ifelse(!grepl("Remainder",CoB),paste0(round(value/1e3),"k"),NA),
+                y=10+value/1e3 ),size=6) +
+  geom_text(aes(label=ifelse(grepl("Afric",meta_region),
+                             paste0(round(total/1e3),"k"),NA),y=10+total/1e3 ),size=6) +
+  xlab("") + ylab("thousands") + ggtitle("1991 census: country of birth") +
+  scale_x_discrete(labels=label_wrap(10)) + scale_y_continuous(expand=expansion(add=c(3,10))) +
+  theme_bw() + standard_theme + theme(axis.text.x=element_text(angle=0))
+# save
+ggsave("output/ODEs/time_since_immigr/model_inputs/1991_CoB_noageres.png",
+       width=34,height=24,units="cm")
+
+# country of orig, households data
+cntr_birth_age_1991 <- read_csv(
+  "data/demogr_migration_data/ONS_demographics/1991census/10963761049655013_CoB_ethn_household.csv",skip=6)
+# plot
+cntr_birth_age_1991 %>%
+  filter(grepl("New Common",Cell) & grepl("born",Cell)) %>%
+  separate_wider_delim(cols=Cell,delim=" : ",names=c("id","Cell")) %>%
+  select(!id) %>% separate_wider_delim(cols=Cell,delim="born ",names=c("age","CoB")) %>%
+  rename(value=England) %>%
+  mutate(age=trimws(gsub(" - ","-",age)),age=factor(age,levels=unique(age)),
+         CoB=gsub(" )","",CoB)) %>% filter(!grepl("Total",age)) %>%
+  group_by(CoB) %>% mutate(prop=value/sum(value)) %>%
+ggplot(aes(x=age,y=value/1e3,fill=CoB)) +
+  geom_bar(stat="identity",position="dodge") +
+  geom_text(aes(label=paste0(round(value/1e3),"k (",round(prop*100),"%)"),y=10+value/1e3),
+            position=position_dodge(width=1)) +
+  xlab("") + ylab("thousands (% of total)") + 
+  ggtitle("1991 census: persons in HHs with New CommW-born head") +
+  scale_x_discrete(labels=label_wrap(10)) + 
+  scale_y_continuous(expand=expansion(add=c(3,10))) +
+  theme_bw() + standard_theme + theme(axis.text.x=element_text(angle=0))
+# save
+ggsave("output/ODEs/time_since_immigr/model_inputs/1991_census_newcommwealth_agedistr.png",
+       width=34,height=24,units="cm")
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# 2001 census
+
+
 
 
 }
