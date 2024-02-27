@@ -114,7 +114,6 @@ if (F) {
     group_by(name) %>% summarise(sum(value,na.rm=T))
 }
 
-
 # immigr age distrib
 immigr_flows_agedistrib <- read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>%
   filter(grepl("India",Country) & EntryYear<2020)
