@@ -115,7 +115,8 @@ if (F) {
 }
 
 # immigr age distrib
-immigr_flows_agedistrib <- read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>%
+immigr_flows_agedistrib <- read_csv(
+  "data/demogr_migration_data/immigr_flows_agedistrib.csv") %>%
   filter(grepl("India",Country) & EntryYear<2020)
 immigr_agedistrib_aggr <- immigr_flows_agedistrib %>%
   # filter(grepl("India",Country) & EntryYear<2020) %>% 

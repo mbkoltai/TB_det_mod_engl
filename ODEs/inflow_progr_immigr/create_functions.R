@@ -134,8 +134,8 @@ latents_age_timefromimmigr_deriv <- function(time, state_vars, parms) {
 #    rep( 1- immigr_agedistrib_aggr$lt_prop[x]^(1/(n_fast)),age_rep_struct[x])))
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# country of origin
-deriv_fast_slow_latent_exp_FoI <- function(time, state_vars, pop_params) {
+# country of origin model, with uniform FoI (no contact structure)
+deriv_fast_slow_latent_ext_FoI <- function(time, state_vars, pop_params) {
   with(pop_params,{
     # time-dep population size and agedistr
     pop_vect <- m_india_agestruct[time,]
@@ -146,19 +146,129 @@ deriv_fast_slow_latent_exp_FoI <- function(time, state_vars, pop_params) {
     death_rates <- m_india_deaths_by_age[time,]
     
     # susceptible pop by age groups
-    suscept_vect <- pop_vect*exp(-(alpha_age*((1:n_age)-1))*lambda )
+    S_vect <- pop_vect*exp(-(alpha_age*((1:n_age)-1))*lambda )
     # output derivatives
-    dLs_dt <- lambda*(1-p_F)*suscept_vect + (1/(d_age))*c(0,state_vars[1:(n_age-1)]) - 
-      (sigma_S + (1/(d_age)) + death_rates)*state_vars[1:n_age]
-    dLf_dt <- lambda*p_F*suscept_vect + (1/(d_age))*c(0,state_vars[(1:(n_age-1))+n_age]) - 
-      (sigma_F + (1/(d_age)) + death_rates)*state_vars[(1:n_age)+n_age]
+    dLs_dt <- lambda*(1-p_F)*S_vect + (1/d_age)*c(0,state_vars[1:(n_age-1)]) - 
+      (sigma_S + (1/d_age) + death_rates)*state_vars[1:n_age]
+    dLf_dt <- lambda*p_F*S_vect + (1/d_age)*c(0,state_vars[(1:(n_age-1))+n_age]) - 
+      (sigma_F + (1/d_age) + death_rates)*state_vars[(1:n_age)+n_age]
     # output
     return(c(dLs_dt,dLf_dt))
   })
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# country of origin model, with uniform FoI (no contact structure)
+deriv_fast_slow_latent_contacts_extFoI <- function(time, state_vars, pop_params, C_M) {
+  with(pop_params,{
+    # time-dep FoI
+    lambda <- foi_init*vect_foi[time] # exp(-alpha_time*(time/t_max))
+    # time-dep mortality
+    death_rates <- m_india_deaths_by_age[time,]
+    # state variable indices stacked: [S;Ls;Lf;I]
+    first_n_inds <- 1:n_age
+    S_vect <- state_vars[first_n_inds]
+    Ls_vect <- state_vars[first_n_inds+n_age]
+    Lf_vect <- state_vars[first_n_inds+2*n_age]
+    I_vect <- state_vars[first_n_inds+3*n_age]
+    pop_vect <- m_india_agestruct[time,]*1e3
+    # print(I_vect/pop_vect)
+    FoI_vect <- C_M %*% (I_vect/pop_vect)
+    
+    # derivatives
+    dS_dt <- c(ann_births[time],rep(0,n_age-1)) + (1/d_age)*c(0,S_vect[1:(n_age-1)]) - 
+      (1/(d_age) + death_rates)*S_vect
+    dLs_dt <- lambda*(1-p_F)*S_vect*FoI_vect + (1/d_age)*c(0,Ls_vect[1:(n_age-1)]) -
+      (sigma_S + (1/d_age) + death_rates)*Ls_vect
+    dLf_dt <- lambda*p_F*S_vect*FoI_vect + (1/d_age)*c(0,Lf_vect[1:(n_age-1)]) - 
+      (sigma_F + (1/d_age) + death_rates)*Lf_vect
+    dI_dt <- sigma_S*Ls_vect +  sigma_F*Lf_vect + (1/d_age)*c(0,I_vect[1:(n_age-1)]) - 
+      (k_recov + (1/d_age) + death_rates + k_TB_death)*I_vect
+    # output
+    if (model_type %in% "ode") {
+    list(c(dS_dt,dLs_dt,dLf_dt,dI_dt)) } else {
+      c(dS_dt,dLs_dt,dLf_dt,dI_dt) }
+  })
+}
 
-# ##
+## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## 
+## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## 
+# population structure for CoB (eg. India)
+
+# cntr_orig_params$sim_start_yr <- 1881
+# cntr_orig_params$agestr_data_start_yr <- 1950
+# cntr_orig_params$n_switch_yr <- cntr_orig_params$agestr_data_start_yr - cntr_orig_params$sim_start_yr
+# cntr_orig_params$death_rate_1950 <- c(v_death_stat)
+# cntr_orig_params$birth_rate_pre1950
+
+deriv_pop_struct <- function(time, state_vars, pop_params) {
+  with(pop_params,{
+    death_rates <- m_india_deaths_by_age[time,]
+    dN_dt <- c(ann_births[time],rep(0,n_age-1)) + (1/d_age)*c(0,state_vars[1:(n_age-1)]) - 
+      (1/(d_age) + death_rates)*state_vars
+    return(c(dN_dt)) })
+}
+
+## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## 
+## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## 
+# running demogr dynamics backwards
+#
+# try with backward running ODE
+# (this doesnt work bc there are instabilities due to non-stationary deaths)
+if (F) {
+deriv_backward_pop_dyn <- function(time, state_vars, parms) {
+  n_dim <- length(state_vars)
+  # birth_per_yr, death_per_yr,
+  with(as.list(parms), {
+    dx_dt <- -c(birth_per_yr[ceiling(time)],rep(0,n_dim-1)) + 
+      (death_per_yr + rep(1/d_age,n_age) )*state_vars -
+      rep(1/d_age,n_age)*c(0,state_vars[1:(n_dim-1)])
+    list(dx_dt) })
+}
+# solve
+if (F) {
+xx <- ode(y=cntr_orig_params$m_india_agestruct[1,]*1e3,
+          times=seq.default(1/365,70,by=1/365),
+          func=deriv_backward_pop_dyn,
+          parms=list(n_age=cntr_orig_params$n_age,d_age=cntr_orig_params$d_age,
+                     birth_per_yr=rev(n_birth_hist),
+                     death_per_yr=cntr_orig_params$m_india_deaths_by_age[1,]) )
+}
+}
+
+## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## 
+## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## 
+## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## 
+if (F) {
+  
+  # back-calculate age-structure 
+  n_birth_hist <- india_historical_popul$pop_n*births_approx$y[births_approx$x %in% min(births_approx$x):1949]
+  t_step <-1/52
+  t_span <- 1:(length(min(india_crude_birth_rate_hist$year):1949)/t_step)
+  back_calc_pop <- matrix(0,nrow=length(t_span),
+                          ncol=cntr_orig_params$n_age)
+  interpol_births <- approx(x=1:length(n_birth_hist),y=n_birth_hist,
+                            xout=seq.default(0,length(n_birth_hist),by=t_step))$y
+  for (k_backyr in t_span) {
+    current_row_ind <- nrow(back_calc_pop)-k_backyr+1
+    if (k_backyr==1) {
+      last_pop_vect <- cntr_orig_params$m_india_agestruct[1,]*1e3 } else {
+        last_pop_vect <- back_calc_pop[current_row_ind+1,] }
+    # invert matrix
+    back_calc_pop[current_row_ind,] <- solve(diag(cntr_orig_params$n_age) + t_step*K_age - 
+                            t_step*diag(cntr_orig_params$m_india_deaths_by_age[1,]) ) %*% matrix(
+                            last_pop_vect - t_step*c(interpol_births[current_row_ind],
+                                        rep(0,cntr_orig_params$n_age-1)), ncol=1)
+  }
+  # this leads to instabilities...
+  plot(back_calc_pop[nrow(back_calc_pop),],type = "b"); 
+  lapply(nrow(back_calc_pop):(nrow(back_calc_pop)-50), 
+         function(x) lines(back_calc_pop[x,],col="blue"))
+  
+}
+
+## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## 
+## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## 
 # fcn_local_matr <- function(time, state_vars, parms,
 #                            n_dim,n_age,n_fast,t_emigr_data_start,
 #                            K_progr_slow,K_progr_fast,K_age,K_emigr,K_death,

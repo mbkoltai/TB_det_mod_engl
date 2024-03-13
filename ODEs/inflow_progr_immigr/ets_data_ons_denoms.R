@@ -29,7 +29,8 @@ ggplot(aes(x=year,y=value,fill=ethgrp)) +
     xlab("") + ylab("") +
     scale_x_continuous(expand=expansion(1/3e2,1/3e2),breaks=2006:2021) +
     scale_y_continuous(expand=expansion(mult=c(1/1e3,1/20))) +
-    scale_fill_manual(values=c("grey","red",unlist(array(unique(ggplot_build(p)$data[[1]]["fill"])))[1:4]) ) +
+    scale_fill_manual(values=c("grey","red",
+        unlist(array(unique(ggplot_build(p)$data[[1]]["fill"])))[1:4]) ) +
     labs(fill="") + theme_bw() + standard_theme + 
     theme(legend.position="top",legend.text=element_text(size=20))
   # save
