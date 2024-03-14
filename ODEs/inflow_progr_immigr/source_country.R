@@ -41,6 +41,17 @@ source("ODEs/inflow_progr_immigr/load_immigr_data.R")
 # library(socialmixr)
 # contact_matrix(survey = ,countries = "India")
 source("ODEs/inflow_progr_immigr/contact_matrix.R")
+# system dimensions
+max_agelim <- 90; age_resol <- 2.5
+# immigr/emigr data (`immigr_agedistrib_aggr`) are in coarser age brackets
+# than our model age resol, we need to repeat these input values
+age_rep_struct <- c(6,rep(4,6),6) # *5
+# latent -> disease progression rate coeff (per year)
+sigma_F_val <- 1/10
+# years after immigration when fast emigration occurs
+fast_emigr_dur <- 5
+LT_emigr <- 1 # if set to 2 -> no LT emigration
+source("ODEs/inflow_progr_immigr/construc_param_list.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
