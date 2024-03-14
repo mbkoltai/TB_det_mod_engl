@@ -59,28 +59,30 @@ source("ODEs/inflow_progr_immigr/contact_matrix.R")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # pop dynamics
-n_birth <- read_csv("data/crude-birth-rate.csv") %>% 
-  filter(Entity %in% "India" & Year<2021) %>% select(!Code) %>%
-  rename(rate_per_1000=`Birth rate - Sex: all - Age: all - Variant: estimates`) %>%
-  mutate(pop_in_1000s=rowSums(cntr_orig_params$m_india_agestruct),
-         n_birth=rate_per_1000*pop_in_1000s)  
-# number births
-plot(n_birth$n_birth,ylim = c(0,2.9e7))
-# births/1000 pop
-# india_crude_birth_rate_historical <- read_csv(
-#         "data/demogr_migration_data/india_crude_birth_rate_historical.csv")
-# plot(india_crude_birth_rate_historical$year,
-#      india_crude_birth_rate_historical$births_per_1000pop,col="red")
-lines(1950:2020,n_birth$rate_per_1000)
-# popul age structure
-(cntr_orig_params$m_india_agestruct/rowSums(cntr_orig_params$m_india_agestruct)) %>%
-  as.data.frame() %>% mutate(time=row_number()+1949) %>%
-  pivot_longer(!time,names_to = "agegroup") %>%
-  mutate(agegroup=as.numeric(gsub("V","",agegroup))) %>%
-ggplot(aes(x=time,y=value*100)) + facet_wrap(~agegroup,scales="free_y") +
-  geom_line() + scale_y_continuous(limits=c(0,NA)) + theme_bw()
 
-# popul up to 1950 in India, Pakistan, Banglades, Sub-Sah Afr
+# n_birth <- read_csv("data/crude-birth-rate.csv") %>% 
+#   filter(Entity %in% "India" & Year<2021) %>% select(!Code) %>%
+#   rename(rate_per_1000=`Birth rate - Sex: all - Age: all - Variant: estimates`) %>%
+#   mutate(pop_in_1000s=rowSums(cntr_orig_params$m_india_agestruct),
+#          n_birth=rate_per_1000*pop_in_1000s)  
+# # number births
+# plot(n_birth$n_birth,ylim = c(0,2.9e7))
+# # births/1000 pop
+# # india_crude_birth_rate_historical <- read_csv(
+# #         "data/demogr_migration_data/india_crude_birth_rate_historical.csv")
+# # plot(india_crude_birth_rate_historical$year,
+# #      india_crude_birth_rate_historical$births_per_1000pop,col="red")
+# lines(1950:2020,n_birth$rate_per_1000)
+
+# # popul age structure
+# (cntr_orig_params$m_india_agestruct/rowSums(cntr_orig_params$m_india_agestruct)) %>%
+#   as.data.frame() %>% mutate(time=row_number()+1949) %>%
+#   pivot_longer(!time,names_to = "agegroup") %>%
+#   mutate(agegroup=as.numeric(gsub("V","",agegroup))) %>%
+# ggplot(aes(x=time,y=value*100)) + facet_wrap(~agegroup,scales="free_y") +
+#   geom_line() + scale_y_continuous(limits=c(0,NA)) + theme_bw()
+
+# popul structure 1950-2020 in India, Pakistan, Banglades, Sub-Sah Afr
 bind_rows(
   popF %>% select(!country_code) %>% filter(grepl("India|Pakist|Bangl|Sub-Saharan",name)) %>%
     pivot_longer(!c(name,age),names_to="year") %>% mutate(sex="F"),
@@ -90,22 +92,24 @@ bind_rows(
   summarise(value=sum(value)) %>% rowwise() %>%
   mutate(year=as.numeric(year),
          age_dec=floor(as.numeric(strsplit(split = "-|\\+",age)[[1]][1])/10),
+         age_intra_cat=ceiling((as.numeric(strsplit(split = "-|\\+",age)[[1]][1]) %% 10)/10)+1,
          age_dec=ifelse(age_dec<8,paste0(age_dec*10,"-",(age_dec+1)*10),"80+")) %>%
   group_by(name,year) %>% mutate(prop_total=value/sum(value)) %>%
-ggplot(aes(x=year,y=100*prop_total,group=age,color=age)) + 
-  geom_line() + facet_grid(name~age_dec,scales="free_y") + 
+ggplot(aes(x=year,y=100*prop_total,group=age,color=factor(age_intra_cat))) + 
+  geom_line() + facet_grid(name~age_dec,scales="free_y") + labs(color="1/2nd age group\nwithin bracket") +
   xlab("") + ylab("% total") + theme_bw() + standard_theme # + theme(legend.position = "top")
 # save
 ggsave("output/ODEs/time_since_immigr/pop_dynamics_4groups.png",
                 width=33,height=22,units="cm")
        
 # popul before 1950
-india_historical_popul <- read_csv("data/demogr_migration_data/india_historical_popul.csv") %>%
-  filter(year >= min(india_crude_birth_rate_hist$year) & year<1950) %>%
-  mutate(pop_n=popul_million*1e6)
 # birth rate before 1950: per 1000 pop rate
 india_crude_birth_rate_hist <- read_csv(
   "data/demogr_migration_data/india_crude_birth_rate_historical.csv")
+# hist popul
+india_historical_popul <- read_csv("data/demogr_migration_data/india_historical_popul.csv") %>%
+  filter(year >= min(india_crude_birth_rate_hist$year) & year<1950) %>%
+  mutate(pop_n=popul_million*1e6)
 births_approx <- approx(x=india_crude_birth_rate_hist$year,
                         y=india_crude_birth_rate_hist$births_per_1000pop/1e3,
        xout=min(india_crude_birth_rate_hist$year):max(india_crude_birth_rate_hist$year))
