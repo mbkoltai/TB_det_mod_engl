@@ -51,7 +51,8 @@ n_birth <- read_csv("data/crude-birth-rate.csv") %>%
 # number births
 plot(n_birth$n_birth,ylim = c(0,2.9e7))
 # births/1000 pop
-# india_crude_birth_rate_historical <- read_csv("data/demogr_migration_data/india_crude_birth_rate_historical.csv")
+# india_crude_birth_rate_historical <- read_csv(
+#         "data/demogr_migration_data/india_crude_birth_rate_historical.csv")
 # plot(india_crude_birth_rate_historical$year,
 #      india_crude_birth_rate_historical$births_per_1000pop,col="red")
 lines(1950:2020,n_birth$rate_per_1000)
@@ -63,21 +64,47 @@ lines(1950:2020,n_birth$rate_per_1000)
 ggplot(aes(x=time,y=value*100)) + facet_wrap(~agegroup,scales="free_y") +
   geom_line() + scale_y_continuous(limits=c(0,NA)) + theme_bw()
 
-# calculating popul backwards:
+# calculating popul backwards (this doesnt work bc of instability)
 # x(t) = inverse(I + K_age - K_death(t))*(x(t+1) - birth(t))
-K_age <- matrix(0,cntr_orig_params$n_age,cntr_orig_params$n_age); diag(K_age) <- (-1/cntr_orig_params$d_age)
-diag(K_age)[cntr_orig_params$n_age] <- 0
-for (k in 1:cntr_orig_params$n_age) {K_age[k,k-1] <- 1/cntr_orig_params$d_age}
-xx <- solve(diag(cntr_orig_params$n_age)+K_age-diag(cntr_orig_params$m_india_deaths_by_age[1,])) %*% (
-  matrix(pop_dyn[2,]-c(n_birth$n_birth[1],rep(0,cntr_orig_params$n_age-1)) ,ncol=1) )
-# compare
-rbind(t(xx),pop_dyn[2,])
-plot(xx,type="b",ylim=c(0,max(xx)*1.1)); lines(pop_dyn[2,],type="b",col="red")
-# this is a per capita (1000 pop) rate
-india_crude_birth_rate_hist <- read_csv("data/demogr_migration_data/india_crude_birth_rate_historical.csv")
+# if (F) {
+# K_age <- matrix(0,cntr_orig_params$n_age,cntr_orig_params$n_age)
+# diag(K_age) <- (-1/cntr_orig_params$d_age)
+# diag(K_age)[cntr_orig_params$n_age] <- 0
+# for (k in 1:cntr_orig_params$n_age) {K_age[k,k-1] <- 1/cntr_orig_params$d_age}
+# xx <- solve(diag(cntr_orig_params$n_age)+K_age-
+#             diag(cntr_orig_params$m_india_deaths_by_age[1,])) %*% (
+#   matrix(pop_dyn[2,]-c(n_birth$n_birth[1],rep(0,cntr_orig_params$n_age-1)) ,ncol=1) )
+# # compare
+# rbind(t(xx),pop_dyn[2,])
+# plot(xx,type="b",ylim=c(0,max(xx)*1.1)); lines(pop_dyn[2,],type="b",col="red")
+# }
+
+# popul up to 1950 in India, Pakistan, Banglades, Sub-Sah Afr
+bind_rows(
+  popF %>% select(!country_code) %>% filter(grepl("India|Pakist|Bangl|Sub-Saharan",name)) %>%
+    pivot_longer(!c(name,age),names_to="year") %>% mutate(sex="F"),
+  popM %>% select(!country_code) %>% filter(grepl("India|Pakist|Bangl|Sub-Saharan",name)) %>%
+    pivot_longer(!c(name,age),names_to="year") %>% mutate(sex="M")) %>%
+  group_by(name,age,year) %>%
+  summarise(value=sum(value)) %>% rowwise() %>%
+  mutate(year=as.numeric(year),
+         age_dec=floor(as.numeric(strsplit(split = "-|\\+",age)[[1]][1])/10),
+         age_dec=ifelse(age_dec<8,paste0(age_dec*10,"-",(age_dec+1)*10),"80+")) %>%
+  group_by(name,year) %>% mutate(prop_total=value/sum(value)) %>%
+ggplot(aes(x=year,y=100*prop_total,group=age,color=age)) + 
+  geom_line() + facet_grid(name~age_dec,scales="free_y") + 
+  xlab("") + ylab("% total") + theme_bw() + standard_theme # + theme(legend.position = "top")
+# save
+ggsave("output/ODEs/time_since_immigr/pop_dynamics_4groups.png",
+                width=33,height=22,units="cm")
+       
+# popul before 1950
 india_historical_popul <- read_csv("data/demogr_migration_data/india_historical_popul.csv") %>%
   filter(year >= min(india_crude_birth_rate_hist$year) & year<1950) %>%
   mutate(pop_n=popul_million*1e6)
+# birth rate before 1950: per 1000 pop rate
+india_crude_birth_rate_hist <- read_csv(
+  "data/demogr_migration_data/india_crude_birth_rate_historical.csv")
 births_approx <- approx(x=india_crude_birth_rate_hist$year,
                         y=india_crude_birth_rate_hist$births_per_1000pop/1e3,
        xout=min(india_crude_birth_rate_hist$year):max(india_crude_birth_rate_hist$year))
@@ -91,7 +118,8 @@ lines(births_approx$x,births_approx$y,col="red",type="b")
 xx = (solve(K_age - diag(cntr_orig_params$m_india_deaths_by_age[1,])) %*% (
   -c(cntr_orig_params$ann_births[1],rep(0,cntr_orig_params$n_age-1)))) 
 plot(1:36,xx/sum(xx),type="b",ylim = c(0,0.09))
-lines(cntr_orig_params$m_india_agestruct[1,]/sum(cntr_orig_params$m_india_agestruct[1,]),type="b",col="red")
+lines(cntr_orig_params$m_india_agestruct[1,]/sum(
+  cntr_orig_params$m_india_agestruct[1,]),type="b",col="red")
 # infer K_death to get stationary age structure
 v_death_stat <- (c(cntr_orig_params$ann_births[1],rep(0,cntr_orig_params$n_age-1)) + 
   K_age %*% (cntr_orig_params$m_india_agestruct[1,]*1e3) )/(cntr_orig_params$m_india_agestruct[1,]*1e3)
@@ -112,7 +140,8 @@ for (k_yr in ((1882:1950)-1880)) {
 }
 # comparison total pop
 plot(1881:1950,rowSums(back_calc_pop)/1e6,xlab="year",ylab="million ppl",ylim=c(0,380),type="b")
-lines(1881:1949,india_historical_popul$popul_million[india_historical_popul$year %in% 1881:1949],col="red")
+lines(1881:1949,india_historical_popul$popul_million[
+  india_historical_popul$year %in% 1881:1949],col="red")
 points(1950,sum(cntr_orig_params$m_india_agestruct[1,])/1e3,col="blue")
 
 # age distrib dynamics
@@ -121,20 +150,20 @@ data.frame(time=1880:1949,back_calc_pop/1e6) %>% # /rowSums(back_calc_pop)
   pivot_longer(!time) %>% mutate(name=as.numeric(gsub("X","",name))*2.5) %>%
 ggplot(aes(x=time,y=value)) + facet_wrap(~name,scales="free_y") +
     geom_line() + 
-    geom_point(data=data.frame(time=1950,name=2.5*(1:36), # aes(group=type,color=type)
-          value=cntr_orig_params$m_india_agestruct[1,]/1e3)) + # /sum(cntr_orig_params$m_india_agestruct[1,])
-    geom_point(data=data.frame(time=1950,name=2.5*(1:36),value=5),color=NA) +
+    geom_point(data=data.frame(time=1950,name=2.5*(1:36),
+          value=cntr_orig_params$m_india_agestruct[1,]/1e3)) + 
+    geom_point(data=data.frame(time=1950,name=2.5*(1:36),value=1),color=NA) +
     ylab("million ppl") + scale_y_continuous(limits=c(0,NA)) + theme_bw() 
 # ggsave("output/ODEs/time_since_immigr/india_domestic/pre1950_back_calc_pop.png",
 #         width=33,height=16,units="cm")
 }
 
 # comparison of age struct (millions) to 1950 data
-plot((1:36)*2.5,cntr_orig_params$m_india_agestruct[1,]/1e3,type="b",xlab="age",ylab="million ppl",ylim=c(0,35))
-lines((1:36)*2.5,back_calc_pop[nrow(back_calc_pop),]/1e6,type="b",col="red",cex=1/2)
-
+plot((1:36)*2.5,cntr_orig_params$m_india_agestruct[1,]/1e3,
+     xlab="age",ylab="million ppl",ylim=c(0,35),type="b")
+lines((1:36)*2.5,c(tail(back_calc_pop,1))/1e6,type="b",col="red",cex=1/2)
 # this gives us roughly the age struct we need in 1950 and 
-# we can hit the total popul size
+# we can hit the total popul size too
 
 # before 1950 we have no death rates, 
 # we use the rates to result in 1950
@@ -145,22 +174,25 @@ cntr_orig_params$death_rate_1950 <- c(v_death_stat)
 cntr_orig_params$birth_rate_pre1950 <- india_historical_popul$pop_n*births_approx$y[
                                           births_approx$x %in% 1881:1950]
 
-# simul
+# popul dynamics
 if (F) {
-pop_dyn <- matrix(0,nrow=71,ncol=cntr_orig_params$n_age) 
-pop_dyn[1,] <- cntr_orig_params$m_india_agestruct[1,]*1e3
+# simul
+pop_dyn <- matrix(0,nrow=length(1881:2020),ncol=cntr_orig_params$n_age) 
+pop_dyn[1,] <- india_historical_popul$pop_n[india_historical_popul$year %in% 1881]*(
+  cntr_orig_params$m_india_agestruct[1,]/sum(cntr_orig_params$m_india_agestruct[1,]))
 for (t_k in 2:nrow(pop_dyn)) {
-  pop_dyn[t_k,] <- pop_dyn[t_k-1,] + deriv_pop_struct(time=t_k,state_vars=pop_dyn[t_k-1,],
-                            pop_params = cntr_orig_params)
+  pop_dyn[t_k,] <- pop_dyn[t_k-1,] + deriv_pop_struct(time=t_k,
+                      state_vars=pop_dyn[t_k-1,], pop_params=cntr_orig_params)
 }
 
 # plot
-bind_rows(data.frame(cntr_orig_params$m_india_agestruct/1e3,year=1950:2020,type="data"),
-          data.frame(pop_dyn/1e6,year=1950:2020,type="model")) %>%
+bind_rows(data.frame(cntr_orig_params$m_india_agestruct/1e3,
+                     year=1949+(1:nrow(cntr_orig_params$m_india_agestruct)),type="data"),
+          data.frame(pop_dyn/1e6,year=1880+(1:nrow(pop_dyn)),type="model")) %>%
   pivot_longer(!c(year,type),names_to = "agegroup") %>%
   mutate(agegroup=2.5*as.numeric(gsub("X","",agegroup))) %>%
-ggplot(aes(x=year,y=value,color=type,group=type)) + 
-  geom_line(alpha=1/2) + facet_wrap(~agegroup,scales="free_y") + xlab("") + ylab("million") +
+ggplot(aes(x=year,y=value,color=type,group=type)) +
+  geom_line() + facet_wrap(~agegroup,scales="free_y") + xlab("") + ylab("million") +
   theme_bw() + standard_theme + theme(strip.text=element_text(size=9),
     axis.text.x=element_text(size=12),axis.text.y=element_text(size=10))
 # save
@@ -187,12 +219,13 @@ cntr_orig_params$ann_births <- n_birth$n_birth
 cntr_orig_params$k_TB_death <- 1/4
 
 # with contact structure
-t_max <- 71
+t_max <- nrow(pop_dyn)
 # stacked variables: S,Ls,Lf,I
 cntr_orig_params$model_type <- c("ode","dde")[2]
+cntr_orig_params$m_pop_dyn <- pop_dyn
 init_dde_sol <- matrix(0,nrow=t_max,ncol=cntr_orig_params$n_age*4)
 # init cond
-init_dde_sol[1,1:cntr_orig_params$n_age] <- round(cntr_orig_params$m_india_agestruct[1,]*1e3)
+init_dde_sol[1,1:cntr_orig_params$n_age] <- round(pop_dyn[1,])
 init_dde_sol[1,(1:cntr_orig_params$n_age)+3*cntr_orig_params$n_age] <- 1e3
 tic()
 for (t_k in 2:t_max) {
@@ -201,7 +234,7 @@ for (t_k in 2:t_max) {
 }
 toc()
 
-init_dde_sol %>% as.data.frame() %>% mutate(time=row_number()) %>%
+init_dde_sol %>% as.data.frame() %>% mutate(time=1881+row_number()) %>%
   pivot_longer(!time,names_to="agegroup") %>% 
   mutate(agegroup=as.numeric(gsub("V","",agegroup)),
          var_name=c("S","Ls","Lf","I")[ceiling(agegroup/cntr_orig_params$n_age)]) %>%
@@ -213,41 +246,54 @@ ggsave("output/ODEs/time_since_immigr/india_domestic/dde_test.png",
        width=33,height=16,units="cm") 
 
 # prevalence dynamics
-left_join(init_dde_sol %>% as.data.frame() %>% mutate(time=row_number()) %>%
+left_join(init_dde_sol %>% 
+            as.data.frame() %>% mutate(time=1881+row_number()) %>%
   pivot_longer(!time,names_to="agegroup") %>% 
   mutate(agegroup=as.numeric(gsub("V","",agegroup)),
          var_name=c("S","Ls","Lf","I")[ceiling(agegroup/cntr_orig_params$n_age)],
          agegroup=agegroup-(ceiling(agegroup/cntr_orig_params$n_age)-1)*cntr_orig_params$n_age),
-cntr_orig_params$m_india_agestruct %>% 
-  as.data.frame() %>% mutate(time=row_number()) %>%
+cntr_orig_params$m_pop_dyn %>% 
+  as.data.frame() %>% mutate(time=1881+row_number()) %>%
   pivot_longer(!time,names_to="agegroup",values_to = "pop") %>% 
   mutate(agegroup=as.numeric(gsub("V","",agegroup)),
-         pop=pop*1e3) ) %>%
+         pop=pop) ) %>%
   mutate(perc_pop=100*value/pop,perc_pop=ifelse(perc_pop>100,NA,perc_pop)) %>%
 ggplot(aes(x=time,y=perc_pop,group=agegroup,color=agegroup)) + geom_line() +
   facet_wrap(~var_name,scales = "free_y") +
   theme_bw()
+# save
+ggsave("output/ODEs/time_since_immigr/india_domestic/prevalence_dde_test.png",
+       width=33,height=16,units="cm") 
 
-# plot prevalences at last time point
-t_sel=70
-plot((1:36)*2.5,100*init_dde_sol[t_sel,(1:36)+36]/(cntr_orig_params$m_india_agestruct[t_sel,]*1e3),
-     xlab="Age",ylab="% Ls",type="b",ylim =c(0,4),)
-lines((1:36)*2.5,100*init_dde_sol[t_sel,(1:36)+72]/(cntr_orig_params$m_india_agestruct[t_sel,]*1e3),
-      col="blue",type="b")
-lines((1:36)*2.5,100*init_dde_sol[t_sel,(1:36)+108]/(cntr_orig_params$m_india_agestruct[t_sel,]*1e3),
-      col="red",type="b")
+# plot prevalences at given time point
+t_sel=nrow(init_dde_sol) # -40
+# variable order: c("S","Ls","Lf","I")
+ll <- lapply(1:3, function(x) 100*init_dde_sol[t_sel,
+          (1:cntr_orig_params$n_age)+x*cntr_orig_params$n_age]/cntr_orig_params$m_pop_dyn[t_sel,])
+y_max <- lapply(ll, max)
+png(paste0("output/ODEs/time_since_immigr/india_domestic/contact_matrix/Ls_Lf_prevalence_",
+           1880+t_sel,".png"),width=22,height=16,res=120,units = "cm")
+par(mfrow=c(1,2))
+plot((1:36)*2.5, ll[[1]], xlab="Age",ylab="% Ls",type="b",ylim=c(0,lapply(ll,max)[[1]]*1.05))
+plot((1:36)*2.5,ll[[2]],col="blue",type="b",ylab="% L_f (blue), I",
+     ylim=c(0,lapply(ll, max)[[2]]*1.05),xlab="age")
+lines((1:36)*2.5,ll[[3]], col="red",type="b")
+title(paste0("prevalences in ",1880+t_sel," (India)"),outer=TRUE,line=(-3),cex.main=1.2)
+# legend("topright",legend=c("Lf","I"),col=c("blue","red"),# x.intersp=1/20,y.intersp=1/8,
+#    cex=1/3,lty=(1:2),box.lty=0,bg="transparent",seg.len=1/5,text.width=33)
+dev.off()
 
 # deSOLVE
-cntr_orig_params$model_type="ode"
-tic(); 
-xx <- ode(y=init_dde_sol[1,],times=1:71,func=deriv_fast_slow_latent_contacts_extFoI,
-    parms=cntr_orig_params); toc()
-
-xx %>% as.data.frame() %>% pivot_longer(!time,names_to = "agegroup") %>%
-  mutate(var_name=c("S","Ls","Lf","I")[ceiling(as.numeric(agegroup)/36)]) %>%
-ggplot(aes(x=time,y=value/1e6,group=agegroup,color=as.numeric(agegroup))) + 
-  geom_line() + facet_wrap(~var_name,scales="free_y") + xlab("") + ylab("million") +
-  theme_bw() + standard_theme
+# cntr_orig_params$model_type="ode"
+# tic(); 
+# xx <- ode(y=init_dde_sol[1,],times=1:71,func=deriv_fast_slow_latent_contacts_extFoI,
+#     parms=cntr_orig_params); toc()
+# 
+# xx %>% as.data.frame() %>% pivot_longer(!time,names_to = "agegroup") %>%
+#   mutate(var_name=c("S","Ls","Lf","I")[ceiling(as.numeric(agegroup)/36)]) %>%
+# ggplot(aes(x=time,y=value/1e6,group=agegroup,color=as.numeric(agegroup))) + 
+#   geom_line() + facet_wrap(~var_name,scales="free_y") + xlab("") + ylab("million") +
+#   theme_bw() + standard_theme
 
 
 # convert to datafr, add pop sizes
