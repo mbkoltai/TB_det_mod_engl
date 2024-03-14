@@ -80,21 +80,6 @@ lines(1950:2020,n_birth$rate_per_1000)
 ggplot(aes(x=time,y=value*100)) + facet_wrap(~agegroup,scales="free_y") +
   geom_line() + scale_y_continuous(limits=c(0,NA)) + theme_bw()
 
-# calculating popul backwards (this doesnt work bc of instability)
-# x(t) = inverse(I + K_age - K_death(t))*(x(t+1) - birth(t))
-# if (F) {
-# K_age <- matrix(0,cntr_orig_params$n_age,cntr_orig_params$n_age)
-# diag(K_age) <- (-1/cntr_orig_params$d_age)
-# diag(K_age)[cntr_orig_params$n_age] <- 0
-# for (k in 1:cntr_orig_params$n_age) {K_age[k,k-1] <- 1/cntr_orig_params$d_age}
-# xx <- solve(diag(cntr_orig_params$n_age)+K_age-
-#             diag(cntr_orig_params$m_india_deaths_by_age[1,])) %*% (
-#   matrix(pop_dyn[2,]-c(n_birth$n_birth[1],rep(0,cntr_orig_params$n_age-1)) ,ncol=1) )
-# # compare
-# rbind(t(xx),pop_dyn[2,])
-# plot(xx,type="b",ylim=c(0,max(xx)*1.1)); lines(pop_dyn[2,],type="b",col="red")
-# }
-
 # popul up to 1950 in India, Pakistan, Banglades, Sub-Sah Afr
 bind_rows(
   popF %>% select(!country_code) %>% filter(grepl("India|Pakist|Bangl|Sub-Saharan",name)) %>%
@@ -516,6 +501,23 @@ ggsave(paste0(dom_folder,"Ls_Lf_ratio_1950_2020_age_distrib.png"),
 #
 # ODE system with two latent classes, 
 # time-dependent FoI, pop sizes as external input
+
+
+# calculating popul backwards (this doesnt work bc of instability)
+# x(t) = inverse(I + K_age - K_death(t))*(x(t+1) - birth(t))
+# if (F) {
+# K_age <- matrix(0,cntr_orig_params$n_age,cntr_orig_params$n_age)
+# diag(K_age) <- (-1/cntr_orig_params$d_age)
+# diag(K_age)[cntr_orig_params$n_age] <- 0
+# for (k in 1:cntr_orig_params$n_age) {K_age[k,k-1] <- 1/cntr_orig_params$d_age}
+# xx <- solve(diag(cntr_orig_params$n_age)+K_age-
+#             diag(cntr_orig_params$m_india_deaths_by_age[1,])) %*% (
+#   matrix(pop_dyn[2,]-c(n_birth$n_birth[1],rep(0,cntr_orig_params$n_age-1)) ,ncol=1) )
+# # compare
+# rbind(t(xx),pop_dyn[2,])
+# plot(xx,type="b",ylim=c(0,max(xx)*1.1)); lines(pop_dyn[2,],type="b",col="red")
+# }
+
 
 # flag_preval_decay <- T
 # decay coeff estimate:
