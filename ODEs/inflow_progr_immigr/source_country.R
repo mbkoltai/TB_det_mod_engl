@@ -6,34 +6,36 @@
 # latent cases in the slow vs fast (latent; Ls and Lf) compartments.
 # For this, we need a model of Ls/Lf prevalence
 # in the country of origin (here India). 
-# Model below is a catalytic model with declining FoI,
-# and susceptible population modelled as ~
-# [total population per age group] x exp(-alpha_age*i_age_group)*exp(-foi)
-# rate of infections ~ susceptibles*foi.
-# progression from latents to disease is constant by age for fast,
-# and (can be set to) higher for age groups above 60
+# 
+# below is a model of popul dynamics that can match age structure
+# from 1950 we have estimates for: births + deaths-by-age-group + age-structure,
+# so we use all these and could matcht the estimatee age struct
+# before 1950 we don't have age-struct and age-stratified deaths,
+# so I used the death rates needed to have the 1950 age distrib and
+# the total population size is approx correct
 #
-# ODE system with two latent classes, 
-# time-dependent FoI, pop sizes as external input
-
-# flag_preval_decay <- T
-# decay coeff estimate:
-# https://www.thelancet.com/journals/laninf/article/PIIS1473-3099(18)30625-X/fulltext
-# estimates -1.7%/yr for 1990-2006, -1.8%/yr decay for 2006-2016
-# prod(c(rep((100-1.7)/100,16), rep((100-1.8)/100,10))) -> 63.38% of init value
-# -(params$max_t/26)*log(0.6338276) -> coeff=1.227634
-# sigma_S_vect
-
-
-# FORCE OF INFECTION
-# source("ODEs/inflow_progr_immigr/foi_estimates.R")
-# v_foi <- list(ARI_dodd2016,pred_nls/pred_nls[1])[[1]]
-# if (any(is.na(v_foi))) {
-#   # from https://ourworldindata.org/grapher/incidence-of-tuberculosis-sdgs
-#   v_foi[is.na(v_foi)] <- tail(v_foi[!is.na(v_foi)],1)*c(217,208,202,197)/225
-# }
+# with these birth and death rates we then have 
+# a S -> Ls/LF -> I -> 0
+# fully dynamic model, to generate case rates
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+source("fcns/main_fcns.R")
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# source ETS/ONS data
+source("ODEs/inflow_progr_immigr/ets_data_ons_denoms.R")
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# load functions
+source("ODEs/inflow_progr_immigr/create_functions.R")
+# mortality calculation
+source("ODEs/inflow_progr_immigr/mortality_calc.R")
+(death_rate_per_yr %>% filter(year==2020 & age<90) %>% ungroup() %>% 
+    select(year,age_group,rate_per_yr_aggr) %>% unique())$rate_per_yr_aggr
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# load immigration data
+source("ODEs/inflow_progr_immigr/load_immigr_data.R")
+
 # contact matrix
 # UK_contact_matrix_sum <- readRDS("data/UK_contact_matrix_sum.RDS")
 # library(socialmixr)
@@ -491,6 +493,32 @@ ggsave(paste0(dom_folder,"Ls_Lf_ratio_1950_2020_age_distrib.png"),
 }
 
 ### ### ### ### ### ### 
+# Model below is a catalytic model with declining FoI,
+# and susceptible population modelled as ~
+# [total population per age group] x exp(-alpha_age*i_age_group)*exp(-foi)
+# rate of infections ~ susceptibles*foi.
+# progression from latents to disease is constant by age for fast,
+# and (can be set to) higher for age groups above 60
+#
+# ODE system with two latent classes, 
+# time-dependent FoI, pop sizes as external input
+
+# flag_preval_decay <- T
+# decay coeff estimate:
+# https://www.thelancet.com/journals/laninf/article/PIIS1473-3099(18)30625-X/fulltext
+# estimates -1.7%/yr for 1990-2006, -1.8%/yr decay for 2006-2016
+# prod(c(rep((100-1.7)/100,16), rep((100-1.8)/100,10))) -> 63.38% of init value
+# -(params$max_t/26)*log(0.6338276) -> coeff=1.227634
+# sigma_S_vect
+
+
+# FORCE OF INFECTION
+# source("ODEs/inflow_progr_immigr/foi_estimates.R")
+# v_foi <- list(ARI_dodd2016,pred_nls/pred_nls[1])[[1]]
+# if (any(is.na(v_foi))) {
+#   # from https://ourworldindata.org/grapher/incidence-of-tuberculosis-sdgs
+#   v_foi[is.na(v_foi)] <- tail(v_foi[!is.na(v_foi)],1)*c(217,208,202,197)/225
+# }
 
 # ODE system
 # ode_fast_slow_latent_exp_FoI <- function(time, state_vars, cntr_orig_params) {
