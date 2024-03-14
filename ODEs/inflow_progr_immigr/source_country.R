@@ -36,11 +36,6 @@ source("ODEs/inflow_progr_immigr/mortality_calc.R")
 # load immigration data
 source("ODEs/inflow_progr_immigr/load_immigr_data.R")
 
-# contact matrix
-# UK_contact_matrix_sum <- readRDS("data/UK_contact_matrix_sum.RDS")
-# library(socialmixr)
-# contact_matrix(survey = ,countries = "India")
-source("ODEs/inflow_progr_immigr/contact_matrix.R")
 # system dimensions
 max_agelim <- 90; age_resol <- 2.5
 # immigr/emigr data (`immigr_agedistrib_aggr`) are in coarser age brackets
@@ -52,6 +47,14 @@ sigma_F_val <- 1/10
 fast_emigr_dur <- 5
 LT_emigr <- 1 # if set to 2 -> no LT emigration
 source("ODEs/inflow_progr_immigr/construc_param_list.R")
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# contact matrix
+# UK_contact_matrix_sum <- readRDS("data/UK_contact_matrix_sum.RDS")
+# library(socialmixr)
+# contact_matrix(survey = ,countries = "India")
+source("ODEs/inflow_progr_immigr/contact_matrix.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
