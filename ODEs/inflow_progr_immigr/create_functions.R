@@ -74,7 +74,7 @@ pop_linear_age_timefromimmigr_deriv <- function(time, state_vars, parms) {
 fcn_wrangle_popdyn_to_df <- function(pop_dyn_matr,pop_dom_pars,age_max) {
 
 pop_dyn_matr %>% data.frame() %>%
-  mutate(time=0:(nrow(pop_dyn)-1)) %>%
+  mutate(time=0:(nrow(pop_dyn_matr)-1)) %>%
   pivot_longer(!time) %>% 
   mutate(n_t_imm=ceiling(as.numeric(gsub("X","",name))/pop_dom_pars$n_age)*pop_dom_pars$age_resol,
          agegroup=as.numeric(gsub("X","",name)) %% (age_max/pop_dom_pars$age_resol),
@@ -90,6 +90,7 @@ pop_dyn_matr %>% data.frame() %>%
   ungroup() %>% arrange(n_t_5yr,age_5yr) %>%
   mutate(age=factor(age,levels=unique(age))) %>%
   relocate(value,.after=last_col())
+
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###

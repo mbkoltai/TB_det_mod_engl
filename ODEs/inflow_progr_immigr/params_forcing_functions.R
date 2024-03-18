@@ -169,9 +169,11 @@ params$forcing_immigr_tot_prop_lastval <- approxfun(
 params$fcn_latent_inflow_forcing <- lapply(c("L_s","L_f"), function(L_class)
   lapply( unlist(lapply(unique(sol_latent_fast_slow_decl_foi$age_num), rep, 2)), 
           function(x) approxfun(
-            x=unique((sol_latent_fast_slow_decl_foi %>% filter(year>=params$data_start_year))$time)-1,
-            y=unlist(array((sol_latent_fast_slow_decl_foi %>% filter(year>=params$data_start_year) %>%
-                              select(!c(value,pop,name)) %>% 
+            x=unique((sol_latent_fast_slow_decl_foi %>% 
+                        filter(year>=params$data_start_year))$time)-1,
+            y=unlist(array((sol_latent_fast_slow_decl_foi %>% 
+                              filter(year>=params$data_start_year) %>%
+                              select(!c(value,pop)) %>% # ,name
                               pivot_wider(names_from=L_type,values_from=rate_per_cap) %>%
                               filter(age_num %in% x))[L_class]))/(5/age_resol), rule=2) ))
 names(params$fcn_latent_inflow_forcing) <- c("L_s","L_f")

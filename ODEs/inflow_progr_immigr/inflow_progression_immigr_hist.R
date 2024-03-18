@@ -45,12 +45,12 @@ source("ODEs/inflow_progr_immigr/params_forcing_functions.R")
 
 # for whole population
 # solve as DIFFERENCE EQUATION
-pop_dyn <- matrix(0,ncol=params$n_dim,nrow=params$max_t+1)
+pop_dyn_domestic <- matrix(0,ncol=params$n_dim,nrow=params$max_t+1)
 # RUN (~0.2s)
 tic()
-for (n_t in 2:nrow(pop_dyn)) {
-    pop_dyn[n_t,] <- pop_dyn[n_t-1,] + pop_linear_age_timefromimmigr_deriv(
-      time=n_t,state_vars=pop_dyn[n_t-1,],parms=params) } 
+for (n_t in 2:nrow(pop_dyn_domestic)) {
+    pop_dyn_domestic[n_t,] <- pop_dyn_domestic[n_t-1,] + pop_linear_age_timefromimmigr_deriv(
+      time=n_t,state_vars=pop_dyn_domestic[n_t-1,],parms=params) } 
 toc()
 # adjust init values
 flag_initcond_adj <- T
@@ -58,7 +58,7 @@ source("ODEs/inflow_progr_immigr/corr_init_val.R")
 
 # dataframe for whole pop dynamics
 # wrangling
-pop_age_tfrom_imm <- fcn_wrangle_popdyn_to_df(pop_dyn_matr=pop_dyn,
+pop_age_tfrom_imm <- fcn_wrangle_popdyn_to_df(pop_dyn_matr=pop_dyn_domestic,
                                               pop_dom_pars=params,age_max=90)
 
 # PLOT (aggregate ONLY by age, not time since immigr)
@@ -82,7 +82,7 @@ ggplot(aes(x=year,y=value/1e3)) +
   xlab("") + ylab("thousands") + theme_bw() + standard_theme
 # save
 if (F) {
-  paste0(folder_path,"pop_dynamics_byage_ONS",ifelse(sum(pop_dyn[1,])>0,
+  paste0(folder_path,"pop_dyn_domesticamics_byage_ONS",ifelse(sum(pop_dyn_domestic[1,])>0,
          "_initcondcorr",""),".png") %>% ggsave(width=44,height=22,units="cm")
 }
 
@@ -116,7 +116,7 @@ ggplot(aes(x=age,y=value/1e3,color=name,group=name)) + # ,fill=name
 # save
 if (F) {
   ggsave(paste0(folder_path,"pop_distrib_simul_ONS_2011_2021",
-                ifelse(sum(pop_dyn[1,])>0,"_initcondcorr",""),".png"), 
+                ifelse(sum(pop_dyn_domestic[1,])>0,"_initcondcorr",""),".png"), 
          width=36,height=30,units="cm")
 }
 
@@ -127,11 +127,11 @@ if (F) {
 # first L_s, then L_f in any row
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# source params
+source("ODEs/inflow_progr_immigr/construc_param_list.R")
 # source Ls/LF prevalence rates in country of origin
 source("ODEs/inflow_progr_immigr/source_country.R")
 # data in `sol_latent_fast_slow_decl_foi`
-# source params
-source("ODEs/inflow_progr_immigr/construc_param_list.R")
 # plot()
 # source forcing functions to have correct latent inflows
 source("ODEs/inflow_progr_immigr/params_forcing_functions.R")
@@ -144,8 +144,8 @@ solution_age_tfrom_imm <- matrix(0,ncol=params$n_dim*2,nrow=params$max_t)
 # prevalence of L_s, L_f same as in cntr of orig
 if (F) {
 solution_age_tfrom_imm[1,c(1:params$n_age,1:params$n_age+params$n_dim)] <- unlist(
-  lapply(c("L_s","L_f"), function(x) pop_dyn[1,1:params$n_age]*(
-    sol_latent_fast_slow_decl_foi %>% filter(year==1975 & L_type %in% x))$rate_per_cap ))
+  lapply(c("L_s","L_f"), function(x) pop_dyn_domestic[1,1:params$n_age]*(
+    sol_latent_fast_slow_decl_foi %>% filter(year==1975 & L_type %in% x))$rate_per_cap/5 ))
 }
 # barplot(solution_age_tfrom_imm[1,c(1:params$n_age,1:params$n_age+params$n_dim)])
 # ~0.5 sec
@@ -155,7 +155,7 @@ solution_age_tfrom_imm[t_val,] <- solution_age_tfrom_imm[t_val-1,] +
   latents_age_timefromimmigr_deriv(time=t_val,state_vars=solution_age_tfrom_imm[t_val-1,],
                                    parms=params)
 }
-toc() 
+toc()
 
 # dataframe of prevalence dynamics
 incid_age_tfrom_imm <- solution_age_tfrom_imm %>% # 
@@ -171,22 +171,74 @@ incid_age_tfrom_imm <- solution_age_tfrom_imm %>% #
          age_5yr=ceiling(age_val/5),
          L_type=ifelse(as.numeric(gsub("X","",name))<=params$n_dim,"L_s","L_f"),
          value=ifelse(as.numeric(gsub("X","",name))<=params$n_dim,
-                      value*cntr_orig_params$sigma_S[agegroup],value*cntr_orig_params$sigma_F)) %>%
+                      value*cntr_orig_params$sigma_S[agegroup],
+                      value*cntr_orig_params$sigma_F)) %>%
     relocate(value,.after=last_col() ) %>%
     group_by(time,n_t_5yr,age_5yr,L_type) %>%
     summarise(value=sum(value)) %>%
-    mutate(age=paste0("[",(age_5yr-1)*5,",",age_5yr*5,")"),
+    mutate(year=time+params$data_start_year,
+           age=paste0("[",(age_5yr-1)*5,",",age_5yr*5,")"),
          age_5yr=ifelse(age_5yr>(max_agelim/5-1),max_agelim/5,age_5yr),
          age=ifelse(age_5yr>=max_agelim/5,"85+",age),
-         age=factor(age,levels=unique(age))) 
+         age=factor(age,levels=unique(age))) %>%
+  relocate(age,.after=age_5yr) %>% relocate(year,.after=time)
 # inspect
-# preval_age_tfrom_imm %>% select(!c(agegroup,name,var_num)) %>% pivot_wider(names_from=age)
+# incid_age_tfrom_imm %>% select(!c(agegroup,name,var_num)) %>% pivot_wider(names_from=age)
 
 
-# PLOT modelled per capita incidence
+# plot by age AND t-since-imm
+if (F) {
+  xx_ets <- ETS_time_since_entry_aggr %>% select(!age) %>%
+    filter(grepl("India",ethgrp)) %>% 
+    rename(age=age_grp5,n_t_5yr=yr_since_imm) %>%
+    mutate(age=as.character(age),age=gsub("-",",",age),
+           age=ifelse(age_grp5_num+1<=3,"<15",age),
+           age=ifelse(age_grp5_num+1>15,"75+",age)) %>%
+    group_by(year,age,n_t_5yr) %>% 
+    summarise(value=sum(n)) 
+  
+incid_age_tfrom_imm %>%
+  filter(year %in% c(2011,2018)) %>%
+  mutate(age=as.character(age),
+    age=ifelse(age_5yr<=3,"<15",age),
+         age=ifelse(age_5yr>15,"75+",age)) %>%
+  group_by(year,n_t_5yr,age) %>%
+  summarise(value=sum(value)) %>%
+ggplot(aes(x=n_t_5yr,group=year,color=factor(year),y=value)) + 
+  geom_line() + facet_wrap(~age,scales = "free") + # 
+  geom_point(data=xx_ets %>% filter(year %in% c(2011,2018)) ) + 
+    geom_line(data=xx_ets %>% filter(year %in% c(2011,2018)),
+              linetype="dashed",alpha=1/3) +
+  xlab("yrs since entry") + ylab("n cases") + labs(color="") +
+  theme_bw() + standard_theme
+# save
+ggsave(paste0(folder_path,"annualcases_by_age_tsinceimm.png"),
+       width=44,height=22,units="cm")
+
+# only by t-since-entry
+bind_rows(incid_age_tfrom_imm %>%
+  group_by(n_t_5yr,year) %>%
+  summarise(value=sum(value),type="model"),
+xx_ets %>% group_by(n_t_5yr,year) %>%
+  summarise(value=sum(value),type="ETS") ) %>%
+  filter(year %in% c(2006:2018)) %>%
+ggplot(aes(x=n_t_5yr,y=value,color=type)) + 
+  facet_wrap(~year,scales = "free") + # 
+  geom_line(aes(linewidth=type)) + geom_point(aes(size=type),alpha=1/2) + 
+  scale_linewidth_manual(values=c(0,2/3)) + scale_size_manual(values=c(2,0)) +  
+  scale_color_manual(values=c("red","black")) +
+  xlab("yrs since entry") + ylab("n cases") + labs(color="") +
+  theme_bw() + standard_theme
+# save
+ggsave(paste0(folder_path,"annualcases_by_tsinceimm.png"),
+       width=44,height=22,units="cm")
+
+}
+
+# modelled per capita incidence
+if (F) {
 left_join(incid_age_tfrom_imm,
           pop_age_tfrom_imm %>% rename(pop=value)) %>%
-  mutate(year=time+params$data_start_year) %>% # rate=1e5*value/pop
   relocate(year,.after=time) %>%
   filter(year %in% c(2010:2012,2017:2018)) %>%
   pivot_wider(names_from=L_type) %>% # rate=1e5*value/pop
@@ -205,38 +257,57 @@ ggplot(aes(x=age,y=rate_per_pop,group=interaction(year,L_type),color=factor(L_ty
   ggtitle("India TB case rates: modelled, 2011 & 2018/19") +
   xlab("") + ylab("cases per 100k pop") + labs(color="",linetype="") + 
   theme_bw() + standard_theme + theme(legend.position="top")
-if (F) {
 # save
 ggsave(paste0(folder_path,"annualcases_byage_agedep_progr_model.png"),
        width=44,height=22,units="cm")
 }
 
-# check population dynamics against ONS
-# View(pop_age_tfrom_imm)
-
 # per capita rates (modelled)
-df_modelled_rates <- left_join(incid_age_tfrom_imm,
-          pop_age_tfrom_imm %>% rename(pop=value)) %>%
-  filter(age_5yr>2) %>%
-  mutate(year=time+params$data_start_year) %>% # rate=1e5*value/pop
-  relocate(year,.before=time) %>%
-  filter(year %in% c(2011,2018)) %>%
-  group_by(age,year) %>%
+df_modelled_rates <- left_join(
+  incid_age_tfrom_imm %>% 
+    mutate(year=time+params$data_start_year,
+           pop_data=ifelse(year<=2012,"ONS2011","ONS2021")) %>%
+    filter(year %in% c(2011,2018)),
+  pop_age_tfrom_imm %>% rename(pop=value) %>%
+    mutate(year=time+params$data_start_year) %>%
+    filter(year %in% c(2011,2021)) %>%
+    mutate(pop_data=ifelse(year<=2012,"ONS2011","ONS2021")),
+  by=c("pop_data","n_t_5yr","age_5yr","age")) %>%
+  # filter(age_5yr>2) %>%  # rate=1e5*value/pop
+  # relocate(year,.before=time)  %>%
+  group_by(age,pop_data) %>%
   summarise(value=sum(value),population=sum(pop[L_type %in% "L_s"])) %>%
-  mutate(rate_per_pop=1e5*value/population,source="model",
-         pop_data=ifelse(year<=2012,"ONS2011","ONS2021")) 
+  mutate(rate_per_pop=1e5*value/population,source="model") 
 
-# generate plot (modelled vs data)
+# absolute numbers
+df_modelled_rates %>% 
+ggplot(aes(x=age,y=value,color=source,group=1)) + # ,color=factor(year)
+  facet_wrap(~pop_data) +
+  geom_line() + geom_point(shape=21,size=2) +
+  geom_line(aes(group=year),data=ets_input %>% filter(grepl("number",vartype)),
+            alpha=1/3,linetype="dashed") + 
+  geom_point(data=ets_input %>% filter(grepl("number",vartype)),size=3,alpha=2/3) +
+  scale_y_continuous(limits=c(0,NA),expand=expansion(0.02,0.01)) + # scale_y_log10() + # 
+  ggtitle("foreign-born Indians: number of cases in 2011 and 2018") +
+  scale_color_manual(values = c("red","black")) +
+  xlab("") + ylab("") + labs(color="",linetype="") + 
+  theme_bw() + standard_theme # + theme(legend.position="top")
+# save
+ggsave(paste0(folder_path,"annual_cases_agedep_progr_model_data.png"),
+       width=44,height=30,units="cm")
+
+# abs numbers, pop, case rate per capit
 df_modelled_rates %>%
   rename(`rate/100k`=rate_per_pop,`number of cases`=value) %>%
   pivot_longer(c(`rate/100k`,`number of cases`,population),names_to="vartype") %>%
   mutate(vartype=factor(vartype,levels=c("rate/100k","number of cases","population")),
          plot_name=paste0(vartype," (",pop_data,")")) %>%
-ggplot(aes(x=age,y=value,group=year,color=source)) + # ,color=factor(year)
+ggplot(aes(x=age,y=value,color=source,group=1)) + # ,color=factor(year)
   # facet_grid(vartype~pop_data,scales="free_y") + # L_type
-  facet_wrap(~plot_name,nrow = 3,scales = "free_y") +
+  facet_wrap(~plot_name,nrow=3,scales = "free_y") +
   geom_line() + geom_point(shape=21,size=2) +
-  geom_line(data=ets_input,alpha=1/3) + geom_point(data=ets_input,size=3,alpha=2/3) +
+  geom_line(aes(group=year),data=ets_input,alpha=1/3) + 
+  geom_point(data=ets_input,size=3,alpha=2/3) +
   scale_y_continuous(limits=c(0,NA),expand=expansion(0.02,0.01)) + # scale_y_log10() + # 
   ggtitle("India TB case rates: ETS data vs model, 2011 & 2018/19") +
   scale_color_manual(values = c("red","black")) +
@@ -244,7 +315,7 @@ ggplot(aes(x=age,y=value,group=year,color=source)) + # ,color=factor(year)
   theme_bw() + standard_theme # + theme(legend.position="top")
 # ggsave
 if (F) {
-ggsave(paste0(folder_path,"annual_cases_rates_agedep_progr_model_data.png"), # _textvals
+ggsave(paste0(folder_path,"annual_cases_rates_agedep_progr_model_data.png"),
        width=44,height=30,units="cm")
 }
 
@@ -559,7 +630,7 @@ ggsave("output/ODEs/time_since_immigr/cumul_cases_age_ageAtImmigr.png",
 # solve as ODE
 # init_forborn_pop <- rep(0,nrow(params$K_age))
 # # init_forborn_pop[1:20+(4*max_agelim/age_resol)] <- 10e3
-# tic(); pop_dyn <- ode(y=init_forborn_pop,
+# tic(); pop_dyn_domestic <- ode(y=init_forborn_pop,
 #                       times=seq.default(0,params$max_t+2,by=1),
 #                       func=pop_linear_age_timefromimmigr_deriv,
 #                       parms=params); toc()

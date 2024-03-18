@@ -1,13 +1,13 @@
 # run equations
 tic()
-for (n_t in 2:nrow(pop_dyn)) {
-  pop_dyn[n_t,] <- pop_dyn[n_t-1,] + pop_linear_age_timefromimmigr_deriv(
-    time=n_t,state_vars=pop_dyn[n_t-1,],parms=params) } 
+for (n_t in 2:nrow(pop_dyn_domestic)) {
+  pop_dyn_domestic[n_t,] <- pop_dyn_domestic[n_t-1,] + pop_linear_age_timefromimmigr_deriv(
+    time=n_t,state_vars=pop_dyn_domestic[n_t-1,],parms=params) } 
 toc()
 
 # wrangling
-pop_age_tfrom_imm <- pop_dyn %>% data.frame() %>%
-  mutate(time=0:(nrow(pop_dyn)-1)) %>%
+pop_age_tfrom_imm <- pop_dyn_domestic %>% data.frame() %>%
+  mutate(time=0:(nrow(pop_dyn_domestic)-1)) %>%
   pivot_longer(!time) %>% 
   mutate(n_t_imm=ceiling(as.numeric(gsub("X","",name))/params$n_age)*age_resol,
          agegroup=as.numeric(gsub("X","",name)) %% (max_agelim/age_resol),
@@ -62,10 +62,12 @@ if (flag_initcond_adj) {
                   "corr_vals"=off_vals[age_corr_shift+corr_age_inds]*corr_emigr*corr_deaths)
   }
   # combined mismatches wrt 2011 and 2021
-  df_corr_vals <- bind_rows(l_corr_vals) %>% group_by(corr_age_inds) %>% summarise(corr_vals=max(corr_vals))
+  df_corr_vals <- bind_rows(l_corr_vals) %>% 
+    group_by(corr_age_inds) %>% summarise(corr_vals=max(corr_vals))
   # plug in values
-  pop_dyn[1,df_corr_vals$corr_age_inds] <- df_corr_vals$corr_vals + pop_dyn[1,df_corr_vals$corr_age_inds]
-  barplot(names=(1:36)*2.5, pop_dyn[1,1:params$n_age],xlab="age",ylab="value in 1975",
-          ylim=c(0,ceiling(max(pop_dyn[1,corr_age_inds])/1e4)*1e4) ) 
+  pop_dyn_domestic[1,df_corr_vals$corr_age_inds] <- df_corr_vals$corr_vals + 
+    pop_dyn_domestic[1,df_corr_vals$corr_age_inds]
+  barplot(names=(1:36)*2.5, pop_dyn_domestic[1,1:params$n_age],xlab="age",ylab="value in 1975",
+          ylim=c(0,ceiling(max(pop_dyn_domestic[1,corr_age_inds])/1e4)*1e4) ) 
   # axis(side=1,at=1:params$n_age,labels=1:params$n_age)
 }

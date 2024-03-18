@@ -20,8 +20,8 @@ india_pop_age_struct <- left_join(
 # forcing function
 fcn_india_agedistrib <- lapply(unique(india_pop_age_struct$age_num), 
                                function(x) approxfun(
-                                 x=as.numeric(unique(india_pop_age_struct$year))-1950,
-                                 y=india_pop_age_struct$value[india_pop_age_struct$age_num %in% x], rule=2) )
+           x=as.numeric(unique(india_pop_age_struct$year))-1950,
+           y=india_pop_age_struct$value[india_pop_age_struct$age_num %in% x], rule=2) )
 # split 5yr age groups to 2.5yr-groups
 if (F) {
 plot(seq.default(2.5,87.5,5),unlist(lapply(1:length(fcn_india_agedistrib),
@@ -34,16 +34,17 @@ points(seq.default(1.25,88.75,2.5),
 }
 
 finer_age_resol <- seq.default(1.25,88.75,2.5)
-split_pop_props <- lapply(0:70, function(t) ( (predict(object=smooth.spline(seq.default(2.5,87.5,by=5), 
-                                            unlist(lapply(1:length(fcn_india_agedistrib), 
-                function(x) fcn_india_agedistrib[[x]](t))) ),
+split_pop_props <- lapply(0:70, 
+      function(t) ( (predict(object=smooth.spline(seq.default(2.5,87.5,by=5), 
+                    unlist(lapply(1:length(fcn_india_agedistrib), 
+      function(x) fcn_india_agedistrib[[x]](t))) ),
               x=finer_age_resol)$y)/(rep(sapply(seq(1,length(finer_age_resol),by=2), 
-                                         function(x) sum(predict(object=smooth.spline(seq.default(2.5,87.5,by=5), 
+      function(x) sum(predict(object=smooth.spline(seq.default(2.5,87.5,by=5), 
               unlist(lapply(1:length(fcn_india_agedistrib), 
-              function(x) fcn_india_agedistrib[[x]](t))) ),
+      function(x) fcn_india_agedistrib[[x]](t))) ),
               x=finer_age_resol)$y[x:(x+1)])),each=2)) ) )
 to_split_pop_sizes <- lapply(0:70, function(t_x) unlist(lapply(1:length(fcn_india_agedistrib), 
-                function(x) rep(fcn_india_agedistrib[[x]](t_x),2) ) ))
+      function(x) rep(fcn_india_agedistrib[[x]](t_x),2) ) ))
 
 # plot(seq.default(1.25,88.75,2.5), unlist(lapply(1:length(fcn_india_agedistrib), 
 #              function(x) rep(fcn_india_agedistrib[[x]](0),2) ) )*split_pop_props,type="b")
@@ -93,8 +94,8 @@ fcn_india_death_rate_byage <- lapply(unique(india_annual_deaths_by_age$age_num),
 # by year
 fcn_india_death_rate_by_year <- lapply(unique(india_annual_deaths_by_age$Year), 
                                        function(x) approxfun(
-                                         x=unique(india_annual_deaths_by_age$age_num),
-                                         y=unlist(lapply(unique(india_annual_deaths_by_age$age_num), function(x_age)
+           x=unique(india_annual_deaths_by_age$age_num),
+           y=unlist(lapply(unique(india_annual_deaths_by_age$age_num), function(x_age)
                                            fcn_india_death_rate_byage[[x_age]](x-1950))),rule=1) )
 # values in matrix
 matr_india_deaths_by_age <- t(bind_cols(
@@ -117,11 +118,11 @@ if (any(is.na(v_foi))) {
 # params in country of origin
 cntr_orig_params <- list(n_age=max_agelim/age_resol,d_age=age_resol,t_max=70,
                    alpha_age=1/3, # alpha_time=1/6,
-                   p_F=0.4,sigma_F=sigma_F_val,sigma_S_val=1/100,
+                   p_F=1/3,sigma_F=sigma_F_val,sigma_S_val=1/100,
                    m_india_agestruct=matr_india_agestruct, # 
                    m_india_deaths_by_age=matr_india_deaths_by_age, # 
                    vect_foi=v_foi/v_foi[1],foi_init=1/50,
-                   prograte_turnpoint=62.5/2.5,prograte_exp=1/3)
+                   prograte_turnpoint=62.5/2.5,prograte_exp=20/100)
 # age-dependent slow progression
 slow_prograte_age_dep=T
 if (slow_prograte_age_dep) {
@@ -132,6 +133,10 @@ if (slow_prograte_age_dep) {
 } else { cntr_orig_params$sigma_S <- sigma_S_val }
 # plot(cntr_orig_params$sigma_S,type = "b",ylim=c(0,max(cntr_orig_params$sigma_S)*1.1))
 
+# extra params
+cntr_orig_params$k_recov <- 1/3
+cntr_orig_params$foi_init <- 1/10
+cntr_orig_params$k_TB_death <- 1/4
 
 # define list of parameters
 params <- fcn_params_list_create(

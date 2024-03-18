@@ -42,7 +42,7 @@ max_agelim <- 90; age_resol <- 2.5
 # than our model age resol, we need to repeat these input values
 age_rep_struct <- c(6,rep(4,6),6) # *5
 # latent -> disease progression rate coeff (per year)
-sigma_F_val <- 1/10
+sigma_F_val <- 1/2
 # years after immigration when fast emigration occurs
 fast_emigr_dur <- 5
 LT_emigr <- 1 # if set to 2 -> no LT emigration
@@ -170,7 +170,8 @@ lines((1:36)*2.5,c(tail(back_calc_pop,1))/1e6,type="b",col="red",cex=1/2)
 # we use the rates to result in 1950
 cntr_orig_params$sim_start_yr <- 1881
 cntr_orig_params$agestr_data_start_yr <- 1950
-cntr_orig_params$n_switch_yr <- cntr_orig_params$agestr_data_start_yr - cntr_orig_params$sim_start_yr
+cntr_orig_params$n_switch_yr <- cntr_orig_params$agestr_data_start_yr - 
+                                  cntr_orig_params$sim_start_yr
 cntr_orig_params$death_rate_1950 <- c(v_death_stat)
 cntr_orig_params$birth_rate_pre1950 <- india_historical_popul$pop_n*births_approx$y[
                                           births_approx$x %in% 1881:1950]
@@ -218,11 +219,6 @@ ggplot(aes(x=time,y=value)) + facet_wrap(~agegroup,scales="free_y") +
   scale_y_continuous(limits=c(0,NA)) + geom_line() + theme_bw()
 }
 
-# extra params
-cntr_orig_params$k_recov <- 1/3
-cntr_orig_params$foi_init <- 1/10
-cntr_orig_params$k_TB_death <- 1/4
-
 # with contact structure
 time_step <- 1/12
 t_max <- nrow(pop_dyn)*(1/time_step)
@@ -233,6 +229,7 @@ init_dde_sol <- matrix(0,nrow=t_max,ncol=cntr_orig_params$n_age*4)
 # init cond
 for (k in 1:(1/time_step)) {init_dde_sol[k,1:cntr_orig_params$n_age] <- round(pop_dyn[1,])
 init_dde_sol[k,(1:cntr_orig_params$n_age)+3*cntr_orig_params$n_age] <- 1e3 }
+# SIMUL
 tic()
 for (t_k in ((1/time_step)+1):t_max ) {
   t_val <- floor(t_k/(1/time_step))
@@ -268,7 +265,7 @@ if (F) {
          width=33,height=16,units="cm") 
   
   # as % of popul
-  cntr_orig_latents_pop_norm %>%
+cntr_orig_latents_pop_norm %>%
 ggplot(aes(x=time,y=perc_pop,group=agegroup,color=agegroup)) + geom_line() +
   facet_wrap(~var_name,scales = "free_y") + theme_bw()
 # save
@@ -280,7 +277,7 @@ ggsave("output/ODEs/time_since_immigr/india_domestic/prevalence_dde_test.png",
 if (F) {
 png(paste0("output/ODEs/time_since_immigr/india_domestic/contact_matrix/Ls_Lf_prevalence_",
            1880+t_sel,".png"),width=22,height=16,res=120,units = "cm")
-t_sel=nrow(init_dde_sol) # -40
+t_sel=nrow(init_dde_sol)
 # variable order: c("S","Ls","Lf","I")
 ll <- lapply(1:3, function(x) 100*init_dde_sol[t_sel,(1:cntr_orig_params$n_age)+
                         x*cntr_orig_params$n_age]/cntr_orig_params$m_pop_dyn[t_sel/12,])
@@ -289,7 +286,8 @@ par(mfrow=c(1,2))
 plot((1:36)*2.5, ll[[1]], xlab="Age",ylab="% Ls",type="b",ylim=c(0,lapply(ll,max)[[1]]*1.05))
 plot((1:36)*2.5,ll[[2]],col="blue",type="b",ylab="% L_f (blue), I",
      ylim=c(0,lapply(ll, max)[[2]]*1.05),xlab="age")
-lines((1:36)*2.5,ll[[3]], col="red",type="b")
+# lines((1:36)*2.5,ll[[3]], col="red",type="b")
+abline(v=25, col="black", lty = 2, lwd = 2)
 title(paste0("prevalences in ",1880+t_sel/12," (India)"),outer=TRUE,line=(-3),cex.main=1.2)
 # legend("topright",legend=c("Lf","I"),col=c("blue","red"),# x.intersp=1/20,y.intersp=1/8,
 #    cex=1/3,lty=(1:2),box.lty=0,bg="transparent",seg.len=1/5,text.width=33)
@@ -303,6 +301,9 @@ sol_latent_fast_slow_decl_foi <- cntr_orig_latents_pop_norm %>%
                 age_num*cntr_orig_params$d_age,")")) %>%
   relocate(year,.after=time) %>% relocate(c(age_num,L_type,value),.after = age) %>%
   relocate(c(pop,rate_per_cap),.after = last_col())
+
+print(paste0("sol_latent_fast_slow_decl_foi: ",
+             paste0(dim(sol_latent_fast_slow_decl_foi),collapse = " ")))
 
 # process output, calculate rates per pop
 # sol_latent_fast_slow_decl_foi <- left_join(
@@ -506,7 +507,8 @@ sol_latent_fast_slow_decl_foi <- cntr_orig_latents_pop_norm %>%
 #     ggsave(paste0(dom_folder,"Ls_Lf_ratio_fixed_age_distrib_1950.png"),
 #            width=33,height=16,units="cm") 
 #   }
-  
+#
+#
   # # plot L_s, L_f ratio dynamics
   # init_equil %>% select(!c(rate_per_cap,pop,name)) %>% filter(time>0) %>%
   #   pivot_wider(names_from = L_type,values_from = value) %>%
@@ -514,10 +516,9 @@ sol_latent_fast_slow_decl_foi <- cntr_orig_latents_pop_norm %>%
   #   ggplot(aes(x=year,y=ratio,group=age,color=age_num)) + geom_line() + # facet_wrap(~age) + 
   #   xlab("") + ylab("prop. latent") + scale_y_continuous(limits=c(0,NA),breaks=(0:15)*10) + 
   #   theme_bw() + standard_theme
-  
-}
-
-
+  #     }
+# 
+# 
 # n_birth <- read_csv("data/crude-birth-rate.csv") %>% 
 #   filter(Entity %in% "India" & Year<2021) %>% select(!Code) %>%
 #   rename(rate_per_1000=`Birth rate - Sex: all - Age: all - Variant: estimates`) %>%
@@ -660,4 +661,5 @@ sol_latent_fast_slow_decl_foi <- cntr_orig_latents_pop_norm %>%
 #   who_incid %>% filter(Entity %in% "India") %>% 
 #     rename(incid_100k=`Estimated incidence of all forms of tuberculosis`,year=Year)) %>%
 #   mutate(r=e_prev_100k/incid_100k))$r,type="b",ylab="preval/incid",ylim=c(0,1.4))
-
+#
+#
