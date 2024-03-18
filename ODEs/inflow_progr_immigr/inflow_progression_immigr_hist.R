@@ -145,7 +145,7 @@ solution_age_tfrom_imm <- matrix(0,ncol=params$n_dim*2,nrow=params$max_t)
 if (F) {
 solution_age_tfrom_imm[1,c(1:params$n_age,1:params$n_age+params$n_dim)] <- unlist(
   lapply(c("L_s","L_f"), function(x) pop_dyn_domestic[1,1:params$n_age]*(
-    sol_latent_fast_slow_decl_foi %>% filter(year==1975 & L_type %in% x))$rate_per_cap/5 ))
+    sol_latent_fast_slow_decl_foi %>% filter(year==1975 & L_type %in% x))$rate_per_cap/20 ))
 }
 # barplot(solution_age_tfrom_imm[1,c(1:params$n_age,1:params$n_age+params$n_dim)])
 # ~0.5 sec
@@ -226,8 +226,8 @@ ggplot(aes(x=n_t_5yr,y=value,color=type)) +
   facet_wrap(~year,scales = "free") + # 
   geom_line(aes(linewidth=type)) + geom_point(aes(size=type),alpha=1/2) + 
   scale_linewidth_manual(values=c(0,2/3)) + scale_size_manual(values=c(2,0)) +  
-  scale_color_manual(values=c("red","black")) +
-  xlab("yrs since entry") + ylab("n cases") + labs(color="") +
+  scale_color_manual(values=c("red","black")) + scale_y_log10() +
+  xlab("yrs since entry") + ylab("n cases") + labs(color="",linewidth="",size="") +
   theme_bw() + standard_theme
 # save
 ggsave(paste0(folder_path,"annualcases_by_tsinceimm.png"),
