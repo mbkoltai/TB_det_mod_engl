@@ -222,7 +222,7 @@ bind_rows(incid_age_tfrom_imm %>%
 xx_ets %>% group_by(n_t_5yr,year) %>%
   summarise(value=sum(value),type="ETS") ) %>%
   filter(year %in% c(2006:2018)) %>%
-ggplot(aes(x=n_t_5yr,y=value,color=type)) + 
+ggplot(aes(x=n_t_5yr,y=value,color=type)) +
   facet_wrap(~year,scales = "free") + # 
   geom_line(aes(linewidth=type)) + geom_point(aes(size=type),alpha=1/2) + 
   scale_linewidth_manual(values=c(0,2/3)) + scale_size_manual(values=c(2,0)) +  

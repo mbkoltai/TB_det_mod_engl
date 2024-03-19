@@ -227,8 +227,10 @@ cntr_orig_params$model_type <- c("ode","dde")[2]
 cntr_orig_params$m_pop_dyn <- pop_dyn
 init_dde_sol <- matrix(0,nrow=t_max,ncol=cntr_orig_params$n_age*4)
 # init cond
-for (k in 1:(1/time_step)) {init_dde_sol[k,1:cntr_orig_params$n_age] <- round(pop_dyn[1,])
-init_dde_sol[k,(1:cntr_orig_params$n_age)+3*cntr_orig_params$n_age] <- 1e3 }
+for (k in 1:(1/time_step)) {
+  init_dde_sol[k,1:cntr_orig_params$n_age] <- round(pop_dyn[1,])
+  init_dde_sol[k,(1:cntr_orig_params$n_age)+3*cntr_orig_params$n_age] <- 1e3 
+  }
 # SIMUL
 tic()
 for (t_k in ((1/time_step)+1):t_max ) {
@@ -264,10 +266,10 @@ if (F) {
   ggsave("output/ODEs/time_since_immigr/india_domestic/prevalence_dynamics_dde.png",
          width=33,height=16,units="cm") 
   
-  # as % of popul
+# as % of popul
 cntr_orig_latents_pop_norm %>%
 ggplot(aes(x=time,y=perc_pop,group=agegroup,color=agegroup)) + geom_line() +
-  facet_wrap(~var_name,scales = "free_y") + theme_bw()
+  facet_wrap(~var_name,scales="free_y") + theme_bw()
 # save
 ggsave("output/ODEs/time_since_immigr/india_domestic/prevalence_dde_test.png",
        width=33,height=16,units="cm") 
@@ -276,21 +278,21 @@ ggsave("output/ODEs/time_since_immigr/india_domestic/prevalence_dde_test.png",
 # plot prevalences at given time point
 if (F) {
 png(paste0("output/ODEs/time_since_immigr/india_domestic/contact_matrix/Ls_Lf_prevalence_",
-           1880+t_sel,".png"),width=22,height=16,res=120,units = "cm")
+           1880+t_sel,".png"),width=22,height=16,res=120,units="cm")
 t_sel=nrow(init_dde_sol)
 # variable order: c("S","Ls","Lf","I")
 ll <- lapply(1:3, function(x) 100*init_dde_sol[t_sel,(1:cntr_orig_params$n_age)+
                         x*cntr_orig_params$n_age]/cntr_orig_params$m_pop_dyn[t_sel/12,])
 y_max <- lapply(ll, max)
 par(mfrow=c(1,2))
-plot((1:36)*2.5, ll[[1]], xlab="Age",ylab="% Ls",type="b",ylim=c(0,lapply(ll,max)[[1]]*1.05))
+plot((1:36)*2.5, ll[[1]], xlab="Age",ylab="% Ls",type="b",
+     ylim=c(0,lapply(ll,max)[[1]]*1.05))
 plot((1:36)*2.5,ll[[2]],col="blue",type="b",ylab="% L_f (blue), I",
      ylim=c(0,lapply(ll, max)[[2]]*1.05),xlab="age")
 # lines((1:36)*2.5,ll[[3]], col="red",type="b")
 abline(v=25, col="black", lty = 2, lwd = 2)
-title(paste0("prevalences in ",1880+t_sel/12," (India)"),outer=TRUE,line=(-3),cex.main=1.2)
-# legend("topright",legend=c("Lf","I"),col=c("blue","red"),# x.intersp=1/20,y.intersp=1/8,
-#    cex=1/3,lty=(1:2),box.lty=0,bg="transparent",seg.len=1/5,text.width=33)
+title(paste0("prevalences in ",1880+t_sel/12," (India)"),
+      outer=TRUE,line=(-3),cex.main=1.2)
 dev.off()
 }
 
@@ -304,6 +306,37 @@ sol_latent_fast_slow_decl_foi <- cntr_orig_latents_pop_norm %>%
 
 print(paste0("sol_latent_fast_slow_decl_foi: ",
              paste0(dim(sol_latent_fast_slow_decl_foi),collapse = " ")))
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# joint model of cntr of origin AND immigration
+
+# solve
+t_max <- nrow(pop_dyn)*(1/time_step)
+joint_dde_sol <- matrix(0,ncol=cntr_orig_params$n_age*4+params$n_dim*2,nrow=t_max)
+for (k in 1:(1/time_step)) {
+  joint_dde_sol[k,1:cntr_orig_params$n_age] <- round(pop_dyn[1,])
+  joint_dde_sol[k,(1:cntr_orig_params$n_age)+3*cntr_orig_params$n_age] <- 1e3 
+}
+
+tic()
+for (t_k in ((1/time_step)+1):t_max ) {
+  t_val <- floor(t_k/(1/time_step))
+  joint_dde_sol[t_k,] <- joint_dde_sol[t_k-1,] + 
+    time_step*deriv_fast_slow_joint_CoB_domestic(
+      time=t_val,state_vars=joint_dde_sol[t_k-1,],
+      pop_params=c(cntr_orig_params,
+                   list(n_dim=params$n_dim,data_start_year=params$data_start_year,
+                        K_progr_slow=params$K_progr_slow,
+                        K_progr_fast=params$K_progr_fast,
+                        K_age=params$K_age,K_emigr=params$K_emigr,
+                        K_death=params$K_death,
+                        fcn_inflow_total_volumes=params$fcn_inflow_total_volumes)),
+      C_M=cont_matr)
+}
+toc()
+
 
 # process output, calculate rates per pop
 # sol_latent_fast_slow_decl_foi <- left_join(

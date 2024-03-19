@@ -95,7 +95,7 @@ pop_dyn_matr %>% data.frame() %>%
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# dynamical system for latent cases
+# dynamical system for latent cases in cntr of immigration
 
 latents_age_timefromimmigr_deriv <- function(time, state_vars, parms) {
   with(parms,{
@@ -107,7 +107,6 @@ latents_age_timefromimmigr_deriv <- function(time, state_vars, parms) {
     if (time>t_emigr_data_start) { # n_fast*age_resol
     diag(K_emigr)[1:(n_fast*n_age)] <- m_fast_emigr_exps[time,] # rep(, n_fast)
     }
-    # print(dim(inflow_vect)); print(dim(K_progr_slow)); print(dim(K_progr_fast)); print(dim(K_emigr))
     # output derivatives
     x_t <- state_vars[1:(n_dim*2)]
     dx_dt <- inflow_vect +  rbind( (K_progr_slow+K_age+K_emigr+K_death) %*% x_t[1:n_dim], # 
@@ -179,6 +178,70 @@ deriv_fast_slow_latent_contacts_extFoI <- function(time, state_vars, pop_params,
   })
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# joint model of country of origin AND immigration
+
+deriv_fast_slow_joint_CoB_domestic <- function(time, state_vars, pop_params, C_M) {
+  with(pop_params,{
+    # time-dep FoI
+    # time-dep mortality
+    # death_rates <- m_india_deaths_by_age[time,]
+    if (time>n_switch_yr){
+      lambda <- foi_init*vect_foi[time-n_switch_yr] # exp(-alpha_time*(time/t_max))
+      death_rates <- m_india_deaths_by_age[time-n_switch_yr,]
+      n_birth_year_n <- ann_births[time-n_switch_yr] } else {
+        lambda <- foi_init*vect_foi[1]
+        death_rates <- death_rate_1950
+        n_birth_year_n <- birth_rate_pre1950[time]
+      }
+    
+    # state variable indices stacked: [S;Ls;Lf;I]
+    first_n_inds <- 1:n_age
+    S_vect <- state_vars[first_n_inds]
+    Ls_vect <- state_vars[first_n_inds+n_age]
+    Lf_vect <- state_vars[first_n_inds+2*n_age]
+    I_vect <- state_vars[first_n_inds+3*n_age]
+    pop_vect <- m_pop_dyn[time,] # *1e3
+    # Force of infection
+    FoI_vect <- C_M %*% (I_vect/pop_vect)
+    new_infects <- lambda*S_vect*FoI_vect
+    
+    # derivatives for CoB
+    dS_dt <- (-new_infects) + c(n_birth_year_n,rep(0,n_age-1)) + 
+      (1/d_age)*c(0,S_vect[1:(n_age-1)]) - (1/(d_age) + death_rates)*S_vect
+    dLs_dt <- (1-p_F)*new_infects + (1/d_age)*c(0,Ls_vect[1:(n_age-1)]) -
+      (sigma_S + (1/d_age) + death_rates)*Ls_vect
+    dLf_dt <- p_F*new_infects + (1/d_age)*c(0,Lf_vect[1:(n_age-1)]) - 
+      (sigma_F + (1/d_age) + death_rates)*Lf_vect
+    dI_dt <- sigma_S*Ls_vect +  sigma_F*Lf_vect + (1/d_age)*c(0,I_vect[1:(n_age-1)]) - 
+      (k_recov + (1/d_age) + death_rates + k_TB_death)*I_vect
+    
+    # domestic model: what happens in country of arrival?
+    # inflow_vect +  rbind( 
+    #   (K_progr_slow+K_age+K_emigr+K_death) %*% x_t[1:n_dim],
+    #   (K_progr_fast+K_age+K_emigr+K_death) %*% x_t[(1:n_dim)+n_dim] )
+    # I_vect <- state_vars[first_n_inds+3*n_age]
+    Lsdom_vect <- state_vars[(1:n_dim)+4*n_age]
+    Lfdom_vect <- state_vars[(1:n_dim)+4*n_age+n_dim]
+    # volume inflows: L_s, L_f
+    time_dom <- time - (sim_start_yr-data_start_year)
+    if (time+sim_start_yr<data_start_year) {
+      dLsdom_dt <- rep(0,n_dim)
+      dLfdom_dt <- rep(0,n_dim)
+    } else {
+      total_inflow_t <- sapply(1:n_age, function(x) fcn_inflow_total_volumes[[x]](time))
+      inflow_Ls_volume <- c(total_inflow_t*Ls_vect/pop_vect,rep(0,n_dim-n_age))
+      inflow_Lf_volume <- c(total_inflow_t*Lf_vect/pop_vect,rep(0,n_dim-n_age))
+      dLsdom_dt <- inflow_Ls_volume + (K_progr_slow+K_age+K_emigr+K_death) %*% Lsdom_vect
+      dLfdom_dt <- inflow_Lf_volume + (K_progr_fast+K_age+K_emigr+K_death) %*% Lfdom_vect    
+    }
+    
+    # output
+    c(dS_dt,dLs_dt,dLf_dt,dI_dt,dLsdom_dt,dLfdom_dt)
+  })
+}
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # country of origin model, with uniform FoI (no contact structure)
 if (F) {
@@ -211,7 +274,8 @@ if (F) {
 
 # cntr_orig_params$sim_start_yr <- 1881
 # cntr_orig_params$agestr_data_start_yr <- 1950
-# cntr_orig_params$n_switch_yr <- cntr_orig_params$agestr_data_start_yr - cntr_orig_params$sim_start_yr
+# cntr_orig_params$n_switch_yr <- cntr_orig_params$agestr_data_start_yr - 
+#     cntr_orig_params$sim_start_yr
 # cntr_orig_params$death_rate_1950 <- c(v_death_stat)
 # cntr_orig_params$birth_rate_pre1950
 
@@ -261,7 +325,8 @@ deriv_pop_struct <- function(time, state_vars, pop_params) {
 # if (F) {
 #   
 #   # back-calculate age-structure 
-#   n_birth_hist <- india_historical_popul$pop_n*births_approx$y[births_approx$x %in% min(births_approx$x):1949]
+#   n_birth_hist <- india_historical_popul$pop_n*births_approx$y[
+#       births_approx$x %in% min(births_approx$x):1949]
 #   t_step <-1/52
 #   t_span <- 1:(length(min(india_crude_birth_rate_hist$year):1949)/t_step)
 #   back_calc_pop <- matrix(0,nrow=length(t_span),

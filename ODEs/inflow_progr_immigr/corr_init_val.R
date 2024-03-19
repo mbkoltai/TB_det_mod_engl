@@ -53,7 +53,8 @@ if (flag_initcond_adj) {
     n_corr_steps <- round((corr_yr-params$data_start_year)/params$age_resol)
     corr_deaths <- unlist(lapply(ceiling(corr_age_inds/2)*2, function(x) 
       1/prod((1+diag(params$K_death)[x:(n_corr_steps+x)])) ))
-    # up to 2004 only slow emigration, so only need to correct for that (by then all groups are t_since_imm>5)
+    # up to 2004 only slow emigration, 
+    # so only need to correct for that (by then all groups are t_since_imm>5)
     corr_emigr <- unlist(lapply(ceiling(corr_age_inds/2)*2,
                                 function(x) 1/prod(1+diag(params$K_emigr)[
                                   (x:(n_corr_steps+x))+(0:n_corr_steps)*params$n_age]) ))
