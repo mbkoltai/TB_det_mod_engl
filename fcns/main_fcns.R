@@ -45,7 +45,8 @@ show_every_nth <- function(n) { return(function(x) {x[c(TRUE, rep(FALSE, n - 1))
 
 ###  standard plotting settings --------------
 standard_theme <- theme(plot.title=element_text(hjust=0.5,size=16),
-                        axis.text.x=element_text(size=13,angle=90,vjust=1/2),axis.text.y=element_text(size=13),
+                        axis.text.x=element_text(size=13,angle=90,vjust=1/2),
+                        axis.text.y=element_text(size=13),
                         axis.title.x=element_text(size=15),axis.title.y=element_text(size=15),
                         strip.text = element_text(size=17),
                         text=element_text(family="Calibri"),
@@ -62,7 +63,8 @@ standard_theme <- theme(plot.title=element_text(hjust=0.5,size=16),
 fetchGHdata <- function(repo, path,gh_account) {
   # First you have to authenticate.
   # Store a personal access token in .Renviron
-  # See https://blog.exploratory.io/extract-data-from-private-github-repository-with-rest-api-db804fa43d84
+  # See 
+  # https://blog.exploratory.io/extract-data-from-private-github-repository-with-rest-api-db804fa43d84
   auth <- authenticate(Sys.getenv("GITHUB_PAT"), "")
   
   # Seperate the filename from the directory
@@ -113,7 +115,7 @@ fcn_objs_mem_use <- function(min_size){
 fcn_ons_census_agegr_ethn <- function(ons_custom_data,extra_cols,sel_ethn_grps_ins_code) {
   
 eth_name_col <- colnames(ons_custom_data)[grepl("Ethnic",colnames(ons_custom_data)) & 
-                          !grepl("Code",colnames(ons_custom_data))] # `Ethnic group (20 categories)`
+         !grepl("Code",colnames(ons_custom_data))] # `Ethnic group (20 categories)`
 cob_colname <- colnames(ons_custom_data)[grepl("of birth",colnames(ons_custom_data)) & 
                            !grepl("Code",colnames(ons_custom_data))]
 agegrps_colname <- colnames(ons_custom_data)[grepl("Age",colnames(ons_custom_data)) & 
@@ -122,7 +124,8 @@ agegrps_code_colname <- colnames(ons_custom_data)[grepl("Age",colnames(ons_custo
                                                grepl("Code",colnames(ons_custom_data))]
 
 orig_age_grps <- unlist(array(unique(ons_custom_data %>% select(!!sym(agegrps_colname)))))
-ons2021_age_groups <- gsub( paste0(gsub(pattern="\\D",replacement="", orig_age_grps[1])," and under"),
+ons2021_age_groups <- gsub( paste0(gsub(
+                  pattern="\\D",replacement="", orig_age_grps[1])," and under"),
                             paste0("0-",gsub(pattern = "\\D",replacement = "", orig_age_grps[1])),
                               gsub(" to ","-",
                                   gsub(" years","",
@@ -136,7 +139,8 @@ ons_custom_data %>%
          agegroup=factor(ons2021_age_groups[!!sym(agegrps_code_colname)],
                          levels=ons2021_age_groups)) %>% 
   rowwise() %>% 
-  mutate(ethnicity=sel_ethn_grps_ins_code[unlist(lapply(sel_ethn_grps_ins_code, grepl, !!sym(eth_name_col)))],
+  mutate(ethnicity=sel_ethn_grps_ins_code[unlist(lapply(sel_ethn_grps_ins_code, 
+                                                        grepl, !!sym(eth_name_col)))],
          Ethnicity=case_when(grepl("White",ethnicity) ~ "White",
                              grepl("Bangl",ethnicity) ~ "Bangladesh",
                              grepl("Indian",ethnicity) ~ "India",
@@ -167,7 +171,8 @@ fcn_readin_or_downloadgithub <- function(folder_path,filename,url_path) {
 full_path <- paste0(folder_path,filename)
   if (!file.exists(full_path)) {
   message("File doesnt exist, downloading...")
-  response <- GET(url=url_path, add_headers(Authorization=paste("Bearer", Sys.getenv("GITHUB_PAT"))))
+  response <- GET(url=url_path, 
+                  add_headers(Authorization=paste("Bearer", Sys.getenv("GITHUB_PAT"))))
   writeBin(content(response, "raw"), "datafile.txt")
   # Read the entire TSV file as lines + Find the row number containing "Data:"
   all_lines <- read_lines("datafile.txt"); data_row <- grep("Data:", all_lines)
@@ -198,13 +203,15 @@ if (plot_flag){
   JointAgeSexDistr_3v6c_ForIBM %>% 
     group_by(Country,Visa,AgeGroupIndex) %>%
     summarise(value=sum(Values)) %>%
-    mutate(agegrp=factor(paste0((0:max(JointAgeSexDistr_3v6c_ForIBM$AgeGroupIndex))*5,"-",
-                                (0:max(JointAgeSexDistr_3v6c_ForIBM$AgeGroupIndex))*5+4)[AgeGroupIndex+1],
-                         levels=paste0((0:max(JointAgeSexDistr_3v6c_ForIBM$AgeGroupIndex))*5,"-",
-                                       (0:max(JointAgeSexDistr_3v6c_ForIBM$AgeGroupIndex))*5+4))) %>%
+    mutate(agegrp=factor(
+      paste0((0:max(JointAgeSexDistr_3v6c_ForIBM$AgeGroupIndex))*5,"-",
+            (0:max(JointAgeSexDistr_3v6c_ForIBM$AgeGroupIndex))*5+4)[AgeGroupIndex+1],
+            levels=paste0((0:max(JointAgeSexDistr_3v6c_ForIBM$AgeGroupIndex))*5,"-",
+            (0:max(JointAgeSexDistr_3v6c_ForIBM$AgeGroupIndex))*5+4))) %>%
 ggplot(aes(x=agegrp,y=value)) + 
     geom_bar(stat="identity") + facet_grid(Visa~Country,scales="free") +
-    xlab("") + ylab("proportion of popul") + scale_y_continuous(expand=expansion(mult=c(0,0.04))) +
+    xlab("") + ylab("proportion of popul") + 
+    scale_y_continuous(expand=expansion(mult=c(0,0.04))) +
     standard_theme + theme_bw() + theme(axis.text.x=element_text(angle=90))
 }
 
@@ -213,10 +220,10 @@ JointAgeSexDistr <- JointAgeSexDistr_3v6c_ForIBM %>%
   group_by(Country,Visa,AgeGroupIndex) %>%
   summarise(value=sum(Values)) %>% 
   mutate(agegrp_orig=paste0((0:max(JointAgeSexDistr_3v6c_ForIBM$AgeGroupIndex))*5,"-",
-                            (0:max(JointAgeSexDistr_3v6c_ForIBM$AgeGroupIndex))*5+4)[AgeGroupIndex+1],
+    (0:max(JointAgeSexDistr_3v6c_ForIBM$AgeGroupIndex))*5+4)[AgeGroupIndex+1],
          agegroup=unique(ons_dataframe$agegroup)[as.numeric(
            cut(AgeGroupIndex,breaks=c(0,2,seq.int(4,14,by=2),
-                                      max(JointAgeSexDistr_3v6c_ForIBM$AgeGroupIndex)),include.lowest=T))]) %>%
+    max(JointAgeSexDistr_3v6c_ForIBM$AgeGroupIndex)),include.lowest=T))]) %>%
   group_by(Country,Visa,agegroup) %>% summarise(value=sum(value))
 
 # add age columns
@@ -225,7 +232,7 @@ immigr_flows_agedistrib <- left_join(
   EmmSurvModelParams_3v6c_ForIBM %>% 
     # filter(Country %in% selected_group) %>%
     group_by(Country,EntryYear,Visa) %>% 
-    mutate(Value=ifelse(Value==(-1),NA,Value),bad_fit=any(is.na(Value))) %>% # filter(!bad_fit) %>%
+    mutate(Value=ifelse(Value==(-1),NA,Value),bad_fit=any(is.na(Value))) %>%
     group_by(Country,EntryYear,Visa) %>% 
     summarise(p=Value[ParamIndex==0],I0=Value[ParamIndex==3],
               longterm_imm=p*I0,shortterm_imm=(1-p)*I0) %>% # select(!I0) %>%
@@ -248,7 +255,8 @@ fun_recipr_contmatr <- function(C_m_full,age_group_sizes){
   
   for (k in 1:nrow(all_perms)) { 
     i=all_perms[k,1]; j=all_perms[k,2]
-    C_m_full_symm[i,j] = (C_m_full[i,j] + C_m_full[j,i]*(age_group_sizes[j]/age_group_sizes[i]))/2
+    C_m_full_symm[i,j] = (C_m_full[i,j] + 
+                            C_m_full[j,i]*(age_group_sizes[j]/age_group_sizes[i]))/2
   }
   colnames(C_m_full_symm)=colnames(C_m_full); rownames(C_m_full_symm)=rownames(C_m_full) 
   C_m_full_symm

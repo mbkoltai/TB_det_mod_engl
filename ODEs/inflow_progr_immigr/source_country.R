@@ -459,6 +459,34 @@ ggplot(aes(x=age,y=value,color=source,group=1)) + # ,color=factor(year)
   scale_color_manual(values = c("red","black")) +
   xlab("") + ylab("") + labs(color="",linetype="") + 
   theme_bw() + standard_theme # + theme(legend.position="top")
+# save
+if (F) {
+ggsave(paste0(folder_path,"annual_cases_agedep_progr_model_data.png"),
+       width=44,height=30,units="cm")
+}
+
+# abs numbers, pop, case rate per capit
+df_modelled_rates %>%
+  rename(`rate/100k`=rate_per_pop,`number of cases`=value) %>%
+  pivot_longer(c(`rate/100k`,`number of cases`,population),names_to="vartype") %>%
+  mutate(vartype=factor(vartype,levels=c("rate/100k","number of cases","population")),
+         plot_name=paste0(vartype," (",pop_data,")")) %>%
+  ggplot(aes(x=age,y=value,color=source,group=1)) + # ,color=factor(year)
+  # facet_grid(vartype~pop_data,scales="free_y") + # L_type
+  facet_wrap(~plot_name,nrow=3,scales = "free_y") +
+  geom_line() + geom_point(shape=21,size=2) +
+  geom_line(aes(group=year),data=ets_input,alpha=1/3) + 
+  geom_point(data=ets_input,size=3,alpha=2/3) +
+  scale_y_continuous(limits=c(0,NA),expand=expansion(0.02,0.01)) + # scale_y_log10() + # 
+  ggtitle("India TB case rates: ETS data vs model, 2011 & 2018/19") +
+  scale_color_manual(values = c("red","black")) +
+  xlab("") + ylab("") + labs(color="",linetype="") + 
+  theme_bw() + standard_theme # + theme(legend.position="top")
+# ggsave
+if (F) {
+  ggsave(paste0(folder_path,"annual_cases_rates_agedep_progr_model_data.png"),
+         width=44,height=30,units="cm")
+}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###

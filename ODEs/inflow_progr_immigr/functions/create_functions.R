@@ -1,3 +1,115 @@
+# libraries
+lapply(c("tidyverse","deSolve","zoo","nleqslv","matlib",
+         "lhs","socialmixr","httr","tictoc","wpp2019"), library, character.only=T)
+
+# multiple assignment
+# use as: g(a,b,c) %=% c(1,2,3)
+'%=%' = function(l, r, ...) UseMethod('%=%')
+# Binary Operator
+'%=%.lbunch' = function(l, r, ...) {
+  Envir = as.environment(-1)
+  if (length(r) > length(l))
+    warning("RHS has more args than LHS. Only first", length(l), "used.")
+  if (length(l) > length(r))  {
+    warning("LHS has more args than RHS. RHS will be repeated.")
+    r <- extendToMatch(r, l)
+  }
+  for (II in 1:length(l)) {
+    do.call('<-', list(l[[II]], r[[II]]), envir=Envir)
+  }
+}
+
+extendToMatch <- function(source, destin) {
+  s <- length(source)
+  d <- length(destin)
+  # Assume that destin is a length when it is a single number and source is not
+  if(d==1 && s>1 && !is.null(as.numeric(destin)))
+    d <- destin
+  dif <- d - s
+  if (dif > 0) {
+    source <- rep(source, ceiling(d/s))[1:d]
+  }
+  return (source)
+}
+# Grouping the left hand side
+g = function(...) {
+  List = as.list(substitute(list(...)))[-1L]
+  class(List) = 'lbunch'
+  return(List)
+}
+
+### for plots with factors as x-axis, show every nth tick --------------
+show_every_nth <- function(n) { return(function(x) {x[c(TRUE, rep(FALSE, n - 1))]}) }
+# for graphs with factors x-axis
+# every_nth = function(n) { return(function(x) {x[c(TRUE, rep(FALSE, n - 1))]}) }
+
+###  standard plotting settings --------------
+standard_theme <- theme(plot.title=element_text(hjust=0.5,size=16),
+                        axis.text.x=element_text(size=13,angle=90,vjust=1/2),
+                        axis.text.y=element_text(size=13),
+                        axis.title.x=element_text(size=15),axis.title.y=element_text(size=15),
+                        strip.text = element_text(size=17),
+                        text=element_text(family="Calibri"),
+                        legend.text=element_text(size=12))
+# panel.grid=element_line(linetype="dashed",colour="black",size=0.1),
+# every_nth = function(n) { return(function(x) {x[c(TRUE, rep(FALSE, n - 1))]}) }
+
+###  download file from private github repo  --------------
+# gh_account <- 'your_account_here'
+
+# This function accepts two arguments — the name of the repo
+# and the path to the file of interest from the main
+# directory (including the filename)
+fetchGHdata <- function(repo, path,gh_account) {
+  # First you have to authenticate.
+  # Store a personal access token in .Renviron
+  # See 
+  # https://blog.exploratory.io/extract-data-from-private-github-repository-with-rest-api-db804fa43d84
+  auth <- authenticate(Sys.getenv("GITHUB_PAT"), "")
+  
+  # Seperate the filename from the directory
+  match <- regexpr("^(.*[\\/])", path)
+  if (match[1] > 0) {
+    dir <- path %>% substring(match[1], attr(match, "match.length"))
+    file <- path %>% substring(attr(match, "match.length") + 1, nchar(path))
+  } else {
+    dir <- ""
+    file <- path
+  }
+  
+  # To handle files larger than 1MB, use this trick:
+  # https://medium.com/@caludio/how-to-download-large-files-from-github-4863a2dbba3b
+  get_input <- paste("https://api.github.com/repos", gh_account, repo, "contents", dir, sep="/")
+  req_meta <- content(       GET( get_input, auth ) )
+  
+  print(get_input)
+  
+  entry <- req_meta %>% list.filter(name == file)
+  sha <- entry[1][[1]]$sha
+  # Grab contents, using sha as a reference
+  req_blob <- GET(
+    paste("https://api.github.com/repos", gh_account, repo, "git/blobs", sha, sep="/"), 
+    auth
+  )
+  
+  # Need to decode the contents, which are returned in base64
+  d <- content(req_blob)$content %>% base64_dec() %>% rawToChar()
+  
+  return(d)
+}
+
+
+### get size of objects larger than X Mb (memory) --------------
+fcn_objs_mem_use <- function(min_size){
+  mem_use_df=round(data.frame(unlist(sapply(ls(envir=.GlobalEnv), 
+                                            function(n) object.size(get(n)), simplify = FALSE)))/1e6,1)
+  colnames(mem_use_df)[1]<-"size (Mb)"
+  mem_use_df[,"objs"]=rownames(mem_use_df)
+  mem_use_df <- mem_use_df[order(mem_use_df$size,decreasing=T),]
+  rownames(mem_use_df)<-c()
+  mem_use_df[mem_use_df$size>min_size,c(2,1)]
+}
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # functions to create params and ODE system
 
@@ -56,12 +168,12 @@ pop_linear_age_timefromimmigr_deriv <- function(time, state_vars, parms) {
     n_fast <- fast_emigr_dur/age_resol
     if (time>t_emigr_data_start) { # n_fast*age_resol
       diag(K_emigr)[1:(n_fast*n_age)] <- m_fast_emigr_exps[time,]
-        # -rep(1-m_forcing_LT_prop[time,]^(1/fast_emigr_dur),n_fast)
+      # -rep(1-m_forcing_LT_prop[time,]^(1/fast_emigr_dur),n_fast)
     }
     # output derivatives
     dx_dt <- c( m_inflow_total_volumes[time,], rep(0,n_dim-n_age)) + 
       (K_age+K_emigr+K_death) %*% state_vars
-
+    
     return(dx_dt)
   })
 }
@@ -72,25 +184,25 @@ pop_linear_age_timefromimmigr_deriv <- function(time, state_vars, parms) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 fcn_wrangle_popdyn_to_df <- function(pop_dyn_matr,pop_dom_pars,age_max) {
-
-pop_dyn_matr %>% data.frame() %>%
-  mutate(time=0:(nrow(pop_dyn_matr)-1)) %>%
-  pivot_longer(!time) %>% 
-  mutate(n_t_imm=ceiling(as.numeric(gsub("X","",name))/pop_dom_pars$n_age)*pop_dom_pars$age_resol,
-         agegroup=as.numeric(gsub("X","",name)) %% (age_max/pop_dom_pars$age_resol),
-         agegroup=ifelse(agegroup==0,age_max/pop_dom_pars$age_resol,agegroup),
-         age_val=agegroup*pop_dom_pars$age_resol,
-         n_t_5yr=ceiling(n_t_imm/5)*5,
-         age_5yr=ceiling(age_val/5)) %>%
-  group_by(time,n_t_5yr,age_5yr) %>%
-  summarise(value=sum(value)) %>%
-  mutate(age=paste0("[",(age_5yr-1)*5,",",age_5yr*5,")"),
-         age_5yr=ifelse(age_5yr>(age_max/5-1),age_max/5,age_5yr),
-         age=factor(ifelse(age_5yr>=age_max/5,"85+",age))) %>%
-  ungroup() %>% arrange(n_t_5yr,age_5yr) %>%
-  mutate(age=factor(age,levels=unique(age))) %>%
-  relocate(value,.after=last_col())
-
+  
+  pop_dyn_matr %>% data.frame() %>%
+    mutate(time=0:(nrow(pop_dyn_matr)-1)) %>%
+    pivot_longer(!time) %>% 
+    mutate(n_t_imm=ceiling(as.numeric(gsub("X","",name))/pop_dom_pars$n_age)*pop_dom_pars$age_resol,
+           agegroup=as.numeric(gsub("X","",name)) %% (age_max/pop_dom_pars$age_resol),
+           agegroup=ifelse(agegroup==0,age_max/pop_dom_pars$age_resol,agegroup),
+           age_val=agegroup*pop_dom_pars$age_resol,
+           n_t_5yr=ceiling(n_t_imm/5)*5,
+           age_5yr=ceiling(age_val/5)) %>%
+    group_by(time,n_t_5yr,age_5yr) %>%
+    summarise(value=sum(value)) %>%
+    mutate(age=paste0("[",(age_5yr-1)*5,",",age_5yr*5,")"),
+           age_5yr=ifelse(age_5yr>(age_max/5-1),age_max/5,age_5yr),
+           age=factor(ifelse(age_5yr>=age_max/5,"85+",age))) %>%
+    ungroup() %>% arrange(n_t_5yr,age_5yr) %>%
+    mutate(age=factor(age,levels=unique(age))) %>%
+    relocate(value,.after=last_col())
+  
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -105,12 +217,12 @@ latents_age_timefromimmigr_deriv <- function(time, state_vars, parms) {
     
     n_fast <- fast_emigr_dur/age_resol
     if (time>t_emigr_data_start) { # n_fast*age_resol
-    diag(K_emigr)[1:(n_fast*n_age)] <- m_fast_emigr_exps[time,] # rep(, n_fast)
+      diag(K_emigr)[1:(n_fast*n_age)] <- m_fast_emigr_exps[time,] # rep(, n_fast)
     }
     # output derivatives
     x_t <- state_vars[1:(n_dim*2)]
     dx_dt <- inflow_vect +  rbind( (K_progr_slow+K_age+K_emigr+K_death) %*% x_t[1:n_dim], # 
-                                  (K_progr_fast+K_age+K_emigr+K_death) %*% x_t[(1:n_dim)+n_dim] )
+                                   (K_progr_fast+K_age+K_emigr+K_death) %*% x_t[(1:n_dim)+n_dim] )
     # output derivatives and incident cases
     return(dx_dt)
   })
@@ -142,9 +254,9 @@ deriv_fast_slow_latent_contacts_extFoI <- function(time, state_vars, pop_params,
     # time-dep mortality
     # death_rates <- m_india_deaths_by_age[time,]
     if (time>n_switch_yr){
-        lambda <- foi_init*vect_foi[time-n_switch_yr] # exp(-alpha_time*(time/t_max))
-        death_rates <- m_india_deaths_by_age[time-n_switch_yr,]
-        n_birth_year_n <- ann_births[time-n_switch_yr] } else {
+      lambda <- foi_init*vect_foi[time-n_switch_yr] # exp(-alpha_time*(time/t_max))
+      death_rates <- m_india_deaths_by_age[time-n_switch_yr,]
+      n_birth_year_n <- ann_births[time-n_switch_yr] } else {
         lambda <- foi_init*vect_foi[1]
         death_rates <- death_rate_1950
         n_birth_year_n <- birth_rate_pre1950[time]
@@ -173,8 +285,8 @@ deriv_fast_slow_latent_contacts_extFoI <- function(time, state_vars, pop_params,
     #     print(c(lambda))
     # output
     if (model_type %in% "ode") {
-    list(c(dS_dt,dLs_dt,dLf_dt,dI_dt)) } else {
-      c(dS_dt,dLs_dt,dLf_dt,dI_dt) }
+      list(c(dS_dt,dLs_dt,dLf_dt,dI_dt)) } else {
+        c(dS_dt,dLs_dt,dLf_dt,dI_dt) }
   })
 }
 
@@ -278,9 +390,9 @@ deriv_pop_struct <- function(time, state_vars, pop_params) {
     if (time>n_switch_yr){
       death_rates <- m_india_deaths_by_age[time-n_switch_yr,] 
       n_birth_year_n <- ann_births[time-n_switch_yr] } else {
-      death_rates <- death_rate_1950
-      n_birth_year_n <- birth_rate_pre1950[time]
-    }
+        death_rates <- death_rate_1950
+        n_birth_year_n <- birth_rate_pre1950[time]
+      }
     dN_dt <- c(n_birth_year_n,rep(0,n_age-1)) + (1/d_age)*c(0,state_vars[1:(n_age-1)]) - 
       (1/(d_age) + death_rates)*state_vars
     return(c(dN_dt)) })

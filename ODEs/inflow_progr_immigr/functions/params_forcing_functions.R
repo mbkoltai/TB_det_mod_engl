@@ -5,6 +5,7 @@
 tot_immigr_india_2019 <- sum(
   unique((read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>% 
             filter(grepl("India",Country) & EntryYear==2019))$I0))
+
 # age distrib of immigrants
 # stat_age_distr=F
 # if (stat_age_distr) {
@@ -228,6 +229,7 @@ params$m_inflow_total_volumes <- mm
 #       0:params$max_t)*params$fcn_latent_inflow_forcing$L_s[[x]](0:params$max_t),
 #     rule=2 ) )
 
+if (F) {
 params$m_inflow_Ls_volumes <- lapply(1:params$n_age, function(x)
 params$fcn_inflow_total_volumes[[x]](
   0:params$max_t)*params$fcn_latent_inflow_forcing$L_s[[x]](0:params$max_t) ) %>%
@@ -258,4 +260,6 @@ params$forcing_immigr_tot_prop_lastval <- NULL
 params$forcing_LT_prop <- NULL
 params$fcn_inflow_total_volumes <- NULL
 params$fcn_inflow_Ls_volumes  <- NULL; params$fcn_inflow_Lf_volumes <- NULL
+}
+
 }
