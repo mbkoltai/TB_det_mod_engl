@@ -1,15 +1,16 @@
 # run equations
 tic()
 for (n_t in 2:nrow(pop_dyn_domestic)) {
-  pop_dyn_domestic[n_t,] <- pop_dyn_domestic[n_t-1,] + pop_linear_age_timefromimmigr_deriv(
-    time=n_t,state_vars=pop_dyn_domestic[n_t-1,],parms=params) } 
+  pop_dyn_domestic[n_t,] <- pop_dyn_domestic[n_t-1,] + 
+    pop_linear_age_timefromimmigr_deriv(
+    time=n_t,state_vars=pop_dyn_domestic[n_t-1,],parms=joint_CoB_UK_params) } 
 toc()
 
 # wrangling
 pop_age_tfrom_imm <- pop_dyn_domestic %>% data.frame() %>%
   mutate(time=0:(nrow(pop_dyn_domestic)-1)) %>%
   pivot_longer(!time) %>% 
-  mutate(n_t_imm=ceiling(as.numeric(gsub("X","",name))/params$n_age)*age_resol,
+  mutate(n_t_imm=ceiling(as.numeric(gsub("X","",name))/joint_CoB_UK_params$n_age)*age_resol,
          agegroup=as.numeric(gsub("X","",name)) %% (max_agelim/age_resol),
          agegroup=ifelse(agegroup==0,max_agelim/age_resol,agegroup),
          age_val=agegroup*age_resol,
@@ -33,34 +34,34 @@ demogr_mismatch <- left_join(
     rename(value_ons=value),
   pop_age_tfrom_imm %>% select(!c(age_5yr)) %>%
     group_by(age,time) %>% summarise(value=sum(value)) %>%
-    mutate(year=time+params$data_start_year)) %>%
+    mutate(year=time+joint_CoB_UK_params$data_start_year)) %>%
   filter(year %in% c(2011,2021)) %>% 
   mutate(diff_ons_sim=value_ons-value) 
 
 # correct
 if (flag_initcond_adj) {
-  # we want to add longterms immigrs in t_since_imm>params$fast_emigr_dur groups
+  # we want to add longterms immigrs in t_since_imm>joint_CoB_UK_params$fast_emigr_dur groups
   l_corr_vals <- list()
   for (k_corr_yr in 1:2) {
     corr_yr <- c(2011,2021)[k_corr_yr]
     off_vals <- unlist(lapply( 
       (demogr_mismatch %>% filter(year==corr_yr))$diff_ons_sim, function(x) 
       rep(ifelse(x>0,x,0),
-          params$fast_emigr_dur/params$age_resol) ) )/(params$fast_emigr_dur/params$age_resol)
-    age_corr_shift <- round((corr_yr-params$data_start_year)/params$age_resol)
+          joint_CoB_UK_params$fast_emigr_dur/joint_CoB_UK_params$age_resol) ) )/(
+            joint_CoB_UK_params$fast_emigr_dur/joint_CoB_UK_params$age_resol)
+    age_corr_shift <- round((corr_yr-joint_CoB_UK_params$data_start_year)/joint_CoB_UK_params$age_resol)
     corr_age_inds <- (which(off_vals>0)-age_corr_shift)[(which(off_vals>0)-age_corr_shift)>0]
     # correct for fast emigration (5 years) and deaths
-    n_corr_steps <- round((corr_yr-params$data_start_year)/params$age_resol)
+    n_corr_steps <- round((corr_yr-joint_CoB_UK_params$data_start_year)/joint_CoB_UK_params$age_resol)
     corr_deaths <- unlist(lapply(ceiling(corr_age_inds/2)*2, function(x) 
-      1/prod((1+diag(params$K_death)[x:(n_corr_steps+x)])) ))
+      1/prod((1+diag(joint_CoB_UK_params$K_death)[x:(n_corr_steps+x)])) ))
     # up to 2004 only slow emigration, 
     # so only need to correct for that (by then all groups are t_since_imm>5)
     corr_emigr <- unlist(lapply(ceiling(corr_age_inds/2)*2,
-                                function(x) 1/prod(1+diag(params$K_emigr)[
-                                  (x:(n_corr_steps+x))+(0:n_corr_steps)*params$n_age]) ))
-    # prod(exp(-diag(params$K_emigr)[(x:(n_corr_steps+x))+(0:n_corr_steps)*params$n_age]))
+         function(x) 1/prod(1+diag(joint_CoB_UK_params$K_emigr)[
+            (x:(n_corr_steps+x))+(0:n_corr_steps)*joint_CoB_UK_params$n_age]) ))
     l_corr_vals[[k_corr_yr]] <- list("corr_age_inds"=corr_age_inds,
-                  "corr_vals"=off_vals[age_corr_shift+corr_age_inds]*corr_emigr*corr_deaths)
+      "corr_vals"=off_vals[age_corr_shift+corr_age_inds]*corr_emigr*corr_deaths)
   }
   # combined mismatches wrt 2011 and 2021
   df_corr_vals <- bind_rows(l_corr_vals) %>% 
@@ -68,7 +69,9 @@ if (flag_initcond_adj) {
   # plug in values
   pop_dyn_domestic[1,df_corr_vals$corr_age_inds] <- df_corr_vals$corr_vals + 
     pop_dyn_domestic[1,df_corr_vals$corr_age_inds]
-  barplot(names=(1:36)*2.5, pop_dyn_domestic[1,1:params$n_age],xlab="age",ylab="value in 1975",
+  barplot(names=(1:joint_CoB_UK_params$n_age)*joint_CoB_UK_params$age_resol, 
+          pop_dyn_domestic[1,1:joint_CoB_UK_params$n_age],
+          xlab="age",ylab="value in 1975",
           ylim=c(0,ceiling(max(pop_dyn_domestic[1,corr_age_inds])/1e4)*1e4) ) 
-  # axis(side=1,at=1:params$n_age,labels=1:params$n_age)
+  # axis(side=1,at=1:joint_CoB_UK_params$n_age,labels=1:joint_CoB_UK_params$n_age)
 }

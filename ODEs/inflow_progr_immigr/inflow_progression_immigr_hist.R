@@ -33,7 +33,7 @@ cntr_orig_params <- list(n_age=max_agelim/age_resol,d_age=age_resol,t_max=70,
                          p_F=1/3,sigma_F=sigma_F_val,sigma_S_val=1/100,
                          m_india_agestruct=matr_india_agestruct,
                          m_india_deaths_by_age=matr_india_deaths_by_age, # 
-                         vect_foi=v_foi/v_foi[1],foi_init=1/50,
+                         vect_foi=v_foi/v_foi[1],foi_init=1/10, # 1/50
                          # age dependency of slow progression: start and steepness
                          prograte_turnpoint=60/2.5,prograte_exp=20/100,
                          k_recov=1/3,k_TB_death=1/4)
@@ -53,10 +53,9 @@ source("ODEs/inflow_progr_immigr/functions/params_forcing_functions.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# SOLVE EQUATIONS
+# SOLVE EQUATIONS for population dynamics IN THE UK
 
-# for whole population
-# solve as DIFFERENCE EQUATION
+# create matrix
 pop_dyn_domestic <- matrix(0,ncol=joint_CoB_UK_params$n_dim,
                            nrow=joint_CoB_UK_params$max_t+1)
 # RUN (~0.2s)
@@ -67,7 +66,7 @@ for (n_t in 2:nrow(pop_dyn_domestic)) {
 toc()
 # adjust init values
 flag_initcond_adj <- T
-source("ODEs/inflow_progr_immigr/corr_init_val.R")
+source("ODEs/inflow_progr_immigr/functions/corr_init_val.R")
 
 # dataframe for whole pop dynamics
 pop_age_tfrom_imm <- fcn_wrangle_popdyn_to_df(pop_dyn_matr=pop_dyn_domestic,
@@ -133,8 +132,10 @@ if (F) {
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# COUNTRY of ORIGIN
+# COUNTRY of ORIGIN (separate model)
 
+source("ODEs/inflow_progr_immigr/functions/contact_matrix.R")
+source("ODEs/inflow_progr_immigr/cntr_of_orig_model.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # joint model of cntr of origin AND immigration
@@ -158,11 +159,14 @@ for (t_k in ((1/time_step)+1):t_max ) {
     time_step*deriv_fast_slow_joint_CoB_domestic(
       time=t_val,state_vars=joint_dde_sol[t_k-1,],
       pop_params=c(cntr_orig_params,
-                   list(t_step=time_step,n_dim=joint_CoB_UK_params$n_dim,
+                   list(t_step=time_step,
+                        n_dim=joint_CoB_UK_params$n_dim,
                         data_start_year=joint_CoB_UK_params$data_start_year,
+                        m_pop_dyn=cntr_orig_params$m_india_agestruct,
                         K_progr_slow=joint_CoB_UK_params$K_progr_slow,
                         K_progr_fast=joint_CoB_UK_params$K_progr_fast,
-                        K_age=joint_CoB_UK_params$K_age,K_emigr=joint_CoB_UK_params$K_emigr,
+                        K_age=joint_CoB_UK_params$K_age,
+                        K_emigr=joint_CoB_UK_params$K_emigr,
                         K_death=joint_CoB_UK_params$K_death,
                         fcn_inflow_total_volumes=joint_CoB_UK_params$fcn_inflow_total_volumes)),
       C_M=cont_matr)
