@@ -162,8 +162,8 @@ deriv_fast_slow_latent_contacts_extFoI <- function(time, state_vars, pop_params,
     new_infects <- lambda*S_vect*FoI_vect
     
     # derivatives
-    dS_dt <- (-new_infects) + c(n_birth_year_n,rep(0,n_age-1)) + (1/d_age)*c(0,S_vect[1:(n_age-1)]) - 
-      (1/(d_age) + death_rates)*S_vect
+    dS_dt <- (-new_infects) + c(n_birth_year_n,rep(0,n_age-1)) + 
+      (1/d_age)*c(0,S_vect[1:(n_age-1)]) - (1/(d_age) + death_rates)*S_vect
     dLs_dt <- (1-p_F)*new_infects + (1/d_age)*c(0,Ls_vect[1:(n_age-1)]) -
       (sigma_S + (1/d_age) + death_rates)*Ls_vect
     dLf_dt <- p_F*new_infects + (1/d_age)*c(0,Lf_vect[1:(n_age-1)]) - 
@@ -184,9 +184,6 @@ deriv_fast_slow_latent_contacts_extFoI <- function(time, state_vars, pop_params,
 
 deriv_fast_slow_joint_CoB_domestic <- function(time, state_vars, pop_params, C_M) {
   with(pop_params,{
-    # time-dep FoI
-    # time-dep mortality
-    # death_rates <- m_india_deaths_by_age[time,]
     if (time>n_switch_yr){
       lambda <- foi_init*vect_foi[time-n_switch_yr] # exp(-alpha_time*(time/t_max))
       death_rates <- m_india_deaths_by_age[time-n_switch_yr,]
@@ -217,20 +214,17 @@ deriv_fast_slow_joint_CoB_domestic <- function(time, state_vars, pop_params, C_M
     dI_dt <- sigma_S*Ls_vect +  sigma_F*Lf_vect + (1/d_age)*c(0,I_vect[1:(n_age-1)]) - 
       (k_recov + (1/d_age) + death_rates + k_TB_death)*I_vect
     
-    # domestic model: what happens in country of arrival?
-    # inflow_vect +  rbind( 
-    #   (K_progr_slow+K_age+K_emigr+K_death) %*% x_t[1:n_dim],
-    #   (K_progr_fast+K_age+K_emigr+K_death) %*% x_t[(1:n_dim)+n_dim] )
-    # I_vect <- state_vars[first_n_inds+3*n_age]
+    # domestic model: country of arrival
     Lsdom_vect <- state_vars[(1:n_dim)+4*n_age]
     Lfdom_vect <- state_vars[(1:n_dim)+4*n_age+n_dim]
     # volume inflows: L_s, L_f
-    time_dom <- time - (sim_start_yr-data_start_year)
+    time_dom <- time - (data_start_year-sim_start_yr)
     if (time+sim_start_yr<data_start_year) {
       dLsdom_dt <- rep(0,n_dim)
       dLfdom_dt <- rep(0,n_dim)
     } else {
-      total_inflow_t <- sapply(1:n_age, function(x) fcn_inflow_total_volumes[[x]](time))
+      total_inflow_t <- t_step*sapply(1:n_age, function(x) fcn_inflow_total_volumes[[x]](time_dom))
+      # print(total_inflow_t)
       inflow_Ls_volume <- c(total_inflow_t*Ls_vect/pop_vect,rep(0,n_dim-n_age))
       inflow_Lf_volume <- c(total_inflow_t*Lf_vect/pop_vect,rep(0,n_dim-n_age))
       dLsdom_dt <- inflow_Ls_volume + (K_progr_slow+K_age+K_emigr+K_death) %*% Lsdom_vect

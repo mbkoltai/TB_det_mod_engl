@@ -170,6 +170,7 @@ incid_age_tfrom_imm <- solution_age_tfrom_imm %>% #
          n_t_5yr=ceiling(n_t_imm/5)*5,
          age_5yr=ceiling(age_val/5),
          L_type=ifelse(as.numeric(gsub("X","",name))<=params$n_dim,"L_s","L_f"),
+         # convert prevalence to incidence!!
          value=ifelse(as.numeric(gsub("X","",name))<=params$n_dim,
                       value*cntr_orig_params$sigma_S[agegroup],
                       value*cntr_orig_params$sigma_F)) %>%

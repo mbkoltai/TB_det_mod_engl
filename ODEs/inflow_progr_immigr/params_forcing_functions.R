@@ -251,9 +251,11 @@ params$m_inflow_Lf_volumes <- lapply(1:params$n_age, function(x)
 #   unlist( lapply(1:n_age, function(x) fcn_inflow_Lf_volumes[[x]](time)) ), rep(0,n_dim-n_age) )
 
 # remove unused fcns from params
+if (F) {
 params$forcing_age_distr <- NULL
 params$fcn_latent_inflow_forcing <- NULL
 params$forcing_immigr_tot_prop_lastval <- NULL
 params$forcing_LT_prop <- NULL
 params$fcn_inflow_total_volumes <- NULL
 params$fcn_inflow_Ls_volumes  <- NULL; params$fcn_inflow_Lf_volumes <- NULL
+}

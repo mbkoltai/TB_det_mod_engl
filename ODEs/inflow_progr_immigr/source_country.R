@@ -226,19 +226,17 @@ t_max <- nrow(pop_dyn)*(1/time_step)
 cntr_orig_params$model_type <- c("ode","dde")[2]
 cntr_orig_params$m_pop_dyn <- pop_dyn
 init_dde_sol <- matrix(0,nrow=t_max,ncol=cntr_orig_params$n_age*4)
-# init cond
+# initial condition
 for (k in 1:(1/time_step)) {
   init_dde_sol[k,1:cntr_orig_params$n_age] <- round(pop_dyn[1,])
-  init_dde_sol[k,(1:cntr_orig_params$n_age)+3*cntr_orig_params$n_age] <- 1e3 
-  }
+  init_dde_sol[k,(1:cntr_orig_params$n_age)+3*cntr_orig_params$n_age] <- 1e3   }
 # SIMUL
 tic()
 for (t_k in ((1/time_step)+1):t_max ) {
   t_val <- floor(t_k/(1/time_step))
   init_dde_sol[t_k,] <- init_dde_sol[t_k-1,] + time_step*deriv_fast_slow_latent_contacts_extFoI(
     time=t_val,state_vars=init_dde_sol[t_k-1,],
-    pop_params=cntr_orig_params,C_M=cont_matr)
-}
+    pop_params=cntr_orig_params,C_M=cont_matr) }
 toc()
 
 # popul norm
@@ -258,7 +256,7 @@ cntr_orig_latents_pop_norm <- left_join(
 # prevalence dynamics
 if (F) {
   # in abs numbers
-  cntr_orig_latents_pop_norm %>%
+cntr_orig_latents_pop_norm %>%
   ggplot(aes(x=time,y=value/1e6,group=agegroup,color=as.numeric(agegroup))) + 
     geom_line() + facet_wrap(~var_name,scales="free_y") + xlab("") + ylab("million") +
     theme_bw() + standard_theme
@@ -277,12 +275,13 @@ ggsave("output/ODEs/time_since_immigr/india_domestic/prevalence_dde_test.png",
 
 # plot prevalences at given time point
 if (F) {
-png(paste0("output/ODEs/time_since_immigr/india_domestic/contact_matrix/Ls_Lf_prevalence_",
+png(paste0(
+  "output/ODEs/time_since_immigr/india_domestic/contact_matrix/Ls_Lf_prevalence_",
            1880+t_sel,".png"),width=22,height=16,res=120,units="cm")
 t_sel=nrow(init_dde_sol)
 # variable order: c("S","Ls","Lf","I")
 ll <- lapply(1:3, function(x) 100*init_dde_sol[t_sel,(1:cntr_orig_params$n_age)+
-                        x*cntr_orig_params$n_age]/cntr_orig_params$m_pop_dyn[t_sel/12,])
+              x*cntr_orig_params$n_age]/cntr_orig_params$m_pop_dyn[t_sel/12,])
 y_max <- lapply(ll, max)
 par(mfrow=c(1,2))
 plot((1:36)*2.5, ll[[1]], xlab="Age",ylab="% Ls",type="b",
@@ -296,25 +295,27 @@ title(paste0("prevalences in ",1880+t_sel/12," (India)"),
 dev.off()
 }
 
-sol_latent_fast_slow_decl_foi <- cntr_orig_latents_pop_norm %>%
-  filter(time>1970 & var_name %in% c("L_s","L_f")) %>%
-  rename(year=time,age_num=agegroup,L_type=var_name,rate_per_cap=perc_pop) %>%
-  mutate(time=year-1970,age=paste0("[",(age_num-1)*cntr_orig_params$d_age,",",
-                age_num*cntr_orig_params$d_age,")")) %>%
-  relocate(year,.after=time) %>% relocate(c(age_num,L_type,value),.after = age) %>%
-  relocate(c(pop,rate_per_cap),.after = last_col())
-
-print(paste0("sol_latent_fast_slow_decl_foi: ",
-             paste0(dim(sol_latent_fast_slow_decl_foi),collapse = " ")))
+# sol_latent_fast_slow_decl_foi <- cntr_orig_latents_pop_norm %>%
+#   filter(time>1970 & var_name %in% c("L_s","L_f")) %>%
+#   rename(year=time,age_num=agegroup,L_type=var_name,rate_per_cap=perc_pop) %>%
+#   mutate(time=year-1970,age=paste0("[",(age_num-1)*cntr_orig_params$d_age,",",
+#                 age_num*cntr_orig_params$d_age,")")) %>%
+#   relocate(year,.after=time) %>% relocate(c(age_num,L_type,value),.after = age) %>%
+#   relocate(c(pop,rate_per_cap),.after = last_col())
+# 
+# print(paste0("sol_latent_fast_slow_decl_foi: ",
+#              paste0(dim(sol_latent_fast_slow_decl_foi),collapse = " ")))
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # joint model of cntr of origin AND immigration
 
-# solve
+# create matrix for results
+time_step <- 1/4
 t_max <- nrow(pop_dyn)*(1/time_step)
 joint_dde_sol <- matrix(0,ncol=cntr_orig_params$n_age*4+params$n_dim*2,nrow=t_max)
+# init cond
 for (k in 1:(1/time_step)) {
   joint_dde_sol[k,1:cntr_orig_params$n_age] <- round(pop_dyn[1,])
   joint_dde_sol[k,(1:cntr_orig_params$n_age)+3*cntr_orig_params$n_age] <- 1e3 
@@ -327,7 +328,8 @@ for (t_k in ((1/time_step)+1):t_max ) {
     time_step*deriv_fast_slow_joint_CoB_domestic(
       time=t_val,state_vars=joint_dde_sol[t_k-1,],
       pop_params=c(cntr_orig_params,
-                   list(n_dim=params$n_dim,data_start_year=params$data_start_year,
+                   list(t_step=time_step,n_dim=params$n_dim,
+                        data_start_year=params$data_start_year,
                         K_progr_slow=params$K_progr_slow,
                         K_progr_fast=params$K_progr_fast,
                         K_age=params$K_age,K_emigr=params$K_emigr,
@@ -337,7 +339,130 @@ for (t_k in ((1/time_step)+1):t_max ) {
 }
 toc()
 
+# check country of origin prevalence
+t_sel <- nrow(joint_dde_sol)
+ll <- lapply(1:3, function(x) 100*joint_dde_sol[t_sel,(1:cntr_orig_params$n_age)+
+            x*cntr_orig_params$n_age]/cntr_orig_params$m_pop_dyn[t_sel/(1/time_step),])
+y_max <- lapply(ll, max)
+par(mfrow=c(1,2))
+plot((1:36)*2.5, ll[[1]], xlab="Age",ylab="% Ls",type="b",
+     ylim=c(0,lapply(ll,max)[[1]]*1.05))
+plot((1:36)*2.5,ll[[2]],col="blue",type="b",ylab="% L_f (blue), I",
+     ylim=c(0,lapply(ll, max)[[2]]*1.05),xlab="age")
 
+# check country-of-origin dynamics
+left_join(
+  joint_dde_sol[,1:(4*cntr_orig_params$n_age)] %>% 
+    as.data.frame() %>% filter(row_number() %% (1/time_step)==1) %>%
+    mutate(time=1881+row_number()) %>%
+    pivot_longer(!time,names_to="agegroup") %>% 
+    mutate(agegroup=as.numeric(gsub("V","",agegroup)),
+           var_name=c("S","L_s","L_f","I")[ceiling(agegroup/cntr_orig_params$n_age)],
+           agegroup=agegroup-(
+             ceiling(agegroup/cntr_orig_params$n_age)-1)*cntr_orig_params$n_age),
+  cntr_orig_params$m_pop_dyn %>% 
+    as.data.frame() %>% mutate(time=1881+row_number()) %>%
+    pivot_longer(!time,names_to="agegroup",values_to="pop") %>% 
+    mutate(agegroup=as.numeric(gsub("V","",agegroup)),pop=pop) ) %>%
+  mutate(perc_pop=value/pop,
+         perc_pop=ifelse(perc_pop>1,NA,perc_pop)) %>%
+ggplot(aes(x=time,y=value/1e6,group=agegroup,color=as.numeric(agegroup))) + 
+    geom_line() + facet_wrap(~var_name,scales="free_y") + xlab("") + ylab("million") +
+    theme_bw() + standard_theme
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# dynamics in England
+incid_age_tfrom_imm <- joint_dde_sol[,-(1:(4*cntr_orig_params$n_age))] %>% # 
+  data.frame() %>% mutate(time=row_number()*time_step,
+                          year=time+cntr_orig_params$sim_start_yr) %>%
+  filter(year>=1975 & time %% 1 == 0) %>%
+  pivot_longer(!c(time,year)) %>% 
+  mutate(var_num=as.numeric(gsub("X","",name)) - 
+           ifelse(as.numeric(gsub("X","",name))<=params$n_dim,0,1)*params$n_dim,
+         n_t_imm=ceiling(var_num/(params$n_age))*age_resol,
+         agegroup=var_num %% (max_agelim/age_resol),
+         agegroup=ifelse(agegroup==0,max_agelim/age_resol,agegroup),
+         age_val=agegroup*age_resol,
+         n_t_5yr=ceiling(n_t_imm/5)*5,
+         age_5yr=ceiling(age_val/5),
+         L_type=ifelse(as.numeric(gsub("X","",name))<=params$n_dim,"L_s","L_f"),
+         # convert prevalence to incidence - consider time steps too!!
+         value=ifelse(as.numeric(gsub("X","",name))<=params$n_dim,
+                      value*cntr_orig_params$sigma_S[agegroup],
+                      value*cntr_orig_params$sigma_F)) %>%
+  relocate(value,.after=last_col() ) %>%
+  group_by(time,year,n_t_5yr,age_5yr,L_type) %>%
+  summarise(value=sum(value)) %>%
+  mutate(age=paste0("[",(age_5yr-1)*5,",",age_5yr*5,")"),
+         age_5yr=ifelse(age_5yr>(max_agelim/5-1),max_agelim/5,age_5yr),
+         age=ifelse(age_5yr>=max_agelim/5,"85+",age),
+         age=factor(age,levels=unique(age))) %>%
+  relocate(age,.after=age_5yr) %>% relocate(year,.after=time)
+
+# plot by age AND t-since-imm
+if (F) {
+  xx_ets <- ETS_time_since_entry_aggr %>% select(!age) %>%
+    filter(grepl("India",ethgrp)) %>% 
+    rename(age=age_grp5,n_t_5yr=yr_since_imm) %>%
+    mutate(age=as.character(age),age=gsub("-",",",age),
+           age=ifelse(age_grp5_num+1<=3,"<15",age),
+           age=ifelse(age_grp5_num+1>15,"75+",age)) %>%
+    group_by(year,age,n_t_5yr) %>% 
+    summarise(value=sum(n)) 
+  
+# only by t-since-entry
+bind_rows(incid_age_tfrom_imm %>%
+              group_by(n_t_5yr,year) %>%
+              summarise(value=sum(value),type="model"),
+            xx_ets %>% group_by(n_t_5yr,year) %>%
+              summarise(value=sum(value),type="ETS") ) %>%
+    filter(year %in% c(2006:2018)) %>%
+ggplot(aes(x=n_t_5yr,y=value,color=type)) +
+    facet_wrap(~year,scales = "free") + # 
+    geom_line(aes(linewidth=type)) + geom_point(aes(size=type),alpha=1/2) + 
+    scale_linewidth_manual(values=c(0,2/3)) + scale_size_manual(values=c(2,0)) +  
+    scale_color_manual(values=c("red","black")) + scale_y_log10() +
+    xlab("yrs since entry") + ylab("n cases") + labs(color="",linewidth="",size="") +
+    theme_bw() + standard_theme
+  # save
+  # ggsave(paste0(folder_path,"annualcases_by_tsinceimm.png"), 
+  #        width=44,height=22,units="cm")
+}
+
+df_modelled_rates <- left_join(
+  incid_age_tfrom_imm %>% 
+    mutate(time=time-min(incid_age_tfrom_imm$time),
+           year=time+params$data_start_year,
+           pop_data=ifelse(year<=2012,"ONS2011","ONS2021")) %>%
+    filter(year %in% c(2011,2018)),
+  pop_age_tfrom_imm %>% rename(pop=value) %>%
+    mutate(year=time+params$data_start_year) %>%
+    filter(year %in% c(2011,2021)) %>%
+    mutate(pop_data=ifelse(year<=2012,"ONS2011","ONS2021")),
+  by=c("pop_data","n_t_5yr","age_5yr","age")) %>%
+  # filter(age_5yr>2) %>%  # rate=1e5*value/pop
+  # relocate(year,.before=time)  %>%
+  group_by(age,pop_data) %>%
+  summarise(value=sum(value),population=sum(pop[L_type %in% "L_s"])) %>%
+  mutate(rate_per_pop=1e5*value/population,source="model") 
+
+# absolute numbers
+df_modelled_rates %>% 
+ggplot(aes(x=age,y=value,color=source,group=1)) + # ,color=factor(year)
+  facet_wrap(~pop_data) +
+  geom_line() + geom_point(shape=21,size=2) +
+  geom_line(aes(group=year),data=ets_input %>% filter(grepl("number",vartype)),
+            alpha=1/3,linetype="dashed") + 
+  geom_point(data=ets_input %>% filter(grepl("number",vartype)),size=3,alpha=2/3) +
+  scale_y_continuous(limits=c(0,NA),expand=expansion(0.02,0.01)) + # scale_y_log10() + # 
+  ggtitle("foreign-born Indians: number of cases in 2011 and 2018") +
+  scale_color_manual(values = c("red","black")) +
+  xlab("") + ylab("") + labs(color="",linetype="") + 
+  theme_bw() + standard_theme # + theme(legend.position="top")
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # process output, calculate rates per pop
 # sol_latent_fast_slow_decl_foi <- left_join(
 #   dde_sol_Ls_Lf %>% data.frame() %>% mutate(time=0:70) %>% pivot_longer(!time) %>%
