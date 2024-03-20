@@ -21,8 +21,8 @@ india_pop_age_struct <- left_join(
 # forcing function
 fcn_india_agedistrib <- lapply(unique(india_pop_age_struct$age_num), 
                                function(x) approxfun(
-                                 x=as.numeric(unique(india_pop_age_struct$year))-1950,
-                                 y=india_pop_age_struct$value[india_pop_age_struct$age_num %in% x], rule=2) )
+                   x=as.numeric(unique(india_pop_age_struct$year))-1950,
+                   y=india_pop_age_struct$value[india_pop_age_struct$age_num %in% x], rule=2) )
 # split 5yr age groups to 2.5yr-groups
 if (F) {
   plot(seq.default(2.5,87.5,5),unlist(lapply(1:length(fcn_india_agedistrib),
@@ -91,7 +91,7 @@ fcn_india_death_rate_byage <- lapply(unique(india_annual_deaths_by_age$age_num),
                                      function(x) approxfun(
       x=as.numeric(unique(india_annual_deaths_by_age$Year))-1950,
       y=india_annual_deaths_by_age$rate_per_cap[india_annual_deaths_by_age$age_num %in% x],
-                                       rule=2) )
+      rule=2) )
 # by year
 fcn_india_death_rate_by_year <- lapply(unique(india_annual_deaths_by_age$Year), 
                                        function(x) approxfun(
@@ -115,4 +115,3 @@ if (any(is.na(v_foi))) {
   # from https://ourworldindata.org/grapher/incidence-of-tuberculosis-sdgs
   v_foi[is.na(v_foi)] <- tail(v_foi[!is.na(v_foi)],1)*c(217,208,202,197)/225
 }
-

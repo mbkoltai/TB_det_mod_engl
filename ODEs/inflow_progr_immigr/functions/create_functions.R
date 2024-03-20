@@ -162,13 +162,12 @@ fcn_params_list_create <- function(max_age,max_t_fromimmigr,age_bracket_size,
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # ODE system for whole immigrant population
+
 pop_linear_age_timefromimmigr_deriv <- function(time, state_vars, parms) {
-  # params$m_forcing_LT_prop # params$m_inflow_total_volumes 
-  with(params,{
+  with(parms,{
     n_fast <- fast_emigr_dur/age_resol
     if (time>t_emigr_data_start) { # n_fast*age_resol
       diag(K_emigr)[1:(n_fast*n_age)] <- m_fast_emigr_exps[time,]
-      # -rep(1-m_forcing_LT_prop[time,]^(1/fast_emigr_dur),n_fast)
     }
     # output derivatives
     dx_dt <- c( m_inflow_total_volumes[time,], rep(0,n_dim-n_age)) + 
@@ -178,6 +177,8 @@ pop_linear_age_timefromimmigr_deriv <- function(time, state_vars, parms) {
   })
 }
 
+# -rep(1-m_forcing_LT_prop[time,]^(1/fast_emigr_dur),n_fast)
+# params$m_forcing_LT_prop # params$m_inflow_total_volumes 
 # unlist(lapply(1:n_age, function(x) 1-(forcing_LT_prop[[x]](time))^(1/fast_emigr_dur) ) )
 # unlist(lapply(1:n_age, function(x)  fcn_inflow_total_volumes[[x]](time)))
 

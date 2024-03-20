@@ -42,14 +42,14 @@ source("ODEs/inflow_progr_immigr/functions/construc_param_list.R")
 folder_path <- paste0("output/ODEs/time_since_immigr/model_data_comp/",
                       ifelse(LT_emigr==1,"LTemig",""),
                       "_ageres",joint_CoB_UK_params$age_resol,"yr_pF",
-                      round(cntr_orig_params$p_F,2),"_sigmaS",0.01,
-                      "_initFoI",round(cntr_orig_params$foi_init,2),"/")
+                      round(joint_CoB_UK_params$p_F,2),"_sigmaS",0.01,
+                      "_initFoI",round(joint_CoB_UK_params$foi_init,2),"/")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # INCLUDE forcing functions in `params` list
-source("ODEs/inflow_progr_immigr/source_country.R")
-source("ODEs/inflow_progr_immigr/params_forcing_functions.R")
+# source("ODEs/inflow_progr_immigr/source_country.R")
+source("ODEs/inflow_progr_immigr/functions/params_forcing_functions.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -57,12 +57,13 @@ source("ODEs/inflow_progr_immigr/params_forcing_functions.R")
 
 # for whole population
 # solve as DIFFERENCE EQUATION
-pop_dyn_domestic <- matrix(0,ncol=params$n_dim,nrow=params$max_t+1)
+pop_dyn_domestic <- matrix(0,ncol=joint_CoB_UK_params$n_dim,
+                           nrow=joint_CoB_UK_params$max_t+1)
 # RUN (~0.2s)
 tic()
 for (n_t in 2:nrow(pop_dyn_domestic)) {
     pop_dyn_domestic[n_t,] <- pop_dyn_domestic[n_t-1,] + pop_linear_age_timefromimmigr_deriv(
-      time=n_t,state_vars=pop_dyn_domestic[n_t-1,],parms=params) } 
+      time=n_t,state_vars=pop_dyn_domestic[n_t-1,],parms=joint_CoB_UK_params) }
 toc()
 # adjust init values
 flag_initcond_adj <- T
@@ -70,12 +71,12 @@ source("ODEs/inflow_progr_immigr/corr_init_val.R")
 
 # dataframe for whole pop dynamics
 pop_age_tfrom_imm <- fcn_wrangle_popdyn_to_df(pop_dyn_matr=pop_dyn_domestic,
-                                              pop_dom_pars=params,age_max=90)
+                                              pop_dom_pars=joint_CoB_UK_params,age_max=90)
 
 # PLOT (aggregate ONLY by age, not time since immigr)
 pop_age_tfrom_imm %>% select(!c(age_5yr)) %>%
   group_by(age,time) %>% summarise(value=sum(value)) %>%
-  mutate(year=time+params$data_start_year,
+  mutate(year=time+joint_CoB_UK_params$data_start_year,
          col_val=ifelse(year %in% c(2011,2021),1/4,NA)) %>% # ungroup() %>%
   rowwise() %>% mutate(row_max=c(55,155,90,35)[ceiling(as.numeric(age)/5)]) %>%
   filter(year<2022) %>% #  & year>1980
@@ -101,7 +102,7 @@ if (F) {
 left_join( pop_age_tfrom_imm %>%
             select(!c(age_5yr)) %>% group_by(age,time) %>%
             summarise(value=sum(value)) %>%
-            mutate(year=time+params$data_start_year) %>%
+            mutate(year=time+joint_CoB_UK_params$data_start_year) %>%
             filter(year %in% c(2011,2021)) %>% rename(simul=value),
            bind_rows( ons_2011_ethn_age_ROB %>% mutate(year=2011),
               ons_2021_ethn_age_ROB %>% mutate(year=2021)) %>%
@@ -131,193 +132,9 @@ if (F) {
          width=36,height=30,units="cm")
 }
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# dynamics for latents/incident cases
-# first L_s, then L_f in any row
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# source params
-source("ODEs/inflow_progr_immigr/construc_param_list.R")
-# source Ls/LF prevalence rates in country of origin
-# source("ODEs/inflow_progr_immigr/source_country.R")
-# data in `sol_latent_fast_slow_decl_foi`
-# plot()
-# source forcing functions to have correct latent inflows
-source("ODEs/inflow_progr_immigr/params_forcing_functions.R")
-
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # COUNTRY of ORIGIN
 
-# age structure
-if (F) {
-  # popul structure 1950-2020 in India, Pakistan, Bangladesh, Sub-Sah Afr
-  pop_agestruct_since1950_4ethn_grps <- bind_rows(
-    popF %>% select(!country_code) %>% 
-      filter(grepl("India|Pakist|Bangl|Sub-Saharan",name)) %>%
-      pivot_longer(!c(name,age),names_to="year") %>% mutate(sex="F"),
-    popM %>% select(!country_code) %>% 
-      filter(grepl("India|Pakist|Bangl|Sub-Saharan",name)) %>%
-      pivot_longer(!c(name,age),names_to="year") %>% mutate(sex="M")) %>%
-    group_by(name,age,year) %>%
-    summarise(value=sum(value)) %>% rowwise() %>%
-    mutate(year=as.numeric(year),
-           age_dec=floor(as.numeric(strsplit(split = "-|\\+",age)[[1]][1])/10),
-           age_intra_cat=ceiling((as.numeric(strsplit(
-             split = "-|\\+",age)[[1]][1]) %% 10)/10)+1,
-           age_dec=ifelse(age_dec<8,paste0(age_dec*10,"-",(age_dec+1)*10),"80+")) %>%
-    group_by(name,year) %>% mutate(prop_total=value/sum(value)) 
-  # plot
-  pop_agestruct_since1950_4ethn_grps %>%
-    ggplot(aes(x=year,y=100*prop_total,group=age,color=factor(age_intra_cat))) + 
-    geom_line() + facet_grid(name~age_dec,scales="free_y") + 
-    labs(color="5-yr age group within bracket") + # scale_y_log10() +
-    xlab("") + ylab("% total") + theme_bw() + 
-    standard_theme + theme(legend.position="top")
-  # save
-  ggsave("output/ODEs/time_since_immigr/pop_dynamics_4groups.png",
-         width=33,height=22,units="cm")
-}
-
-# popul before 1950
-# birth rate before 1950: per 1000 pop rate
-india_crude_birth_rate_hist <- read_csv(
-  "data/demogr_migration_data/india_crude_birth_rate_historical.csv")
-# hist popul
-india_historical_popul <- "data/demogr_migration_data/india_historical_popul.csv" %>% 
-  read_csv() %>% filter(year >= min(india_crude_birth_rate_hist$year) & year<1950) %>%
-  mutate(pop_n=popul_million*1e6)
-births_approx <- approx(x=india_crude_birth_rate_hist$year,
-          y=india_crude_birth_rate_hist$births_per_1000pop/1e3,
-          xout=min(india_crude_birth_rate_hist$year):max(india_crude_birth_rate_hist$year))
-
-# what would be stationary distrib at 1950 birth+death rate?
-# ageing matrix
-K_age <- matrix(0,cntr_orig_params$n_age,cntr_orig_params$n_age)
-diag(K_age) <- (-1/cntr_orig_params$d_age); diag(K_age)[cntr_orig_params$n_age] <- 0
-for (k in 1:cntr_orig_params$n_age) {K_age[k,k-1] <- 1/cntr_orig_params$d_age}
-# birth vector (from 1950)
-cntr_orig_params$ann_births <- births_approx$y[births_approx$x>=1950]*(
-  1e3*rowSums(cntr_orig_params$m_india_agestruct))
-# infer death rates to get stationary age structure
-v_death_stat <- (c(cntr_orig_params$ann_births[1],rep(0,cntr_orig_params$n_age-1)) + 
-                   K_age %*% (cntr_orig_params$m_india_agestruct[1,]*1e3) )/(
-                     cntr_orig_params$m_india_agestruct[1,]*1e3)
-
-# lets try having the same age struct as %s but starting from 1980 absolute value
-if (F) {
-  back_calc_pop = matrix(0,nrow=length(1880:1949), ncol=cntr_orig_params$n_age)
-  back_calc_pop[1,] = india_historical_popul$pop_n[1]*(cntr_orig_params$m_india_agestruct[1,]/
-                                   sum(cntr_orig_params$m_india_agestruct[1,]))
-  for (k_yr in ((1882:1950)-1880)) {
-    birth_scale <- ifelse(k_yr<50,1.1,ifelse(k_yr<63,1.2,1.33))
-    dx_dt <- (K_age-diag(c(v_death_stat))) %*% back_calc_pop[k_yr-1,]  + 
-      c((india_historical_popul$pop_n*births_approx$y[
-        births_approx$x %in% 1881:1950])[k_yr]*birth_scale,rep(0,cntr_orig_params$n_age-1) )
-    back_calc_pop[k_yr,] = back_calc_pop[k_yr-1,] + dx_dt
-  }
-data.frame(time=1880:1949,back_calc_pop/1e6) %>% # /rowSums(back_calc_pop)
-    pivot_longer(!time) %>% mutate(name=as.numeric(gsub("X","",name))*2.5) %>%
-    ggplot(aes(x=time,y=value)) + facet_wrap(~name,scales="free_y") +
-    geom_line() + 
-    geom_point(data=data.frame(time=1950,name=2.5*(1:36),
-                               value=cntr_orig_params$m_india_agestruct[1,]/1e3)) + 
-    geom_point(data=data.frame(time=1950,name=2.5*(1:36),value=1),color=NA) +
-    ylab("million ppl") + scale_y_continuous(limits=c(0,NA)) + theme_bw()  
-}
-
-# before 1950 we have no death rates, 
-# we use the rates to result in 1950
-cntr_orig_params$sim_start_yr <- 1881
-cntr_orig_params$agestr_data_start_yr <- 1950
-cntr_orig_params$n_switch_yr <- cntr_orig_params$agestr_data_start_yr - 
-  cntr_orig_params$sim_start_yr
-cntr_orig_params$death_rate_1950 <- c(v_death_stat)
-cntr_orig_params$birth_rate_pre1950 <- india_historical_popul$pop_n*births_approx$y[
-  births_approx$x %in% 1881:1950]
-
-pop_dyn <- matrix(0,nrow=length(1881:2020),ncol=cntr_orig_params$n_age) 
-pop_dyn[1,] <- india_historical_popul$pop_n[india_historical_popul$year %in% 1881]*(
-  cntr_orig_params$m_india_agestruct[1,]/sum(cntr_orig_params$m_india_agestruct[1,]))
-for (t_k in 2:nrow(pop_dyn)) {
-  pop_dyn[t_k,] <- pop_dyn[t_k-1,] + deriv_pop_struct(time=t_k,
-             state_vars=pop_dyn[t_k-1,], pop_params=cntr_orig_params)
-}
-
-# plot
-if (F) {
-  bind_rows(data.frame(
-    cntr_orig_params$m_india_agestruct/1e3,
-    year=1949+(1:nrow(cntr_orig_params$m_india_agestruct)),type="data"),
-    data.frame(pop_dyn/1e6,year=1880+(1:nrow(pop_dyn)),type="model")) %>%
-    pivot_longer(!c(year,type),names_to = "agegroup") %>%
-    mutate(agegroup=2.5*as.numeric(gsub("X","",agegroup))) %>%
-    ggplot(aes(x=year,y=value,color=type,group=type)) +
-    geom_point(aes(size=ifelse(type %in% "data",1/30,NA)),shape=21,show.legend = F) +  
-    geom_line(aes(linewidth=ifelse(type %in% "data",NA,1/30)),show.legend = F) + 
-    scale_size_continuous(range = c(0,1)) + scale_linewidth_continuous(range = c(0,1)) +
-    facet_wrap(~agegroup,scales="free_y") + xlab("") + ylab("million") +
-    theme_bw() + standard_theme + theme(strip.text=element_text(size=9),
-          axis.text.x=element_text(size=12),axis.text.y=element_text(size=10))
-  # save
-  ggsave("output/ODEs/time_since_immigr/india_domestic/age_struct_model_data.png",
-         width=33,height=16,units="cm") 
-}
-
-# with contact structure
-time_step <- 1/12
-t_max <- nrow(pop_dyn)*(1/time_step)
-# order of state variables: S, Ls, Lf, I
-cntr_orig_params$model_type <- c("ode","dde")[2]
-cntr_orig_params$m_pop_dyn <- pop_dyn
-init_dde_sol <- matrix(0,nrow=t_max,ncol=cntr_orig_params$n_age*4)
-# initial condition
-for (k in 1:(1/time_step)) {
-  init_dde_sol[k,1:cntr_orig_params$n_age] <- round(pop_dyn[1,])
-  init_dde_sol[k,(1:cntr_orig_params$n_age)+3*cntr_orig_params$n_age] <- 1e3   }
-# SIMUL
-tic()
-for (t_k in ((1/time_step)+1):t_max ) {
-  t_val <- floor(t_k/(1/time_step))
-  init_dde_sol[t_k,] <- init_dde_sol[t_k-1,] + time_step*deriv_fast_slow_latent_contacts_extFoI(
-    time=t_val,state_vars=init_dde_sol[t_k-1,],
-    pop_params=cntr_orig_params,C_M=cont_matr) }
-toc()
-
-# popul norm
-cntr_orig_latents_pop_norm <- left_join(
-  init_dde_sol %>% as.data.frame() %>% filter(row_number() %% 12==1) %>%
-    mutate(time=1881+row_number()) %>%
-    pivot_longer(!time,names_to="agegroup") %>% 
-    mutate(agegroup=as.numeric(gsub("V","",agegroup)),
-           var_name=c("S","L_s","L_f","I")[ceiling(agegroup/cntr_orig_params$n_age)],
-           agegroup=agegroup-(ceiling(agegroup/cntr_orig_params$n_age)-1)*cntr_orig_params$n_age),
-  cntr_orig_params$m_pop_dyn %>% 
-    as.data.frame() %>% mutate(time=1881+row_number()) %>%
-    pivot_longer(!time,names_to="agegroup",values_to="pop") %>% 
-    mutate(agegroup=as.numeric(gsub("V","",agegroup)),pop=pop) ) %>%
-  mutate(perc_pop=value/pop,perc_pop=ifelse(perc_pop>1,NA,perc_pop))
-
-# prevalence dynamics
-if (F) {
-  # in abs numbers
-  cntr_orig_latents_pop_norm %>%
-    ggplot(aes(x=time,y=value/1e6,group=agegroup,color=as.numeric(agegroup))) + 
-    geom_line() + facet_wrap(~var_name,scales="free_y") + xlab("") + ylab("million") +
-    theme_bw() + standard_theme
-  # save
-  ggsave("output/ODEs/time_since_immigr/india_domestic/prevalence_dynamics_dde.png",
-         width=33,height=16,units="cm") 
-  
-  # as % of popul
-  cntr_orig_latents_pop_norm %>%
-    ggplot(aes(x=time,y=perc_pop,group=agegroup,color=agegroup)) + geom_line() +
-    facet_wrap(~var_name,scales="free_y") + theme_bw()
-  # save
-  ggsave("output/ODEs/time_since_immigr/india_domestic/prevalence_dde_test.png",
-         width=33,height=16,units="cm") 
-}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # joint model of cntr of origin AND immigration
@@ -325,11 +142,13 @@ if (F) {
 # create matrix for results
 time_step <- 1/4
 t_max <- nrow(pop_dyn)*(1/time_step)
-joint_dde_sol <- matrix(0,ncol=cntr_orig_params$n_age*4+params$n_dim*2,nrow=t_max)
+joint_dde_sol <- matrix(0,ncol=joint_CoB_UK_params$n_age*4+
+                          joint_CoB_UK_params$n_dim*2,nrow=t_max)
 # init cond
 for (k in 1:(1/time_step)) {
-  joint_dde_sol[k,1:cntr_orig_params$n_age] <- round(pop_dyn[1,])
-  joint_dde_sol[k,(1:cntr_orig_params$n_age)+3*cntr_orig_params$n_age] <- 1e3 
+  joint_dde_sol[k,1:joint_CoB_UK_params$n_age] <- round(pop_dyn[1,])
+  joint_dde_sol[k,(1:joint_CoB_UK_params$n_age)+
+                  3*joint_CoB_UK_params$n_age] <- 1e3 
 }
 
 tic()
@@ -339,21 +158,22 @@ for (t_k in ((1/time_step)+1):t_max ) {
     time_step*deriv_fast_slow_joint_CoB_domestic(
       time=t_val,state_vars=joint_dde_sol[t_k-1,],
       pop_params=c(cntr_orig_params,
-                   list(t_step=time_step,n_dim=params$n_dim,
-                        data_start_year=params$data_start_year,
-                        K_progr_slow=params$K_progr_slow,
-                        K_progr_fast=params$K_progr_fast,
-                        K_age=params$K_age,K_emigr=params$K_emigr,
-                        K_death=params$K_death,
-                        fcn_inflow_total_volumes=params$fcn_inflow_total_volumes)),
+                   list(t_step=time_step,n_dim=joint_CoB_UK_params$n_dim,
+                        data_start_year=joint_CoB_UK_params$data_start_year,
+                        K_progr_slow=joint_CoB_UK_params$K_progr_slow,
+                        K_progr_fast=joint_CoB_UK_params$K_progr_fast,
+                        K_age=joint_CoB_UK_params$K_age,K_emigr=joint_CoB_UK_params$K_emigr,
+                        K_death=joint_CoB_UK_params$K_death,
+                        fcn_inflow_total_volumes=joint_CoB_UK_params$fcn_inflow_total_volumes)),
       C_M=cont_matr)
 }
 toc()
 
 # check country of origin prevalence
 t_sel <- nrow(joint_dde_sol)
-ll <- lapply(1:3, function(x) 100*joint_dde_sol[t_sel,(1:cntr_orig_params$n_age)+
-              x*cntr_orig_params$n_age]/cntr_orig_params$m_pop_dyn[t_sel/(1/time_step),])
+ll <- lapply(1:3, function(x) 100*joint_dde_sol[t_sel,(1:joint_CoB_UK_params$n_age)+
+  x*joint_CoB_UK_params$n_age]/
+    joint_CoB_UK_params$m_pop_dyn[t_sel/(1/time_step),])
 y_max <- lapply(ll, max)
 par(mfrow=c(1,2))
 plot((1:36)*2.5, ll[[1]], xlab="Age",ylab="% Ls",type="b",
@@ -363,15 +183,16 @@ plot((1:36)*2.5,ll[[2]],col="blue",type="b",ylab="% L_f (blue), I",
 
 # check country-of-origin dynamics
 left_join(
-  joint_dde_sol[,1:(4*cntr_orig_params$n_age)] %>% 
+  joint_dde_sol[,1:(4*joint_CoB_UK_params$n_age)] %>% 
     as.data.frame() %>% filter(row_number() %% (1/time_step)==1) %>%
     mutate(time=1881+row_number()) %>%
     pivot_longer(!time,names_to="agegroup") %>% 
     mutate(agegroup=as.numeric(gsub("V","",agegroup)),
-           var_name=c("S","L_s","L_f","I")[ceiling(agegroup/cntr_orig_params$n_age)],
+           var_name=c("S","L_s","L_f","I")[ceiling(agegroup/joint_CoB_UK_params$n_age)],
            agegroup=agegroup-(
-             ceiling(agegroup/cntr_orig_params$n_age)-1)*cntr_orig_params$n_age),
-  cntr_orig_params$m_pop_dyn %>% 
+             ceiling(agegroup/joint_CoB_UK_params$n_age)-1
+             )*joint_CoB_UK_params$n_age),
+  joint_CoB_UK_params$m_pop_dyn %>% 
     as.data.frame() %>% mutate(time=1881+row_number()) %>%
     pivot_longer(!time,names_to="agegroup",values_to="pop") %>% 
     mutate(agegroup=as.numeric(gsub("V","",agegroup)),pop=pop) ) %>%
@@ -383,24 +204,26 @@ left_join(
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # dynamics in England
-incid_age_tfrom_imm <- joint_dde_sol[,-(1:(4*cntr_orig_params$n_age))] %>% # 
+incid_age_tfrom_imm <- joint_dde_sol[,-(1:(4*joint_CoB_UK_params$n_age))] %>% # 
   data.frame() %>% mutate(time=row_number()*time_step,
-                          year=time+cntr_orig_params$sim_start_yr) %>%
+                          year=time+joint_CoB_UK_params$sim_start_yr) %>%
   filter(year>=1975 & time %% 1 == 0) %>%
   pivot_longer(!c(time,year)) %>% 
   mutate(var_num=as.numeric(gsub("X","",name)) - 
-           ifelse(as.numeric(gsub("X","",name))<=params$n_dim,0,1)*params$n_dim,
-         n_t_imm=ceiling(var_num/(params$n_age))*age_resol,
+           ifelse(as.numeric(
+             gsub("X","",name))<=joint_CoB_UK_params$n_dim,0,1)*joint_CoB_UK_params$n_dim,
+         n_t_imm=ceiling(var_num/(joint_CoB_UK_params$n_age))*age_resol,
          agegroup=var_num %% (max_agelim/age_resol),
          agegroup=ifelse(agegroup==0,max_agelim/age_resol,agegroup),
          age_val=agegroup*age_resol,
          n_t_5yr=ceiling(n_t_imm/5)*5,
          age_5yr=ceiling(age_val/5),
-         L_type=ifelse(as.numeric(gsub("X","",name))<=params$n_dim,"L_s","L_f"),
+         L_type=ifelse(as.numeric(
+           gsub("X","",name))<=joint_CoB_UK_params$n_dim,"L_s","L_f"),
          # convert prevalence to incidence - consider time steps too!!
-         value=ifelse(as.numeric(gsub("X","",name))<=params$n_dim,
-                      value*cntr_orig_params$sigma_S[agegroup],
-                      value*cntr_orig_params$sigma_F)) %>%
+         value=ifelse(as.numeric(gsub("X","",name))<=joint_CoB_UK_params$n_dim,
+                      value*joint_CoB_UK_params$sigma_S[agegroup],
+                      value*joint_CoB_UK_params$sigma_F)) %>%
   relocate(value,.after=last_col() ) %>%
   group_by(time,year,n_t_5yr,age_5yr,L_type) %>%
   summarise(value=sum(value)) %>%
@@ -443,11 +266,11 @@ if (F) {
 df_modelled_rates <- left_join(
   incid_age_tfrom_imm %>% 
     mutate(time=time-min(incid_age_tfrom_imm$time),
-           year=time+params$data_start_year,
+           year=time+joint_CoB_UK_params$data_start_year,
            pop_data=ifelse(year<=2012,"ONS2011","ONS2021")) %>%
     filter(year %in% c(2011,2018)),
   pop_age_tfrom_imm %>% rename(pop=value) %>%
-    mutate(year=time+params$data_start_year) %>%
+    mutate(year=time+joint_CoB_UK_params$data_start_year) %>%
     filter(year %in% c(2011,2021)) %>%
     mutate(pop_data=ifelse(year<=2012,"ONS2011","ONS2021")),
   by=c("pop_data","n_t_5yr","age_5yr","age")) %>%
@@ -501,21 +324,31 @@ if (F) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# # source params
+# source("ODEs/inflow_progr_immigr/construc_param_list.R")
+# # source Ls/LF prevalence rates in country of origin
+# # source("ODEs/inflow_progr_immigr/source_country.R")
+# # data in `sol_latent_fast_slow_decl_foi`
+# # plot()
+# # source forcing functions to have correct latent inflows
+# source("ODEs/inflow_progr_immigr/params_forcing_functions.R")
 # # SOLVE system
 # # ncol = n_age*n_t_since_imm
-# solution_age_tfrom_imm <- matrix(0,ncol=params$n_dim*2,nrow=params$max_t)
+# solution_age_tfrom_imm <- matrix(0,ncol=joint_CoB_UK_params$n_dim*2,nrow=joint_CoB_UK_params$max_t)
 # # set initial condition
 # # we (initially) assume that in starting yr (1975) 
 # # prevalence of L_s, L_f same as in cntr of orig
 # if (F) {
-# solution_age_tfrom_imm[1,c(1:params$n_age,1:params$n_age+params$n_dim)] <- unlist(
-#   lapply(c("L_s","L_f"), function(x) pop_dyn_domestic[1,1:params$n_age]*(
+# solution_age_tfrom_imm[1,c(1:joint_CoB_UK_params$n_age,
+# 1:joint_CoB_UK_params$n_age+joint_CoB_UK_params$n_dim)] <- unlist(
+#   lapply(c("L_s","L_f"), function(x) pop_dyn_domestic[1,1:joint_CoB_UK_params$n_age]*(
 #     sol_latent_fast_slow_decl_foi %>% filter(year==1975 & L_type %in% x))$rate_per_cap/20 ))
 # }
-# # barplot(solution_age_tfrom_imm[1,c(1:params$n_age,1:params$n_age+params$n_dim)])
+# # barplot(solution_age_tfrom_imm[1,c(1:joint_CoB_UK_params$n_age,
+#         1:joint_CoB_UK_params$n_age+joint_CoB_UK_params$n_dim)])
 # # ~0.5 sec
 # tic()
-# for (t_val in 2:params$max_t) {
+# for (t_val in 2:joint_CoB_UK_params$max_t) {
 # solution_age_tfrom_imm[t_val,] <- solution_age_tfrom_imm[t_val-1,] + 
 #   latents_age_timefromimmigr_deriv(time=t_val,state_vars=solution_age_tfrom_imm[t_val-1,],
 #                                    parms=params)
@@ -527,22 +360,23 @@ if (F) {
 #   data.frame() %>% mutate(time=0:(nrow(solution_age_tfrom_imm)-1)) %>%
 #   pivot_longer(!time) %>% 
 #   mutate(var_num=as.numeric(gsub("X","",name)) - 
-#            ifelse(as.numeric(gsub("X","",name))<=params$n_dim,0,1)*params$n_dim,
-#          n_t_imm=ceiling(var_num/(params$n_age))*age_resol,
+#            ifelse(as.numeric(gsub("X","",name))<=
+#               joint_CoB_UK_params$n_dim,0,1)*joint_CoB_UK_params$n_dim,
+#          n_t_imm=ceiling(var_num/(joint_CoB_UK_params$n_age))*age_resol,
 #          agegroup=var_num %% (max_agelim/age_resol),
 #          agegroup=ifelse(agegroup==0,max_agelim/age_resol,agegroup),
 #          age_val=agegroup*age_resol,
 #          n_t_5yr=ceiling(n_t_imm/5)*5,
 #          age_5yr=ceiling(age_val/5),
-#          L_type=ifelse(as.numeric(gsub("X","",name))<=params$n_dim,"L_s","L_f"),
+#          L_type=ifelse(as.numeric(gsub("X","",name))<=joint_CoB_UK_params$n_dim,"L_s","L_f"),
 #          # convert prevalence to incidence!!
-#          value=ifelse(as.numeric(gsub("X","",name))<=params$n_dim,
-#                       value*cntr_orig_params$sigma_S[agegroup],
-#                       value*cntr_orig_params$sigma_F)) %>%
+#          value=ifelse(as.numeric(gsub("X","",name))<=joint_CoB_UK_params$n_dim,
+#                       value*joint_CoB_UK_params$sigma_S[agegroup],
+#                       value*joint_CoB_UK_params$sigma_F)) %>%
 #     relocate(value,.after=last_col() ) %>%
 #     group_by(time,n_t_5yr,age_5yr,L_type) %>%
 #     summarise(value=sum(value)) %>%
-#     mutate(year=time+params$data_start_year,
+#     mutate(year=time+joint_CoB_UK_params$data_start_year,
 #            age=paste0("[",(age_5yr-1)*5,",",age_5yr*5,")"),
 #          age_5yr=ifelse(age_5yr>(max_agelim/5-1),max_agelim/5,age_5yr),
 #          age=ifelse(age_5yr>=max_agelim/5,"85+",age),
@@ -631,11 +465,11 @@ if (F) {
 # # per capita rates (modelled)
 # df_modelled_rates <- left_join(
 #   incid_age_tfrom_imm %>% 
-#     mutate(year=time+params$data_start_year,
+#     mutate(year=time+joint_CoB_UK_params$data_start_year,
 #            pop_data=ifelse(year<=2012,"ONS2011","ONS2021")) %>%
 #     filter(year %in% c(2011,2018)),
 #   pop_age_tfrom_imm %>% rename(pop=value) %>%
-#     mutate(year=time+params$data_start_year) %>%
+#     mutate(year=time+joint_CoB_UK_params$data_start_year) %>%
 #     filter(year %in% c(2011,2021)) %>%
 #     mutate(pop_data=ifelse(year<=2012,"ONS2011","ONS2021")),
 #   by=c("pop_data","n_t_5yr","age_5yr","age")) %>%
@@ -688,9 +522,11 @@ if (F) {
 # # % fast-latent in incoming immigrants  (prevalence per capita)
 # if (F) {
 # bind_rows(
-#   lapply(1:params$n_age, function(x) params$fcn_latent_inflow_forcing$L_s[[x]](0:70)) %>% 
+#   lapply(1:joint_CoB_UK_params$n_age, function(x) 
+#               joint_CoB_UK_params$fcn_latent_inflow_forcing$L_s[[x]](0:70)) %>% 
 #     bind_cols() %>% mutate(type="L_s"),
-#   lapply(1:params$n_age, function(x) params$fcn_latent_inflow_forcing$L_f[[x]](0:70)) %>% 
+#   lapply(1:joint_CoB_UK_params$n_age, function(x) 
+#             joint_CoB_UK_params$fcn_latent_inflow_forcing$L_f[[x]](0:70)) %>% 
 #   bind_cols() %>% mutate(type="L_f")) %>% mutate(year=rep((0:70)+1949,2)) %>%
 #   pivot_longer(cols=!c(year,type),names_to="agegroup") %>% 
 #   rowwise() %>%
@@ -717,7 +553,7 @@ if (F) {
 # # pop_age_tfrom_imm %>%
 # #   group_by(time,age) %>% 
 # #   summarise(value=sum(value)) %>%
-# #   ggplot(aes(x=time+(params$last_yr-params$max_t),y=value/1e3)) + # ,color=n_t_imm,group=n_t_imm
+# #   ggplot(aes(x=time+(joint_CoB_UK_params$last_yr-joint_CoB_UK_params$max_t),y=value/1e3)) + 
 # #   geom_line() + facet_wrap(~age,scales = "free_y") + 
 # #   xlab("") + ylab("thousand ppl") + theme_bw() + standard_theme
 # 
@@ -747,8 +583,8 @@ if (F) {
 # ###
 # # plot AGE AT ENTRY on X-AXIS
 # text_subtitle <- paste0("fudgefactor=",max(fudge_factor_pre1980),
-#                         ifelse(flag_dyn_agestruct,", dyn_agestr=T",""),
-#                         ifelse(flag_preval_decay,paste0(", preval_decay=",params$decay_coeff),""))
+#       ifelse(flag_dyn_agestruct,", dyn_agestr=T",""),
+#       ifelse(flag_preval_decay,paste0(", preval_decay=",joint_CoB_UK_params$decay_coeff),""))
 # 
 # df_model_ETS_comb %>%
 #   group_by(age_grp5,type) %>%
@@ -793,7 +629,7 @@ if (F) {
 #          age_grp5_num=age_grp5_num-1,
 #          age_grp5_num=ifelse(age_grp5_num>=17,17,age_grp5_num),
 #          age=ifelse(age_grp5_num>=17,"85+",age)) %>%
-#   filter(time==(params$max_t)) %>%
+#   filter(time==(joint_CoB_UK_params$max_t)) %>%
 #   group_by(n_t_imm,age,age_grp5_num) %>%
 #   # INCIDENT cases: # [ppl in age/t-since group] x [progression rate]
 #   summarise(value=sum(value)*sigma_val) %>%
@@ -925,13 +761,13 @@ if (F) {
 
 # # dataframe of INCIDENT cases
 # incid_age_tfrom_imm <- solution_age_tfrom_imm[,
-#                    (2*nrow(params$K_progr_slow)+1):ncol(solution_age_tfrom_imm)] %>% 
+#                    (2*nrow(joint_CoB_UK_params$K_progr_slow)+1):ncol(solution_age_tfrom_imm)] %>% 
 #   data.frame() %>% mutate(time=0:(nrow(solution_age_tfrom_imm)-1)) %>%
 #   pivot_longer(!time) %>% 
 #   mutate(var_num=as.numeric(gsub("X","",name)),
-#          L_type=ifelse(var_num<=params$n_dim,"L_s","L_f"),
-#          var_num=var_num - ifelse(var_num<=params$n_dim,0,1)*params$n_dim,
-#          n_t_imm=ceiling(var_num/params$n_age)*age_resol,
+#          L_type=ifelse(var_num<=joint_CoB_UK_params$n_dim,"L_s","L_f"),
+#          var_num=var_num - ifelse(var_num<=joint_CoB_UK_params$n_dim,0,1)*joint_CoB_UK_params$n_dim,
+#          n_t_imm=ceiling(var_num/joint_CoB_UK_params$n_age)*age_resol,
 #          agegroup=var_num %% (max_agelim/age_resol),
 #          agegroup=ifelse(agegroup==0,max_agelim/age_resol,agegroup),
 #          age_val=agegroup*age_resol,
@@ -949,18 +785,20 @@ if (F) {
 #
 #
 # correction of initial values
-# lapply(ceiling(corr_age_inds/2)*2,function(x) prod(exp(-diag(params$K_death)[x:(n_corr_steps+x)])) )
+# lapply(ceiling(corr_age_inds/2)*2,function(x) 
+#       prod(exp(-diag(joint_CoB_UK_params$K_death)[x:(n_corr_steps+x)])) )
 # we don't want the fast emigr in 1975-80
-# K_emigr_no_fast <- params$K_emigr
-# diag(K_emigr_no_fast)[1:(params$n_age*params$fast_emigr_dur/params$age_resol)] <- diag(params$K_emigr)[
-#   (1:(params$n_age*params$fast_emigr_dur/params$age_resol)) +
-#     params$n_age*params$fast_emigr_dur/params$age_resol]
+# K_emigr_no_fast <- joint_CoB_UK_params$K_emigr
+# diag(K_emigr_no_fast)[1:(joint_CoB_UK_params$n_age*joint_CoB_UK_params$fast_emigr_dur/
+#           joint_CoB_UK_params$age_resol)] <- diag(joint_CoB_UK_params$K_emigr)[
+#   (1:(joint_CoB_UK_params$n_age*joint_CoB_UK_params$fast_emigr_dur/joint_CoB_UK_params$age_resol)) +
+#     joint_CoB_UK_params$n_age*joint_CoB_UK_params$fast_emigr_dur/joint_CoB_UK_params$age_resol]
 #
 #
 # as ODE
 # tic()
-# solution_age_tfrom_imm <- ode(y=rep(0,nrow(params$K_age)*4),
-#                               times=0:params$max_t, 
+# solution_age_tfrom_imm <- ode(y=rep(0,nrow(joint_CoB_UK_params$K_age)*4),
+#                               times=0:joint_CoB_UK_params$max_t, 
 #                               func=linear_age_timefromimmigr_ODE, parms=params)
 # toc()
 #
@@ -986,7 +824,8 @@ if (F) {
 #     dx_dt <- inflow_vect*forcing_immigr_tot_prop_lastval(time) + 
 #       rbind( (K_progr_slow+K_age+K_emigr+K_death) %*% x_t[1:n_dim],
 #              (K_progr_fast+K_age+K_emigr+K_death) %*% x_t[(1:n_dim)+n_dim] )
-#     incid_progr <- - rbind(K_progr_slow %*% x_t[1:n_dim], K_progr_fast %*% x_t[(1:n_dim)+n_dim])
+#     incid_progr <- - rbind(K_progr_slow %*% x_t[1:n_dim], 
+#                           K_progr_fast %*% x_t[(1:n_dim)+n_dim])
 #     # output derivatives
 #     return(list(rbind(dx_dt,incid_progr)))
 #   })
@@ -994,10 +833,10 @@ if (F) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # solve as ODE
-# init_forborn_pop <- rep(0,nrow(params$K_age))
+# init_forborn_pop <- rep(0,nrow(joint_CoB_UK_params$K_age))
 # # init_forborn_pop[1:20+(4*max_agelim/age_resol)] <- 10e3
 # tic(); pop_dyn_domestic <- ode(y=init_forborn_pop,
-#                       times=seq.default(0,params$max_t+2,by=1),
+#                       times=seq.default(0,joint_CoB_UK_params$max_t+2,by=1),
 #                       func=pop_linear_age_timefromimmigr_deriv,
 #                       parms=params); toc()
 ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -1007,9 +846,11 @@ if (F) {
 #   n_rep <- 5/age_bracket_size
 #   # dimensions
 #   n_age_compartm <- length(seq.default(from=0,to=max_age,by=age_bracket_size))-1
-#   n_timefromimmigr_compartm <- length(seq.default(from=0,to=max_t_fromimmigr,by=age_bracket_size))-1
+#   n_timefromimmigr_compartm <- length(seq.default(from=0,
+#               to=max_t_fromimmigr,by=age_bracket_size))-1
 #   n_dim <- n_age_compartm*n_timefromimmigr_compartm
-#   delta_vect <- rep( c(rep(1/age_bracket_size,n_age_compartm-1),0),n_timefromimmigr_compartm)
+#   delta_vect <- rep( c(rep(1/age_bracket_size,n_age_compartm-1),0),
+#                         n_timefromimmigr_compartm)
 #   
 #   K_age = matrix(0,n_dim,n_dim); K_progr_slow=K_age; K_progr_fast=K_age
 #   K_emigr=K_age; K_death=K_age
@@ -1074,8 +915,8 @@ if (F) {
 #   }
 
 # forcing for decay of prevalence
-# params$fcn_preval_vect_t <- approxfun(
-#   x=0:params$max_t,
+# joint_CoB_UK_params$fcn_preval_vect_t <- approxfun(
+#   x=0:joint_CoB_UK_params$max_t,
 #   y=cumprod(c(1, rep(1-0.5/100,21),  # 1949-1970
 #               rep(1-2.5/100,20), # 1971-1990
 #        rep(1-3/100,10), # 1991-2000
@@ -1083,7 +924,7 @@ if (F) {
 #   rule=2)
 
 # population of LATENTS (by age/t-since-immigr groups)
-# latents_age_tfrom_imm <- solution_age_tfrom_imm[,1:(nrow(params$K_progr)+1)] %>% 
+# latents_age_tfrom_imm <- solution_age_tfrom_imm[,1:(nrow(joint_CoB_UK_params$K_progr)+1)] %>% 
 #   data.frame() %>% 
 #   pivot_longer(!time) %>% 
 #   mutate(n_t_imm=ceiling(as.numeric(gsub("X","",name))/(max_agelim/age_resol))*age_resol,
@@ -1094,7 +935,7 @@ if (F) {
 #          age=ifelse(agegroup>16,"85+",age)) %>%
 #   ungroup() %>% arrange(n_t_imm,agegroup) %>%
 #   mutate(age=factor(age,levels=unique(age))) 
-# filter(time>=(params$max_t-12)) %>%
+# filter(time>=(joint_CoB_UK_params$max_t-12)) %>%
 # group_by(n_t_imm,age,agegroup) %>%
 # summarise(value=sum(value)) %>%
 
