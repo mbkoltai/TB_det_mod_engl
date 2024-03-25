@@ -1,14 +1,14 @@
 # run equations
 tic()
-for (n_t in 2:nrow(pop_dyn_domestic)) {
-  pop_dyn_domestic[n_t,] <- pop_dyn_domestic[n_t-1,] + 
+for (n_t in 2:nrow(m_pop_dyn_dom)) {
+  m_pop_dyn_dom[n_t,] <- m_pop_dyn_dom[n_t-1,] + 
     pop_linear_age_timefromimmigr_deriv(
-    time=n_t,state_vars=pop_dyn_domestic[n_t-1,],parms=joint_CoB_UK_params) } 
+    time=n_t,state_vars=m_pop_dyn_dom[n_t-1,],parms=joint_CoB_UK_params) } 
 toc()
 
 # wrangling
-pop_age_tfrom_imm <- pop_dyn_domestic %>% data.frame() %>%
-  mutate(time=0:(nrow(pop_dyn_domestic)-1)) %>%
+pop_age_tfrom_imm <- m_pop_dyn_dom %>% data.frame() %>%
+  mutate(time=0:(nrow(m_pop_dyn_dom)-1)) %>%
   pivot_longer(!time) %>% 
   mutate(n_t_imm=ceiling(as.numeric(gsub("X","",name))/joint_CoB_UK_params$n_age)*age_resol,
          agegroup=as.numeric(gsub("X","",name)) %% (max_agelim/age_resol),
@@ -40,7 +40,8 @@ demogr_mismatch <- left_join(
 
 # correct
 if (flag_initcond_adj) {
-  # we want to add longterms immigrs in t_since_imm>joint_CoB_UK_params$fast_emigr_dur groups
+  # we want to add longterms immigrs in 
+  # t_since_imm>joint_CoB_UK_params$fast_emigr_dur groups
   l_corr_vals <- list()
   for (k_corr_yr in 1:2) {
     corr_yr <- c(2011,2021)[k_corr_yr]
@@ -67,11 +68,11 @@ if (flag_initcond_adj) {
   df_corr_vals <- bind_rows(l_corr_vals) %>% 
     group_by(corr_age_inds) %>% summarise(corr_vals=max(corr_vals))
   # plug in values
-  pop_dyn_domestic[1,df_corr_vals$corr_age_inds] <- df_corr_vals$corr_vals + 
-    pop_dyn_domestic[1,df_corr_vals$corr_age_inds]
+  m_pop_dyn_dom[1,df_corr_vals$corr_age_inds] <- df_corr_vals$corr_vals + 
+    m_pop_dyn_dom[1,df_corr_vals$corr_age_inds]
   barplot(names=(1:joint_CoB_UK_params$n_age)*joint_CoB_UK_params$age_resol, 
-          pop_dyn_domestic[1,1:joint_CoB_UK_params$n_age],
+          m_pop_dyn_dom[1,1:joint_CoB_UK_params$n_age],
           xlab="age",ylab="value in 1975",
-          ylim=c(0,ceiling(max(pop_dyn_domestic[1,corr_age_inds])/1e4)*1e4) ) 
+          ylim=c(0,ceiling(max(m_pop_dyn_dom[1,corr_age_inds])/1e4)*1e4) ) 
   # axis(side=1,at=1:joint_CoB_UK_params$n_age,labels=1:joint_CoB_UK_params$n_age)
 }

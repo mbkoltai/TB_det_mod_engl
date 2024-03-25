@@ -47,7 +47,8 @@ show_every_nth <- function(n) { return(function(x) {x[c(TRUE, rep(FALSE, n - 1))
 standard_theme <- theme(plot.title=element_text(hjust=0.5,size=16),
                         axis.text.x=element_text(size=13,angle=90,vjust=1/2),
                         axis.text.y=element_text(size=13),
-                        axis.title.x=element_text(size=15),axis.title.y=element_text(size=15),
+                        axis.title.x=element_text(size=15),
+                        axis.title.y=element_text(size=15),
                         strip.text = element_text(size=17),
                         text=element_text(family="Calibri"),
                         legend.text=element_text(size=12))
@@ -116,13 +117,15 @@ fcn_objs_mem_use <- function(min_size){
 # create matrices for ageing and disease progression
 fcn_params_list_create <- function(max_age,max_t_fromimmigr,age_bracket_size,
                                    tot_imm,emigr_rate,fast_rate_dur,death_rates,
-                                   sigma_S_vect,sigma_F,last_yr,
+                                   sigma_S_vect,sigma_F,last_yr, # 
                                    emigr_data_startyear,imm_data_start_year) {
   # dimensions
   n_age_compartm <- length(seq.default(from=0,to=max_age,by=age_bracket_size))-1
-  n_timefromimmigr_compartm <- length(seq.default(from=0,to=max_t_fromimmigr,by=age_bracket_size))-1
+  n_timefromimmigr_compartm <- length(seq.default(from=0,
+                                                  to=max_t_fromimmigr,by=age_bracket_size))-1
   n_dim <- n_age_compartm*n_timefromimmigr_compartm
-  delta_vect <- rep( c(rep(1/age_bracket_size,n_age_compartm-1),0),n_timefromimmigr_compartm)
+  delta_vect <- rep( c(rep(1/age_bracket_size,n_age_compartm-1),0),
+                     n_timefromimmigr_compartm)
   
   K_age = matrix(0,n_dim,n_dim); K_progr_slow=K_age; K_progr_fast=K_age
   K_emigr=K_age; K_death=K_age
@@ -222,8 +225,9 @@ latents_age_timefromimmigr_deriv <- function(time, state_vars, parms) {
     }
     # output derivatives
     x_t <- state_vars[1:(n_dim*2)]
-    dx_dt <- inflow_vect +  rbind( (K_progr_slow+K_age+K_emigr+K_death) %*% x_t[1:n_dim], # 
-                                   (K_progr_fast+K_age+K_emigr+K_death) %*% x_t[(1:n_dim)+n_dim] )
+    dx_dt <- inflow_vect +  rbind(
+      (K_progr_slow+K_age+K_emigr+K_death) %*% x_t[1:n_dim],
+      (K_progr_fast+K_age+K_emigr+K_death) %*% x_t[(1:n_dim)+n_dim] )
     # output derivatives and incident cases
     return(dx_dt)
   })
@@ -336,12 +340,15 @@ deriv_fast_slow_joint_CoB_domestic <- function(time, state_vars, pop_params, C_M
       dLsdom_dt <- rep(0,n_dim)
       dLfdom_dt <- rep(0,n_dim)
     } else {
-      total_inflow_t <- t_step*sapply(1:n_age, function(x) fcn_inflow_total_volumes[[x]](time_dom))
+      total_inflow_t <- t_step*c(m_inflow_total_volumes[time_dom+1,])
+      # sapply(1:n_age, function(x) fcn_inflow_total_volumes[[x]](time_dom))
       # print(total_inflow_t)
       inflow_Ls_volume <- c(total_inflow_t*Ls_vect/pop_vect,rep(0,n_dim-n_age))
       inflow_Lf_volume <- c(total_inflow_t*Lf_vect/pop_vect,rep(0,n_dim-n_age))
-      dLsdom_dt <- inflow_Ls_volume + (K_progr_slow+K_age+K_emigr+K_death) %*% Lsdom_vect
-      dLfdom_dt <- inflow_Lf_volume + (K_progr_fast+K_age+K_emigr+K_death) %*% Lfdom_vect    
+      # print(dim( c( (K_progr_slow+K_age+K_emigr+K_death) %*% Lsdom_vect) ))
+      # print(length(inflow_Lf_volume))
+      dLsdom_dt <- inflow_Ls_volume + c((K_progr_slow+K_age+K_emigr+K_death) %*% Lsdom_vect)
+      dLfdom_dt <- inflow_Lf_volume + c((K_progr_fast+K_age+K_emigr+K_death) %*% Lfdom_vect) 
     }
     
     # output
@@ -473,11 +480,10 @@ deriv_pop_struct <- function(time, state_vars, pop_params) {
 #   if (time>t_emigr_data_start) { # n_fast*age_resol
 #     diag(K_emigr)[1:(n_fast*n_age)] <- m_fast_emigr_exps[time,] # rep(, n_fast)
 #   }
-#   # print(dim(inflow_vect)); print(dim(K_progr_slow)); print(dim(K_progr_fast)); print(dim(K_emigr))
 #   # output derivatives
 #   x_t <- state_vars[1:(n_dim*2)]
 #   dx_dt <- inflow_vect +  rbind( (K_progr_slow+K_age+K_emigr+K_death) %*% x_t[1:n_dim], # 
-#                                  (K_progr_fast+K_age+K_emigr+K_death) %*% x_t[(1:n_dim)+n_dim] )
+#           (K_progr_fast+K_age+K_emigr+K_death) %*% x_t[(1:n_dim)+n_dim] )
 #   # output derivatives and incident cases
 #   return(dx_dt)
 #   # })
@@ -504,3 +510,5 @@ deriv_pop_struct <- function(time, state_vars, pop_params) {
 # }
 # toc() 
 # 
+#
+#

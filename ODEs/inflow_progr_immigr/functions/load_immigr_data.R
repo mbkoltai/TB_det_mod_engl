@@ -39,13 +39,14 @@ if (!exists("all_immigr_sources")) {
     migrant_journey_totals %>% group_by(EntryYear) %>% summarise(value=sum(value)) %>%
       rename(year=EntryYear) %>% mutate(region="South Asia",name="MigrantJ"),
     immigration_1964_to_2019 %>% select(year,Non_EU) %>% 
-      mutate(value=Non_EU*1e3) %>% select(!Non_EU) %>% mutate(region="Non-EU",name="IPS_combined"),
+      mutate(value=Non_EU*1e3) %>% select(!Non_EU) %>% 
+      mutate(region="Non-EU",name="IPS_combined"),
     India_immigration_1975_2000_datarequest %>% mutate(value=value*1e3,name="IPS",region="India"),
     read_csv(paste0( "data/demogr_migration_data/ONS_migration_tables/",
                      "International Passenger Survey 4.07, sex by age by citizenship/",
                      "India_2000_2019_IPS_LTIM.csv")) %>% 
-      mutate(name="IPS_LTIM",region="India",value=mean*1e3) %>% select(!c(CI,mean)) ) %>%
-    filter(!is.na(value)) %>%
+      mutate(name="IPS_LTIM",region="India",value=mean*1e3) %>% 
+      select(!c(CI,mean)) ) %>% filter(!is.na(value)) %>%
     group_by(name) %>%
     mutate(norm_val=value/value[year==max(year)])
 }
@@ -93,7 +94,7 @@ india_total_immigr[is.na(india_total_immigr)] <- approx(
 
 if (F) {
   
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+  ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
   # historical data
   # 1961 CENSUS
   countryofbirth_1961 <- read_csv(

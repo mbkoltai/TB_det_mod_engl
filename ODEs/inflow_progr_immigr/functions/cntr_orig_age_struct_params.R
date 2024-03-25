@@ -10,7 +10,7 @@ india_pop_age_struct <- left_join(
   popF %>% filter(grepl("India",name)) %>% select(!country_code) %>%
     pivot_longer(!c(age,name),names_to = "year") %>% rename(value_F=value),
   popM %>% filter(grepl("India",name)) %>% select(!country_code) %>%
-    pivot_longer(!c(age,name),names_to = "year") %>% rename(value_M=value)) %>%
+    pivot_longer(!c(age,name),names_to="year") %>% rename(value_M=value)) %>%
   mutate(value=value_M+value_F,
          age_num=as.numeric(factor(age,levels=unique(age)))) %>%
   mutate(age=ifelse(age_num>17,"85+",age)) %>%
@@ -21,34 +21,34 @@ india_pop_age_struct <- left_join(
 # forcing function
 fcn_india_agedistrib <- lapply(unique(india_pop_age_struct$age_num), 
                                function(x) approxfun(
-                   x=as.numeric(unique(india_pop_age_struct$year))-1950,
-                   y=india_pop_age_struct$value[india_pop_age_struct$age_num %in% x], rule=2) )
+                    x=as.numeric(unique(india_pop_age_struct$year))-1950,
+                    y=india_pop_age_struct$value[india_pop_age_struct$age_num %in% x], rule=2) )
 # split 5yr age groups to 2.5yr-groups
 if (F) {
   plot(seq.default(2.5,87.5,5),unlist(lapply(1:length(fcn_india_agedistrib),
-                                             function(x) fcn_india_agedistrib[[x]](0) ) ),type="b")
+                function(x) fcn_india_agedistrib[[x]](0) ) ),type="b")
   ss <- smooth.spline(seq.default(2.5,87.5,by=5), 
-                      unlist(lapply(1:length(fcn_india_agedistrib), 
-                                    function(x) fcn_india_agedistrib[[x]](0))) )
+                unlist(lapply(1:length(fcn_india_agedistrib), 
+                function(x) fcn_india_agedistrib[[x]](0))) )
   points(seq.default(1.25,88.75,2.5),
          predict(object=ss,x=seq.default(1.25,88.75,2.5))$y,type="b",col="blue")
 }
 
 finer_age_resol <- seq.default(1.25,88.75,2.5)
 split_pop_props <- lapply(0:70, 
-      function(t) ( (predict(object=smooth.spline(seq.default(2.5,87.5,by=5), 
-            unlist(lapply(1:length(fcn_india_agedistrib), 
-            function(x) fcn_india_agedistrib[[x]](t))) ),
-  x=finer_age_resol)$y)/(rep(sapply(seq(1,length(finer_age_resol),by=2), 
-  function(x) sum(predict(object=smooth.spline(seq.default(2.5,87.5,by=5), 
-            unlist(lapply(1:length(fcn_india_agedistrib), 
-            function(x) fcn_india_agedistrib[[x]](t))) ),
-            x=finer_age_resol)$y[x:(x+1)])),each=2)) ) )
+                          function(t) ( (predict(object=smooth.spline(seq.default(2.5,87.5,by=5), 
+                unlist(lapply(1:length(fcn_india_agedistrib), 
+                    function(x) fcn_india_agedistrib[[x]](t))) ),
+                    x=finer_age_resol)$y)/(rep(sapply(seq(1,length(finer_age_resol),by=2), 
+                    function(x) sum(predict(object=smooth.spline(seq.default(2.5,87.5,by=5), 
+                    unlist(lapply(1:length(fcn_india_agedistrib), 
+                    function(x) fcn_india_agedistrib[[x]](t))) ),
+                    x=finer_age_resol)$y[x:(x+1)])),each=2)) ) )
 to_split_pop_sizes <- lapply(0:70, function(t_x) unlist(lapply(1:length(fcn_india_agedistrib), 
-            function(x) rep(fcn_india_agedistrib[[x]](t_x),2) ) ))
+                    function(x) rep(fcn_india_agedistrib[[x]](t_x),2) ) ))
 
 # plot(seq.default(1.25,88.75,2.5), unlist(lapply(1:length(fcn_india_agedistrib), 
-#              function(x) rep(fcn_india_agedistrib[[x]](0),2) ) )*split_pop_props,type="b")
+#      function(x) rep(fcn_india_agedistrib[[x]](0),2) ) )*split_pop_props,type="b")
 
 # we need to break the 5-yr brackets into 2.5-yr
 # matrix of pop size values
@@ -89,15 +89,15 @@ india_annual_deaths_by_age <- left_join(
 # forcing function (deaths)
 fcn_india_death_rate_byage <- lapply(unique(india_annual_deaths_by_age$age_num), 
                                      function(x) approxfun(
-      x=as.numeric(unique(india_annual_deaths_by_age$Year))-1950,
-      y=india_annual_deaths_by_age$rate_per_cap[india_annual_deaths_by_age$age_num %in% x],
-      rule=2) )
+                x=as.numeric(unique(india_annual_deaths_by_age$Year))-1950,
+                y=india_annual_deaths_by_age$rate_per_cap[india_annual_deaths_by_age$age_num %in% x],
+                                       rule=2) )
 # by year
 fcn_india_death_rate_by_year <- lapply(unique(india_annual_deaths_by_age$Year), 
                                        function(x) approxfun(
-      x=unique(india_annual_deaths_by_age$age_num),
-      y=unlist(lapply(unique(india_annual_deaths_by_age$age_num), function(x_age)
-            fcn_india_death_rate_byage[[x_age]](x-1950))),rule=1) )
+                    x=unique(india_annual_deaths_by_age$age_num),
+                    y=unlist(lapply(unique(india_annual_deaths_by_age$age_num), function(x_age)
+                          fcn_india_death_rate_byage[[x_age]](x-1950))),rule=1) )
 # values in matrix
 matr_india_deaths_by_age <- t(bind_cols(
   lapply(1:length(unique(india_annual_deaths_by_age$Year)),
@@ -110,8 +110,8 @@ colnames(matr_india_deaths_by_age) <- c(); rownames(matr_india_deaths_by_age) <-
 
 # FORCE OF INFECTION
 source("ODEs/inflow_progr_immigr/functions/foi_estimates.R")
-v_foi <- ARI_dodd2016 # list(ARI_dodd2016,pred_nls/pred_nls[1])[[1]]
-if (any(is.na(v_foi))) {
+# ARI_dodd2016 <- ARI_dodd2016 # list(ARI_dodd2016,pred_nls/pred_nls[1])[[1]]
+if (any(is.na(ARI_dodd2016))) {
   # from https://ourworldindata.org/grapher/incidence-of-tuberculosis-sdgs
-  v_foi[is.na(v_foi)] <- tail(v_foi[!is.na(v_foi)],1)*c(217,208,202,197)/225
+  ARI_dodd2016[is.na(ARI_dodd2016)] <- tail(ARI_dodd2016[!is.na(ARI_dodd2016)],1)*c(217,208,202,197)/225
 }

@@ -43,9 +43,9 @@ if (!exists("dyn_age_distrib") & flag_dyn_agestruct) {
                     function(n_age) 
                       rep( (immigr_flows_agedistrib %>% 
                           mutate(value=I0*age_share) %>%
-                          group_by(EntryYear,agegroup) %>% 
-                          summarise(value=sum(value)) %>%
-                          group_by(EntryYear) %>% mutate(age_share=value/sum(value)) %>%
+                            group_by(EntryYear,agegroup) %>% 
+                            summarise(value=sum(value)) %>%
+                            group_by(EntryYear) %>% mutate(age_share=value/sum(value)) %>%
                             filter(EntryYear %in% yy) )$age_share[n_age],
                           age_rep_struct[n_age])/age_rep_struct[n_age] )) ) ) %>% 
     bind_rows()
@@ -94,26 +94,30 @@ LT_prop <- immigr_flows_agedistrib %>%
 
 # 
 # forcing function for age distribution (values are proportions of total inflows)
-fcn_dyn_agedistrib <- lapply(unique(dyn_age_distrib$age_group), 
-                             function(x) approxfun(
-            x=dyn_age_distrib$year[dyn_age_distrib$age_group %in% x]-(
-                                 joint_CoB_UK_params$last_yr-joint_CoB_UK_params$max_t),
-            y=dyn_age_distrib$age_share[dyn_age_distrib$age_group %in% x], rule=2) )
-joint_CoB_UK_params$dyn_age_dist <- T # ; joint_CoB_UK_params$forcing_age_distr <- fcn_dyn_agedistrib
+joint_CoB_UK_params$fcn_dyn_agedistrib <- lapply(unique(dyn_age_distrib$age_group), 
+                        function(x) approxfun(
+                        x=dyn_age_distrib$year[dyn_age_distrib$age_group %in% x]-(
+                        joint_CoB_UK_params$last_yr-joint_CoB_UK_params$max_t),
+                        y=dyn_age_distrib$age_share[dyn_age_distrib$age_group %in% x], rule=2) )
+joint_CoB_UK_params$dyn_age_dist <- T
 
 # trend of proportion long-term
 # forcing function for proportion of longterm immigrants
-prop_LT_tspan <- LT_prop$EntryYear[LT_prop$n_agegroup %in% 1]-joint_CoB_UK_params$data_start_year
-forcing_prop_LT <- lapply(unlist(lapply(unique(LT_prop$n_agegroup), 
-            function(x) rep(x, age_rep_struct[x] ))), function(n_age)
-                approxfun( x=prop_LT_tspan,
-            y=LT_prop$prop_LT[LT_prop$n_agegroup %in% n_age], rule=2) )
+joint_CoB_UK_params$prop_LT_tspan <- LT_prop$EntryYear[LT_prop$n_agegroup %in% 1] - 
+  joint_CoB_UK_params$data_start_year
+joint_CoB_UK_params$forcing_LT_prop <- lapply(unlist(lapply(unique(LT_prop$n_agegroup), 
+                    function(x) rep(x, age_rep_struct[x] ))), function(n_age)
+                        approxfun( x=joint_CoB_UK_params$prop_LT_tspan,
+                        y=LT_prop$prop_LT[LT_prop$n_agegroup %in% n_age], rule=2) )
 # smoothing
-forcing_prop_LT_smooth <- lapply(1:length(forcing_prop_LT), function(n_age)
-  approxfun( x=prop_LT_tspan,
-             y=smooth(forcing_prop_LT[[n_age]](prop_LT_tspan)),
-             rule=2) )
-joint_CoB_UK_params$forcing_LT_prop <- forcing_prop_LT_smooth
+joint_CoB_UK_params$forcing_prop_LT_smooth <- lapply(
+  1:length(joint_CoB_UK_params$forcing_LT_prop), 
+  function(n_age) approxfun(
+    x=joint_CoB_UK_params$prop_LT_tspan,
+    y=smooth(joint_CoB_UK_params$forcing_LT_prop[[n_age]](joint_CoB_UK_params$prop_LT_tspan)),
+    rule=2) )
+
+# joint_CoB_UK_params$forcing_LT_prop <- forcing_prop_LT_smooth
 joint_CoB_UK_params$dyn_prop_LT <- T
 # matrix of values
 # plot(1975:2020,joint_CoB_UK_params$forcing_LT_prop[[1]](0:45),
@@ -121,8 +125,8 @@ joint_CoB_UK_params$dyn_prop_LT <- T
 # lapply(2:36, function(x) points(1975:2020,joint_CoB_UK_params$forcing_LT_prop[[x]](0:45),
 #      type="b",ylim=c(0,1),col="blue"))
 joint_CoB_UK_params$m_forcing_LT_prop <- lapply(
-  1:length(joint_CoB_UK_params$forcing_LT_prop), function(x)
-    joint_CoB_UK_params$forcing_LT_prop[[x]](0:joint_CoB_UK_params$max_t) ) %>%
+  1:length(joint_CoB_UK_params$forcing_prop_LT_smooth), function(x)
+    joint_CoB_UK_params$forcing_prop_LT_smooth[[x]](0:joint_CoB_UK_params$max_t) ) %>%
   bind_cols() %>% as.matrix(); colnames(joint_CoB_UK_params$m_forcing_LT_prop) <- c()
 
 joint_CoB_UK_params$m_fast_emigr_exps <- matrix(0,nrow = joint_CoB_UK_params$max_t+1,
@@ -137,7 +141,7 @@ for (k_t in (joint_CoB_UK_params$t_emigr_data_start):(joint_CoB_UK_params$max_t+
 #   if (time<min(prop_LT_tspan)) {time=min(prop_LT_tspan)} 
 #   if (time>max(prop_LT_tspan)) {time=max(prop_LT_tspan)} 
 # output <- rep(log(unlist(lapply(1:joint_CoB_UK_params$n_age, function(x) 
-#             joint_CoB_UK_params$forcing_LT_prop[[x]](time))) )/joint_CoB_UK_params$fast_emigr_dur,
+#    joint_CoB_UK_params$forcing_LT_prop[[x]](time))) )/joint_CoB_UK_params$fast_emigr_dur,
 #     joint_CoB_UK_params$fast_emigr_dur/joint_CoB_UK_params$age_resol) 
 # return(output)
 # }
@@ -150,9 +154,9 @@ if (F) {
   bind_rows(lapply(1:length(forcing_prop_LT), function(n_age) 
     data.frame(year=2000:2019,n_age=n_age,
                approx_dir=forcing_prop_LT[[n_age]]((2000:2019)-
-                                                     joint_CoB_UK_params$data_start_year),
+                    joint_CoB_UK_params$data_start_year),
                smooth=forcing_prop_LT_smooth[[n_age]]((2000:2019)-
-                                                        joint_CoB_UK_params$data_start_year)) )) %>%
+                    joint_CoB_UK_params$data_start_year)) )) %>%
     pivot_longer(!c(year,n_age)) %>%
     ggplot() + geom_line(aes(x=year,y=value,color=name)) + 
     facet_wrap(~n_age) + theme_bw() + standard_theme
@@ -187,15 +191,15 @@ rep_immigr_scale <- unlist(lapply(immigr_scaling$age_num, function(x)
                      immigr_scaling$age_up_lim[x],by=2.5))-1 ))
 # with repetitions
 immigr_scaling_reps <- unlist(lapply( immigr_scaling$age_num, 
-                                      function(x) rep(immigr_scaling$scaling_fact[x],rep_immigr_scale[x])))
+                    function(x) rep(immigr_scaling$scaling_fact[x],rep_immigr_scale[x])))
 # scaling?
 exp_series <- rep(0,length(0:joint_CoB_UK_params$max_t))
 flag_imm_scaling=T
 if (flag_imm_scaling) {
   scale_start_yr <- 1990
   exp_series <- c(rep(0,length(0:(scale_start_yr-joint_CoB_UK_params$data_start_year))),
-    rep(1,length((
-      scale_start_yr-joint_CoB_UK_params$data_start_year+1):joint_CoB_UK_params$max_t)) )
+                  rep(1,length((
+                    scale_start_yr-joint_CoB_UK_params$data_start_year+1):joint_CoB_UK_params$max_t)) )
   message(paste0("scaling up immigration flows from ",scale_start_yr))
 }
 
@@ -205,70 +209,15 @@ if (flag_imm_scaling) {
 joint_CoB_UK_params$fcn_inflow_total_volumes <- lapply(1:joint_CoB_UK_params$n_age, function(x)
   approxfun(x=0:joint_CoB_UK_params$max_t,
             y=joint_CoB_UK_params$tot_imm*joint_CoB_UK_params$forcing_immigr_tot_prop_lastval(
-              0:joint_CoB_UK_params$max_t)*fcn_dyn_agedistrib[[x]](0:joint_CoB_UK_params$max_t)*(
-                immigr_scaling_reps[[x]]^exp_series),
+              0:joint_CoB_UK_params$max_t)*joint_CoB_UK_params$fcn_dyn_agedistrib[[x]](
+                0:joint_CoB_UK_params$max_t)*(
+                  immigr_scaling_reps[[x]]^exp_series),
             rule = 2    ) )
 
 # generate matrix
-mm <- lapply(1:length(joint_CoB_UK_params$fcn_inflow_total_volumes), function(x)
-  joint_CoB_UK_params$fcn_inflow_total_volumes[[x]](
-    0:joint_CoB_UK_params$max_t)) %>% bind_cols() %>% as.matrix()
-colnames(mm) <- c()
-joint_CoB_UK_params$m_inflow_total_volumes <- mm
+joint_CoB_UK_params$m_inflow_total_volumes <- lapply(
+  1:length(joint_CoB_UK_params$fcn_inflow_total_volumes), function(x)
+    joint_CoB_UK_params$fcn_inflow_total_volumes[[x]](
+      0:joint_CoB_UK_params$max_t)) %>% bind_cols() %>% as.matrix()
+colnames(joint_CoB_UK_params$m_inflow_total_volumes) <- c()
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# below these are forcing functions for direct inflows of Ls and LF
-# but we don't need these in a joint CoB-UK model
-
-#   # forcing function for L_s and L_f prevalence by age (values are proportions of total inflows)
-#   joint_CoB_UK_params$fcn_latent_inflow_forcing <- lapply(c("L_s","L_f"), function(L_class)
-#     lapply( unlist(lapply(unique(sol_latent_fast_slow_decl_foi$age_num), rep, 2)), 
-#             function(x) approxfun(
-#               x=unique((sol_latent_fast_slow_decl_foi %>% 
-#                           filter(year>=joint_CoB_UK_params$data_start_year))$time)-1,
-#               y=unlist(array((sol_latent_fast_slow_decl_foi %>% 
-#                                 filter(year>=joint_CoB_UK_params$data_start_year) %>%
-#                                 select(!c(value,pop)) %>% # ,name
-#                                 pivot_wider(names_from=L_type,values_from=rate_per_cap) %>%
-#                                 filter(age_num %in% x))[L_class]))/(5/age_resol), rule=2) ))
-#   names(joint_CoB_UK_params$fcn_latent_inflow_forcing) <- c("L_s","L_f")
-#   
-#     
-# joint_CoB_UK_params$m_inflow_Ls_volumes <- lapply(1:joint_CoB_UK_params$n_age, function(x)
-# joint_CoB_UK_params$fcn_inflow_total_volumes[[x]](
-#   0:joint_CoB_UK_params$max_t)*joint_CoB_UK_params$fcn_latent_inflow_forcing$L_s[[x]](
-#     0:joint_CoB_UK_params$max_t) ) %>%
-#   bind_cols() %>% as.matrix(); colnames(joint_CoB_UK_params$m_inflow_Ls_volumes) <- c()
-# 
-# # volume inflows: L_s
-# joint_CoB_UK_params$m_inflow_Lf_volumes <- lapply(1:joint_CoB_UK_params$n_age, function(x)
-#   joint_CoB_UK_params$fcn_inflow_total_volumes[[x]](
-#     0:joint_CoB_UK_params$max_t)*joint_CoB_UK_params$fcn_latent_inflow_forcing$L_f[[x]](
-#       0:joint_CoB_UK_params$max_t) ) %>%
-#   bind_cols() %>% as.matrix(); colnames(joint_CoB_UK_params$m_inflow_Lf_volumes) <- c()
-# 
-# # fcn_inflow_Lf_volumes <- lapply(1:joint_CoB_UK_params$n_age, function(x)
-#   # approxfun(
-#   #   x=0:joint_CoB_UK_params$max_t,
-#   #   y=joint_CoB_UK_params$fcn_inflow_total_volumes[[x]](
-#   #     0:joint_CoB_UK_params$max_t)*joint_CoB_UK_params$fcn_latent_inflow_forcing$L_f[[x]](
-# #           0:joint_CoB_UK_params$max_t),
-#   #   rule=2 ) )
-# # 
-# # inflow_vect <- c(
-# #   unlist( lapply(1:n_age, function(x) fcn_inflow_Ls_volumes[[x]](time)) ), rep(0,n_dim-n_age),
-# #   unlist( lapply(1:n_age, function(x) fcn_inflow_Lf_volumes[[x]](time)) ), rep(0,n_dim-n_age) )
-# 
-# # remove unused fcns from params
-# if (F) {
-# joint_CoB_UK_params$forcing_age_distr <- NULL
-# joint_CoB_UK_params$fcn_latent_inflow_forcing <- NULL
-# joint_CoB_UK_params$forcing_immigr_tot_prop_lastval <- NULL
-# joint_CoB_UK_params$forcing_LT_prop <- NULL
-# joint_CoB_UK_params$fcn_inflow_total_volumes <- NULL
-# joint_CoB_UK_params$fcn_inflow_Ls_volumes  <- NULL
-# joint_CoB_UK_params$fcn_inflow_Lf_volumes <- NULL
-# }
-# 

@@ -10,15 +10,23 @@ if (slow_prograte_age_dep) {
 # plot(cntr_orig_params$sigma_S,type = "b",ylim=c(0,max(cntr_orig_params$sigma_S)*1.1))
 
 # extra params
+# before 1950 we have no death rates, 
+# we use the rates to result in 1950
+cntr_orig_params$sim_start_yr <- 1881
+cntr_orig_params$agestr_data_start_yr <- 1950
+cntr_orig_params$sim_end_yr <- 2020
+cntr_orig_params$n_switch_yr <- with(cntr_orig_params,agestr_data_start_yr - sim_start_yr)
+cntr_orig_params$death_rate_1950 <- c(v_death_stat)
+cntr_orig_params$birth_rate_pre1950 <- india_historical_popul$pop_n*births_approx$y[
+  births_approx$x %in% with(cntr_orig_params,sim_start_yr:agestr_data_start_yr)]
 
 # define list of parameters
 joint_CoB_UK_params <- fcn_params_list_create(
   max_age=max_agelim,
   max_t_fromimmigr=50,
   age_bracket_size=age_resol,
-  tot_imm=tot_immigr_india_2019, # age_dist=age_distr,
-  sigma_S_vect=cntr_orig_params$sigma_S, # unlist(lapply(cntr_orig_params$sigma_S, rep, 2))
-  sigma_F=cntr_orig_params$sigma_F,
+  tot_imm=tot_immigr_india_2019,
+  sigma_S_vect=cntr_orig_params$sigma_S,sigma_F=cntr_orig_params$sigma_F,
   # emigr/yr/person (fast emigr rate forces % of immigrants leave in first 5 OR 10 yrs, 
   # so that at t=5 the % staying = % long-term immigr in each age group)
   fast_rate_dur=fast_emigr_dur,
@@ -29,8 +37,12 @@ joint_CoB_UK_params <- fcn_params_list_create(
     fast=unlist(lapply(1:length(immigr_agedistrib_aggr$lt_prop), function(x)
       rep( 1-immigr_agedistrib_aggr$lt_prop[x]^(1/fast_emigr_dur),age_rep_struct[x]))) ),
   # deaths/yr/person
-  death_rates=(death_rate_per_yr %>% filter(year==2020 & age<90) %>% ungroup() %>% 
-                 select(year,age_group,rate_per_yr_aggr) %>% unique())$rate_per_yr_aggr,
-  last_yr=2019,
+  death_rates=(death_rate_per_yr %>% 
+                 filter(year==cntr_orig_params$sim_end_yr & age<max_agelim) %>% 
+                 ungroup() %>% select(year,age_group,rate_per_yr_aggr) %>% 
+                 unique())$rate_per_yr_aggr,
+  last_yr=cntr_orig_params$sim_end_yr-1,
   emigr_data_startyear=min(immigr_flows_agedistrib$EntryYear),
   imm_data_start_year=1975)
+
+# 
