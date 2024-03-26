@@ -23,10 +23,11 @@ tic(); source("inflow_progr_immigr/functions/create_incid_df.R"); toc()
 # extract in simple way
 # this is matrix of domestic latents
 
-tic()
-row_inds <- seq.default((min(xx_ets$year)-cntr_orig_params$sim_start_yr)/joint_CoB_UK_params$time_step,
-            (max(xx_ets$year)-cntr_orig_params$sim_start_yr+1/2)/joint_CoB_UK_params$time_step,by=1)
-toc() 
+
+row_inds <- seq.default(
+    (min(xx_ets$year)-cntr_orig_params$sim_start_yr)/joint_CoB_UK_params$time_step,
+    (max(xx_ets$year)-cntr_orig_params$sim_start_yr+1/2)/joint_CoB_UK_params$time_step,by=1)
+
 # mean of half years
 tic()
 mm = as.matrix(t(as.data.frame(
@@ -35,8 +36,10 @@ mm = as.matrix(t(as.data.frame(
 toc()
 # first 720 cols is Ls, 2nd is Lf
 # columns are: 1->36 age groups of given time since entry
-rbind(mm[,1:joint_CoB_UK_params$n_dim],
-      mm[,1:joint_CoB_UK_params$n_dim+joint_CoB_UK_params$n_dim])
+# need to turn on byrow=T when reforming matrices
+rbind( matrix(mm[,1:joint_CoB_UK_params$n_dim],ncol=36,byrow=T),
+       matrix(mm[,(1:joint_CoB_UK_params$n_dim)+joint_CoB_UK_params$n_dim],ncol=36,byrow=T) )
 
 # `xx_ets` has the data in format: year -> age -> n_t_5yr
 # has years 2006-2018
+xx_ets %>% mutate(t_since_imm=n_t_5yr/5, n_age=as.numeric(age))
