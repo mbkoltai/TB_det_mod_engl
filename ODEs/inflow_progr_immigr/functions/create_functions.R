@@ -99,6 +99,49 @@ fetchGHdata <- function(repo, path,gh_account) {
   return(d)
 }
 
+### aggregate ONS data --------------
+
+fcn_ons_census_agegr_ethn <- function(ons_custom_data,extra_cols,sel_ethn_grps_ins_code) {
+  
+  eth_name_col <- colnames(ons_custom_data)[grepl("Ethnic",colnames(ons_custom_data)) & 
+                                              !grepl("Code",colnames(ons_custom_data))] # `Ethnic group (20 categories)`
+  cob_colname <- colnames(ons_custom_data)[grepl("of birth",colnames(ons_custom_data)) & 
+                                             !grepl("Code",colnames(ons_custom_data))]
+  agegrps_colname <- colnames(ons_custom_data)[grepl("Age",colnames(ons_custom_data)) & 
+                                                 !grepl("Code",colnames(ons_custom_data))]
+  agegrps_code_colname <- colnames(ons_custom_data)[grepl("Age",colnames(ons_custom_data)) & 
+                                                      grepl("Code",colnames(ons_custom_data))]
+  
+  orig_age_grps <- unlist(array(unique(ons_custom_data %>% select(!!sym(agegrps_colname)))))
+  ons2021_age_groups <- gsub( paste0(gsub(
+    pattern="\\D",replacement="", orig_age_grps[1])," and under"),
+    paste0("0-",gsub(pattern = "\\D",replacement = "", orig_age_grps[1])),
+    gsub(" to ","-",
+         gsub(" years","",
+              gsub(" years and over","+",
+                   gsub("Aged ","", orig_age_grps ) ) ) ) )
+  
+  ons_custom_data %>%
+    filter(grepl(paste0(sel_ethn_grps_ins_code,collapse="|"),!!sym(eth_name_col)) & 
+             !(!!sym(cob_colname) %in% "Does not apply")) %>%
+    mutate(ROB=ifelse(grepl("in the UK",!!sym(cob_colname)), "UK-born","foreign-born"),
+           agegroup=factor(ons2021_age_groups[!!sym(agegrps_code_colname)],
+                           levels=ons2021_age_groups)) %>% 
+    rowwise() %>% 
+    mutate(ethnicity=sel_ethn_grps_ins_code[unlist(lapply(sel_ethn_grps_ins_code, 
+                                                          grepl, !!sym(eth_name_col)))],
+           Ethnicity=case_when(grepl("White",ethnicity) ~ "White",
+                               grepl("Bangl",ethnicity) ~ "Bangladesh",
+                               grepl("Indian",ethnicity) ~ "India",
+                               grepl("Chinese",ethnicity) ~ "China",
+                               grepl("Pakistani",ethnicity) ~ "Pakistan",
+                               grepl("Africa",ethnicity) ~ "Sub-Saharan-Africa",
+                               .default = ethnicity ) ) %>% 
+    group_by(Ethnicity,ROB,agegroup,!!sym(eth_name_col),!!sym(extra_cols)) %>% 
+    summarise(Observation=sum(Observation)) %>%
+    group_by(Ethnicity,ROB) %>% mutate(perc_pop=Observation/sum(Observation))
+  
+}
 
 ### get size of objects larger than X Mb (memory) --------------
 fcn_objs_mem_use <- function(min_size){

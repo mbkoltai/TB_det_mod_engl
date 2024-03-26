@@ -1,8 +1,8 @@
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# source("fcns/main_fcns.R")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # load functions
+source("fcns/main_fcns.R")
 source("ODEs/inflow_progr_immigr/functions/create_functions.R")
 # source ETS/ONS data
 source("ODEs/inflow_progr_immigr/functions/ets_data_ons_denoms.R")
@@ -43,7 +43,9 @@ source("ODEs/inflow_progr_immigr/functions/construc_param_list.R")
 folder_path <- paste0("output/ODEs/time_since_immigr/model_data_comp/",
                       ifelse(LT_emigr==1,"LTemig",""),
                       "_pF",round(cntr_orig_params$p_F,2),
-                      "_sigmaS",cntr_orig_params$sigma_S_val,"_sigmaF",cntr_orig_params$sigma_F,
+                      "_sigmaS",cntr_orig_params$sigma_S_val,
+                      "_sigmaSagedep",round(cntr_orig_params$prograte_exp,2),
+                      "_sigmaF",round(cntr_orig_params$sigma_F,2),
                       "_initFoI",round(cntr_orig_params$foi_init,2),"/")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -53,6 +55,12 @@ source("ODEs/inflow_progr_immigr/functions/params_forcing_functions.R")
 
 # load contact matrix for country of orig
 source("ODEs/inflow_progr_immigr/functions/contact_matrix.R")
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# COUNTRY of ORIGIN (separate model, doesnt have to be run)
+
+source("ODEs/inflow_progr_immigr/functions/cntr_of_orig_pop_model.R")
+# source("ODEs/inflow_progr_immigr/cntr_of_orig_inf_model.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -96,12 +104,6 @@ if (F) {
          width=36,height=30,units="cm")
 }
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# COUNTRY of ORIGIN (separate model)
-
-source("ODEs/inflow_progr_immigr/functions/cntr_of_orig_pop_model.R")
-# source("ODEs/inflow_progr_immigr/cntr_of_orig_inf_model.R")
-
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # JOINT MODEL: cntr of origin + immigration + progression in UK
 
@@ -131,7 +133,7 @@ source("ODEs/inflow_progr_immigr/functions/CoB_prevalence_plot.R")
 source("ODEs/inflow_progr_immigr/functions/CoB_perc_pop_plot.R"); pp
 
 # CoB inf dynamics
-pp_cob_inf 
+pp_cob_inf
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # Results in country of immigration (England)
@@ -143,9 +145,8 @@ xx_ets <- ETS_time_since_entry_aggr %>% select(!age) %>%
   filter(grepl("India",ethgrp)) %>% 
   rename(age=age_grp5,n_t_5yr=yr_since_imm) %>%
   mutate(age=as.character(age),age=factor(gsub("-",",",age),
-                                          levels=levels(incid_age_tfrom_imm$age)) ) %>%
-  group_by(year,age,n_t_5yr) %>% 
-  summarise(value=sum(n)) 
+          levels=levels(incid_age_tfrom_imm$age)) ) %>%
+  group_by(year,age,n_t_5yr) %>% summarise(value=sum(n)) 
 
 # PLOT only by time-since-entry
 bind_rows(incid_age_tfrom_imm %>%
@@ -154,7 +155,7 @@ bind_rows(incid_age_tfrom_imm %>%
           xx_ets %>% group_by(n_t_5yr,year) %>%
             summarise(value=sum(value),type="ETS") ) %>%
   filter(year %in% c(2006:2018)) %>%
-  ggplot(aes(x=n_t_5yr,y=value,color=type)) +
+ggplot(aes(x=n_t_5yr,y=value,color=type)) +
   facet_wrap(~year,scales = "free_y") + # 
   geom_line(aes(linewidth=type)) + 
   geom_point(aes(size=type),alpha=1/2) + 
@@ -177,8 +178,7 @@ bind_rows(
     xx_ets %>% group_by(age,year) %>%
       summarise(value=sum(value),type="ETS") ) %>%
   filter(year %in% c(2006:2018)) %>% 
-ggplot(aes(x=age,y=value,color=type,group=type)) +
-  facet_wrap(~year) +
+ggplot(aes(x=age,y=value,color=type,group=type)) + facet_wrap(~year) +
   geom_line(aes(linewidth=type)) + geom_point(aes(size=type),alpha=1/2) + 
   scale_linewidth_manual(values=c(1/18,2/3)) + scale_size_manual(values=c(2,0)) +  
   scale_color_manual(values=c("red","black")) + 
@@ -235,3 +235,7 @@ if (F) {
          width=44,height=30,units="cm")
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# DUSTBIN of HISTORY
+# source("fcns/main_fcns.R")

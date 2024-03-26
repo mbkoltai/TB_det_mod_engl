@@ -31,36 +31,6 @@ if (F) {
          width=33,height=22,units="cm")
 }
 
-# popul before cntr_orig_params$agestr_data_start_yr
-# birth rate before cntr_orig_params$agestr_data_start_yr: per 1000 pop rate
-india_crude_birth_rate_hist <- read_csv(
-  "data/demogr_migration_data/india_crude_birth_rate_historical.csv")
-# hist popul
-india_historical_popul <- "data/demogr_migration_data/india_historical_popul.csv" %>% 
-  read_csv() %>% filter(year >= min(india_crude_birth_rate_hist$year) & 
-                          year<cntr_orig_params$agestr_data_start_yr) %>%
-  mutate(pop_n=popul_million*1e6)
-
-
-# what would be stationary distrib at cntr_orig_params$agestr_data_start_yr birth+death rate?
-# ageing matrix
-K_age_CoB <- matrix(0,joint_CoB_UK_params$n_age,joint_CoB_UK_params$n_age)
-diag(K_age_CoB) <- (-1/joint_CoB_UK_params$age_resol)
-diag(K_age_CoB)[joint_CoB_UK_params$n_age] <- 0
-for (k in 1:joint_CoB_UK_params$n_age) {
-  K_age_CoB[k,k-1] <- 1/joint_CoB_UK_params$age_resol }
-# birth vector (from cntr_orig_params$agestr_data_start_yr)
-births_approx <- approx(x=india_crude_birth_rate_hist$year,
-      y=india_crude_birth_rate_hist$births_per_1000pop/1e3,
-      xout=min(india_crude_birth_rate_hist$year):max(india_crude_birth_rate_hist$year))
-cntr_orig_params$ann_births <- births_approx$y[
-  births_approx$x>=cntr_orig_params$agestr_data_start_yr]*(
-  1e3*rowSums(cntr_orig_params$m_india_agestruct))
-# infer death rates to get stationary age structure
-v_death_stat <- (c(cntr_orig_params$ann_births[1],rep(0,joint_CoB_UK_params$n_age-1)) + 
-                   K_age_CoB %*% (cntr_orig_params$m_india_agestruct[1,]*1e3) )/(
-                     cntr_orig_params$m_india_agestruct[1,]*1e3)
-
 # lets try having the same age struct as %s but starting from 1980 absolute value
 if (F) {
   back_calc_pop = matrix(0,
@@ -116,14 +86,15 @@ if (F) {
                  (1:nrow(CoB_pop_dyn)),type="model")) %>%
     pivot_longer(!c(year,type),names_to = "agegroup") %>%
     mutate(agegroup=2.5*as.numeric(gsub("X","",agegroup))) %>%
-    ggplot(aes(x=year,y=value,color=type,group=type)) +
+ggplot(aes(x=year,y=value,color=type,group=type)) +
     geom_point(aes(size=ifelse(type %in% "data",1/30,NA)),shape=21,show.legend = F) +  
     geom_line(aes(linewidth=ifelse(type %in% "data",NA,1/30)),show.legend = F) + 
     scale_size_continuous(range = c(0,1)) + scale_linewidth_continuous(range = c(0,1)) +
     facet_wrap(~agegroup,scales="free_y") + xlab("") + ylab("million") +
     theme_bw() + standard_theme + theme(strip.text=element_text(size=9),
-                                        axis.text.x=element_text(size=12),axis.text.y=element_text(size=10))
+        axis.text.x=element_text(size=12),axis.text.y=element_text(size=10))
   # save
+  if (F) {
   ggsave("output/ODEs/time_since_immigr/india_domestic/age_struct_model_data.png",
-         width=33,height=16,units="cm") 
+         width=33,height=16,units="cm") }
 }
