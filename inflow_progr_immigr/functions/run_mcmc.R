@@ -33,13 +33,20 @@ tic()
 mm = as.matrix(t(as.data.frame(
   lapply( lapply((1:(length(row_inds)/2))*2, function(x) x+(-1:0)), function(r_i)
   colMeans(joint_dde_sol[row_inds[r_i],-(1:(4*joint_CoB_UK_params$n_age))]) )))); rownames(mm)=c()
+mm = as.matrix((as.data.frame(
+  lapply(1:(ncol(mm)/2), function(c_i)
+    rowSums(mm[,c_i*2+c(-1,0)]) )) )); colnames(mm)=c()
 toc()
+
 # first 720 cols is Ls, 2nd is Lf
 # columns are: 1->36 age groups of given time since entry
-# need to turn on byrow=T when reforming matrices
-rbind( matrix(mm[,1:joint_CoB_UK_params$n_dim],ncol=36,byrow=T),
-       matrix(mm[,(1:joint_CoB_UK_params$n_dim)+joint_CoB_UK_params$n_dim],ncol=36,byrow=T) )
-
+# need to turn on byrow=T when reshaping matrices
+tic()
+xx = rbind( matrix(mm[,1:(joint_CoB_UK_params$n_dim/2)],ncol=joint_CoB_UK_params$n_age/2,byrow=T),
+       matrix(mm[,(1:(joint_CoB_UK_params$n_dim/2))+joint_CoB_UK_params$n_dim/2],
+              ncol=joint_CoB_UK_params$n_age/2,byrow=T) )
+toc()
 # `xx_ets` has the data in format: year -> age -> n_t_5yr
 # has years 2006-2018
-xx_ets %>% mutate(t_since_imm=n_t_5yr/5, n_age=as.numeric(age))
+xx_ets %>% mutate(t_since_imm=n_t_5yr/5,n_age=as.numeric(age)) %>%
+  arrange(year,t_since_imm,n_age)
