@@ -1,9 +1,42 @@
 # mcmc
 
+# relevant parameters (probably):
+cntr_orig_params$p_F
+cntr_orig_params$sigma_F
+cntr_orig_params$sigma_S_baseval
+cntr_orig_params$slow_progr_expdep
+cntr_orig_params$foi_init
+
+# sigma S is defined by 
+# cntr_orig_params$sigma_S <- rep(cntr_orig_params$sigma_S_baseval,cntr_orig_params$n_age)
+cntr_orig_params$sigma_S[with(cntr_orig_params,slow_progr_age:n_age)] <- with(
+  cntr_orig_params, sigma_S_baseval*exp(slow_progr_expdep*(0:(n_age-slow_progr_age))) )
+
 # RUN SIMULATION
-source("ODEs/inflow_progr_immigr/functions/run_joint_CoB_immigr_progr_model.R")
+tic()
+source("inflow_progr_immigr/functions/run_joint_CoB_immigr_progr_model.R")
+toc()
 
-# run simul
 # create dataframe of incident cases
-tic(); source("ODEs/inflow_progr_immigr/functions/create_incid_df.R"); toc()
+tic(); source("inflow_progr_immigr/functions/create_incid_df.R"); toc()
 
+# extract in simple way
+# this is matrix of domestic latents
+
+tic()
+row_inds <- seq.default((min(xx_ets$year)-cntr_orig_params$sim_start_yr)/joint_CoB_UK_params$time_step,
+            (max(xx_ets$year)-cntr_orig_params$sim_start_yr+1/2)/joint_CoB_UK_params$time_step,by=1)
+toc() 
+# mean of half years
+tic()
+mm = as.matrix(t(as.data.frame(
+  lapply( lapply((1:(length(row_inds)/2))*2, function(x) x+(-1:0)), function(r_i)
+  colMeans(joint_dde_sol[row_inds[r_i],-(1:(4*joint_CoB_UK_params$n_age))]) )))); rownames(mm)=c()
+toc()
+# first 720 cols is Ls, 2nd is Lf
+# columns are: 1->36 age groups of given time since entry
+rbind(mm[,1:joint_CoB_UK_params$n_dim],
+      mm[,1:joint_CoB_UK_params$n_dim+joint_CoB_UK_params$n_dim])
+
+# `xx_ets` has the data in format: year -> age -> n_t_5yr
+# has years 2006-2018

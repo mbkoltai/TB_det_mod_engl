@@ -2,11 +2,13 @@
 # age-dependent slow progression
 slow_prograte_age_dep=T
 if (slow_prograte_age_dep) {
-  cntr_orig_params$sigma_S <- rep(cntr_orig_params$sigma_S_val,cntr_orig_params$n_age)
-  cntr_orig_params$sigma_S[with(cntr_orig_params,prograte_turnpoint:n_age)] <- with(
+  cntr_orig_params$sigma_S <- rep(cntr_orig_params$sigma_S_baseval,cntr_orig_params$n_age)
+  cntr_orig_params$sigma_S[with(cntr_orig_params,slow_progr_age:n_age)] <- with(
     cntr_orig_params, 
-    sigma_S_val*exp(prograte_exp*((prograte_turnpoint:n_age)-prograte_turnpoint)) )
-} else { cntr_orig_params$sigma_S <- sigma_S_val }
+    sigma_S_baseval*exp(slow_progr_expdep*((slow_progr_age:n_age)-slow_progr_age)) ) 
+  } else { 
+  cntr_orig_params$sigma_S <- sigma_S_baseval 
+  }
 # plot(cntr_orig_params$sigma_S,type = "b",ylim=c(0,max(cntr_orig_params$sigma_S)*1.1))
 
 ###
@@ -50,7 +52,7 @@ v_death_stat <- (c(cntr_orig_params$ann_births[1],rep(0,joint_CoB_UK_params$n_ag
 cntr_orig_params$sim_start_yr <- 1881
 cntr_orig_params$agestr_data_start_yr <- 1950
 cntr_orig_params$sim_end_yr <- 2020
-cntr_orig_params$n_switch_yr <- with(cntr_orig_params,agestr_data_start_yr - sim_start_yr)
+cntr_orig_params$n_switch_yr <- with(cntr_orig_params,agestr_data_start_yr-sim_start_yr)
 cntr_orig_params$death_rate_1950 <- c(v_death_stat)
 cntr_orig_params$birth_rate_pre1950 <- india_historical_popul$pop_n*births_approx$y[
   births_approx$x %in% with(cntr_orig_params,sim_start_yr:agestr_data_start_yr)]

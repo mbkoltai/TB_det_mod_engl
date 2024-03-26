@@ -1,11 +1,11 @@
 # run
-for (t_k in ((1/time_step)+1):t_max ) {
-  t_val <- floor(t_k/(1/time_step))
+for (t_k in ((1/joint_CoB_UK_params$time_step)+1):t_max ) {
+  t_val <- floor(t_k/(1/joint_CoB_UK_params$time_step))
   joint_dde_sol[t_k,] <- joint_dde_sol[t_k-1,] + 
-    time_step*deriv_fast_slow_joint_CoB_domestic(
+    joint_CoB_UK_params$time_step*deriv_fast_slow_joint_CoB_domestic(
       time=t_val,
       state_vars=joint_dde_sol[t_k-1,],
-      pop_params=list(t_step=time_step,
+      pop_params=list(t_step=joint_CoB_UK_params$time_step,
              n_dim=joint_CoB_UK_params$n_dim,
              d_age=cntr_orig_params$d_age,
              n_age=cntr_orig_params$n_age,
@@ -35,7 +35,7 @@ for (t_k in ((1/time_step)+1):t_max ) {
 
 
 # c(cntr_orig_params,
-#   list(t_step=time_step,
+#   list(t_step=joint_CoB_UK_params$time_step,
 #        n_dim=joint_CoB_UK_params$n_dim,
 #        data_start_year=joint_CoB_UK_params$data_start_year,
 #        m_pop_dyn=CoB_pop_dyn,
@@ -45,3 +45,4 @@ for (t_k in ((1/time_step)+1):t_max ) {
 #        K_emigr=joint_CoB_UK_params$K_emigr,
 #        K_death=joint_CoB_UK_params$K_death,
 #        m_inflow_total_volumes=joint_CoB_UK_params$m_inflow_total_volumes))
+#
