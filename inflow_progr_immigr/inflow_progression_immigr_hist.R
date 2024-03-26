@@ -3,19 +3,19 @@
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # load functions
 source("fcns/main_fcns.R")
-source("ODEs/inflow_progr_immigr/functions/create_functions.R")
+source("inflow_progr_immigr/functions/create_functions.R")
 # source ETS/ONS data
-source("ODEs/inflow_progr_immigr/functions/ets_data_ons_denoms.R")
+source("inflow_progr_immigr/functions/ets_data_ons_denoms.R")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # mortality calculation
-source("ODEs/inflow_progr_immigr/functions/mortality_calc.R")
+source("inflow_progr_immigr/functions/mortality_calc.R")
 # mort rate / year / person
 (death_rate_per_yr %>% filter(year==2020 & age<90) %>% 
     ungroup() %>% select(year,age_group,rate_per_yr_aggr) %>% 
     unique())$rate_per_yr_aggr
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # load immigration data
-source("ODEs/inflow_progr_immigr/functions/load_immigr_data.R")
+source("inflow_progr_immigr/functions/load_immigr_data.R")
 
 # system dimensions
 max_agelim <- 90; age_resol <- 2.5
@@ -28,7 +28,7 @@ age_rep_struct <- c(6,rep(4,6),6) # *5
 fast_emigr_dur <- 5
 LT_emigr <- 1 # if set to 2 -> no LT emigration
 # params in country of origin
-source("ODEs/inflow_progr_immigr/functions/cntr_orig_age_struct_params.R")
+source("inflow_progr_immigr/functions/cntr_orig_age_struct_params.R")
 cntr_orig_params <- list(n_age=max_agelim/age_resol,d_age=age_resol,t_max=70,
                          p_F=1/6, sigma_F=1/3, sigma_S_val=1/100,
                          m_india_agestruct=matr_india_agestruct,
@@ -37,10 +37,10 @@ cntr_orig_params <- list(n_age=max_agelim/age_resol,d_age=age_resol,t_max=70,
                          # age dependency of slow progression: start and steepness
                          prograte_turnpoint=60/2.5,prograte_exp=3/10,
                          k_recov=1/3,k_TB_death=1/4)
-source("ODEs/inflow_progr_immigr/functions/construc_param_list.R")
+source("inflow_progr_immigr/functions/construc_param_list.R")
 # plot(cntr_orig_params$sigma_S,type="b",ylim=c(0,max(cntr_orig_params$sigma_S)*1.1))
 
-folder_path <- paste0("output/ODEs/time_since_immigr/model_data_comp/",
+folder_path <- paste0("output/inflow_progr_immigr/model_data_comp/",
                       ifelse(LT_emigr==1,"LTemig",""),
                       "_pF",round(cntr_orig_params$p_F,2),
                       "_sigmaS",cntr_orig_params$sigma_S_val,
@@ -51,16 +51,16 @@ folder_path <- paste0("output/ODEs/time_since_immigr/model_data_comp/",
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # INCLUDE forcing functions in `params` list
-source("ODEs/inflow_progr_immigr/functions/params_forcing_functions.R")
+source("inflow_progr_immigr/functions/params_forcing_functions.R")
 
 # load contact matrix for country of orig
-source("ODEs/inflow_progr_immigr/functions/contact_matrix.R")
+source("inflow_progr_immigr/functions/contact_matrix.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # COUNTRY of ORIGIN (separate model, doesnt have to be run)
 
-source("ODEs/inflow_progr_immigr/functions/cntr_of_orig_pop_model.R")
-# source("ODEs/inflow_progr_immigr/cntr_of_orig_inf_model.R")
+source("inflow_progr_immigr/functions/cntr_of_orig_pop_model.R")
+# source("inflow_progr_immigr/cntr_of_orig_inf_model.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -79,14 +79,14 @@ for (n_t in 2:nrow(m_pop_dyn_dom)) {
 toc()
 # adjust init values
 flag_initcond_adj=T
-source("ODEs/inflow_progr_immigr/functions/corr_init_val.R")
+source("inflow_progr_immigr/functions/corr_init_val.R")
 
 # dataframe for whole pop dynamics
 pop_age_tfrom_imm <- fcn_wrangle_popdyn_to_df(pop_dyn_matr=m_pop_dyn_dom,
                            pop_dom_pars=joint_CoB_UK_params,age_max=90)
 
 # PLOT (aggregate ONLY by age, not time since immigr)
-source("ODEs/inflow_progr_immigr/functions/dom_pop_dyn_plots.R")
+source("inflow_progr_immigr/functions/dom_pop_dyn_plots.R")
 pp_dom_pop_dyn
 # save
 if (F) {
@@ -120,17 +120,17 @@ for (k in 1:(1/time_step)) {
 
 # RUN SIMULATION
 tic()
-source("ODEs/inflow_progr_immigr/functions/run_joint_CoB_immigr_progr_model.R")
+source("inflow_progr_immigr/functions/run_joint_CoB_immigr_progr_model.R")
 toc()
 
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT RESULTS in country of orig
 # check country of origin prevalence
-source("ODEs/inflow_progr_immigr/functions/CoB_prevalence_plot.R")
+source("inflow_progr_immigr/functions/CoB_prevalence_plot.R")
 
 # check country-of-origin dynamics
-source("ODEs/inflow_progr_immigr/functions/CoB_perc_pop_plot.R"); pp
+source("inflow_progr_immigr/functions/CoB_perc_pop_plot.R"); pp
 
 # CoB inf dynamics
 pp_cob_inf
@@ -138,7 +138,7 @@ pp_cob_inf
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # Results in country of immigration (England)
 # create dataframe of incident cases
-source("ODEs/inflow_progr_immigr/functions/create_incid_df.R")
+source("inflow_progr_immigr/functions/create_incid_df.R")
 
 # ETS data
 xx_ets <- ETS_time_since_entry_aggr %>% select(!age) %>%
