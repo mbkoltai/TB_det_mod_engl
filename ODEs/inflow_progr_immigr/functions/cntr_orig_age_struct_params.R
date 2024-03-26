@@ -8,7 +8,7 @@ tot_immigr_india_2019 <- sum(
 # load india data
 india_pop_age_struct <- left_join(
   popF %>% filter(grepl("India",name)) %>% select(!country_code) %>%
-    pivot_longer(!c(age,name),names_to = "year") %>% rename(value_F=value),
+    pivot_longer(!c(age,name),names_to="year") %>% rename(value_F=value),
   popM %>% filter(grepl("India",name)) %>% select(!country_code) %>%
     pivot_longer(!c(age,name),names_to="year") %>% rename(value_M=value)) %>%
   mutate(value=value_M+value_F,

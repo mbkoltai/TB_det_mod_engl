@@ -10,8 +10,9 @@ source("ODEs/inflow_progr_immigr/functions/ets_data_ons_denoms.R")
 # mortality calculation
 source("ODEs/inflow_progr_immigr/functions/mortality_calc.R")
 # mort rate / year / person
-(death_rate_per_yr %>% filter(year==2020 & age<90) %>% ungroup() %>% 
-    select(year,age_group,rate_per_yr_aggr) %>% unique())$rate_per_yr_aggr
+(death_rate_per_yr %>% filter(year==2020 & age<90) %>% 
+    ungroup() %>% select(year,age_group,rate_per_yr_aggr) %>% 
+    unique())$rate_per_yr_aggr
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # load immigration data
 source("ODEs/inflow_progr_immigr/functions/load_immigr_data.R")
@@ -22,15 +23,14 @@ max_agelim <- 90; age_resol <- 2.5
 # than our model age resol, we need to repeat these input values
 age_rep_struct <- c(6,rep(4,6),6) # *5
 # fast latent -> disease progression rate coeff (per year)
-sigma_F_val <- 1/10
+# sigma_F_val <- 1/5
 # years after immigration during which there is fast emigration
 fast_emigr_dur <- 5
 LT_emigr <- 1 # if set to 2 -> no LT emigration
 # params in country of origin
 source("ODEs/inflow_progr_immigr/functions/cntr_orig_age_struct_params.R")
 cntr_orig_params <- list(n_age=max_agelim/age_resol,d_age=age_resol,t_max=70,
-                         alpha_age=1/3, # alpha_time=1/6,
-                         p_F=1/8, sigma_F=sigma_F_val, sigma_S_val=1/100,
+                         p_F=1/6, sigma_F=1/3, sigma_S_val=1/100,
                          m_india_agestruct=matr_india_agestruct,
                          m_india_deaths_by_age=matr_india_deaths_by_age, # 
                          vect_foi=ARI_dodd2016/ARI_dodd2016[1],foi_init=1/10, # 1/50
@@ -38,11 +38,12 @@ cntr_orig_params <- list(n_age=max_agelim/age_resol,d_age=age_resol,t_max=70,
                          prograte_turnpoint=60/2.5,prograte_exp=3/10,
                          k_recov=1/3,k_TB_death=1/4)
 source("ODEs/inflow_progr_immigr/functions/construc_param_list.R")
-# plot(cntr_orig_params$sigma_S,type = "b",ylim = c(0,max(cntr_orig_params$sigma_S)*1.1))
+# plot(cntr_orig_params$sigma_S,type="b",ylim=c(0,max(cntr_orig_params$sigma_S)*1.1))
 
 folder_path <- paste0("output/ODEs/time_since_immigr/model_data_comp/",
-                      ifelse(LT_emigr==1,"LTemig",""),"_pF",round(cntr_orig_params$p_F,2),
-                      "_sigmaS",cntr_orig_params$sigma_S_val,"_sigmaF",0.01,
+                      ifelse(LT_emigr==1,"LTemig",""),
+                      "_pF",round(cntr_orig_params$p_F,2),
+                      "_sigmaS",cntr_orig_params$sigma_S_val,"_sigmaF",cntr_orig_params$sigma_F,
                       "_initFoI",round(cntr_orig_params$foi_init,2),"/")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -59,14 +60,14 @@ source("ODEs/inflow_progr_immigr/functions/contact_matrix.R")
 
 # create matrix
 m_pop_dyn_dom <- matrix(0,ncol=joint_CoB_UK_params$n_dim,
-                           nrow=joint_CoB_UK_params$max_t+1)
+                        nrow=joint_CoB_UK_params$max_t+1)
 # RUN (~0.2s)
 tic()
 for (n_t in 2:nrow(m_pop_dyn_dom)) {
   m_pop_dyn_dom[n_t,] <- m_pop_dyn_dom[n_t-1,] +
     pop_linear_age_timefromimmigr_deriv(time=n_t,
-                 state_vars=m_pop_dyn_dom[n_t-1,],
-                 parms=joint_CoB_UK_params) }
+                                        state_vars=m_pop_dyn_dom[n_t-1,],
+                                        parms=joint_CoB_UK_params) }
 toc()
 # adjust init values
 flag_initcond_adj=T
@@ -74,7 +75,7 @@ source("ODEs/inflow_progr_immigr/functions/corr_init_val.R")
 
 # dataframe for whole pop dynamics
 pop_age_tfrom_imm <- fcn_wrangle_popdyn_to_df(pop_dyn_matr=m_pop_dyn_dom,
-                        pop_dom_pars=joint_CoB_UK_params,age_max=90)
+                           pop_dom_pars=joint_CoB_UK_params,age_max=90)
 
 # PLOT (aggregate ONLY by age, not time since immigr)
 source("ODEs/inflow_progr_immigr/functions/dom_pop_dyn_plots.R")
@@ -115,9 +116,14 @@ for (k in 1:(1/time_step)) {
   joint_dde_sol[k,(1:joint_CoB_UK_params$n_age) + 3*joint_CoB_UK_params$n_age] <- 1e3 
 }
 
-# RUN
+# RUN SIMULATION
+tic()
 source("ODEs/inflow_progr_immigr/functions/run_joint_CoB_immigr_progr_model.R")
+toc()
 
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# PLOT RESULTS in country of orig
 # check country of origin prevalence
 source("ODEs/inflow_progr_immigr/functions/CoB_prevalence_plot.R")
 
@@ -128,10 +134,9 @@ source("ODEs/inflow_progr_immigr/functions/CoB_perc_pop_plot.R"); pp
 pp_cob_inf 
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# dynamics in England
+# Results in country of immigration (England)
+# create dataframe of incident cases
 source("ODEs/inflow_progr_immigr/functions/create_incid_df.R")
-
-# plot by age AND t-since-imm
 
 # ETS data
 xx_ets <- ETS_time_since_entry_aggr %>% select(!age) %>%
@@ -142,42 +147,45 @@ xx_ets <- ETS_time_since_entry_aggr %>% select(!age) %>%
   group_by(year,age,n_t_5yr) %>% 
   summarise(value=sum(n)) 
 
-# only by t-since-entry
+# PLOT only by time-since-entry
 bind_rows(incid_age_tfrom_imm %>%
             group_by(n_t_5yr,year) %>%
             summarise(value=sum(value),type="model"),
           xx_ets %>% group_by(n_t_5yr,year) %>%
             summarise(value=sum(value),type="ETS") ) %>%
   filter(year %in% c(2006:2018)) %>%
-ggplot(aes(x=n_t_5yr,y=value,color=type)) +
+  ggplot(aes(x=n_t_5yr,y=value,color=type)) +
   facet_wrap(~year,scales = "free_y") + # 
-  geom_line(aes(linewidth=type)) + geom_point(aes(size=type),alpha=1/2) + 
-  scale_linewidth_manual(values=c(0,2/3)) + scale_size_manual(values=c(2,0)) +  
+  geom_line(aes(linewidth=type)) + 
+  geom_point(aes(size=type),alpha=1/2) + 
+  scale_linewidth_manual(values=c(0,2/3)) + 
+  scale_size_manual(values=c(2,0)) +
   scale_color_manual(values=c("red","black")) + scale_y_log10() +
   xlab("yrs since entry") + ylab("n cases") + labs(color="",linewidth="",size="") +
   theme_bw() + standard_theme + theme(axis.text.y=element_text(size=9))
 # save
-if (F) {  
+if (F) {
   ggsave(paste0(folder_path,"annualcases_by_tsinceimm.png"),
          width=44,height=22,units="cm")
 }
 
-# absolute numbers
+# absolute numbers (x: age, panels: year of case, y: number of cases)
 bind_rows(
-  incid_age_tfrom_imm %>%
-    group_by(age,year) %>%
-    summarise(value=sum(value),type="model"),
-  xx_ets %>% group_by(age,year) %>%
-    summarise(value=sum(value),type="ETS") ) %>%
+    incid_age_tfrom_imm %>%
+      group_by(age,year) %>%
+      summarise(value=sum(value),type="model"),
+    xx_ets %>% group_by(age,year) %>%
+      summarise(value=sum(value),type="ETS") ) %>%
   filter(year %in% c(2006:2018)) %>% 
-  ggplot(aes(x=age,y=value,color=type,group=type)) +
-  facet_wrap(~year) + # 
+ggplot(aes(x=age,y=value,color=type,group=type)) +
+  facet_wrap(~year) +
   geom_line(aes(linewidth=type)) + geom_point(aes(size=type),alpha=1/2) + 
   scale_linewidth_manual(values=c(1/18,2/3)) + scale_size_manual(values=c(2,0)) +  
   scale_color_manual(values=c("red","black")) + 
   xlab("") + ylab("n cases") + labs(color="",linewidth="",size="") +
-  theme_bw() + standard_theme + scale_y_log10() +
-  theme(axis.text.x=element_text(size=10),legend.position="top")
+  theme_bw() + standard_theme + # scale_y_log10() +
+  theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=10),
+        legend.position="top")
 
 # save
 if (F) {

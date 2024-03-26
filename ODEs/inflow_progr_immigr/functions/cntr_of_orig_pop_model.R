@@ -47,7 +47,8 @@ india_historical_popul <- "data/demogr_migration_data/india_historical_popul.csv
 K_age_CoB <- matrix(0,joint_CoB_UK_params$n_age,joint_CoB_UK_params$n_age)
 diag(K_age_CoB) <- (-1/joint_CoB_UK_params$age_resol)
 diag(K_age_CoB)[joint_CoB_UK_params$n_age] <- 0
-for (k in 1:joint_CoB_UK_params$n_age) {K_age_CoB[k,k-1] <- 1/joint_CoB_UK_params$age_resol}
+for (k in 1:joint_CoB_UK_params$n_age) {
+  K_age_CoB[k,k-1] <- 1/joint_CoB_UK_params$age_resol }
 # birth vector (from cntr_orig_params$agestr_data_start_yr)
 births_approx <- approx(x=india_crude_birth_rate_hist$year,
       y=india_crude_birth_rate_hist$births_per_1000pop/1e3,

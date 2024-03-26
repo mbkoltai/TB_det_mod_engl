@@ -46,3 +46,12 @@ joint_CoB_UK_params <- fcn_params_list_create(
   imm_data_start_year=1975)
 
 # 
+india_crude_birth_rate_hist <- read_csv(
+  "data/demogr_migration_data/india_crude_birth_rate_historical.csv")
+births_approx <- approx(x=india_crude_birth_rate_hist$year,
+                        y=india_crude_birth_rate_hist$births_per_1000pop/1e3,
+                        xout=with(india_crude_birth_rate_hist,min(year):max(year)))
+
+cntr_orig_params$ann_births <- births_approx$y[
+  births_approx$x>=cntr_orig_params$agestr_data_start_yr]*(
+    1e3*rowSums(cntr_orig_params$m_india_agestruct))
