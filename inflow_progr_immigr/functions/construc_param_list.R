@@ -11,7 +11,13 @@ if (slow_prograte_age_dep) {
   }
 # plot(cntr_orig_params$sigma_S,type = "b",ylim=c(0,max(cntr_orig_params$sigma_S)*1.1))
 
-###
+# extra params
+# before 1950 we have no death rates, 
+# we use the rates to result in 1950
+cntr_orig_params$sim_start_yr <- 1881
+cntr_orig_params$agestr_data_start_yr <- 1950
+cntr_orig_params$sim_end_yr <- 2020
+
 # popul before cntr_orig_params$agestr_data_start_yr
 # birth rate before cntr_orig_params$agestr_data_start_yr: per 1000 pop rate
 india_crude_birth_rate_hist <- read_csv(
@@ -23,40 +29,6 @@ india_historical_popul <- "data/demogr_migration_data/india_historical_popul.csv
   mutate(pop_n=popul_million*1e6)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# CoB parameters
-# what would be stationary distrib at cntr_orig_params$agestr_data_start_yr birth+death rate?
-# ageing matrix
-K_age_CoB <- matrix(0,joint_CoB_UK_params$n_age,joint_CoB_UK_params$n_age)
-diag(K_age_CoB) <- (-1/joint_CoB_UK_params$age_resol)
-diag(K_age_CoB)[joint_CoB_UK_params$n_age] <- 0
-for (k in 1:joint_CoB_UK_params$n_age) {
-  K_age_CoB[k,k-1] <- 1/joint_CoB_UK_params$age_resol }
-# birth vector (from cntr_orig_params$agestr_data_start_yr)
-births_approx <- approx(x=india_crude_birth_rate_hist$year,
-                        y=india_crude_birth_rate_hist$births_per_1000pop/1e3,
-                        xout=min(india_crude_birth_rate_hist$year):max(india_crude_birth_rate_hist$year))
-cntr_orig_params$ann_births <- births_approx$y[
-  births_approx$x>=cntr_orig_params$agestr_data_start_yr]*(
-    1e3*rowSums(cntr_orig_params$m_india_agestruct))
-# infer death rates to get stationary age structure
-v_death_stat <- (c(cntr_orig_params$ann_births[1],rep(0,joint_CoB_UK_params$n_age-1)) + 
-                   K_age_CoB %*% (cntr_orig_params$m_india_agestruct[1,]*1e3) )/(
-                     cntr_orig_params$m_india_agestruct[1,]*1e3)
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# extra params
-# before 1950 we have no death rates, 
-# we use the rates to result in 1950
-cntr_orig_params$sim_start_yr <- 1881
-cntr_orig_params$agestr_data_start_yr <- 1950
-cntr_orig_params$sim_end_yr <- 2020
-cntr_orig_params$n_switch_yr <- with(cntr_orig_params,agestr_data_start_yr-sim_start_yr)
-cntr_orig_params$death_rate_1950 <- c(v_death_stat)
-cntr_orig_params$birth_rate_pre1950 <- india_historical_popul$pop_n*births_approx$y[
-  births_approx$x %in% with(cntr_orig_params,sim_start_yr:agestr_data_start_yr)]
-
 # define list of parameters
 joint_CoB_UK_params <- fcn_params_list_create(
   max_age=max_agelim,
@@ -82,6 +54,36 @@ joint_CoB_UK_params <- fcn_params_list_create(
   last_yr=cntr_orig_params$sim_end_yr-1,
   emigr_data_startyear=min(immigr_flows_agedistrib$EntryYear),
   imm_data_start_year=1975)
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# CoB parameters
+# what would be stationary distrib at cntr_orig_params$agestr_data_start_yr birth+death rate?
+# ageing matrix
+K_age_CoB <- matrix(0,joint_CoB_UK_params$n_age,joint_CoB_UK_params$n_age)
+diag(K_age_CoB) <- (-1/joint_CoB_UK_params$age_resol)
+diag(K_age_CoB)[joint_CoB_UK_params$n_age] <- 0
+for (k in 1:joint_CoB_UK_params$n_age) {
+  K_age_CoB[k,k-1] <- 1/joint_CoB_UK_params$age_resol }
+# birth vector (from cntr_orig_params$agestr_data_start_yr)
+births_approx <- approx(x=india_crude_birth_rate_hist$year,
+  y=india_crude_birth_rate_hist$births_per_1000pop/1e3,
+  xout=min(india_crude_birth_rate_hist$year):max(india_crude_birth_rate_hist$year))
+cntr_orig_params$ann_births <- births_approx$y[
+  births_approx$x>=cntr_orig_params$agestr_data_start_yr]*(
+    1e3*rowSums(cntr_orig_params$m_india_agestruct))
+# infer death rates to get stationary age structure
+v_death_stat <- (c(cntr_orig_params$ann_births[1],rep(0,cntr_orig_params$n_age-1)) + 
+                   K_age_CoB %*% (cntr_orig_params$m_india_agestruct[1,]*1e3) )/(
+                     cntr_orig_params$m_india_agestruct[1,]*1e3)
+
+cntr_orig_params$n_switch_yr <- with(cntr_orig_params,agestr_data_start_yr-sim_start_yr)
+cntr_orig_params$death_rate_1950 <- c(v_death_stat)
+cntr_orig_params$birth_rate_pre1950 <- india_historical_popul$pop_n*births_approx$y[
+  births_approx$x %in% with(cntr_orig_params,sim_start_yr:agestr_data_start_yr)]
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+
+
 
 # 
 india_crude_birth_rate_hist <- read_csv(

@@ -109,9 +109,11 @@ matr_india_deaths_by_age <- t(bind_cols(
 colnames(matr_india_deaths_by_age) <- c(); rownames(matr_india_deaths_by_age) <- c()
 
 # FORCE OF INFECTION
-source("ODEs/inflow_progr_immigr/functions/foi_estimates.R")
-# ARI_dodd2016 <- ARI_dodd2016 # list(ARI_dodd2016,pred_nls/pred_nls[1])[[1]]
+source("inflow_progr_immigr/functions/foi_estimates.R")
+# ARI_dodd2016 <- ARI_dodd2016 
+# list(ARI_dodd2016,pred_nls/pred_nls[1])[[1]]
 if (any(is.na(ARI_dodd2016))) {
   # from https://ourworldindata.org/grapher/incidence-of-tuberculosis-sdgs
-  ARI_dodd2016[is.na(ARI_dodd2016)] <- tail(ARI_dodd2016[!is.na(ARI_dodd2016)],1)*c(217,208,202,197)/225
+  ARI_dodd2016[is.na(ARI_dodd2016)] <- tail(
+    ARI_dodd2016[!is.na(ARI_dodd2016)],1)*c(217,208,202,197)/225
 }

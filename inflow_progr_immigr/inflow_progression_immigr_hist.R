@@ -12,7 +12,7 @@ source("inflow_progr_immigr/functions/mortality_calc.R")
 # mort rate / year / person
 (death_rate_per_yr %>% filter(year==2020 & age<90) %>% 
     ungroup() %>% select(year,age_group,rate_per_yr_aggr) %>% 
-    unique())$rate_per_yr_aggr
+    unique())$rate_per_yr_aggr %>% plot(type="b")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # load immigration data
 source("inflow_progr_immigr/functions/load_immigr_data.R")
@@ -43,8 +43,8 @@ source("inflow_progr_immigr/functions/construc_param_list.R")
 folder_path <- paste0("output/inflow_progr_immigr/model_data_comp/",
                       ifelse(LT_emigr==1,"LTemig",""),
                       "_pF",round(cntr_orig_params$p_F,2),
-                      "_sigmaS",cntr_orig_params$sigma_S_val,
-                      "_sigmaSagedep",round(cntr_orig_params$prograte_exp,2),
+                      "_sigmaS",cntr_orig_params$sigma_S_baseval,
+                      "_sigmaSagedep",round(cntr_orig_params$slow_progr_expdep,2),
                       "_sigmaF",round(cntr_orig_params$sigma_F,2),
                       "_initFoI",round(cntr_orig_params$foi_init,2),"/")
 
@@ -122,7 +122,6 @@ for (k in 1:(1/joint_CoB_UK_params$time_step)) {
 tic()
 source("inflow_progr_immigr/functions/run_joint_CoB_immigr_progr_model.R")
 toc()
-
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT RESULTS in country of orig
