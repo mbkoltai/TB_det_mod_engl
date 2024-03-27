@@ -1,22 +1,23 @@
 # with contact structure
-time_step_CoB <- 1/12
-# t_max <- nrow(CoB_pop_dyn)*(1/time_step_CoB)
+cntr_orig_params$cntr_orig_params$time_step_CoB <- 1/12
+# t_max <- nrow(CoB_pop_dyn)*(1/cntr_orig_params$time_step_CoB)
 # order of state variables: S, Ls, Lf, I
 # cntr_orig_params$model_type <- c("ode","dde")[2]
 # cntr_orig_params$m_CoB_pop_dyn <- CoB_pop_dyn
-CoB_inf_dyn <- matrix(0,nrow=nrow(CoB_pop_dyn)*(1/time_step_CoB),
+CoB_inf_dyn <- matrix(0,nrow=nrow(CoB_pop_dyn)*(1/cntr_orig_params$time_step_CoB),
                       ncol=cntr_orig_params$n_age*4)
 # initial condition
-for (k in 1:(1/time_step_CoB)) {
+for (k in 1:(1/cntr_orig_params$time_step_CoB)) {
   CoB_inf_dyn[k,1:cntr_orig_params$n_age] <- round(CoB_pop_dyn[1,])
   CoB_inf_dyn[k,(1:cntr_orig_params$n_age) +
                 3*cntr_orig_params$n_age] <- 1e3
 }
 # SIMUL
 tic()
-for (t_k in ((1/time_step_CoB)+1):nrow(CoB_inf_dyn) ) {
-  t_val <- floor(t_k/(1/time_step_CoB))
-  CoB_inf_dyn[t_k,] <- CoB_inf_dyn[t_k-1,] + time_step_CoB*deriv_fast_slow_latent_contacts_extFoI(
+for (t_k in ((1/cntr_orig_params$time_step_CoB)+1):nrow(CoB_inf_dyn) ) {
+  t_val <- floor(t_k/(1/cntr_orig_params$time_step_CoB))
+  CoB_inf_dyn[t_k,] <- CoB_inf_dyn[t_k-1,] + 
+    cntr_orig_params$time_step_CoB*deriv_fast_slow_latent_contacts_extFoI(
     time=t_val,state_vars=CoB_inf_dyn[t_k-1,],
     pop_params=c(cntr_orig_params, list(m_pop_dyn=CoB_pop_dyn,model_type="dde")),
     C_M=cont_matr) }
@@ -25,7 +26,7 @@ toc()
 # popul norm
 cntr_orig_latents_pop_norm <- left_join(
   CoB_inf_dyn %>% as.data.frame() %>% 
-    filter(row_number() %% (1/time_step_CoB)==1) %>%
+    filter(row_number() %% (1/cntr_orig_params$time_step_CoB)==1) %>%
     mutate(time=1881+row_number()) %>%
     pivot_longer(!time,names_to="agegroup") %>% 
     mutate(agegroup=as.numeric(gsub("V","",agegroup)),

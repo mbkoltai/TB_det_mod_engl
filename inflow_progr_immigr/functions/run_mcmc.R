@@ -1,6 +1,6 @@
 # mcmc
 
-# relevant parameters (probably):
+# relevant parameters:
 cntr_orig_params$p_F
 cntr_orig_params$sigma_F
 cntr_orig_params$sigma_S_baseval
@@ -22,8 +22,6 @@ tic(); source("inflow_progr_immigr/functions/create_incid_df.R"); toc()
 
 # extract in simple way
 # this is matrix of domestic latents
-
-
 row_inds <- seq.default(
     (min(xx_ets$year)-cntr_orig_params$sim_start_yr)/joint_CoB_UK_params$time_step,
     (max(xx_ets$year)-cntr_orig_params$sim_start_yr+1/2)/joint_CoB_UK_params$time_step,by=1)
@@ -36,10 +34,12 @@ mm = as.matrix(t(as.data.frame(
   colMeans(joint_dde_sol[row_inds[r_i],-(1:(4*joint_CoB_UK_params$n_age))]) )))); rownames(mm)=c()
 mm_incid = # L_s -> convert to incidence
   sweep(matrix(mm[,1:(joint_CoB_UK_params$n_dim)],
-           ncol=joint_CoB_UK_params$n_age,byrow=T),1,cntr_orig_params$sigma_F,"*")*joint_CoB_UK_params$time_step +
+           ncol=joint_CoB_UK_params$n_age,byrow=T),1,
+        cntr_orig_params$sigma_F,"*")*joint_CoB_UK_params$time_step +
             # L_f
   matrix(mm[,(1:(joint_CoB_UK_params$n_dim))+joint_CoB_UK_params$n_dim],
-         ncol=joint_CoB_UK_params$n_age,byrow=T)*joint_CoB_UK_params$time_step*cntr_orig_params$sigma_F
+         ncol=joint_CoB_UK_params$n_age,byrow=T
+         )*joint_CoB_UK_params$time_step*cntr_orig_params$sigma_F
 # add up in 5-yr age brackets
 zz = as.matrix((as.data.frame(
   lapply(1:(ncol(mm_incid)/2), function(c_i)
