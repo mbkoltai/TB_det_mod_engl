@@ -1,4 +1,5 @@
 # run
+# tic()
 for (t_k in ((1/joint_CoB_UK_params$time_step)+1):t_max ) {
   t_val <- floor(t_k/(1/joint_CoB_UK_params$time_step))
   joint_dde_sol[t_k,] <- joint_dde_sol[t_k-1,] + 
@@ -32,7 +33,7 @@ for (t_k in ((1/joint_CoB_UK_params$time_step)+1):t_max ) {
              m_pop_dyn=CoB_pop_dyn),
       C_M=cont_matr)
 }
-
+# toc()
 
 # c(cntr_orig_params,
 #   list(t_step=joint_CoB_UK_params$time_step,

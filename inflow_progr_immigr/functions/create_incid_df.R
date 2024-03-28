@@ -1,7 +1,7 @@
 # dataframe of latent progression
 incid_age_tfrom_imm <- joint_dde_sol[,-(1:(4*joint_CoB_UK_params$n_age))] %>% # 
   data.frame() %>% 
-  mutate(time=row_number()*time_step,
+  mutate(time=row_number()*joint_CoB_UK_params$time_step,
          year=time+cntr_orig_params$sim_start_yr) %>%
   filter(year>=joint_CoB_UK_params$data_start_year & time %% 1 == 0) %>%
   pivot_longer(!c(time,year)) %>% 

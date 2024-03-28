@@ -104,13 +104,13 @@ fetchGHdata <- function(repo, path,gh_account) {
 fcn_ons_census_agegr_ethn <- function(ons_custom_data,extra_cols,sel_ethn_grps_ins_code) {
   
   eth_name_col <- colnames(ons_custom_data)[grepl("Ethnic",colnames(ons_custom_data)) & 
-                                              !grepl("Code",colnames(ons_custom_data))] # `Ethnic group (20 categories)`
+                     !grepl("Code",colnames(ons_custom_data))] # `Ethnic group (20 categories)`
   cob_colname <- colnames(ons_custom_data)[grepl("of birth",colnames(ons_custom_data)) & 
-                                             !grepl("Code",colnames(ons_custom_data))]
+                     !grepl("Code",colnames(ons_custom_data))]
   agegrps_colname <- colnames(ons_custom_data)[grepl("Age",colnames(ons_custom_data)) & 
-                                                 !grepl("Code",colnames(ons_custom_data))]
+                     !grepl("Code",colnames(ons_custom_data))]
   agegrps_code_colname <- colnames(ons_custom_data)[grepl("Age",colnames(ons_custom_data)) & 
-                                                      grepl("Code",colnames(ons_custom_data))]
+                     grepl("Code",colnames(ons_custom_data))]
   
   orig_age_grps <- unlist(array(unique(ons_custom_data %>% select(!!sym(agegrps_colname)))))
   ons2021_age_groups <- gsub( paste0(gsub(
@@ -227,6 +227,31 @@ pop_linear_age_timefromimmigr_deriv <- function(time, state_vars, parms) {
 # params$m_forcing_LT_prop # params$m_inflow_total_volumes 
 # unlist(lapply(1:n_age, function(x) 1-(forcing_LT_prop[[x]](time))^(1/fast_emigr_dur) ) )
 # unlist(lapply(1:n_age, function(x)  fcn_inflow_total_volumes[[x]](time)))
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+
+fnc_reshape_modeloutput_matrix <- function(model_output,param_list) {
+  mm = as.matrix(t(as.data.frame(
+    lapply( lapply((1:(length(row_inds)/2))*2, function(x) x+(-1:0)), function(r_i)
+      colMeans(model_output[row_inds[r_i],-(1:(4*param_list$n_age))]) ))))
+  # first 720 cols is Ls, 2nd is Lf
+  # columns are: 1->36 age groups of given time since entry
+  mm_incid = # L_s -> convert to incidence
+    sweep(matrix(t(mm[,1:(param_list$n_dim)]),
+                 ncol=param_list$n_age,byrow=T),2,
+          param_list$sigma_S,"*") +
+    # L_f
+    matrix(t(mm[,(1:(param_list$n_dim))+param_list$n_dim]),
+           ncol=param_list$n_age,byrow=T)*param_list$sigma_F
+  # add up in 5-yr age brackets
+  zz = as.matrix((as.data.frame(
+    lapply(1:(ncol(mm_incid)/2), function(c_i)
+      rowSums(mm_incid[,c_i*2+c(-1,0)]) )) )) # ; colnames(mm_incid)=c()
+  # add up in 5-year t-since-immigr brackets
+  yy = as.matrix(t(as.data.frame(
+    lapply(1:(nrow(zz)/2), function(r_i)
+      colSums(zz[r_i*2+c(-1,0),]) )) )); colnames(yy)=rownames(yy)=c()
+  yy
+}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
