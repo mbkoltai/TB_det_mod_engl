@@ -21,7 +21,7 @@ source("inflow_progr_immigr/functions/load_immigr_data.R")
 max_agelim <- 90; age_resol <- 2.5
 # immigr/emigr data (`immigr_agedistrib_aggr`) are in coarser age brackets
 # than our model age resol, we need to repeat these input values
-age_rep_struct <- c(6,rep(4,6),6) # *5
+age_rep_struct <- c(6,rep(4,6),6)
 # fast latent -> disease progression rate coeff (per year)
 # sigma_F_val <- 1/5
 # years after immigration during which there is fast emigration
@@ -126,6 +126,7 @@ toc()
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT RESULTS in country of orig
 # check country of origin prevalence
+val_abline=20
 source("inflow_progr_immigr/functions/CoB_prevalence_plot.R")
 
 # check country-of-origin dynamics

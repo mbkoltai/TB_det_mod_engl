@@ -1,10 +1,11 @@
+# create dataframe
 pp_dom_pop_dyn <- pop_age_tfrom_imm %>% select(!c(age_5yr)) %>%
   group_by(age,time) %>% summarise(value=sum(value)) %>%
   mutate(year=time+joint_CoB_UK_params$data_start_year,
          col_val=ifelse(year %in% c(2011,2021),1/4,NA)) %>% rowwise() %>%
   mutate(row_max=c(55,155,90,35)[ceiling(as.numeric(age)/5)]) %>%
   filter(year<2022) %>% #  & year>1980
-  ggplot(aes(x=year,y=value/1e3)) + 
+ggplot(aes(x=year,y=value/1e3)) + 
   facet_wrap(~age,scales = "free_y") + 
   geom_line() + geom_point(aes(size=col_val),color="darkgrey",show.legend=F) +
   geom_point(aes(y=row_max),color=NA,show.legend=F) + 

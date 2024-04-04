@@ -11,4 +11,4 @@ plot((1:joint_CoB_UK_params$n_age)*cntr_orig_params$d_age, ll[[1]],
      ylim=c(0,lapply(ll,max)[[1]]*1.05))
 plot((1:joint_CoB_UK_params$n_age)*cntr_orig_params$d_age,ll[[2]],
      col="blue",type="b",ylab="% L_f (blue), I",
-     ylim=c(0,lapply(ll, max)[[2]]*1.05),xlab="age"); abline(v=25)
+     ylim=c(0,lapply(ll, max)[[2]]*1.05),xlab="age"); abline(v=val_abline)
