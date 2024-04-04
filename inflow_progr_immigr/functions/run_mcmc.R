@@ -1,16 +1,68 @@
-# mcmc
+# MCMC
 
-# relevant parameters:
+# fitting parameters:
 # cntr_orig_params$p_F
 # cntr_orig_params$sigma_F
 # cntr_orig_params$sigma_S_baseval
 # cntr_orig_params$slow_progr_expdep
 # cntr_orig_params$foi_init
 
-# sigma S is defined by 
-# cntr_orig_params$sigma_S <- rep(cntr_orig_params$sigma_S_baseval,cntr_orig_params$n_age)
-cntr_orig_params$sigma_S[with(cntr_orig_params,slow_progr_age:n_age)] <- with(
-  cntr_orig_params, sigma_S_baseval*exp(slow_progr_expdep*(0:(n_age-slow_progr_age))) )
+folder_path <- paste0("output/inflow_progr_immigr/model_data_comp/mcmc/")
+
+# load functions
+source("fcns/main_fcns.R")
+source("inflow_progr_immigr/functions/create_functions.R")
+# source ETS/ONS data
+source("inflow_progr_immigr/functions/ets_data_ons_denoms.R")
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# mortality calculation
+source("inflow_progr_immigr/functions/mortality_calc.R")
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# load immigration data
+source("inflow_progr_immigr/functions/load_immigr_data.R")
+
+# system dimensions
+max_agelim <- 90; age_resol <- 2.5
+# immigr/emigr data (`immigr_agedistrib_aggr`) are in coarser age brackets
+# than our model age resol, we need to repeat these input values
+age_rep_struct <- c(6,rep(4,6),6)
+# fast latent -> disease progression rate coeff (per year)
+# sigma_F_val <- 1/5
+# years after immigration during which there is fast emigration
+fast_emigr_dur <- 5
+LT_emigr <- 1 # if set to 2 -> no LT emigration
+# params in country of origin
+source("inflow_progr_immigr/functions/cntr_orig_age_struct_params.R")
+cntr_orig_params <- list(n_age=max_agelim/age_resol,d_age=age_resol,t_max=70,
+                         p_F=1/6, sigma_F=1/3, sigma_S_baseval=1/100,
+                         # age dependency of slow progression: start and steepness
+                         slow_progr_age=60/2.5,slow_progr_expdep=3/10,
+                         m_india_agestruct=matr_india_agestruct,
+                         m_india_deaths_by_age=matr_india_deaths_by_age, # 
+                         vect_foi=ARI_dodd2016/ARI_dodd2016[1],foi_init=1/10, # 1/50
+                         k_recov=1/3,k_TB_death=1/4)
+source("inflow_progr_immigr/functions/construc_param_list.R")
+# INCLUDE forcing functions in `params` list
+source("inflow_progr_immigr/functions/params_forcing_functions.R")
+# load contact matrix for country of orig
+source("inflow_progr_immigr/functions/contact_matrix.R")
+
+# COUNTRY of ORIGIN (separate model, doesnt have to be run)
+source("inflow_progr_immigr/functions/cntr_of_orig_pop_model.R")
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# JOINT MODEL: cntr of origin + immigration + progression in UK
+
+# create matrix for results
+joint_CoB_UK_params$time_step <- 1/2
+t_max <- with(cntr_orig_params,length(sim_start_yr:sim_end_yr))*(1/joint_CoB_UK_params$time_step)
+joint_dde_sol <- matrix(0,ncol=joint_CoB_UK_params$n_age*4+
+                          joint_CoB_UK_params$n_dim*2,nrow=t_max)
+# init cond
+for (k in 1:(1/joint_CoB_UK_params$time_step)) {
+  joint_dde_sol[k,1:joint_CoB_UK_params$n_age] <- round(CoB_pop_dyn[1,])
+  joint_dde_sol[k,(1:joint_CoB_UK_params$n_age) + 3*joint_CoB_UK_params$n_age] <- 1e3 
+}
 
 # RUN SIMULATION
 tic()
@@ -18,36 +70,21 @@ source("inflow_progr_immigr/functions/run_joint_CoB_immigr_progr_model.R")
 toc()
 
 # create dataframe of incident cases
-# tic(); source("inflow_progr_immigr/functions/create_incid_df.R"); toc()
+source("inflow_progr_immigr/functions/create_incid_df.R")
 
-# extract in simple way
-# this is matrix of domestic latents
-row_inds <- seq.default(
-    (min(xx_ets$year)-cntr_orig_params$sim_start_yr)/joint_CoB_UK_params$time_step,
-    (max(xx_ets$year)-cntr_orig_params$sim_start_yr+1/2)/joint_CoB_UK_params$time_step,by=1)
-
-# mean of half years
-tic()
-matr_model <- fnc_reshape_modeloutput_matrix(
-                model_output=joint_dde_sol,
-                param_list=list(n_dim=joint_CoB_UK_params$n_dim,
-                                n_age=joint_CoB_UK_params$n_age,
-                                sigma_S=cntr_orig_params$sigma_S,
-                                sigma_F=cntr_orig_params$sigma_F))
-toc()
-# structure of matrix is: 
-# rows 1->10: 1st year (2006), time since entry groups 1->10, 
-# next ten rows: 2nd year, rows: time since entry
-
-# `xx_ets` has the data in format: year -> age -> n_t_5yr
-# has years 2006-2018
-matr_ets <- xx_ets %>% mutate(n_t_since_imm=n_t_5yr/5) %>%
+# ETS DATA in matrix format (has years 2006-2018)
+matr_ets <- ETS_time_since_entry_aggr %>% 
+  select(!age) %>% 
+  filter(grepl("India",ethgrp)) %>% 
+  rename(age=age_grp5,n_t_5yr=yr_since_imm) %>%
+  mutate(age=as.character(age),
+         age=factor(gsub("-",",",age),
+                levels=levels(incid_age_tfrom_imm$age)) ) %>%
+  group_by(year,age,n_t_5yr) %>% summarise(value=sum(n))  %>% 
+  mutate(n_t_since_imm=n_t_5yr/5) %>%
   arrange(year,n_t_since_imm,age) %>% ungroup() %>%
   select(!c(n_t_5yr)) %>%
   pivot_wider(names_from=age,names_sort=T)
-
-# calculate likelihood
-
 
 # MCMC loop
 niter=2e4
@@ -192,3 +229,34 @@ data.frame(t(as.data.frame(par_vector))) %>%
 # corr?
 plot((bind_rows(par_vector) %>% unique())$sigma_S_baseval,
       (bind_rows(par_vector) %>% unique())$slow_progr_expdep)
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# sigma S is defined by 
+# cntr_orig_params$sigma_S <- rep(cntr_orig_params$sigma_S_baseval,cntr_orig_params$n_age)
+# cntr_orig_params$sigma_S[with(cntr_orig_params,slow_progr_age:n_age)] <- with(
+#   cntr_orig_params, sigma_S_baseval*exp(slow_progr_expdep*(0:(n_age-slow_progr_age))) )
+#
+# RUN SIMULATION
+# tic()
+# source("inflow_progr_immigr/functions/run_joint_CoB_immigr_progr_model.R")
+# toc()
+
+# extract datapoints -> matrix of domestic latents
+# row_inds <- seq.default(
+#     (min(xx_ets$year)-cntr_orig_params$sim_start_yr)/joint_CoB_UK_params$time_step,
+#     (max(xx_ets$year)-cntr_orig_params$sim_start_yr+1/2)/joint_CoB_UK_params$time_step,by=1)
+
+# mean of half years
+# tic()
+# matr_model <- fnc_reshape_modeloutput_matrix(
+#                 model_output=joint_dde_sol,
+#                 param_list=list(n_dim=joint_CoB_UK_params$n_dim,
+#                                 n_age=joint_CoB_UK_params$n_age,
+#                                 sigma_S=cntr_orig_params$sigma_S,
+#                                 sigma_F=cntr_orig_params$sigma_F))
+# toc()
+# structure of matrix is: 
+# rows 1->10: 1st year (2006), time since entry groups 1->10, 
+# next ten rows: 2nd year, rows: time since entry
+#
