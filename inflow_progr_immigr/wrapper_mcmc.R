@@ -133,6 +133,7 @@ prior_prob <- function(prop_par,prior_means) {
 all_params_mcmc <- cntr_orig_params
   
 # RUN MCMC
+prop_dist_SD_vector = (cntr_orig_params[fit_params] %>% unlist %>% log %>% abs)/2
 source("inflow_progr_immigr/functions/run_mcmc_loop.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -140,8 +141,7 @@ source("inflow_progr_immigr/functions/run_mcmc_loop.R")
 # EVALUATE results
 
 # histograms of parameters
-df_mcmc_params %>%
-  filter(ACCEPT) %>% 
+df_mcmc_params %>% filter(ACCEPT) %>% # rownames_to_column() %>% 
   select(!c(LLH,post_LLH,ACCEPT)) %>%
   mutate(# sigma_S_baseval_dur=1/sigma_S_baseval,
          # sigma_F_dur=1/sigma_F,
@@ -150,20 +150,6 @@ df_mcmc_params %>%
 ggplot() + facet_wrap(~name,scales="free_x") +
   geom_histogram(aes(x=value),fill="lightgrey",color="black",linewidth=1/3) +
   scale_x_log10() + xlab("") + theme_bw() + standard_theme
-
-# iters
-data.frame(t(as.data.frame(df_mcmc_params))) %>% 
-  rownames_to_column() %>% select(!rowname) %>% 
-  unique() %>%
-  mutate(# sigma_S_baseval_dur=1/sigma_S_baseval,
-         # sigma_F_dur=1/sigma_F,
-         n_it=row_number()) %>% 
-  # select(!c(sigma_S_baseval,sigma_F)) %>%
-  pivot_longer(!n_it) %>%
-ggplot(aes(x=n_it,y=value)) + 
-  facet_wrap(~name,scales = "free_y") + 
-  geom_line(linewidth=1/3) + geom_point(shape=21,size=1/5) + 
-  scale_y_log10() + theme_bw()
 
 # corr?
 # plot((bind_rows(df_mcmc_params) %>% unique())$sigma_S_baseval,
@@ -176,7 +162,7 @@ ggplot(aes(x=n_it,y=value)) +
 # rerun with given parameters
 df_mcmc_params %>% rownames_to_column() %>% filter(ACCEPT)
 # fill in parameters
-n_sel=1
+n_sel=8
 all_params_mcmc[fit_params] <- unlist(c((df_mcmc_params %>% filter(ACCEPT))[n_sel,fit_params]))
 # regenerate slow progr rates
 all_params_mcmc$sigma_S = fcn_sigmaS_vals(baseval=all_params_mcmc$sigma_S_baseval,

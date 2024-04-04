@@ -2,11 +2,11 @@ for (k_val in 1:niter){
   
   if (k_val==1) {
     k_acc=0; k_nan=0
-    currentx = unlist(c(df_mcmc_params[k_val,fit_params]))
-    proposedx=currentx  } else {
+    currentx = unlist(c(df_mcmc_params[k_val,fit_params])); proposedx=currentx 
+            } else {
       currentx = unlist(c(df_mcmc_params[k_val-1,fit_params]))
-      proposedx = exp(rnorm(n=length(currentx),mean = log(last_accepted_pars),
-                            sd=abs(log(unlist(df_mcmc_params[1,fit_params]))) )) # /5
+      proposedx = exp( rnorm(n=length(currentx),mean=log(last_accepted_pars),
+                            sd=prop_dist_SD_vector )) # /5
     }
   # proposedx[1] is a proportion so cannot be <0 or >1
   if (proposedx[1]>=1) {proposedx[1]=0.99}; if (proposedx[1]==0) {proposedx[1]=0.01}
@@ -66,7 +66,7 @@ for (k_val in 1:niter){
             lambda=c(matr_model),log=T),na.rm=T)
     # posterior probability
     df_mcmc_params[k_val,"post_LLH"] = df_mcmc_params[k_val,"LLH"] + 
-      sum(log(prior_prob(proposedx,unlist(cntr_orig_params[fit_params]))))
+      sum(log(prior_prob(proposedx, unlist(cntr_orig_params[fit_params]))))
     # score
     if (k_val==1) {A=1} else {
       A = exp( df_mcmc_params[k_val,"post_LLH"] - last_accepted_post_LLH) }
@@ -81,7 +81,7 @@ for (k_val in 1:niter){
                      round(df_mcmc_params[k_val,"post_LLH"])))
     } else {
       df_mcmc_params$ACCEPT[k_val]=F
-      message(paste0("reject (",k_val,")"))
+      message(paste0("reject (",k_val-(k_acc+k_nan),"/",k_val,")"))
     }
   } # if output has NaNs
 }
