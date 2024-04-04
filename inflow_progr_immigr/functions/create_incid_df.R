@@ -1,3 +1,5 @@
+# better not to use this as there are global variables!!
+
 # dataframe of latent progression
 incid_age_tfrom_imm <- joint_dde_sol[,-(1:(4*joint_CoB_UK_params$n_age))] %>% # 
   data.frame() %>% 
@@ -27,3 +29,6 @@ incid_age_tfrom_imm <- joint_dde_sol[,-(1:(4*joint_CoB_UK_params$n_age))] %>% #
          age=ifelse(age_5yr>=max_agelim/5,"85+",age),
          age=factor(age,levels=unique(age))) %>%
   relocate(age,.after=age_5yr) %>% relocate(year,.after=time)
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
+

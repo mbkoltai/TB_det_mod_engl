@@ -135,7 +135,11 @@ all_params_mcmc <- cntr_orig_params
 # RUN MCMC
 source("inflow_progr_immigr/functions/run_mcmc_loop.R")
 
-# histograms
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# EVALUATE results
+
+# histograms of parameters
 df_mcmc_params %>%
   filter(ACCEPT) %>% 
   select(!c(LLH,post_LLH,ACCEPT)) %>%
@@ -161,23 +165,49 @@ ggplot(aes(x=n_it,y=value)) +
   geom_line(linewidth=1/3) + geom_point(shape=21,size=1/5) + 
   scale_y_log10() + theme_bw()
 
-# likelihood
-data.frame(t(as.data.frame(df_mcmc_params))) %>% 
-  rownames_to_column() %>% select(!rowname) %>% 
-  mutate(total_prob_log)
-
 # corr?
-plot((bind_rows(df_mcmc_params) %>% unique())$sigma_S_baseval,
-      (bind_rows(df_mcmc_params) %>% unique())$slow_progr_expdep)
+# plot((bind_rows(df_mcmc_params) %>% unique())$sigma_S_baseval,
+#       (bind_rows(df_mcmc_params) %>% unique())$slow_progr_expdep)
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # plot trajectories
 
 # rerun with given parameters
+df_mcmc_params %>% rownames_to_column() %>% filter(ACCEPT)
+# fill in parameters
+n_sel=1
+all_params_mcmc[fit_params] <- unlist(c((df_mcmc_params %>% filter(ACCEPT))[n_sel,fit_params]))
+# regenerate slow progr rates
+all_params_mcmc$sigma_S = fcn_sigmaS_vals(baseval=all_params_mcmc$sigma_S_baseval,
+                                          slow_progr_expdep=all_params_mcmc$slow_progr_expdep,
+                                          n_age=all_params_mcmc$n_age,
+                                          slow_progr_age=all_params_mcmc$slow_progr_age)
+# scale down if too big
+if (max(all_params_mcmc$sigma_S)>1/2) {
+  message("RESCALE!")
+  all_params_mcmc$sigma_S_baseval = all_params_mcmc$sigma_S_baseval*(0.5/max(all_params_mcmc$sigma_S))
+  all_params_mcmc$sigma_S = fcn_sigmaS_vals(baseval=all_params_mcmc$sigma_S_baseval,
+                                            slow_progr_expdep=all_params_mcmc$slow_progr_expdep,
+                                            n_age=all_params_mcmc$n_age,
+                                            slow_progr_age=all_params_mcmc$slow_progr_age)
+}
 
-
+diag(joint_CoB_UK_params$K_progr_slow)=(-rep(all_params_mcmc$sigma_S,
+                                             joint_CoB_UK_params$max_t/all_params_mcmc$d_age))
+diag(joint_CoB_UK_params$K_progr_fast)=(-rep(all_params_mcmc$sigma_F,
+                                             joint_CoB_UK_params$n_dim))
+tic(); joint_dde_sol <- run_joint_model(t_min=1+(1/joint_CoB_UK_params$time_step),
+                                 t_max_val=t_max,
+                                 joint_params=joint_CoB_UK_params,
+                                 orig_cntr_params=all_params_mcmc,
+                                 df_sol=joint_dde_sol, cntr_orig_pop_dyn=CoB_pop_dyn,
+                                 contact_matr=cont_matr); toc()
+# NANs?
+all(!is.nan(joint_dde_sol))
 # create dataframe of incident cases from `joint_dde_sol`
-source("inflow_progr_immigr/functions/create_incid_df.R")
-
+incid_age_tfrom_imm = fcn_incid_age_tfrom_imm(model_output = joint_dde_sol,
+      joint_params = joint_CoB_UK_params,CoB_params=all_params_mcmc  )
 
 # PLOT by time-since-entry (only)
 bind_rows(incid_age_tfrom_imm %>%
@@ -192,9 +222,27 @@ ggplot(aes(x=n_t_5yr,y=value,color=type)) +
   geom_point(aes(size=type),alpha=1/2) + 
   scale_linewidth_manual(values=c(0,2/3)) + 
   scale_size_manual(values=c(2,0)) +
-  scale_color_manual(values=c("red","black")) +  #scale_y_log10() +
+  scale_color_manual(values=c("red","black")) + scale_y_log10() +
   xlab("yrs since entry") + ylab("n cases") + labs(color="",linewidth="",size="") +
   theme_bw() + standard_theme + theme(axis.text.y=element_text(size=9))
+
+# PLOT BY AGE
+bind_rows(
+  incid_age_tfrom_imm %>%
+    group_by(age,year) %>%
+    summarise(value=sum(value),type="model"),
+  df_ets_plot %>% group_by(age,year) %>%
+    summarise(value=sum(value),type="ETS") ) %>%
+  filter(year %in% c(2006:2018)) %>% 
+ggplot(aes(x=age,y=value,color=type,group=type)) + facet_wrap(~year) +
+  geom_line(aes(linewidth=type)) + geom_point(aes(size=type),alpha=1/2) + 
+  scale_linewidth_manual(values=c(1/18,2/3)) + scale_size_manual(values=c(2,0)) +  
+  scale_color_manual(values=c("red","black")) + 
+  xlab("") + ylab("n cases") + labs(color="",linewidth="",size="") +
+  theme_bw() + standard_theme + # scale_y_log10() +
+  theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=10),
+        legend.position="top")
+
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###

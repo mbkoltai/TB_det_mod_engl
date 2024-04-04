@@ -138,7 +138,8 @@ pp_cob_inf
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # Results in country of immigration (England)
 # create dataframe of incident cases from `joint_dde_sol`
-source("inflow_progr_immigr/functions/create_incid_df.R")
+incid_age_tfrom_imm = fcn_incid_age_tfrom_imm(model_output=joint_dde_sol,
+      joint_params=joint_CoB_UK_params,CoB_params=cntr_orig_params)
 
 # ETS data
 df_ets_plot <- ETS_time_since_entry_aggr %>% select(!age) %>%
@@ -170,7 +171,7 @@ if (F) {
          width=44,height=22,units="cm")
 }
 
-# absolute numbers (x: age, panels: year of case, y: number of cases)
+# plot by age (x: age, panels: year of case, y: number of cases)
 bind_rows(
     incid_age_tfrom_imm %>%
       group_by(age,year) %>%

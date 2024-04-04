@@ -32,6 +32,7 @@ for (k_val in 1:niter){
                                               slow_progr_expdep=all_params_mcmc$slow_progr_expdep,
                                               n_age=all_params_mcmc$n_age,
                                               slow_progr_age=all_params_mcmc$slow_progr_age)
+    proposedx[fit_params %in% "sigma_S_baseval"]=all_params_mcmc$sigma_S_baseval
   }
   # re-build progression matrices
   diag(joint_CoB_UK_params$K_progr_slow)=(-rep(all_params_mcmc$sigma_S,
@@ -58,8 +59,7 @@ for (k_val in 1:niter){
         sigma_S=all_params_mcmc$sigma_S,
         sigma_F=all_params_mcmc$sigma_F),
       row_inds=ets_row_inds)
-    # if (!any(is.nan(c(matr_model)))) {
-    # } else { df_mcmc_params[k_val,"LLH"]=NA }
+    # if (!any(is.nan(c(matr_model)))) { } else { df_mcmc_params[k_val,"LLH"]=NA }
     # 
     df_mcmc_params[k_val,"LLH"] = sum(
       dpois(x=c(as.matrix((matr_ets %>% filter(n_t_since_imm<11))[,-(1:2)])),
