@@ -137,22 +137,22 @@ pp_cob_inf
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # Results in country of immigration (England)
-# create dataframe of incident cases
+# create dataframe of incident cases from `joint_dde_sol`
 source("inflow_progr_immigr/functions/create_incid_df.R")
 
 # ETS data
-xx_ets <- ETS_time_since_entry_aggr %>% select(!age) %>%
+df_ets_plot <- ETS_time_since_entry_aggr %>% select(!age) %>%
   filter(grepl("India",ethgrp)) %>% 
   rename(age=age_grp5,n_t_5yr=yr_since_imm) %>%
   mutate(age=as.character(age),age=factor(gsub("-",",",age),
           levels=levels(incid_age_tfrom_imm$age)) ) %>%
   group_by(year,age,n_t_5yr) %>% summarise(value=sum(n)) 
 
-# PLOT only by time-since-entry
+# PLOT by time-since-entry (only)
 bind_rows(incid_age_tfrom_imm %>%
             group_by(n_t_5yr,year) %>%
             summarise(value=sum(value),type="model"),
-          xx_ets %>% group_by(n_t_5yr,year) %>%
+          df_ets_plot %>% group_by(n_t_5yr,year) %>%
             summarise(value=sum(value),type="ETS") ) %>%
   filter(year %in% c(2006:2018)) %>%
 ggplot(aes(x=n_t_5yr,y=value,color=type)) +
@@ -161,7 +161,7 @@ ggplot(aes(x=n_t_5yr,y=value,color=type)) +
   geom_point(aes(size=type),alpha=1/2) + 
   scale_linewidth_manual(values=c(0,2/3)) + 
   scale_size_manual(values=c(2,0)) +
-  scale_color_manual(values=c("red","black")) + scale_y_log10() +
+  scale_color_manual(values=c("red","black")) +  #scale_y_log10() +
   xlab("yrs since entry") + ylab("n cases") + labs(color="",linewidth="",size="") +
   theme_bw() + standard_theme + theme(axis.text.y=element_text(size=9))
 # save
@@ -175,7 +175,7 @@ bind_rows(
     incid_age_tfrom_imm %>%
       group_by(age,year) %>%
       summarise(value=sum(value),type="model"),
-    xx_ets %>% group_by(age,year) %>%
+    df_ets_plot %>% group_by(age,year) %>%
       summarise(value=sum(value),type="ETS") ) %>%
   filter(year %in% c(2006:2018)) %>% 
 ggplot(aes(x=age,y=value,color=type,group=type)) + facet_wrap(~year) +
@@ -218,7 +218,7 @@ df_modelled_rates %>%
   pivot_longer(c(`rate/100k`,`number of cases`,population),names_to="vartype") %>%
   mutate(vartype=factor(vartype,levels=c("rate/100k","number of cases","population")),
          plot_name=paste0(vartype," (",pop_data,")")) %>%
-  ggplot(aes(x=age,y=value,color=source,group=1)) + # ,color=factor(year)
+ggplot(aes(x=age,y=value,color=source,group=1)) + # ,color=factor(year)
   # facet_grid(vartype~pop_data,scales="free_y") + # L_type
   facet_wrap(~plot_name,nrow=3,scales = "free_y") +
   geom_line() + geom_point(shape=21,size=2) +

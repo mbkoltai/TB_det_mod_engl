@@ -272,7 +272,7 @@ pop_linear_age_timefromimmigr_deriv <- function(time, state_vars, parms) {
 # unlist(lapply(1:n_age, function(x)  fcn_inflow_total_volumes[[x]](time)))
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 
-fnc_reshape_modeloutput_matrix <- function(model_output,param_list) {
+fnc_reshape_modeloutput_matrix <- function(model_output,param_list,row_inds) {
   mm = as.matrix(t(as.data.frame(
     lapply( lapply((1:(length(row_inds)/2))*2, function(x) x+(-1:0)), function(r_i)
       colMeans(model_output[row_inds[r_i],-(1:(4*param_list$n_age))]) ))))
@@ -298,6 +298,16 @@ fnc_reshape_modeloutput_matrix <- function(model_output,param_list) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+
+fcn_sigmaS_vals <- function(baseval,slow_progr_expdep,n_age,slow_progr_age) {
+  sigma_S_vals = rep(baseval,n_age)
+  sigma_S_vals[slow_progr_age:n_age] = baseval*exp(slow_progr_expdep*(0:(n_age-slow_progr_age)))
+  sigma_S_vals
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+
 fcn_wrangle_popdyn_to_df <- function(pop_dyn_matr,pop_dom_pars,age_max) {
   
   pop_dyn_matr %>% data.frame() %>%

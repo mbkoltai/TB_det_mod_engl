@@ -1,0 +1,87 @@
+for (k_val in 1:niter){
+  
+  if (k_val==1) {
+    k_acc=0; k_nan=0
+    currentx = unlist(c(df_mcmc_params[k_val,fit_params]))
+    proposedx=currentx  } else {
+      currentx = unlist(c(df_mcmc_params[k_val-1,fit_params]))
+      proposedx = exp(rnorm(n=length(currentx),mean = log(last_accepted_pars),
+                            sd=abs(log(unlist(df_mcmc_params[1,fit_params]))) )) # /5
+    }
+  # proposedx[1] is a proportion so cannot be <0 or >1
+  if (proposedx[1]>=1) {proposedx[1]=0.99}; if (proposedx[1]==0) {proposedx[1]=0.01}
+  # slow_progr_expdep
+  if (proposedx[4]>=1) {proposedx[4]=0.99}; if (proposedx[4]==0) {proposedx[4]=0.01}
+  # foi_init
+  if (proposedx[5]>=2) {proposedx[5]=1.99}; if (proposedx[5]==0) {proposedx[5]=0.01}
+  
+  # assign parameters
+  # c("p_F","sigma_F","sigma_S_baseval","slow_progr_expdep","foi_init")
+  all_params_mcmc[fit_params]=proposedx
+  # recreate sigma_S vector
+  all_params_mcmc$sigma_S = fcn_sigmaS_vals(baseval=all_params_mcmc$sigma_S_baseval,
+                                            slow_progr_expdep=all_params_mcmc$slow_progr_expdep,
+                                            n_age=all_params_mcmc$n_age,
+                                            slow_progr_age=all_params_mcmc$slow_progr_age)
+  # max of slow progression should not be larger than ...
+  if (max(all_params_mcmc$sigma_S)>1/2) {
+    message(paste0("scale down baseline sigma_S (",k_val,")"))
+    # r_scale=max(all_params_mcmc$sigma_S)/all_params_mcmc$sigma_F
+    all_params_mcmc$sigma_S_baseval = all_params_mcmc$sigma_S_baseval*(0.5/max(all_params_mcmc$sigma_S))
+    all_params_mcmc$sigma_S = fcn_sigmaS_vals(baseval=all_params_mcmc$sigma_S_baseval,
+                                              slow_progr_expdep=all_params_mcmc$slow_progr_expdep,
+                                              n_age=all_params_mcmc$n_age,
+                                              slow_progr_age=all_params_mcmc$slow_progr_age)
+  }
+  # re-build progression matrices
+  diag(joint_CoB_UK_params$K_progr_slow)=(-rep(all_params_mcmc$sigma_S,
+                                               joint_CoB_UK_params$max_t/all_params_mcmc$d_age))
+  diag(joint_CoB_UK_params$K_progr_fast)=(-rep(all_params_mcmc$sigma_F,
+                                               joint_CoB_UK_params$n_dim))
+  # run model
+  # source("inflow_progr_immigr/functions/run_joint_CoB_immigr_progr_model.R")
+  joint_dde_sol <- run_joint_model(t_min=1+(1/joint_CoB_UK_params$time_step),
+                                   t_max_val=t_max,
+                                   joint_params=joint_CoB_UK_params,
+                                   orig_cntr_params=all_params_mcmc,
+                                   df_sol=joint_dde_sol, cntr_orig_pop_dyn=CoB_pop_dyn,
+                                   contact_matr=cont_matr)
+  if (any(is.nan(joint_dde_sol))) { 
+    k_nan=k_nan+1
+    message(paste0("*** NaN in output! *** (",k_nan,"/",k_val,")")) 
+  } else {
+    # reshape output
+    matr_model <- fnc_reshape_modeloutput_matrix(
+      model_output=joint_dde_sol, param_list=list(
+        n_dim=joint_CoB_UK_params$n_dim,
+        n_age=joint_CoB_UK_params$n_age,
+        sigma_S=all_params_mcmc$sigma_S,
+        sigma_F=all_params_mcmc$sigma_F),
+      row_inds=ets_row_inds)
+    # if (!any(is.nan(c(matr_model)))) {
+    # } else { df_mcmc_params[k_val,"LLH"]=NA }
+    # 
+    df_mcmc_params[k_val,"LLH"] = sum(
+      dpois(x=c(as.matrix((matr_ets %>% filter(n_t_since_imm<11))[,-(1:2)])),
+            lambda=c(matr_model),log=T),na.rm=T)
+    # posterior probability
+    df_mcmc_params[k_val,"post_LLH"] = df_mcmc_params[k_val,"LLH"] + 
+      sum(log(prior_prob(proposedx,unlist(cntr_orig_params[fit_params]))))
+    # score
+    if (k_val==1) {A=1} else {
+      A = exp( df_mcmc_params[k_val,"post_LLH"] - last_accepted_post_LLH) }
+    # fill in current params
+    df_mcmc_params[k_val,fit_params]=proposedx
+    if (runif(1)<A & !is.na(A)) {
+      k_acc=k_acc+1
+      last_accepted_pars <- proposedx
+      last_accepted_post_LLH = df_mcmc_params[k_val,"post_LLH"]
+      df_mcmc_params$ACCEPT[k_val] = T
+      message(paste0("accept (",k_acc,"/",k_val,") LLH: ",
+                     round(df_mcmc_params[k_val,"post_LLH"])))
+    } else {
+      df_mcmc_params$ACCEPT[k_val]=F
+      message(paste0("reject (",k_val,")"))
+    }
+  } # if output has NaNs
+}
