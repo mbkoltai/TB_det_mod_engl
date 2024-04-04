@@ -210,7 +210,14 @@ ggplot(aes(x=n_t_5yr,y=value,color=type)) +
   scale_size_manual(values=c(2,0)) +
   scale_color_manual(values=c("red","black")) + scale_y_log10() +
   xlab("yrs since entry") + ylab("n cases") + labs(color="",linewidth="",size="") +
+  ggtitle(label = "",subtitle=paste0(paste0(fit_params,"=",
+            signif(unlist(all_params_mcmc[fit_params]),digits=2)),collapse = ",") ) +
   theme_bw() + standard_theme + theme(axis.text.y=element_text(size=9))
+if (F) {
+  ggsave(paste0(folder_path,"annualcases_by_tsinceimm.png"),
+         width=44,height=22,units="cm")
+}
+
 
 # PLOT BY AGE
 bind_rows(
