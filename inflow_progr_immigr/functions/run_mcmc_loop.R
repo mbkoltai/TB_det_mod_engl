@@ -66,7 +66,7 @@ for (k_val in 1:niter){
             lambda=c(matr_model),log=T),na.rm=T)
     # posterior probability
     df_mcmc_params[k_val,"post_LLH"] = df_mcmc_params[k_val,"LLH"] + 
-      sum(log(prior_prob(proposedx, unlist(cntr_orig_params[fit_params]))))
+      sum(log(prior_prob(proposedx, prior_vals)))
     # score
     if (k_val==1) {A=1} else {
       A = exp( df_mcmc_params[k_val,"post_LLH"] - last_accepted_post_LLH) }
@@ -78,7 +78,7 @@ for (k_val in 1:niter){
       last_accepted_post_LLH = df_mcmc_params[k_val,"post_LLH"]
       df_mcmc_params$ACCEPT[k_val] = T
       message(paste0("accept (",k_acc,"/",k_val,") LLH: ",
-                     round(df_mcmc_params[k_val,"post_LLH"])))
+                     round(df_mcmc_params[k_val,"post_LLH"],1)))
     } else {
       df_mcmc_params$ACCEPT[k_val]=F
       message(paste0("reject (",k_val-(k_acc+k_nan),"/",k_val,")"))
