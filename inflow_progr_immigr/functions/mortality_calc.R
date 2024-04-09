@@ -3,7 +3,7 @@
 # age-sex structure
 age_sex_pyramid <- read_csv("data/mortality/custom-filtered-2024-02-09T18 50 54Z.csv") %>% 
   select(!contains("Code")) %>%
-  filter(grepl("Indian",`Ethnic group (20 categories)`) & 
+  filter(grepl(sel_eth_group,`Ethnic group (20 categories)`) & 
            grepl("outside",`Country of birth (UK) (3 categories)`)) %>%
   mutate(age=as.numeric(str_extract(`Age (91 categories)`, "\\d+"))+
            ifelse(grepl("under",`Age (91 categories)`),-1,0),
@@ -11,9 +11,9 @@ age_sex_pyramid <- read_csv("data/mortality/custom-filtered-2024-02-09T18 50 54Z
   group_by(age,sex) %>%
   summarise(value=unique(Observation))
 
-# survival rates (annual per capita deaths)
+# survival rates (annual per capita deaths) (this is data for EW)
 survival_rates <- bind_rows(
-read_csv(paste0("data/mortality/",list.files("data/mortality/",pattern="_male")),skip=6) %>%
+read_csv(paste0("data/mortality/",list.files("data/mortality/",pattern="_male")), skip=6) %>%
   pivot_longer(!`Exact age (years)`) %>% mutate(sex="Male"),
 read_csv(paste0("data/mortality/",list.files("data/mortality/",pattern="_female")),skip=6) %>%
   pivot_longer(!`Exact age (years)`) %>% mutate(sex="Female")) %>%
@@ -30,6 +30,8 @@ death_rate_per_yr <- left_join(
   group_by(year,age) %>%
   summarise(rate_per_yr=sum(perc_change*prop),n=sum(n)) %>%
   filter(!is.na(rate_per_yr))
+
+rm(survival_rates); rm(age_sex_pyramid)
 
 # plot
 if (F) {

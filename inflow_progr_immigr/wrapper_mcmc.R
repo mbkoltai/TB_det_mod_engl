@@ -111,6 +111,8 @@ for (k in 1:(1/joint_CoB_UK_params$time_step) ) {
   joint_dde_sol[k,(1:joint_CoB_UK_params$n_age)+3*joint_CoB_UK_params$n_age] <- 1e3 
 }
 
+# params
+
 # RUN SIMULATION
 tic()
 # source("inflow_progr_immigr/functions/run_joint_CoB_immigr_progr_model.R")

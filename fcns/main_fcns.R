@@ -1,8 +1,9 @@
-# libraries
+### libraries --------------
 lapply(c("tidyverse","deSolve","zoo","nleqslv","matlib","lhs","socialmixr","httr","tictoc"), 
        library, character.only=T)
 
-# multiple assignment
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### multiple assignment --------------
 # use as: g(a,b,c) %=% c(1,2,3)
 '%=%' = function(l, r, ...) UseMethod('%=%')
 # Binary Operator
@@ -38,11 +39,14 @@ g = function(...) {
   return(List)
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+
 ### for plots with factors as x-axis, show every nth tick --------------
 show_every_nth <- function(n) { return(function(x) {x[c(TRUE, rep(FALSE, n - 1))]}) }
 # for graphs with factors x-axis
 # every_nth = function(n) { return(function(x) {x[c(TRUE, rep(FALSE, n - 1))]}) }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ###  standard plotting settings --------------
 standard_theme <- theme(plot.title=element_text(hjust=0.5,size=16),
                         axis.text.x=element_text(size=13,angle=90,vjust=1/2),
@@ -54,6 +58,7 @@ standard_theme <- theme(plot.title=element_text(hjust=0.5,size=16),
 # panel.grid=element_line(linetype="dashed",colour="black",size=0.1),
 # every_nth = function(n) { return(function(x) {x[c(TRUE, rep(FALSE, n - 1))]}) }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ###  download file from private github repo  --------------
 # gh_account <- 'your_account_here'
 
@@ -98,7 +103,7 @@ fetchGHdata <- function(repo, path,gh_account) {
   return(d)
 }
 
-
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### get size of objects larger than X Mb (memory) --------------
 fcn_objs_mem_use <- function(min_size){
   mem_use_df=round(data.frame(unlist(sapply(ls(envir=.GlobalEnv), 
@@ -110,6 +115,7 @@ fcn_objs_mem_use <- function(min_size){
   mem_use_df[mem_use_df$size>min_size,c(2,1)]
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### aggregate ONS data --------------
 
 fcn_ons_census_agegr_ethn <- function(ons_custom_data,extra_cols,sel_ethn_grps_ins_code) {
@@ -154,6 +160,7 @@ ons_custom_data %>%
 
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### IBM input files --------------
 url_list <- paste0("https://raw.githubusercontent.com/tmp-org-tb/TB-IBM/main/DataFiles/",
                    c("starting_pop_2011_L_6c.txt",
@@ -165,6 +172,7 @@ url_list <- paste0("https://raw.githubusercontent.com/tmp-org-tb/TB-IBM/main/Dat
                      "immigs_2011-2060_L_6c.txt",
                      "EmmRates_2011-2060_L_6c.txt"))
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### check if data file exists, if not, download --------------
 
 fcn_readin_or_downloadgithub <- function(folder_path,filename,url_path) {
@@ -244,7 +252,7 @@ immigr_flows_agedistrib <- left_join(
 immigr_flows_agedistrib
 }
 
-
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # funcn create reciprocal matrix  --------------
 fun_recipr_contmatr <- function(C_m_full,age_group_sizes){
   
@@ -262,6 +270,7 @@ fun_recipr_contmatr <- function(C_m_full,age_group_sizes){
   C_m_full_symm
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # function to reshape vector of state variables into dataframe demogr x agegroups  --------------
 fcn_reshape_vect_age_demogr_df <- function(agegrp_vect,N_age,N_subgrp,input_vector) {
 

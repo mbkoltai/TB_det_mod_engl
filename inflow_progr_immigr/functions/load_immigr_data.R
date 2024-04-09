@@ -3,7 +3,7 @@
 joint_estimates_cntr_visacat <- read_csv(
   "output/demogr_migration_data_plots/migrant_journey/fits/joint_estimates_cntr_visacat.csv",
   show_col_types=FALSE) %>% 
-  filter(nationality %in% "India" & name %in% "sep_yr") %>%
+  filter(nationality %in% sel_eth_group & name %in% "sep_yr") %>%
   mutate(weight=(tot_visa_iss/n_yr)/sum((tot_visa_iss/n_yr))) %>%
   summarise(emigr_coeff_per_yr=sum(param_estim*weight))
 
@@ -18,7 +18,7 @@ south_asian_immigr_1975_2015 <- read_csv(
 
 # Migrant Journey data
 migrant_journey_totals <- read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>%
-  filter(grepl("India|Pakis|Bangl",Country) & EntryYear<2020) %>%
+  filter(grepl("India|Pakis|Bangl|Africa",Country) & EntryYear<2020) %>%
   group_by(EntryYear,Visa,Country) %>%
   summarise(value=unique(I0)) %>%
   group_by(EntryYear,Country) %>%
@@ -29,6 +29,7 @@ India_immigration_1975_2000_datarequest <- read_csv(
   "data/demogr_migration_data/ONS_migration_tables/India_immigration_1975_2000_datarequest.csv")
 immigration_1964_to_2019 <- read_csv(
   "data/demogr_migration_data/ONS_migration_tables/immigration_1964_to_2019.csv")
+
 # all immigr sources
 if (!exists("all_immigr_sources")) {
   all_immigr_sources <- bind_rows(
@@ -41,7 +42,8 @@ if (!exists("all_immigr_sources")) {
     immigration_1964_to_2019 %>% select(year,Non_EU) %>% 
       mutate(value=Non_EU*1e3) %>% select(!Non_EU) %>% 
       mutate(region="Non-EU",name="IPS_combined"),
-    India_immigration_1975_2000_datarequest %>% mutate(value=value*1e3,name="IPS",region="India"),
+    India_immigration_1975_2000_datarequest %>% 
+      mutate(value=value*1e3,name="IPS",region="India"),
     read_csv(paste0( "data/demogr_migration_data/ONS_migration_tables/",
                      "International Passenger Survey 4.07, sex by age by citizenship/",
                      "India_2000_2019_IPS_LTIM.csv")) %>% 
@@ -51,6 +53,7 @@ if (!exists("all_immigr_sources")) {
     mutate(norm_val=value/value[year==max(year)])
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### 
 # plot
 if (plot_flag) {
   # plot
@@ -63,25 +66,26 @@ if (plot_flag) {
     scale_x_continuous(breaks=1964+c(0:11)*5,expand=expansion(0.01,0.01)) +
     theme_bw() + standard_theme
   # save
-  ggsave(paste0(folder_path,"immigr_data_sources_",
-                ifelse(grepl("norm",sel_var),"normalised value","thousand ppl"),".png"),
-         width=44,height=22,units="cm")
+  ggsave(paste0(folder_path,"immigr_data_sources_",ifelse(grepl("norm",sel_var),
+                "normalised value","thousand ppl"),".png"),width=44,height=22,units="cm")
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### 
+
 # normalised values
-ratio_MigrJ_IPS <- mean((all_immigr_sources %>% filter(region %in% "India") %>% 
+ratio_MigrJ_IPS <- mean((all_immigr_sources %>% filter(region %in% sel_eth_group) %>% 
                            select(!c(norm_val,region)) %>% pivot_wider() %>% 
                            filter(!is.na(MigrantJ)) %>% select(!IPS) %>%
                            mutate(ratio=MigrantJ/IPS_LTIM))$ratio)
 # total immigr level as proportion of 2019 value
 india_total_immigr <- c(
   India_immigration_1975_2000_datarequest$value*1e3*ratio_MigrJ_IPS/
-    migrant_journey_totals$value[migrant_journey_totals$Country %in% "India" & 
+    migrant_journey_totals$value[migrant_journey_totals$Country %in% sel_eth_group & 
                                    migrant_journey_totals$EntryYear==2019],
   rep(NA,length(2001:2003)),
-  migrant_journey_totals$value[migrant_journey_totals$Country %in% "India"]/
+  migrant_journey_totals$value[migrant_journey_totals$Country %in% sel_eth_group]/
     migrant_journey_totals$value[migrant_journey_totals$EntryYear==2019 & 
-                                   migrant_journey_totals$Country %in% "India"])
+                                   migrant_journey_totals$Country %in% sel_eth_group])
 # fill
 india_total_immigr[is.na(india_total_immigr)] <- approx(
   x=which(!is.na(india_total_immigr)), 
@@ -89,13 +93,23 @@ india_total_immigr[is.na(india_total_immigr)] <- approx(
   xout=seq_along(india_total_immigr))$y[is.na(india_total_immigr)]
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 
+# immigr age distrib
+# immigr_flows_agedistrib <- read_csv(
+#   "data/demogr_migration_data/immigr_flows_agedistrib.csv") %>%
+#   filter(grepl(sel_eth_group,Country) & EntryYear<2020)
+immigr_agedistrib_aggr <- read_csv(
+  "data/demogr_migration_data/immigr_flows_agedistrib.csv") %>%
+  filter(grepl(sel_eth_group,Country) & EntryYear<2020) %>%
+  group_by(agegroup) %>% 
+  summarise(lt=sum(longterm_imm,na.rm=T),
+            st=sum(shortterm_imm,na.rm=T),
+            total=st+lt, lt_prop=lt/total)
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# historical data
 if (F) {
-  
-  ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-  # historical data
   # 1961 CENSUS
   countryofbirth_1961 <- read_csv(
     "data/demogr_migration_data/ONS_demographics/1961census/countryofbirth.csv")
@@ -114,14 +128,3 @@ if (F) {
     unique() %>% pivot_longer(!geography) %>% 
     group_by(name) %>% summarise(sum(value,na.rm=T))
 }
-
-# immigr age distrib
-immigr_flows_agedistrib <- read_csv(
-  "data/demogr_migration_data/immigr_flows_agedistrib.csv") %>%
-  filter(grepl("India",Country) & EntryYear<2020)
-immigr_agedistrib_aggr <- immigr_flows_agedistrib %>%
-  # filter(grepl("India",Country) & EntryYear<2020) %>% 
-  group_by(agegroup) %>% 
-  summarise(lt=sum(longterm_imm,na.rm=T),
-            st=sum(shortterm_imm,na.rm=T),
-            total=st+lt, lt_prop=lt/total)
