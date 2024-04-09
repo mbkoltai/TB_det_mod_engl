@@ -60,7 +60,7 @@ source("inflow_progr_immigr/functions/contact_matrix.R")
 # COUNTRY of ORIGIN (separate model, doesnt have to be run)
 
 source("inflow_progr_immigr/functions/cntr_of_orig_pop_model.R")
-# source("inflow_progr_immigr/cntr_of_orig_inf_model.R")
+source("inflow_progr_immigr/cntr_of_orig_inf_model.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###

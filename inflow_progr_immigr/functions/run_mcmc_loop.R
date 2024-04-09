@@ -9,11 +9,19 @@ for (k_val in 1:niter){
                             sd=prop_dist_SD_vector )) # /5
     }
   # proposedx[1] is a proportion so cannot be <0 or >1
-  if (proposedx[1]>=1) {proposedx[1]=0.99}; if (proposedx[1]==0) {proposedx[1]=0.01}
+  # p_F
+  if (proposedx[names(param_upper_lims) %in% "p_F"]>1) {
+    proposedx[names(param_upper_lims) %in% "p_F"]=param_upper_lims["p_F"]} 
+        # if (proposedx[1]==0) {proposedx[1]=0.01}
   # slow_progr_expdep
-  if (proposedx[4]>=1) {proposedx[4]=0.99}; if (proposedx[4]==0) {proposedx[4]=0.01}
+  if (proposedx[names(param_upper_lims) %in% "slow_progr_expdep"]>
+      param_upper_lims["slow_progr_expdep"]) {
+    proposedx[names(param_upper_lims) %in% "slow_progr_expdep"]=param_upper_lims["slow_progr_expdep"]
+    } # if (proposedx[4]==0) {proposedx[4]=0.01}
   # foi_init
-  if (proposedx[5]>=2) {proposedx[5]=1.99}; if (proposedx[5]==0) {proposedx[5]=0.01}
+  if (proposedx[names(param_upper_lims) %in% "foi_init"]>param_upper_lims["foi_init"]) {
+    proposedx[names(param_upper_lims) %in% "foi_init"]=param_upper_lims["foi_init"]
+    } # if (proposedx[5]==0) {proposedx[5]=0.01}
   
   # assign parameters
   # c("p_F","sigma_F","sigma_S_baseval","slow_progr_expdep","foi_init")
@@ -65,8 +73,11 @@ for (k_val in 1:niter){
       dpois(x=c(as.matrix((matr_ets %>% filter(n_t_since_imm<11))[,-(1:2)])),
             lambda=c(matr_model),log=T),na.rm=T)
     # posterior probability
-    df_mcmc_params[k_val,"post_LLH"] = df_mcmc_params[k_val,"LLH"] + 
-      sum(log(prior_prob(proposedx, prior_vals)))
+    prior_LLH = sum(log(prior_prob(proposedx, prior_vals,param_up_lims = param_upper_lims)))
+    df_mcmc_params[k_val,"post_LLH"] = df_mcmc_params[k_val,"LLH"] + prior_LLH
+    if (is.infinite(prior_LLH) | is.na(prior_LLH) | is.nan(prior_LLH)) {
+      message("parameter likelihood wrt prior non-numeric!")
+    }
     # score
     if (k_val==1) {A=1} else {
       A = exp( df_mcmc_params[k_val,"post_LLH"] - last_accepted_post_LLH) }
@@ -78,7 +89,8 @@ for (k_val in 1:niter){
       last_accepted_post_LLH = df_mcmc_params[k_val,"post_LLH"]
       df_mcmc_params$ACCEPT[k_val] = T
       message(paste0("accept (",k_acc,"/",k_val,") LLH: ",
-                     round(df_mcmc_params[k_val,"post_LLH"],1)))
+                     round(df_mcmc_params[k_val,"post_LLH"],1),
+                     signif(df_mcmc_params[k_val,fit_params],digits = 2) ) )
     } else {
       df_mcmc_params$ACCEPT[k_val]=F
       message(paste0("reject (",k_val-(k_acc+k_nan),"/",k_val,")"))
