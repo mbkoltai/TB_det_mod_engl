@@ -107,7 +107,8 @@ cntr_orig_params$birth_rate_pre1950 <- CoB_hist_pop$pop_n*(CoB_crude_birth_rate_
 # death rates to get 1950 age distrib
 cntr_orig_params$death_rate_1950 <- c( 
   ( c(cntr_orig_params$ann_births[1],rep(0,cntr_orig_params$n_age-1)) + 
-    K_age_CoB %*% (cntr_orig_params$m_CoB_agestruct[1,]*1e3) )/(cntr_orig_params$m_CoB_agestruct[1,]*1e3) )
+    K_age_CoB %*% (cntr_orig_params$m_CoB_agestruct[1,]*1e3) )/(
+      cntr_orig_params$m_CoB_agestruct[1,]*1e3) )
 
 # xx = "data/demogr_migration_data/Population-data-for-countries-etc-by-year.csv" %>% 
 # read_csv() %>% rename(year=time,pop_n=Population) %>% filter(name %in% sel_eth_group)

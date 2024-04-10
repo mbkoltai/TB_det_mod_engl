@@ -1,32 +1,20 @@
 # add forcing functions to params
-
-# total immigration (from India) in 2019
-tot_immigr_india_2019 <- sum(
-  unique((read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>% 
-            filter(grepl("India",Country) & EntryYear==2019))$I0))
-
-# age distrib of immigrants
-# stat_age_distr=F
-# if (stat_age_distr) {
-# age_distr <- unlist(lapply(1:nrow(immigr_agedistrib_aggr), function(x)
-#    rep( immigr_agedistrib_aggr$total[x]/(sum(immigr_agedistrib_aggr$total)),
-#        c(3,rep(2,6),3)[x])/c(3,rep(2,6),3)[x] ) )
-# }
-
 if (F) {
   # plot time trend of immigr by agegroup
-  immigr_flows_agedistrib %>% 
-    group_by(EntryYear,agegroup) %>% 
+read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>% 
+    filter(!grepl("Chin",Country)) %>%
+    group_by(EntryYear,agegroup,Country) %>% 
     summarise(longterm_imm=sum(longterm_imm),shortterm_imm=sum(shortterm_imm)) %>%
     mutate(tot=longterm_imm+shortterm_imm) %>%
-    group_by(EntryYear) %>% mutate(age_share=tot/sum(tot)) %>%
-    pivot_longer(!c(agegroup,EntryYear)) %>%
-    filter(grepl("age",name)) %>%
+    group_by(EntryYear,Country) %>% mutate(age_share=tot/sum(tot)) %>%
+    pivot_longer(!c(agegroup,EntryYear,Country)) %>%
+    filter(grepl("age",name) & EntryYear<2017) %>%
     mutate(value=ifelse(grepl("age",name),100,1)*value) %>%
-ggplot(aes(x=EntryYear,y=value,color=name)) +
+ggplot(aes(x=EntryYear,y=value,color=Country,group=Country)) +
     geom_line() + geom_point() + facet_wrap(~agegroup,scales="free_y") + 
-    geom_hline(data=immigr_agedistrib_aggr %>% mutate(prop=100*total/sum(total)),
-               aes(yintercept=prop)) + scale_y_continuous(limits=c(0,NA)) +
+    # geom_hline(data=immigr_agedistrib_aggr %>% mutate(prop=100*total/sum(total)),
+    #            aes(yintercept=prop)) +
+    scale_y_continuous(limits=c(0,NA)) +
     xlab("") + ylab("% of total") + theme_bw() + standard_theme
   # save
   ggsave(paste0(folder_path,"age_distrib_dynamics.png"),
@@ -37,15 +25,18 @@ ggplot(aes(x=EntryYear,y=value,color=name)) +
 flag_dyn_agestruct <- T
 if (!exists("dyn_age_distrib") & flag_dyn_agestruct) {
   
-  dyn_age_distrib <- lapply(unique(immigr_flows_agedistrib$EntryYear), 
+  dyn_age_distrib <- lapply(
+    unique(read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv")$EntryYear), 
           function(yy) data.frame(year=yy,age_group=1:(max_agelim/age_resol),
                 age_share=unlist(lapply(1:length(unique(immigr_agedistrib_aggr$agegroup)), 
                     function(n_age) 
-                      rep( (immigr_flows_agedistrib %>% 
+                      rep( ( read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>% 
+                              filter(Country %in% sel_eth_group) %>%
                           mutate(value=I0*age_share) %>%
                             group_by(EntryYear,agegroup) %>% 
                             summarise(value=sum(value)) %>%
-                            group_by(EntryYear) %>% mutate(age_share=value/sum(value)) %>%
+                            group_by(EntryYear) %>% 
+                            mutate(age_share=value/sum(value)) %>%
                             filter(EntryYear %in% yy) )$age_share[n_age],
                           age_rep_struct[n_age])/age_rep_struct[n_age] )) ) ) %>% 
     bind_rows()
@@ -56,7 +47,7 @@ if (!exists("dyn_age_distrib") & flag_dyn_agestruct) {
              agegr_ind=((age_group-1) %% 4)+1,
              age=age_group*2.5) %>%
       ggplot(aes(x=year,y=age_share*100,color=factor(agegr_ind),group=agegr_ind)) + 
-      geom_line() + facet_wrap(~age_dec,scales="free_y") + 
+      geom_line(linetype="dashed") + facet_wrap(~age_dec,scales="free_y") + 
       scale_y_continuous(limits=c(0,NA)) + xlab("") + ylab("% pop") +
       theme_bw() + standard_theme 
   } # scale_y_log10()
@@ -68,16 +59,18 @@ if (!exists("dyn_age_distrib") & flag_dyn_agestruct) {
 
 if (F) {
   # shortterm/longterm proportion in time
-  immigr_flows_agedistrib %>%
+read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>% 
+    filter(Country %in% sel_eth_group) %>%
     group_by(EntryYear,agegroup) %>%
     mutate(prop_LT=sum(longterm_imm)/sum(longterm_imm+shortterm_imm),
            prop_LT=ifelse(grepl("Study",Visa),prop_LT,NA)) %>%
     filter(EntryYear<2018) %>%
-    ggplot(aes(x=EntryYear,y=p,color=Visa)) +
+ggplot(aes(x=EntryYear,y=p,color=Visa)) +
     geom_line() + geom_point() + facet_wrap(~agegroup,scales="free_y") + 
     geom_line(aes(x=EntryYear,y=prop_LT,group=Visa),color="grey") +
     geom_point(aes(x=EntryYear,y=prop_LT,group=Visa),color="black") +
     scale_y_continuous(limits=c(0,NA)) + # scale_x_continuous(limits = c(2004,2018)) + 
+    ggtitle(sel_eth_group) +
     xlab("") + ylab("proportion long-term") + theme_bw() + standard_theme + 
     theme(axis.text.x=element_text(angle=0))
   # save
@@ -86,7 +79,8 @@ if (F) {
 }
 
 # proprtional longterm immigrants
-LT_prop <- immigr_flows_agedistrib %>%
+LT_prop <- read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>%
+  filter(Country %in% sel_eth_group) %>%
   group_by(EntryYear,agegroup) %>%
   summarise(prop_LT=sum(longterm_imm)/sum(longterm_imm+shortterm_imm)) %>%
   mutate(n_agegroup=as.numeric(factor(unique(agegroup)))) %>%
@@ -151,11 +145,11 @@ for (k_t in (joint_CoB_UK_params$t_emigr_data_start):(joint_CoB_UK_params$max_t+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # plot
 if (F) {
-  bind_rows(lapply(1:length(forcing_prop_LT), function(n_age) 
+  bind_rows(lapply(1:length(joint_CoB_UK_params$forcing_prop_LT_smooth), function(n_age) 
     data.frame(year=2000:2019,n_age=n_age,
-               approx_dir=forcing_prop_LT[[n_age]]((2000:2019)-
-                    joint_CoB_UK_params$data_start_year),
-               smooth=forcing_prop_LT_smooth[[n_age]]((2000:2019)-
+               # approx_dir=forcing_prop_LT[[n_age]]((2000:2019)-
+               #      joint_CoB_UK_params$data_start_year),
+               smooth=joint_CoB_UK_params$forcing_prop_LT_smooth[[n_age]]((2000:2019)-
                     joint_CoB_UK_params$data_start_year)) )) %>%
     pivot_longer(!c(year,n_age)) %>%
     ggplot() + geom_line(aes(x=year,y=value,color=name)) + 
@@ -171,7 +165,7 @@ if (F) {
 # trend of total immigration (forcing)
 joint_CoB_UK_params$forcing_immigr_tot_prop_lastval <- approxfun(
   x=0:(2019-joint_CoB_UK_params$data_start_year), 
-  y=india_total_immigr, rule=2)
+  y=norm_total_immigr_array, rule=2)
 
 # rep( ifelse(T,india_total_immigr[1],0),  # before 1975: 0 or last value?
 # length.out=length(
@@ -180,7 +174,7 @@ joint_CoB_UK_params$forcing_immigr_tot_prop_lastval <- approxfun(
 # there is immigration from countries other than the main one, scaling factors for that
 immigr_scaling <- read_csv(
   file="data/demogr_migration_data/immigr_other_cntrs_scaling.csv") %>%
-  filter(grepl("India", Ethnicity)) %>%
+  filter(grepl(sel_eth_group, Ethnicity)) %>%
   mutate(age_num=as.numeric(factor(agegroup)),
          age_low_lim=c(0,seq.default(15,75,by=10))[age_num],
          age_up_lim=c(seq.default(15,75,by=10),90)[age_num])
@@ -221,3 +215,16 @@ joint_CoB_UK_params$m_inflow_total_volumes <- lapply(
       0:joint_CoB_UK_params$max_t)) %>% bind_cols() %>% as.matrix()
 colnames(joint_CoB_UK_params$m_inflow_total_volumes) <- c()
 
+
+# total immigration (from India) in 2019
+# tot_immigr_india_2019 <- sum(
+#   unique((read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>% 
+#             filter(grepl("India",Country) & EntryYear==2019))$I0))
+
+# age distrib of immigrants
+# stat_age_distr=F
+# if (stat_age_distr) {
+# age_distr <- unlist(lapply(1:nrow(immigr_agedistrib_aggr), function(x)
+#    rep( immigr_agedistrib_aggr$total[x]/(sum(immigr_agedistrib_aggr$total)),
+#        c(3,rep(2,6),3)[x])/c(3,rep(2,6),3)[x] ) )
+# }
