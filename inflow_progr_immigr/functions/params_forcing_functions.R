@@ -42,12 +42,13 @@ if (!exists("dyn_age_distrib") & flag_dyn_agestruct) {
     bind_rows()
   # plot
   if (F) {
-    dyn_age_distrib %>% rowwise() %>%
-      mutate(age_dec=paste0((floor((age_group-1)/4)+c(0,1))*10,collapse="-"),
+dyn_age_distrib %>% rowwise() %>%
+      mutate(age_dec=paste0(10*(floor((age_group-1)/4)+c(0,1)),collapse="-"),
              agegr_ind=((age_group-1) %% 4)+1,
              age=age_group*2.5) %>%
-      ggplot(aes(x=year,y=age_share*100,color=factor(agegr_ind),group=agegr_ind)) + 
-      geom_line(linetype="dashed") + facet_wrap(~age_dec,scales="free_y") + 
+ggplot(aes(x=year,y=age_share*100,color=factor(agegr_ind),group=agegr_ind)) + 
+      geom_line(linetype="dashed") + facet_wrap(~agegr_ind,scales="free_y") + 
+      labs(color="age brackets within 10yr band") +
       scale_y_continuous(limits=c(0,NA)) + xlab("") + ylab("% pop") +
       theme_bw() + standard_theme 
   } # scale_y_log10()
@@ -71,10 +72,11 @@ ggplot(aes(x=EntryYear,y=p,color=Visa)) +
     geom_point(aes(x=EntryYear,y=prop_LT,group=Visa),color="black") +
     scale_y_continuous(limits=c(0,NA)) + # scale_x_continuous(limits = c(2004,2018)) + 
     ggtitle(sel_eth_group) +
-    xlab("") + ylab("proportion long-term") + theme_bw() + standard_theme + 
+    xlab("") + ylab("proportion long-term (1=100%)") + theme_bw() + standard_theme + 
     theme(axis.text.x=element_text(angle=0))
   # save
-  ggsave("output/ODEs/time_since_immigr/model_inputs/prop_LT_dynamics_byvisatype.png", 
+  ggsave(paste0("output/ODEs/time_since_immigr/model_inputs/",
+                sel_eth_group,"_prop_LT_dynamics_byvisatype.png"), 
          width=44,height=22,units="cm")
 }
 
@@ -86,13 +88,12 @@ LT_prop <- read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>
   mutate(n_agegroup=as.numeric(factor(unique(agegroup)))) %>%
   filter(EntryYear<=2016)
 
-# 
 # forcing function for age distribution (values are proportions of total inflows)
 joint_CoB_UK_params$fcn_dyn_agedistrib <- lapply(unique(dyn_age_distrib$age_group), 
-                        function(x) approxfun(
-                        x=dyn_age_distrib$year[dyn_age_distrib$age_group %in% x]-(
-                        joint_CoB_UK_params$last_yr-joint_CoB_UK_params$max_t),
-                        y=dyn_age_distrib$age_share[dyn_age_distrib$age_group %in% x], rule=2) )
+            function(x) approxfun(
+              x=dyn_age_distrib$year[dyn_age_distrib$age_group %in% x]-(
+                  joint_CoB_UK_params$last_yr-joint_CoB_UK_params$max_t),
+              y=dyn_age_distrib$age_share[dyn_age_distrib$age_group %in% x], rule=2) )
 joint_CoB_UK_params$dyn_age_dist <- T
 
 # trend of proportion long-term
@@ -140,22 +141,26 @@ for (k_t in (joint_CoB_UK_params$t_emigr_data_start):(joint_CoB_UK_params$max_t+
 # return(output)
 # }
 
-
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # plot
+
 if (F) {
-  bind_rows(lapply(1:length(joint_CoB_UK_params$forcing_prop_LT_smooth), function(n_age) 
-    data.frame(year=2000:2019,n_age=n_age,
+bind_rows(lapply(1:length(joint_CoB_UK_params$forcing_prop_LT_smooth), 
+    function(n_age) data.frame(year=2000:2019,n_age=n_age,
                # approx_dir=forcing_prop_LT[[n_age]]((2000:2019)-
                #      joint_CoB_UK_params$data_start_year),
                smooth=joint_CoB_UK_params$forcing_prop_LT_smooth[[n_age]]((2000:2019)-
                     joint_CoB_UK_params$data_start_year)) )) %>%
     pivot_longer(!c(year,n_age)) %>%
-    ggplot() + geom_line(aes(x=year,y=value,color=name)) + 
-    facet_wrap(~n_age) + theme_bw() + standard_theme
+    mutate(age_5yr=(1+floor((n_age-1)/2))*5) %>%
+ggplot(aes(x=year,y=value,color=factor(n_age %% 2),linetype=factor(n_age %% 2))) + 
+    geom_line(linewidth=1.5) + facet_wrap(~age_5yr) + 
+    labs(color="2.5 yr bracket within 5yr",linetype="2.5 yr bracket within 5yr") +
+    ylab("proportion long-term") + theme_bw() + standard_theme
   # save
-  ggsave(paste0(folder_path,"prop_LT_dynamics_smoothed.png"), 
+  ggsave(paste0("output/inflow_progr_immigr/model_inputs/",
+          sel_eth_group,"_prop_LT_dynamics_smooth.png"),
          width=44,height=22,units="cm")
 }
 
