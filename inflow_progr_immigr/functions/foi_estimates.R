@@ -2,35 +2,51 @@
 
 load("data/Houben_Dodd_2016/A.Rdata"); lari_dodd_bycntr <- A; rm(A)
 
+# c("India"="IND","Pakistan"="PAK","Bangladesh"="BGD","Sub_Saharan_Africa"="NGA")
+
 if (F) {
-  lari_dodd_bycntr %>%
-    filter(iso3 %in% "IND" & year>=1950) %>%
+lari_dodd_bycntr %>%
+    filter(iso3 %in% c("India"="IND","Pakistan"="PAK",
+          "Bangladesh"="BGD","Sub_Saharan_Africa"="NGA")[names(c("India"="IND","Pakistan"="PAK",
+          "Bangladesh"="BGD","Sub_Saharan_Africa"="NGA")) %in% sel_eth_group] & 
+            year>=1950) %>%
     group_by(year) %>%
     summarise(val_med=median(lari),val_mean=mean(lari)) %>%
     pivot_longer(!year) %>%
-    ggplot(aes(x=year,y=value,color=name,group=name)) + geom_line() + 
-    scale_y_continuous(limits=c(-10,0)) +
-    theme_bw() + standard_theme
+ggplot(aes(x=year,y=exp(value),color=name,group=name)) + geom_line() + 
+    # scale_y_continuous(limits=c(-10,0)) +
+    ylab("FoI") +theme_bw() + standard_theme
 }
 
-ARI_dodd2016 <- exp((lari_dodd_bycntr %>%
-                       filter(iso3 %in% "IND" & year>=1950) %>%
-                       group_by(year) %>%
-                       summarise(val_med=median(lari),val_mean=mean(lari)))$val_mean)
+# convert to actual values
+ARI_dodd2016 <- (lari_dodd_bycntr %>%
+    filter(iso3 %in% c("India"="IND","Pakistan"="PAK",
+    "Bangladesh"="BGD","Sub_Saharan_Africa"="NGA")[names(c("India"="IND","Pakistan"="PAK",
+    "Bangladesh"="BGD","Sub_Saharan_Africa"="NGA")) %in% sel_eth_group] & 
+      year>=1950) %>%
+  group_by(year) %>%
+  summarise(val_med=median(lari),val_mean=mean(lari)))$val_mean %>% 
+  exp()
 
 
 if (length(1950:2020)>length(ARI_dodd2016)) {
   ARI_dodd2016 <- c(ARI_dodd2016,
-                    rep(NA,length(1950:2020)-length(ARI_dodd2016)))
+                    rep(tail(ARI_dodd2016,1),length(1950:2020)-length(ARI_dodd2016)))
+}
+
+plot(1950:2020,ARI_dodd2016,type="b",ylab="ARI",
+     ylim=c(0,1.05*max(ARI_dodd2016,na.rm=T)),cex=1/2)
+
+WHO_fill_in=F
+if (WHO_fill_in) {
+  # from https://ourworldindata.org/grapher/incidence-of-tuberculosis-sdgs
+  ARI_dodd2016[is.na(ARI_dodd2016)] <- tail(
+    ARI_dodd2016[!is.na(ARI_dodd2016)],1)*c(217,208,202,197)/225
 }
 
 # create
 # v_foi <- ARI_dodd2016 # list(ARI_dodd2016,pred_nls/pred_nls[1])[[1]]
 
-if (F) {
-  plot(1950:2020,ARI_dodd2016,type="b",ylab = "ARI")
-  points(1950:2020,pred_nls/(pred_nls[1]/0.017397263),col="blue",type="b")
-}
 
 if (F) {
   # ARI estimates
@@ -57,6 +73,10 @@ if (F) {
   log_coeffs <- coef(nls(e_prev_100k ~ SSlogis(input=year, Asy, xmid, scal), 
                          data = houben_dodd_prevalence_estim[,c("year","e_prev_100k")]) )
   pred_nls <- log_coeffs[["Asy"]]/(exp((log_coeffs[["xmid"]]-(1949:2019))/log_coeffs[["scal"]])+1)
+
+  if (F) {
+    plot(1950:2020,ARI_dodd2016,type="b",ylab="ARI",ylim=c(0,1.05*max(ARI_dodd2016,na.rm=T)))
+    points(1950:2020,pred_nls/(pred_nls[1]/0.017397263),col="blue",type="b") }
   
   # forcing function for FoI
   # forcing_foi <- approxfun( x=(1949:2019)-1949, y=pred_nls/pred_nls[1], rule=2)

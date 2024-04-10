@@ -1,4 +1,3 @@
-
 # age-dependent slow progression
 slow_prograte_age_dep=T
 if (slow_prograte_age_dep) {
@@ -20,11 +19,11 @@ cntr_orig_params$sim_end_yr <- 2020
 
 # popul before cntr_orig_params$agestr_data_start_yr
 # birth rate before cntr_orig_params$agestr_data_start_yr: per 1000 pop rate
-india_crude_birth_rate_hist <- read_csv(
-  "data/demogr_migration_data/india_crude_birth_rate_historical.csv")
+CoB_crude_birth_rate_hist <- read_csv(
+  "data/demogr_migration_data/CoB_crude_birth_rate_historical.csv")
 # hist popul
 india_historical_popul <- "data/demogr_migration_data/india_historical_popul.csv" %>% 
-  read_csv() %>% filter(year >= min(india_crude_birth_rate_hist$year) & 
+  read_csv() %>% filter(year >= min(CoB_crude_birth_rate_hist$year) & 
                           year<cntr_orig_params$agestr_data_start_yr) %>%
   mutate(pop_n=popul_million*1e6)
 
@@ -64,9 +63,9 @@ diag(K_age_CoB)[joint_CoB_UK_params$n_age] <- 0
 for (k in 1:joint_CoB_UK_params$n_age) {
   K_age_CoB[k,k-1] <- 1/joint_CoB_UK_params$age_resol }
 # birth vector (from cntr_orig_params$agestr_data_start_yr)
-births_approx <- approx(x=india_crude_birth_rate_hist$year,
-  y=india_crude_birth_rate_hist$births_per_1000pop/1e3,
-  xout=min(india_crude_birth_rate_hist$year):max(india_crude_birth_rate_hist$year))
+births_approx <- approx(x=CoB_crude_birth_rate_hist$year,
+  y=CoB_crude_birth_rate_hist$births_per_1000pop/1e3,
+  xout=min(CoB_crude_birth_rate_hist$year):max(CoB_crude_birth_rate_hist$year))
 cntr_orig_params$ann_births <- births_approx$y[
   births_approx$x>=cntr_orig_params$agestr_data_start_yr]*(
     1e3*rowSums(cntr_orig_params$m_india_agestruct))
@@ -83,14 +82,14 @@ cntr_orig_params$birth_rate_pre1950 <- india_historical_popul$pop_n*births_appro
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 
+# historical birth rate
 
+CoB_crude_birth_rate_hist <- read_csv(
+  "data/demogr_migration_data/crude_birth_rate_births_per_1000_population.csv")
 
-# 
-india_crude_birth_rate_hist <- read_csv(
-  "data/demogr_migration_data/india_crude_birth_rate_historical.csv")
-births_approx <- approx(x=india_crude_birth_rate_hist$year,
-                        y=india_crude_birth_rate_hist$births_per_1000pop/1e3,
-                        xout=with(india_crude_birth_rate_hist,min(year):max(year)))
+births_approx <- approx(x=CoB_crude_birth_rate_hist$year,
+                        y=CoB_crude_birth_rate_hist$births_per_1000pop/1e3,
+                        xout=with(CoB_crude_birth_rate_hist,min(year):max(year)))
 
 cntr_orig_params$ann_births <- births_approx$y[
   births_approx$x>=cntr_orig_params$agestr_data_start_yr]*(

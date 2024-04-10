@@ -9,7 +9,7 @@
 
 folder_path <- paste0("output/inflow_progr_immigr/model_data_comp/mcmc/")
 # select ethnic group
-sel_eth_group="India"
+sel_eth_group=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[2]
 
 # load functions
 source("fcns/main_fcns.R")
@@ -35,12 +35,12 @@ fast_emigr_dur <- 5
 LT_emigr <- 1 # if set to 2 -> no LT emigration
 # params in country of origin
 source("inflow_progr_immigr/functions/cntr_orig_age_struct_params.R")
-cntr_orig_params <- list(n_age=max_agelim/age_resol,d_age=age_resol,t_max=70,
+cntr_orig_params <- list(n_age=max_agelim/age_resol,d_age=age_resol,t_max=2020-1950,
                          p_F=1/6, sigma_F=1/3, sigma_S_baseval=1/100,
                          # age dependency of slow progression: start and steepness
                          slow_progr_age=60/2.5,slow_progr_expdep=3/10,
-                         m_india_agestruct=matr_india_agestruct,
-                         m_india_deaths_by_age=matr_india_deaths_by_age, # 
+                         m_india_agestruct=matr_CoB_agestruct,
+                         m_india_deaths_by_age=matr_CoB_deaths_by_age, # 
                          vect_foi=ARI_dodd2016/ARI_dodd2016[1],foi_init=1/10, # 1/50
                          k_recov=1/3,k_TB_death=1/4)
 source("inflow_progr_immigr/functions/construc_param_list.R")
