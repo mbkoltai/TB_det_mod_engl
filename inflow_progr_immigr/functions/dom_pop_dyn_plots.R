@@ -22,7 +22,7 @@ if (F) {
                 "_pp_dom_pop_dyn.png"),width=44,height=22,units="cm")
 }
 
-pp_dom_pop_distr <-left_join( pop_age_tfrom_imm %>%
+pp_dom_pop_distr <- left_join( pop_age_tfrom_imm %>%
              select(!c(age_5yr)) %>% group_by(age,time) %>%
              summarise(value=sum(value)) %>%
              mutate(year=time+joint_CoB_UK_params$data_start_year) %>%
@@ -33,24 +33,24 @@ pp_dom_pop_distr <-left_join( pop_age_tfrom_imm %>%
              mutate(age=unique(pop_age_tfrom_imm$age)[as.numeric(agegroup)]) %>%
              rename(ONS=value) ) %>% 
   pivot_longer(c(simul,ONS)) %>% 
-  mutate(age=factor(gsub(",","-\n",age),levels=unique(gsub(",","-\n",age)))) %>%
+  # mutate(age=factor(gsub(",","-\n",age),levels=unique(gsub(",","-\n",age)))) %>%
 ggplot(aes(x=age,y=value/1e3,color=name,group=name)) + # ,fill=name
-  facet_wrap(~year,nrow=2,scales="free_y") +
+  facet_wrap(~year,scales="free_y") +
   # geom_bar(stat="identity",position="dodge",color="black",linewidth=1/3,alpha=1/2) +
-  geom_line() + geom_point(aes(size=name,shape=name,fill=name),show.legend=F) + 
+  geom_line() + geom_point(aes(size=name,shape=name,fill=name,alpha=name),show.legend=F) + 
   scale_y_continuous(limits=c(0,NA),expand=expansion(add=c(1/5,4))) +
   labs(fill="",color="") + xlab("") + ylab("thousands") + 
   scale_color_manual(values = c("red","black")) + 
   scale_fill_manual(values=c("red","grey")) +
+  scale_alpha_manual(values=c(1/2,1)) +
   scale_size_manual(values=c("ONS"=5,"simul"=2)) + 
   scale_shape_manual(values=c("ONS"=19,"simul"=21)) +
-  theme_bw() + standard_theme + 
+  theme_bw() + standard_theme +
   theme(legend.position="top",legend.text=element_text(size=19),
         strip.text.x=element_text(size=20),
-        axis.text.x=element_text(angle=0,size=18),
+        axis.text.x=element_text(size=18), # angle=0,
         axis.text.y=element_text(size=18))
 if (F) {
   ggsave(paste0("output/inflow_progr_immigr/model_inputs/",sel_eth_group,
                 "_pp_dom_pop_distr.png"),width=44,height=22,units="cm")
-  
 }
