@@ -213,7 +213,8 @@ df_mcmc_params %>% rownames_to_column(var="n_it") %>%
 ggplot(aes(x=n_it,y=value,group=1)) + facet_wrap(~name,scales="free_y") +
   geom_line(linewidth=1/3) + geom_point(aes(color=ACCEPT,size=ACCEPT),alpha=3/4) +
   scale_color_manual(values=c(NA,"red")) + scale_size_manual(values=c(0,1)) +
-  ggtitle(label=sel_eth_group) + labs(caption=paste0(paste0(fit_params,"=",acc_params_signif),collapse=",")) +
+  ggtitle(label=sel_eth_group) + 
+  labs(caption=paste0(paste0(fit_params,"=",acc_params_signif),collapse=",")) +
   theme_bw() + standard_theme # + theme(axis.text.x = element_text(size=4))
 # scale_y_log10() + 
 if (F) {
