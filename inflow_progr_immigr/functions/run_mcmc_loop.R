@@ -70,9 +70,9 @@ for (k_val in 1:niter){
       row_inds=ets_row_inds)
     # if (!any(is.nan(c(matr_model)))) { } else { df_mcmc_params[k_val,"LLH"]=NA }
     # 
-    df_mcmc_params[k_val,"LLH"] = sum(
-      dpois(x=c(as.matrix((matr_ets %>% filter(n_t_since_imm<11))[,-(1:2)])),
-            lambda=c(matr_model),log=T),na.rm=T)
+    log_llh=dpois(x=c( as.matrix((matr_ets %>% filter(n_t_since_imm<=joint_CoB_UK_params$max_t/5))[,-(1:2)]) ),
+          lambda=c(matr_model),log=T); # sum(,na.rm = T)
+    df_mcmc_params[k_val,"LLH"] = sum( log_llh[!is.infinite(log_llh)],na.rm=T)
     # posterior probability
     prior_LLH = sum(log(prior_prob(proposedx, prior_vals,param_up_lims = param_upper_lims)))
     df_mcmc_params[k_val,"post_LLH"] = df_mcmc_params[k_val,"LLH"] + prior_LLH
@@ -89,9 +89,9 @@ for (k_val in 1:niter){
       last_accepted_pars <- proposedx
       last_accepted_post_LLH = df_mcmc_params[k_val,"post_LLH"]
       df_mcmc_params$ACCEPT[k_val] = T
-      message(paste0("accept (",k_acc,"/",k_val,") LLH: ",
-                     round(df_mcmc_params[k_val,"post_LLH"],1),
-                     signif(df_mcmc_params[k_val,fit_params],digits = 2) ) )
+      message(paste0("accept (",k_acc,"/",k_val,"). LLH: ",
+                     round(df_mcmc_params[k_val,"post_LLH"],1), " (params: ",
+                     paste0(signif(df_mcmc_params[k_val,fit_params],digits=2),collapse=","),")") )
     } else {
       df_mcmc_params$ACCEPT[k_val]=F
       message(paste0("reject (",k_val-(k_acc+k_nan),"/",k_val,")"))

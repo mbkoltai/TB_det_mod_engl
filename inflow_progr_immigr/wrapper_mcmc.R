@@ -143,7 +143,7 @@ p_model_data
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN MCMC
 # MCMC chain length
-niter=10
+niter=2e3
 # dataframe for results
 df_mcmc_params=data.frame(matrix(NA,nrow=niter,
   ncol=length(c(fit_params,"LLH","post_LLH","ACCEPT")))) 
@@ -166,6 +166,8 @@ param_upper_lims["slow_progr_expdep"]=1; param_upper_lims["foi_init"]=2
 source("inflow_progr_immigr/functions/calc_prior_prob.R")
 # standard deviations of the proposal distribution
 prop_dist_SD_vector = (cntr_orig_params[fit_params] %>% unlist %>% log %>% abs)/30
+# !!!!!!!!!!!!!!!!!!!!!
+# RUN MCMC
 tic(); source("inflow_progr_immigr/functions/run_mcmc_loop.R"); toc()
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -197,7 +199,7 @@ ggplot() + facet_wrap(~name,scales="free_x") +
         select(!contains("sigma"))%>% pivot_longer(!n), aes(xintercept=value),color="red") +
   xlab("") + theme_bw() + standard_theme # scale_x_log10() + 
 if (F) {
-  ggsave(paste0(folder_path,param_subfolder,"/param_histograms.png"),
+  ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,"/param_histograms.png"),
          width=33,height=16,units="cm") }
 
 # caterpillar plot
@@ -213,7 +215,7 @@ ggplot(aes(x=n_it,y=value,group=1)) + facet_wrap(~name,scales="free_y") +
   theme_bw() + standard_theme # + theme(axis.text.x = element_text(size=4))
 # scale_y_log10() + 
 if (F) {
-  ggsave(paste0(folder_path,param_subfolder,"/param_traces.png"),
+  ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,"/param_traces.png"),
          width=33,height=16,units="cm") }
 
 # correlations? scatter plots
@@ -271,7 +273,7 @@ all(!is.nan(joint_dde_sol))
 # create dataframe of incident cases from `joint_dde_sol`
 incid_age_tfrom_imm = fcn_incid_age_tfrom_imm(model_output = joint_dde_sol,
       joint_params = joint_CoB_UK_params,CoB_params=all_params_mcmc  )
-message(n_sel_row)
+message(paste0("####",n_sel_row,"th iter ####"))
 list_incid_age_tfrom_imm[[n_sel_row]] = incid_age_tfrom_imm
 }
 
@@ -300,9 +302,8 @@ ggplot(aes(x=n_t_5yr,y=value,color=type,group=iter)) +
   ggtitle(label="",subtitle=param_subfolder) +
   theme_bw() + standard_theme + theme(axis.text.y=element_text(size=9))
 if (F) {
-  ggsave(paste0(folder_path,param_subfolder,
-                "/annualcases_by_tsinceimm.png"),
-         width=44,height=22,units="cm")
+  ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,
+                "/annualcases_by_tsinceimm.png"),width=44,height=22,units="cm")
 }
 
 # PLOT BY AGE
@@ -326,7 +327,7 @@ ggplot(aes(x=age,y=value,color=type,group=interaction(type,iter))) + facet_wrap(
   theme_bw() + standard_theme + # scale_y_log10() +
   theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=10))
 if (F) {
-  ggsave(paste0(folder_path,param_subfolder,"/annualcases_by_age.png"),
+  ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,"/annualcases_by_age.png"),
          width=44,height=22,units="cm")
 }
 
