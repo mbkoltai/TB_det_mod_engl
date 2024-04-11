@@ -62,12 +62,12 @@ m_pop_dyn_dom <- matrix(0,ncol=joint_CoB_UK_params$n_dim,
 tic()
 for (n_t in 2:nrow(m_pop_dyn_dom)) {
   m_pop_dyn_dom[n_t,] <- m_pop_dyn_dom[n_t-1,] +
-    pop_linear_age_timefromimmigr_deriv(time=n_t,
+    deriv_pop_linear_age_timefromimmigr(time=n_t,
                                         state_vars=m_pop_dyn_dom[n_t-1,],
                                         parms=joint_CoB_UK_params) }
 toc()
 # adjust init values
-flag_initcond_adj=F
+flag_initcond_adj=T
 source("inflow_progr_immigr/functions/corr_init_val.R")
 round(m_pop_dyn_dom[1,1:joint_CoB_UK_params$n_age],1)
 
@@ -83,8 +83,9 @@ pp_dom_pop_distr
 
 # prevalence at starting point of immigration
 par(mfrow=c(1,2)) #set up the plotting space
-plot((cntr_orig_latents_pop_norm %>% 
-  filter(time==1975 & var_name %in% c("L_s","L_f") ) %>%
+plot( (cntr_orig_latents_pop_norm %>% 
+  filter(time==joint_CoB_UK_params$data_start_year & 
+           var_name %in% c("L_s","L_f") ) %>%
   select(agegroup,perc_pop,var_name) %>%
   pivot_wider(names_from=var_name,values_from=perc_pop))$L_s*100,
   type="b",ylim=c(0,100/2),ylab="% Ls") # 0.001,1/2),log="y"
@@ -111,8 +112,6 @@ for (k in 1:(1/joint_CoB_UK_params$time_step) ) {
   joint_dde_sol[k,(1:joint_CoB_UK_params$n_age)+3*joint_CoB_UK_params$n_age] <- 1e3 
 }
 
-# params
-
 # RUN SIMULATION
 tic()
 # source("inflow_progr_immigr/functions/run_joint_CoB_immigr_progr_model.R")
@@ -124,6 +123,13 @@ joint_dde_sol <- run_joint_model(t_min=1+(1/joint_CoB_UK_params$time_step),
                                  contact_matr=cont_matr)
 toc()
 
+# # check pop dyn
+# CoB_pop_dyn %>% as.data.frame() %>% 
+#   mutate(t=row_number()) %>% pivot_longer(!t) %>% 
+#   mutate(agegr=as.numeric(gsub("V","",name))) %>%
+# ggplot(aes(x=t,y=value/1e6)) + geom_line() + facet_wrap(~agegr) +
+#   theme_bw() + standard_theme
+  
 # create dataframe of incident cases
 # source("inflow_progr_immigr/functions/create_incid_df.R")
 incid_age_tfrom_imm = fcn_incid_age_tfrom_imm(model_output = joint_dde_sol,
@@ -135,7 +141,7 @@ source("inflow_progr_immigr/functions/shape_ets_data.R")
 
 
 # MCMC loop
-niter=1000
+niter=100
 fit_params <- c("p_F","sigma_F","sigma_S_baseval","slow_progr_expdep","foi_init")
 df_mcmc_params=data.frame(matrix(NA,nrow=niter,
   ncol=length(c(fit_params,"LLH","post_LLH","ACCEPT")))) 
@@ -158,7 +164,7 @@ all_params_mcmc <- cntr_orig_params
 # upper limits of parameters
 prior_vals = unlist(c(tail(df_mcmc_params %>% filter(ACCEPT),1)[fit_params])) 
 param_upper_lims = prior_vals; param_upper_lims["p_F"]=1
-param_upper_lims["slow_progr_expdep"]=1; param_upper_lims["foi_init"]=4; 
+param_upper_lims["slow_progr_expdep"]=1; param_upper_lims["foi_init"]=2
 source("inflow_progr_immigr/functions/calc_prior_prob.R")
 # standard deviations of the proposal distribution
 prop_dist_SD_vector = (cntr_orig_params[fit_params] %>% unlist %>% log %>% abs)/30

@@ -96,11 +96,13 @@ CoB_hist_pop <- "data/demogr_migration_data/Population-data-for-countries-etc-by
   read_csv() %>% rename(year=time,pop_n=Population) %>%
   filter(name %in% sel_eth_group &
     year >= min(CoB_crude_birth_rate_hist$year) & 
-    year < cntr_orig_params$agestr_data_start_yr) %>%
+    year <= cntr_orig_params$sim_end_yr) %>%
   select(!geo)
 
 # number of births (per yr) before 1950
-cntr_orig_params$birth_rate_pre1950 <- CoB_hist_pop$pop_n*(CoB_crude_birth_rate_hist$value/1e3)[
+cntr_orig_params$birth_rate_pre1950 <- CoB_hist_pop$pop_n[
+  CoB_hist_pop$year %in% with(cntr_orig_params,sim_start_yr:(agestr_data_start_yr-1))]*(
+    CoB_crude_birth_rate_hist$value/1e3)[
   CoB_crude_birth_rate_hist$year %in% with(cntr_orig_params,sim_start_yr:(agestr_data_start_yr-1))]
 
 

@@ -222,7 +222,7 @@ run_joint_model <- function(t_min,t_max_val,joint_params,orig_cntr_params,
                     k_recov=orig_cntr_params$k_recov,
                     k_TB_death=orig_cntr_params$k_TB_death,
                     sim_start_yr=orig_cntr_params$sim_start_yr,
-                    m_india_deaths_by_age=orig_cntr_params$m_india_deaths_by_age,
+                    m_CoB_deaths_by_age=orig_cntr_params$m_CoB_deaths_by_age,
                     data_start_year=joint_params$data_start_year,
                     n_switch_yr=orig_cntr_params$n_switch_yr,
                     foi_init=orig_cntr_params$foi_init,
@@ -255,7 +255,7 @@ run_joint_model <- function(t_min,t_max_val,joint_params,orig_cntr_params,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # ODE system for whole immigrant population
 
-pop_linear_age_timefromimmigr_deriv <- function(time, state_vars, parms) {
+deriv_pop_linear_age_timefromimmigr <- function(time, state_vars, parms) {
   with(parms,{
     n_fast <- fast_emigr_dur/age_resol
     if (time>t_emigr_data_start) { # n_fast*age_resol
@@ -308,8 +308,8 @@ fcn_incid_age_tfrom_imm <- function(model_output,joint_params,CoB_params)  {
            year=time+CoB_params$sim_start_yr) %>%
     filter(year>=joint_params$data_start_year & time %% 1 == 0) %>%
     pivot_longer(!c(time,year)) %>% 
-    mutate(var_num=as.numeric(gsub("X","",name)) - ifelse(as.numeric(gsub("X","",name)) <=
-                                                            joint_params$n_dim,0,1)*joint_params$n_dim,
+    mutate(var_num=as.numeric(gsub("X","",name)) - 
+             ifelse(as.numeric(gsub("X","",name)) <= joint_params$n_dim,0,1)*joint_params$n_dim,
            n_t_imm=ceiling(var_num/(joint_params$n_age))*age_resol,
            agegroup=var_num %% (max_agelim/age_resol),
            agegroup=ifelse(agegroup==0,max_agelim/age_resol,agegroup),
@@ -413,10 +413,10 @@ deriv_fast_slow_latent_contacts_extFoI <- function(time, state_vars, pop_params,
   with(pop_params,{
     # time-dep FoI
     # time-dep mortality
-    # death_rates <- m_india_deaths_by_age[time,]
+    # death_rates <- m_CoB_deaths_by_age[time,]
     if (time>n_switch_yr){
       lambda <- foi_init*vect_foi[time-n_switch_yr] # exp(-alpha_time*(time/t_max))
-      death_rates <- m_india_deaths_by_age[time-n_switch_yr,]
+      death_rates <- m_CoB_deaths_by_age[time-n_switch_yr,]
       n_birth_year_n <- ann_births[time-n_switch_yr] } else {
         lambda <- foi_init*vect_foi[1]
         death_rates <- death_rate_1950
@@ -459,7 +459,7 @@ deriv_fast_slow_joint_CoB_domestic <- function(time, state_vars, pop_params, C_M
   with(pop_params,{
     if (time>n_switch_yr){
       lambda <- foi_init*vect_foi[time-n_switch_yr] # exp(-alpha_time*(time/t_max))
-      death_rates <- m_india_deaths_by_age[time-n_switch_yr,]
+      death_rates <- m_CoB_deaths_by_age[time-n_switch_yr,]
       n_birth_year_n <- ann_births[time-n_switch_yr] } else {
         lambda <- foi_init*vect_foi[1]
         death_rates <- death_rate_1950
@@ -523,7 +523,7 @@ if (F) {
       lambda <- foi_init*vect_foi[time]
       # exp(-alpha_time*(time/t_max))
       # time-dep mortality
-      death_rates <- m_india_deaths_by_age[time,]
+      death_rates <- m_CoB_deaths_by_age[time,]
       
       # susceptible pop by age groups
       S_vect <- pop_vect*exp(-(alpha_age*((1:n_age)-1))*lambda )
@@ -552,7 +552,7 @@ if (F) {
 deriv_pop_struct <- function(time, state_vars, pop_params) {
   with(pop_params,{
     if (time>n_switch_yr){
-      death_rates <- m_india_deaths_by_age[time-n_switch_yr,] 
+      death_rates <- m_CoB_deaths_by_age[time-n_switch_yr,] 
       n_birth_year_n <- ann_births[time-n_switch_yr] } else {
         death_rates <- death_rate_1950
         n_birth_year_n <- birth_rate_pre1950[time]
@@ -585,7 +585,7 @@ deriv_pop_struct <- function(time, state_vars, pop_params) {
 #           func=deriv_backward_pop_dyn,
 #           parms=list(n_age=cntr_orig_params$n_age,d_age=cntr_orig_params$d_age,
 #                      birth_per_yr=rev(n_birth_hist),
-#                      death_per_yr=cntr_orig_params$m_india_deaths_by_age[1,]) )
+#                      death_per_yr=cntr_orig_params$m_CoB_deaths_by_age[1,]) )
 # }
 # }
 # 
@@ -610,7 +610,7 @@ deriv_pop_struct <- function(time, state_vars, pop_params) {
 #         last_pop_vect <- back_calc_pop[current_row_ind+1,] }
 #     # invert matrix
 #     back_calc_pop[current_row_ind,] <- solve(diag(cntr_orig_params$n_age) + t_step*K_age - 
-#                             t_step*diag(cntr_orig_params$m_india_deaths_by_age[1,]) ) %*% matrix(
+#                             t_step*diag(cntr_orig_params$m_CoB_deaths_by_age[1,]) ) %*% matrix(
 #                             last_pop_vect - t_step*c(interpol_births[current_row_ind],
 #                                         rep(0,cntr_orig_params$n_age-1)), ncol=1)
 #   }

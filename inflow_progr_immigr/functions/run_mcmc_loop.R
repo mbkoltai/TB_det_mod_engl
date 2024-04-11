@@ -35,11 +35,13 @@ for (k_val in 1:niter){
   if (max(all_params_mcmc$sigma_S)>1/2) {
     message(paste0("scale down baseline sigma_S (",k_val,")"))
     # r_scale=max(all_params_mcmc$sigma_S)/all_params_mcmc$sigma_F
-    all_params_mcmc$sigma_S_baseval = all_params_mcmc$sigma_S_baseval*(0.5/max(all_params_mcmc$sigma_S))
-    all_params_mcmc$sigma_S = fcn_sigmaS_vals(baseval=all_params_mcmc$sigma_S_baseval,
-                                              slow_progr_expdep=all_params_mcmc$slow_progr_expdep,
-                                              n_age=all_params_mcmc$n_age,
-                                              slow_progr_age=all_params_mcmc$slow_progr_age)
+    all_params_mcmc$sigma_S_baseval = all_params_mcmc$sigma_S_baseval*(
+                              0.5/max(all_params_mcmc$sigma_S))
+    all_params_mcmc$sigma_S = fcn_sigmaS_vals(
+      baseval=all_params_mcmc$sigma_S_baseval,
+      slow_progr_expdep=all_params_mcmc$slow_progr_expdep,
+      n_age=all_params_mcmc$n_age,
+      slow_progr_age=all_params_mcmc$slow_progr_age)
     proposedx[fit_params %in% "sigma_S_baseval"]=all_params_mcmc$sigma_S_baseval
   }
   # re-build progression matrices

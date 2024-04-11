@@ -4,7 +4,7 @@
 if (F) {
   # popul structure cntr_orig_params$agestr_data_start_yr-2020
   # in India, Pakistan, Bangladesh, Sub-Sah Afr
-  agestr_data_start_yr_4ethn_grps <- bind_rows(
+  bind_rows(
     popF %>% select(!country_code) %>% 
       filter(grepl("India|Pakist|Bangl|Sub-Saharan",name)) %>%
       pivot_longer(!c(name,age),names_to="year") %>% mutate(sex="F"),
@@ -18,10 +18,9 @@ if (F) {
            age_intra_cat=ceiling((as.numeric(strsplit(
              split = "-|\\+",age)[[1]][1]) %% 10)/10)+1,
            age_dec=ifelse(age_dec<8,paste0(age_dec*10,"-",(age_dec+1)*10),"80+")) %>%
-    group_by(name,year) %>% mutate(prop_total=value/sum(value)) 
-  # plot
-  agestr_data_start_yr_4ethn_grps %>%
-    ggplot(aes(x=year,y=100*prop_total,group=age,color=factor(age_intra_cat))) + 
+    group_by(name,year) %>% mutate(prop_total=value/sum(value)) %>%
+  # plot # agestr_data_start_yr_4ethn_grps 
+ggplot(aes(x=year,y=100*prop_total,group=age,color=factor(age_intra_cat))) + 
     geom_line() + facet_grid(name~age_dec,scales="free_y") + 
     labs(color="5-yr age group within bracket") + # scale_y_log10() +
     xlab("") + ylab("% total") + theme_bw() + 
@@ -37,17 +36,17 @@ if (F) {
         nrow=with(cntr_orig_params, length(sim_start_yr:agestr_data_start_yr)), 
         ncol=joint_CoB_UK_params$n_age)
   
-  back_calc_pop[1,] = india_historical_popul$pop_n[1]*(cntr_orig_params$m_india_agestruct[1,]/
-        sum(cntr_orig_params$m_india_agestruct[1,]))
+  back_calc_pop[1,] = CoB_hist_pop$pop_n[1]*(cntr_orig_params$m_CoB_agestruct[1,]/
+        sum(cntr_orig_params$m_CoB_agestruct[1,]))
   t_span_pop_backcalc <- c(with(cntr_orig_params, (sim_start_yr:agestr_data_start_yr)-sim_start_yr)+1)[-1]
-  for (k_yr in t_span_pop_backcalc) {
-    birth_scale <- ifelse(k_yr<50,1.1,ifelse(k_yr<63,1.2,1.33))
-    dx_dt <- (K_age_CoB-diag(c(v_death_stat))) %*% back_calc_pop[k_yr-1,]  + 
-      c((india_historical_popul$pop_n*births_approx$y[
-        births_approx$x %in% 1881:cntr_orig_params$agestr_data_start_yr])[k_yr]*birth_scale,
+  
+for (k_yr in t_span_pop_backcalc) {
+    birth_scale <- 1# ifelse(k_yr<50,1.1,ifelse(k_yr<63,1.2,1.33))
+    dx_dt <- (K_age_CoB-diag(cntr_orig_params$death_rate_1950)) %*% back_calc_pop[k_yr-1,]  + 
+      c(cntr_orig_params$birth_rate_pre1950[k_yr]*birth_scale,
         rep(0,joint_CoB_UK_params$n_age-1) )
     back_calc_pop[k_yr,] = back_calc_pop[k_yr-1,] + dx_dt
-  }
+}
   
 # plot
 data.frame(time=with(cntr_orig_params,sim_start_yr:agestr_data_start_yr)-1,
@@ -58,7 +57,7 @@ ggplot(aes(x=time,y=value)) + facet_wrap(~name,scales="free_y") +
     geom_line() + 
     geom_point(data=data.frame(time=cntr_orig_params$agestr_data_start_yr,
                 name=cntr_orig_params$d_age*(1:cntr_orig_params$n_age),
-                value=cntr_orig_params$m_india_agestruct[1,]/1e3)) + 
+                value=cntr_orig_params$m_CoB_agestruct[1,]/1e3)) + 
     geom_point(data=data.frame(time=cntr_orig_params$agestr_data_start_yr,
           name=cntr_orig_params$d_age*(1:cntr_orig_params$n_age),value=1),color=NA) +
     ylab("million ppl") + scale_y_continuous(limits=c(0,NA)) + theme_bw()  
@@ -67,9 +66,9 @@ ggplot(aes(x=time,y=value)) + facet_wrap(~name,scales="free_y") +
 # create matrix
 CoB_pop_dyn <- matrix(0,nrow=length(cntr_orig_params$sim_start_yr:2020),ncol=joint_CoB_UK_params$n_age) 
 # initial conditions
-CoB_pop_dyn[1,] <- india_historical_popul$pop_n[
-  india_historical_popul$year %in% cntr_orig_params$sim_start_yr]*(
-  cntr_orig_params$m_india_agestruct[1,]/sum(cntr_orig_params$m_india_agestruct[1,]))
+CoB_pop_dyn[1,] <- CoB_hist_pop$pop_n[
+  CoB_hist_pop$year %in% cntr_orig_params$sim_start_yr]*(
+  cntr_orig_params$m_CoB_agestruct[1,]/sum(cntr_orig_params$m_CoB_agestruct[1,]))
 # calculate dynamics
 for (t_k in 2:nrow(CoB_pop_dyn)) {
   CoB_pop_dyn[t_k,] <- CoB_pop_dyn[t_k-1,] + deriv_pop_struct(time=t_k,
@@ -79,9 +78,9 @@ for (t_k in 2:nrow(CoB_pop_dyn)) {
 # plot
 if (F) {
   bind_rows(data.frame(
-    cntr_orig_params$m_india_agestruct/1e3,
+    cntr_orig_params$m_CoB_agestruct/1e3,
     year=(cntr_orig_params$agestr_data_start_yr-1)+
-      (1:nrow(cntr_orig_params$m_india_agestruct)),type="data"),
+      (1:nrow(cntr_orig_params$m_CoB_agestruct)),type="data"),
     data.frame(CoB_pop_dyn/1e6,year=(cntr_orig_params$sim_start_yr-1)+
                  (1:nrow(CoB_pop_dyn)),type="model")) %>%
     pivot_longer(!c(year,type),names_to = "agegroup") %>%
@@ -95,6 +94,7 @@ ggplot(aes(x=year,y=value,color=type,group=type)) +
         axis.text.x=element_text(size=12),axis.text.y=element_text(size=10))
   # save
   if (F) {
-  ggsave("output/ODEs/time_since_immigr/india_domestic/age_struct_model_data.png",
+  ggsave(paste0("output/ODEs/time_since_immigr/CoB_domestic/",sel_eth_group,
+                "_age_struct_model_data.png"),
          width=33,height=16,units="cm") }
 }

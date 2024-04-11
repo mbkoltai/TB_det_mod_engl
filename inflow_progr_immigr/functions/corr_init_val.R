@@ -2,7 +2,7 @@
 tic()
 for (n_t in 2:nrow(m_pop_dyn_dom)) {
   m_pop_dyn_dom[n_t,] <- m_pop_dyn_dom[n_t-1,] + 
-    pop_linear_age_timefromimmigr_deriv(
+    deriv_pop_linear_age_timefromimmigr(
     time=n_t,state_vars=m_pop_dyn_dom[n_t-1,],parms=joint_CoB_UK_params) } 
 toc()
 
@@ -29,7 +29,7 @@ pop_age_tfrom_imm <- m_pop_dyn_dom %>% data.frame() %>%
 demogr_mismatch <- left_join(
   bind_rows(ons_2011_ethn_age_ROB %>% mutate(year=2011),
             ons_2021_ethn_age_ROB %>% mutate(year=2021)) %>% 
-    filter(grepl("India",Ethnicity) & grepl("foreign",ROB)) %>%
+    filter(grepl(sel_eth_group,Ethnicity) & grepl("foreign",ROB)) %>%
     mutate(age=unique(pop_age_tfrom_imm$age)[as.numeric(agegroup)]) %>%
     rename(value_ons=value),
   pop_age_tfrom_imm %>% select(!c(age_5yr)) %>%
