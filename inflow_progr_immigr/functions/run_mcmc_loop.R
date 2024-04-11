@@ -14,12 +14,12 @@ for (k_val in 1:niter){
     proposedx[names(param_upper_lims) %in% "p_F"]=param_upper_lims["p_F"]} 
         # if (proposedx[1]==0) {proposedx[1]=0.01}
   # slow_progr_expdep
-  if (proposedx[names(param_upper_lims) %in% "slow_progr_expdep"]>
-      param_upper_lims["slow_progr_expdep"]) {
+  if (proposedx[names(param_upper_lims) %in% "slow_progr_expdep"] >
+      param_upper_lims["slow_progr_expdep"] ) {
     proposedx[names(param_upper_lims) %in% "slow_progr_expdep"]=param_upper_lims["slow_progr_expdep"]
     } # if (proposedx[4]==0) {proposedx[4]=0.01}
   # foi_init
-  if (proposedx[names(param_upper_lims) %in% "foi_init"]>param_upper_lims["foi_init"]) {
+  if (proposedx[names(param_upper_lims) %in% "foi_init"] > param_upper_lims["foi_init"]) {
     proposedx[names(param_upper_lims) %in% "foi_init"]=param_upper_lims["foi_init"]
     } # if (proposedx[5]==0) {proposedx[5]=0.01}
   
@@ -45,10 +45,9 @@ for (k_val in 1:niter){
     proposedx[fit_params %in% "sigma_S_baseval"]=all_params_mcmc$sigma_S_baseval
   }
   # re-build progression matrices
-  diag(joint_CoB_UK_params$K_progr_slow)=(-rep(all_params_mcmc$sigma_S,
+  diag(joint_CoB_UK_params$K_progr_slow) = (-rep(all_params_mcmc$sigma_S,
                                                joint_CoB_UK_params$max_t/all_params_mcmc$d_age))
-  diag(joint_CoB_UK_params$K_progr_fast)=(-rep(all_params_mcmc$sigma_F,
-                                               joint_CoB_UK_params$n_dim))
+  diag(joint_CoB_UK_params$K_progr_fast) = (-rep(all_params_mcmc$sigma_F,joint_CoB_UK_params$n_dim))
   # run model
   # source("inflow_progr_immigr/functions/run_joint_CoB_immigr_progr_model.R")
   joint_dde_sol <- run_joint_model(t_min=1+(1/joint_CoB_UK_params$time_step),

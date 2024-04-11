@@ -136,12 +136,15 @@ source("inflow_progr_immigr/functions/shape_ets_data.R")
 
 # plot single model run vs ETS
 fit_params <- c("p_F","sigma_F","sigma_S_baseval","slow_progr_expdep","foi_init")
-log_flag=T
+log_flag=F; sel_plot_var=c("t_since","age")[2]
 source("inflow_progr_immigr/functions/plot_incid_age_tfrom_imm_ETS.R")
 p_model_data
 
-# MCMC loop
-niter=100
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# RUN MCMC
+# MCMC chain length
+niter=10
+# dataframe for results
 df_mcmc_params=data.frame(matrix(NA,nrow=niter,
   ncol=length(c(fit_params,"LLH","post_LLH","ACCEPT")))) 
 colnames(df_mcmc_params) <- c(fit_params,"LLH","post_LLH","ACCEPT")
@@ -154,12 +157,8 @@ df_mcmc_params[1,] <- c(p_F=cntr_orig_params$p_F,
   LLH=NA,post_LLH=NA,ACCEPT=NA)
 class(df_mcmc_params$ACCEPT)="logical"; df_mcmc_params$ACCEPT[1]=T
 
-# create a new variable for the parameters, 
-# bc we don't want to change the default ones
+# create new parameter vector as don't want to change default ones
 all_params_mcmc <- cntr_orig_params
-  
-# RUN MCMC
-
 # upper limits of parameters
 prior_vals = unlist(c(tail(df_mcmc_params %>% filter(ACCEPT),1)[fit_params])) 
 param_upper_lims = prior_vals; param_upper_lims["p_F"]=1
@@ -217,9 +216,7 @@ if (F) {
   ggsave(paste0(folder_path,param_subfolder,"/param_traces.png"),
          width=33,height=16,units="cm") }
 
-# correlations?
-# pairs((df_mcmc_params %>% filter(ACCEPT))[,fit_params], lower.panel=NULL)
-#
+# correlations? scatter plots
 pairs.panels(
   (df_mcmc_params %>% filter(ACCEPT))[-(1:50),fit_params], 
              method = "pearson", # correlation method
