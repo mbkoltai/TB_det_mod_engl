@@ -165,7 +165,7 @@ param_upper_lims = prior_vals; param_upper_lims["p_F"]=1
 param_upper_lims["slow_progr_expdep"]=1; param_upper_lims["foi_init"]=2
 source("inflow_progr_immigr/functions/calc_prior_prob.R")
 # standard deviations of the proposal distribution
-prop_dist_SD_vector = (cntr_orig_params[fit_params] %>% unlist %>% log %>% abs)/30
+prop_dist_SD_vector = (cntr_orig_params[fit_params] %>% unlist %>% log %>% abs)/60
 # !!!!!!!!!!!!!!!!!!!!!
 # RUN MCMC
 tic(); source("inflow_progr_immigr/functions/run_mcmc_loop.R"); toc()
@@ -174,18 +174,20 @@ tic(); source("inflow_progr_immigr/functions/run_mcmc_loop.R"); toc()
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # EVALUATE results
 
+# trace LLH of accepted parsets
+plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b"); abline(v=30)
+# select burn-in threshold
+n_burn_in=28
+
 # mean of accepted params
 acc_params_signif = signif(colMeans(
-  (df_mcmc_params %>% filter(ACCEPT & 
-      post_LLH>1.1*max(df_mcmc_params$post_LLH[df_mcmc_params$ACCEPT])))[,fit_params]),digits=2)
+  ((df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),])[,fit_params]),digits=2)
+#  & post_LLH > 1.1*max(df_mcmc_params$post_LLH[df_mcmc_params$ACCEPT])
 param_subfolder = paste0(paste0(fit_params,"",acc_params_signif),collapse=",")
+param_caption=paste0(paste0(fit_params,"=",acc_params_signif),collapse=",")
 
-# trace LLH of accepted parsets
-plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b") # ,ylim = c(-1e4,-7e3)
-logLLH_cutoff=1.1
 # histograms of parameters (what logLLH cutoff?)
-df_mcmc_params %>% 
-  filter(ACCEPT & post_LLH>logLLH_cutoff*max(df_mcmc_params$post_LLH[df_mcmc_params$ACCEPT]) ) %>% 
+((df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),]) %>% 
   # rownames_to_column() %>% 
   select(!c(LLH,post_LLH,ACCEPT)) %>%
   mutate(`1/σ_S`=1/sigma_S_baseval,
@@ -205,21 +207,23 @@ if (F) {
          width=33,height=16,units="cm") }
 
 # caterpillar plot
-df_mcmc_params %>% rownames_to_column(var="n_it") %>% 
-  mutate(n_it=as.numeric(n_it)) %>%
-  filter(post_LLH>logLLH_cutoff*max(df_mcmc_params$post_LLH)) %>%
+# df_mcmc_params %>% rownames_to_column(var="n_it") %>% 
+#   mutate(n_it=as.numeric(n_it)) %>%
+#   filter(post_LLH>logLLH_cutoff*max(df_mcmc_params$post_LLH)) 
+(df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),] %>%
+  mutate(n_it=row_number()) %>%
   # filter(ACCEPT) %>%
   pivot_longer(!c(n_it,LLH,ACCEPT)) %>% # post_LLH,
 ggplot(aes(x=n_it,y=value,group=1)) + facet_wrap(~name,scales="free_y") +
   geom_line(linewidth=1/3) + geom_point(aes(color=ACCEPT,size=ACCEPT),alpha=3/4) +
   scale_color_manual(values=c(NA,"red")) + scale_size_manual(values=c(0,1)) +
-  ggtitle(label=sel_eth_group) + 
-  labs(caption=paste0(paste0(fit_params,"=",acc_params_signif),collapse=",")) +
+  ggtitle(label=sel_eth_group) + labs(caption=param_caption) +
   theme_bw() + standard_theme # + theme(axis.text.x = element_text(size=4))
 # scale_y_log10() + 
 if (F) {
   ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,"/param_traces.png"),
-         width=33,height=16,units="cm") }
+         width=33,height=16,units="cm") 
+  }
 
 # correlations? scatter plots
 pairs.panels(
@@ -241,44 +245,7 @@ pairs.panels(
 # rerun with given parameters
 df_mcmc_params %>% rownames_to_column() %>% filter(ACCEPT)
 # fill in parameters
-list_incid_age_tfrom_imm=list()
-for (n_sel_row in 1:nrow(df_mcmc_params %>% 
-               filter(ACCEPT & post_LLH>logLLH_cutoff*max(df_mcmc_params$post_LLH)) ) ) {
-all_params_mcmc[fit_params] <- unlist((df_mcmc_params %>%
-      filter(ACCEPT & post_LLH>logLLH_cutoff*max(df_mcmc_params$post_LLH)))[n_sel_row,fit_params])
-# regenerate slow progr rates
-all_params_mcmc$sigma_S = fcn_sigmaS_vals(baseval=all_params_mcmc$sigma_S_baseval,
-                                          slow_progr_expdep=all_params_mcmc$slow_progr_expdep,
-                                          n_age=all_params_mcmc$n_age,
-                                          slow_progr_age=all_params_mcmc$slow_progr_age)
-### ### ### ### ### ### ### 
-# scale down if sigma_S too big
-if (max(all_params_mcmc$sigma_S)>1/2) {
-  message("RESCALE!")
-  all_params_mcmc$sigma_S_baseval = all_params_mcmc$sigma_S_baseval*(0.5/max(all_params_mcmc$sigma_S))
-  all_params_mcmc$sigma_S = fcn_sigmaS_vals(baseval=all_params_mcmc$sigma_S_baseval,
-                                            slow_progr_expdep=all_params_mcmc$slow_progr_expdep,
-                                            n_age=all_params_mcmc$n_age,
-                                            slow_progr_age=all_params_mcmc$slow_progr_age) }
-diag(joint_CoB_UK_params$K_progr_slow)=(-rep(all_params_mcmc$sigma_S,
-                                             joint_CoB_UK_params$max_t/all_params_mcmc$d_age))
-diag(joint_CoB_UK_params$K_progr_fast)=(-rep(all_params_mcmc$sigma_F,
-                                             joint_CoB_UK_params$n_dim))
-### ### ### ### ### ### ### 
-tic(); joint_dde_sol <- run_joint_model(t_min=1+(1/joint_CoB_UK_params$time_step),
-                                 t_max_val=t_max,
-                                 joint_params=joint_CoB_UK_params,
-                                 orig_cntr_params=all_params_mcmc,
-                                 df_sol=joint_dde_sol, cntr_orig_pop_dyn=CoB_pop_dyn,
-                                 contact_matr=cont_matr); toc()
-# check that there are no NaNs
-all(!is.nan(joint_dde_sol))
-# create dataframe of incident cases from `joint_dde_sol`
-incid_age_tfrom_imm = fcn_incid_age_tfrom_imm(model_output = joint_dde_sol,
-      joint_params = joint_CoB_UK_params,CoB_params=all_params_mcmc  )
-message(paste0("#### ",n_sel_row,"th iter ####"))
-list_incid_age_tfrom_imm[[n_sel_row]] = incid_age_tfrom_imm
-}
+source("inflow_progr_immigr/functions/run_sample_from_posterior.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by time-since-entry (only)
@@ -302,7 +269,7 @@ ggplot(aes(x=n_t_5yr,y=value,color=type,group=iter)) +
   scale_size_manual(values=c(2,0)) +
   scale_color_manual(values=c("red","black")) +
   xlab("yrs since entry") + ylab("n cases") + 
-  ggtitle(label=sel_eth_group) + labs(color="",linewidth="",size="",caption=param_subfolder) +
+  ggtitle(label=sel_eth_group) + labs(color="",linewidth="",size="",caption=param_caption) +
   theme_bw() + standard_theme + theme(axis.text.y=element_text(size=9))
 #
 if (log_flag) { p_post_sample_t_since_imm <- p_post_sample_t_since_imm + scale_y_log10 }
@@ -328,10 +295,9 @@ ggplot(aes(x=age,y=value,color=type,group=interaction(type,iter))) + facet_wrap(
   geom_line(aes(linewidth=type),alpha=1/3) + 
   geom_point(aes(size=type),alpha=1/2) + 
   scale_linewidth_manual(values=c(1/10,1/5)) + scale_size_manual(values=c(2,0)) +  
-  scale_color_manual(values=c("red","black")) + 
-  xlab("") + ylab("n cases") + 
-  labs(color="",linewidth="",size="",caption=paste0(paste0(fit_params,"=",
-      acc_params_signif),collapse=",")) + ggtitle(label="",subtitle=sel_eth_group) + 
+  scale_color_manual(values=c("red","black")) +
+  xlab("") + ylab("n cases") + ggtitle(label="",subtitle=sel_eth_group) +
+  labs(color="",linewidth="",size="",caption=param_caption) + 
   theme_bw() + standard_theme + # scale_y_log10() +
   theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=10))
 if (log_flag) { p_post_sample_age <- p_post_sample_age + scale_y_log10 }
@@ -341,6 +307,8 @@ if (F) {
          width=44,height=22,units="cm")
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # look into indiv simuls
 # order of variables in CoB: c("S","L_s","L_f","I")
 xx = t(lapply(1:140, function(x) colMeans(joint_dde_sol[(x-1)*2+(1:2),1:144]) ) %>% 
