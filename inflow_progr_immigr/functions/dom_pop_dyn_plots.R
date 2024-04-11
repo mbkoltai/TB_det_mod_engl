@@ -37,14 +37,16 @@ pp_dom_pop_distr <- left_join( pop_age_tfrom_imm %>%
 ggplot(aes(x=age,y=value/1e3,color=name,group=name)) + # ,fill=name
   facet_wrap(~year,scales="free_y") +
   # geom_bar(stat="identity",position="dodge",color="black",linewidth=1/3,alpha=1/2) +
-  geom_line() + geom_point(aes(size=name,shape=name,fill=name,alpha=name),show.legend=F) + 
+  geom_line(show.legend=F) + 
+  geom_point(aes(size=name,shape=name,fill=name,alpha=name)) + 
   scale_y_continuous(limits=c(0,NA),expand=expansion(add=c(1/5,4))) +
-  labs(fill="",color="") + xlab("") + ylab("thousands") + 
+  xlab("") + ylab("thousands") + 
   scale_color_manual(values = c("red","black")) + 
   scale_fill_manual(values=c("red","grey")) +
   scale_alpha_manual(values=c(1/2,1)) +
-  scale_size_manual(values=c("ONS"=5,"simul"=2)) + 
+  scale_size_manual(values=c("ONS"=5,"simul"=3)) + 
   scale_shape_manual(values=c("ONS"=19,"simul"=21)) +
+  labs(fill="",shape="",color="",size="",alpha="") + 
   theme_bw() + standard_theme +
   theme(legend.position="top",legend.text=element_text(size=19),
         strip.text.x=element_text(size=20),
