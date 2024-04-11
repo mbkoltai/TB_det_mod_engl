@@ -249,58 +249,18 @@ source("inflow_progr_immigr/functions/run_sample_from_posterior.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by time-since-entry (only)
-log_flag=F
-p_post_sample_t_since_imm <- bind_rows(
-  # model
-  lapply(1:length(list_incid_age_tfrom_imm), function(x)
-      list_incid_age_tfrom_imm[[x]] %>% mutate(iter=x) ) %>% 
-    bind_rows() %>% # incid_age_tfrom_imm
-    group_by(n_t_5yr,year,iter) %>%
-    summarise(value=sum(value),type="model"),
-  # data
-  df_ets_plot %>% group_by(n_t_5yr,year) %>%
-            summarise(value=sum(value),type="ETS") ) %>%
-  filter(year %in% c(2006:2018)) %>%
-ggplot(aes(x=n_t_5yr,y=value,color=type,group=iter)) +
-  facet_wrap(~year,scales = "free_y") + # 
-  geom_line(aes(linewidth=type),alpha=1/2) + 
-  geom_point(aes(size=type),alpha=1/2) + 
-  scale_linewidth_manual(values=c(0,1/10)) + 
-  scale_size_manual(values=c(2,0)) +
-  scale_color_manual(values=c("red","black")) +
-  xlab("yrs since entry") + ylab("n cases") + 
-  ggtitle(label=sel_eth_group) + labs(color="",linewidth="",size="",caption=param_caption) +
-  theme_bw() + standard_theme + theme(axis.text.y=element_text(size=9))
-#
-if (log_flag) { p_post_sample_t_since_imm <- p_post_sample_t_since_imm + scale_y_log10 }
+log_flag=T
+source("inflow_progr_immigr/functions/plot_post_sample_t_since_imm.R")
 p_post_sample_t_since_imm
 if (F) {
-  ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,
-                "/annualcases_by_tsinceimm",ifelse(log_flag,"_log",""),".png"),
-         width=44,height=22,units="cm")
+ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,
+  "/annualcases_by_tsinceimm",ifelse(log_flag,"_log",""),".png"),
+  width=44,height=22,units="cm")
 }
 
 # PLOT BY AGE
-log_flag=F
-p_post_sample_age <- bind_rows(
-  lapply(1:length(list_incid_age_tfrom_imm), function(x)
-    list_incid_age_tfrom_imm[[x]] %>% mutate(iter=x) ) %>% 
-    bind_rows() %>% # incid_age_tfrom_imm %>%
-    group_by(age,year,iter) %>%
-    summarise(value=sum(value),type="model"),
-  df_ets_plot %>% group_by(age,year) %>%
-    summarise(value=sum(value),type="ETS") ) %>%
-  filter(year %in% c(2006:2018)) %>% 
-ggplot(aes(x=age,y=value,color=type,group=interaction(type,iter))) + facet_wrap(~year) +
-  geom_line(aes(linewidth=type),alpha=1/3) + 
-  geom_point(aes(size=type),alpha=1/2) + 
-  scale_linewidth_manual(values=c(1/10,1/5)) + scale_size_manual(values=c(2,0)) +  
-  scale_color_manual(values=c("red","black")) +
-  xlab("") + ylab("n cases") + ggtitle(label="",subtitle=sel_eth_group) +
-  labs(color="",linewidth="",size="",caption=param_caption) + 
-  theme_bw() + standard_theme + # scale_y_log10() +
-  theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=10))
-if (log_flag) { p_post_sample_age <- p_post_sample_age + scale_y_log10 }
+log_flag=T
+source("inflow_progr_immigr/functions/plot_post_sample_age.R")
 p_post_sample_age
 if (F) {
   ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,"/annualcases_by_age.png"),
