@@ -143,7 +143,7 @@ p_model_data
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN MCMC
 # MCMC chain length
-niter=2e3
+niter=2e4
 # dataframe for results
 df_mcmc_params=data.frame(matrix(NA,nrow=niter,
   ncol=length(c(fit_params,"LLH","post_LLH","ACCEPT")))) 
@@ -165,10 +165,15 @@ param_upper_lims = prior_vals; param_upper_lims["p_F"]=1
 param_upper_lims["slow_progr_expdep"]=1; param_upper_lims["foi_init"]=2
 source("inflow_progr_immigr/functions/calc_prior_prob.R")
 # standard deviations of the proposal distribution
-prop_dist_SD_vector = (cntr_orig_params[fit_params] %>% unlist %>% log %>% abs)/60
+prop_dist_sd_val=45
+prop_dist_SD_vector = (cntr_orig_params[fit_params] %>% unlist %>% log %>% abs)/prop_dist_sd_val
 # !!!!!!!!!!!!!!!!!!!!!
 # RUN MCMC
 tic(); source("inflow_progr_immigr/functions/run_mcmc_loop.R"); toc()
+write_csv(df_mcmc_params,
+          paste0(folder_path,sel_eth_group,"/df_mcmc_params_",
+          paste0("nrow",nrow(df_mcmc_params),"_sd",prop_dist_sd_val,
+                 "_priors",paste0(signif(prior_vals,digits = 2),collapse="_")),".csv"))
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
