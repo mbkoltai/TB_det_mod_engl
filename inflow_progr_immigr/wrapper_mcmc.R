@@ -15,7 +15,8 @@ sel_eth_group=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[2]
 source("fcns/main_fcns.R")
 source("inflow_progr_immigr/functions/create_functions.R")
 # source ETS/ONS data
-source("inflow_progr_immigr/functions/ets_data_ons_denoms.R")
+source("inflow_progr_immigr/functions/ets_data_ons_denoms.R") 
+# ets_input
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # mortality calculation
 source("inflow_progr_immigr/functions/mortality_calc.R")
@@ -49,8 +50,16 @@ source("inflow_progr_immigr/functions/params_forcing_functions.R")
 # load contact matrix for country of orig
 source("inflow_progr_immigr/functions/contact_matrix.R")
 
-# COUNTRY of ORIGIN model
+# COUNTRY of ORIGIN POPUL model
 source("inflow_progr_immigr/functions/cntr_of_orig_pop_model.R")
+# check pop dyn
+CoB_pop_dyn %>% as.data.frame() %>%
+  mutate(t=cntr_orig_params$sim_start_yr:cntr_orig_params$sim_end_yr) %>% pivot_longer(!t) %>%
+  mutate(agegr=as.numeric(gsub("V","",name))) %>%
+ggplot(aes(x=t,y=value/1e6)) + 
+  geom_line() + facet_wrap(~agegr) + 
+  xlab("") + ylab("million ppl") +
+  theme_bw() + standard_theme
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # SOLVE EQUATIONS for population dynamics IN THE UK
@@ -69,6 +78,7 @@ toc()
 # adjust init values
 flag_initcond_adj=T
 source("inflow_progr_immigr/functions/corr_init_val.R")
+# init conditions:
 round(m_pop_dyn_dom[1,1:joint_CoB_UK_params$n_age],1)
 
 # dataframe for whole pop dynamics
@@ -81,19 +91,11 @@ pp_dom_pop_dyn
 # age distrib only in 2011 and 2021
 pp_dom_pop_distr
 
-# prevalence at starting point of immigration
-par(mfrow=c(1,2)) #set up the plotting space
-plot( (cntr_orig_latents_pop_norm %>% 
-  filter(time==joint_CoB_UK_params$data_start_year & 
-           var_name %in% c("L_s","L_f") ) %>%
-  select(agegroup,perc_pop,var_name) %>%
-  pivot_wider(names_from=var_name,values_from=perc_pop))$L_s*100,
-  type="b",ylim=c(0,100/2),ylab="% Ls") # 0.001,1/2),log="y"
-plot((cntr_orig_latents_pop_norm %>% 
-    filter(time==1975 & var_name %in% c("L_s","L_f") ) %>%
-    select(agegroup,perc_pop,var_name) %>%
-    pivot_wider(names_from=var_name,values_from=perc_pop))$L_f*100,
-     type="b",col="blue",ylab="% Lf")
+# prevalence at starting point of immigration (in CoB)
+sel_plot_var=c("stat","dyn")[2]; k_var="Ls"
+val_abline=20
+source("inflow_progr_immigr/functions/CoB_prevalence_plot.R")
+p_dyn
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # JOINT MODEL: cntr of origin + immigration + progression in UK
@@ -123,13 +125,6 @@ joint_dde_sol <- run_joint_model(t_min=1+(1/joint_CoB_UK_params$time_step),
                                  contact_matr=cont_matr)
 toc()
 
-# # check pop dyn
-# CoB_pop_dyn %>% as.data.frame() %>% 
-#   mutate(t=row_number()) %>% pivot_longer(!t) %>% 
-#   mutate(agegr=as.numeric(gsub("V","",name))) %>%
-# ggplot(aes(x=t,y=value/1e6)) + geom_line() + facet_wrap(~agegr) +
-#   theme_bw() + standard_theme
-  
 # create dataframe of incident cases
 # source("inflow_progr_immigr/functions/create_incid_df.R")
 incid_age_tfrom_imm = fcn_incid_age_tfrom_imm(model_output = joint_dde_sol,
@@ -139,10 +134,14 @@ incid_age_tfrom_imm = fcn_incid_age_tfrom_imm(model_output = joint_dde_sol,
 # shape ETS data
 source("inflow_progr_immigr/functions/shape_ets_data.R")
 
+# plot single model run vs ETS
+fit_params <- c("p_F","sigma_F","sigma_S_baseval","slow_progr_expdep","foi_init")
+log_flag=T
+source("inflow_progr_immigr/functions/plot_incid_age_tfrom_imm_ETS.R")
+p_model_data
 
 # MCMC loop
 niter=100
-fit_params <- c("p_F","sigma_F","sigma_S_baseval","slow_progr_expdep","foi_init")
 df_mcmc_params=data.frame(matrix(NA,nrow=niter,
   ncol=length(c(fit_params,"LLH","post_LLH","ACCEPT")))) 
 colnames(df_mcmc_params) <- c(fit_params,"LLH","post_LLH","ACCEPT")

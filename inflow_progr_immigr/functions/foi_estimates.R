@@ -34,8 +34,11 @@ if (length(1950:2020)>length(ARI_dodd2016)) {
                     rep(tail(ARI_dodd2016,1),length(1950:2020)-length(ARI_dodd2016)))
 }
 
-plot(1950:2020,ARI_dodd2016,type="b",ylab="ARI",
-     ylim=c(0,1.05*max(ARI_dodd2016,na.rm=T)),cex=1/2)
+# plot ARI
+if (F) {
+plot(1950:2020,ARI_dodd2016,type="b",xlab="",ylab="ARI",
+     ylim=c(0,1.05*max(ARI_dodd2016,na.rm=T)),cex=2/3)
+}
 
 WHO_fill_in=F
 if (WHO_fill_in) {
