@@ -175,9 +175,9 @@ tic(); source("inflow_progr_immigr/functions/run_mcmc_loop.R"); toc()
 # EVALUATE results
 
 # trace LLH of accepted parsets
-plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b"); abline(v=30)
+plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b"); abline(v=150)
 # select burn-in threshold
-n_burn_in=28
+n_burn_in=150
 
 # mean of accepted params
 acc_params_signif = signif(colMeans(
@@ -187,8 +187,7 @@ param_subfolder = paste0(paste0(fit_params,"",acc_params_signif),collapse=",")
 param_caption=paste0(paste0(fit_params,"=",acc_params_signif),collapse=",")
 
 # histograms of parameters (what logLLH cutoff?)
-((df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),]) %>% 
-  # rownames_to_column() %>% 
+(df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),] %>% 
   select(!c(LLH,post_LLH,ACCEPT)) %>%
   mutate(`1/σ_S`=1/sigma_S_baseval,
          `1/σ_F`=1/sigma_F,
@@ -204,12 +203,10 @@ ggplot() + facet_wrap(~name,scales="free_x") +
   xlab("") + theme_bw() + standard_theme # scale_x_log10() + 
 if (F) {
   ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,"/param_histograms.png"),
-         width=33,height=16,units="cm") }
+         width=33,height=16,units="cm") 
+  }
 
 # caterpillar plot
-# df_mcmc_params %>% rownames_to_column(var="n_it") %>% 
-#   mutate(n_it=as.numeric(n_it)) %>%
-#   filter(post_LLH>logLLH_cutoff*max(df_mcmc_params$post_LLH)) 
 (df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),] %>%
   mutate(n_it=row_number()) %>%
   # filter(ACCEPT) %>%
@@ -249,7 +246,7 @@ source("inflow_progr_immigr/functions/run_sample_from_posterior.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by time-since-entry (only)
-log_flag=T
+log_flag=F
 source("inflow_progr_immigr/functions/plot_post_sample_t_since_imm.R")
 p_post_sample_t_since_imm
 if (F) {
@@ -259,7 +256,7 @@ ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,
 }
 
 # PLOT BY AGE
-log_flag=T
+log_flag=F
 source("inflow_progr_immigr/functions/plot_post_sample_age.R")
 p_post_sample_age
 if (F) {
