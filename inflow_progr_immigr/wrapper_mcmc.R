@@ -173,7 +173,7 @@ write_csv(df_mcmc_params,
 # EVALUATE results
 
 # trace LLH of accepted parsets
-plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH")
+plot((df_mcmc_params %>% filter(ACCEPT) %>% filter(row_number()<100))$post_LLH,type="b",ylab="logLLH")
 # select burn-in threshold
 n_burn_in=50; abline(v=50,col="red")
 
@@ -203,8 +203,9 @@ ggplot() + facet_wrap(~name,scales="free_x") +
         mutate(`1/σ_S`=1/sigma_S_baseval,`1/σ_F`=1/sigma_F) %>% 
         select(!c(sigma_S_baseval,sigma_F)) %>%
       pivot_longer(!ACCEPT) %>% group_by(name) %>% summarise(mean=mean(value)),
-      aes(xintercept=mean,color="<posterior>")) +
-  scale_color_manual(values = c("prior"="blue","<posterior>"="red")) + labs(color="") +
+      aes(xintercept=mean,color="mean of \nposterior")) +
+  scale_y_continuous(expand=expansion(mult=c(1/100,1/20))) +
+  scale_color_manual(values = c("prior"="blue","mean of \nposterior"="red")) + labs(color="") +
   xlab("") + theme_bw() + standard_theme # scale_x_log10() 
 if (F) {
   ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,"/param_histograms.png"),
@@ -251,6 +252,7 @@ if (F) {
 # rerun with given parameters
 df_mcmc_params %>% rownames_to_column() %>% filter(ACCEPT)
 # fill in parameters
+sample_type=c("all","n_random")[2]; n_size=100
 source("inflow_progr_immigr/functions/run_sample_from_posterior.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 

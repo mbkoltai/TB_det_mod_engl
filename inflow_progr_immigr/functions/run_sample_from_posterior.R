@@ -1,8 +1,15 @@
 list_incid_age_tfrom_imm=list()
-n_row_post=nrow( (df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),] )
+# n_row_post=
 
-for (n_sel_row in 1:n_row_post ) {
-  all_params_mcmc[fit_params] <- unlist(((df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),])[n_sel_row,fit_params])
+n_samples <- list(
+  "all"=1:nrow( (df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),] ),
+  "n_random"=sample(x=1:nrow((df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),] ),
+                            size=n_size))
+k_cntr=0
+for (k_sel_row in n_samples[[sample_type]]) {
+  k_cntr=k_cntr+1
+  all_params_mcmc[fit_params] <- unlist( (
+    (df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),])[k_sel_row,fit_params])
   # regenerate slow progr rates
   all_params_mcmc$sigma_S = fcn_sigmaS_vals(baseval=all_params_mcmc$sigma_S_baseval,
                                             slow_progr_expdep=all_params_mcmc$slow_progr_expdep,
@@ -32,7 +39,7 @@ for (n_sel_row in 1:n_row_post ) {
   all(!is.nan(joint_dde_sol))
   # create dataframe of incident cases from `joint_dde_sol`
   incid_age_tfrom_imm = fcn_incid_age_tfrom_imm(model_output = joint_dde_sol,
-                                                joint_params = joint_CoB_UK_params,CoB_params=all_params_mcmc  )
-  message(paste0("#### ",n_sel_row,"/",n_row_post,"th iter ####"))
-  list_incid_age_tfrom_imm[[n_sel_row]] = incid_age_tfrom_imm
+                          joint_params = joint_CoB_UK_params,CoB_params=all_params_mcmc  )
+  message(paste0("#### ",k_cntr,"/",length(n_samples[[sample_type]]),"th iter ####"))
+  list_incid_age_tfrom_imm[[k_cntr]] = incid_age_tfrom_imm
 }
