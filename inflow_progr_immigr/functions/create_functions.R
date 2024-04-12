@@ -357,7 +357,7 @@ fcn_wrangle_popdyn_to_df <- function(pop_dyn_matr,pop_dom_pars,age_max) {
     group_by(time,n_t_5yr,age_5yr) %>%
     summarise(value=sum(value)) %>%
     mutate(age=paste0("[",(age_5yr-1)*5,",",age_5yr*5,")"),
-           age_5yr=ifelse(age_5yr>(age_max/5-1),age_max/5,age_5yr),
+           age_5yr=ifelse(age_5yr>(-1+age_max/5),age_max/5,age_5yr),
            age=factor(ifelse(age_5yr>=age_max/5,"85+",age))) %>%
     ungroup() %>% arrange(n_t_5yr,age_5yr) %>%
     mutate(age=factor(age,levels=unique(age))) %>%

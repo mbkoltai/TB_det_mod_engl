@@ -54,7 +54,8 @@ source("inflow_progr_immigr/functions/contact_matrix.R")
 source("inflow_progr_immigr/functions/cntr_of_orig_pop_model.R")
 # check pop dyn
 CoB_pop_dyn %>% as.data.frame() %>%
-  mutate(t=cntr_orig_params$sim_start_yr:cntr_orig_params$sim_end_yr) %>% pivot_longer(!t) %>%
+  mutate(t=cntr_orig_params$sim_start_yr:cntr_orig_params$sim_end_yr) %>% 
+  pivot_longer(!t) %>%
   mutate(agegr=as.numeric(gsub("V","",name))) %>%
 ggplot(aes(x=t,y=value/1e6)) + 
   geom_line() + facet_wrap(~agegr) + 
@@ -83,7 +84,8 @@ round(m_pop_dyn_dom[1,1:joint_CoB_UK_params$n_age],1)
 
 # dataframe for whole pop dynamics
 pop_age_tfrom_imm <- fcn_wrangle_popdyn_to_df(pop_dyn_matr=m_pop_dyn_dom,
-                            pop_dom_pars=joint_CoB_UK_params,age_max=90)
+                            pop_dom_pars=joint_CoB_UK_params,
+                            age_max=max_agelim)
 # PLOT (aggregate ONLY by age, not time since immigr)
 source("inflow_progr_immigr/functions/dom_pop_dyn_plots.R")
 # plot of dynamics (from 1975)
@@ -91,28 +93,13 @@ pp_dom_pop_dyn
 # age distrib only in 2011 and 2021
 pp_dom_pop_distr
 
-# prevalence at starting point of immigration (in CoB)
-sel_plot_var=c("stat","dyn")[2]; k_var="Ls"
-val_abline=20
-source("inflow_progr_immigr/functions/CoB_prevalence_plot.R")
-p_dyn
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # JOINT MODEL: cntr of origin + immigration + progression in UK
 
 # create matrix for results
 joint_CoB_UK_params$time_step <- 1/2
-t_max <- with(cntr_orig_params,
-    length(sim_start_yr:sim_end_yr) )*(1/joint_CoB_UK_params$time_step)
-joint_dde_sol <- matrix(0,ncol=joint_CoB_UK_params$n_age*4+
-                          joint_CoB_UK_params$n_dim*2,nrow=t_max)
-# init cond (assuming no latents in the UK at t=0 (in 1975) )
-for (k in 1:(1/joint_CoB_UK_params$time_step) ) {
-  # susceptibles
-  joint_dde_sol[k,1:joint_CoB_UK_params$n_age] <- round(CoB_pop_dyn[1,])
-  # infections
-  joint_dde_sol[k,(1:joint_CoB_UK_params$n_age)+3*joint_CoB_UK_params$n_age] <- 1e3 
-}
+source("inflow_progr_immigr/functions/set_init_cond_joint_dde_sol.R")
 
 # RUN SIMULATION
 tic()
@@ -125,9 +112,15 @@ joint_dde_sol <- run_joint_model(t_min=1+(1/joint_CoB_UK_params$time_step),
                                  contact_matr=cont_matr)
 toc()
 
+# prevalence at starting point of immigration (in CoB)
+sel_plot_var=c("stat","dyn")[2]; k_var=c("Ls","Lf","I")[2]
+val_abline=20
+source("inflow_progr_immigr/functions/CoB_prevalence_plot.R")
+p_dyn
+
 # create dataframe of incident cases
 # source("inflow_progr_immigr/functions/create_incid_df.R")
-incid_age_tfrom_imm = fcn_incid_age_tfrom_imm(model_output = joint_dde_sol,
+incid_age_tfrom_imm = fcn_incid_age_tfrom_imm(model_output=joint_dde_sol,
                         joint_params=joint_CoB_UK_params,
                         CoB_params=cntr_orig_params)
 
@@ -180,9 +173,9 @@ write_csv(df_mcmc_params,
 # EVALUATE results
 
 # trace LLH of accepted parsets
-plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b"); abline(v=150)
+plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH")
 # select burn-in threshold
-n_burn_in=150
+n_burn_in=50; abline(v=50,col="red")
 
 # mean of accepted params
 acc_params_signif = signif(colMeans(
@@ -203,9 +196,16 @@ ggplot() + facet_wrap(~name,scales="free_x") +
   geom_histogram(aes(x=value),fill="lightgrey",color="black",linewidth=1/3) +
   geom_vline(data=df_mcmc_params[1,fit_params] %>% 
       mutate(n=1,`1/σ_S`=1/sigma_S_baseval,`1/σ_F`=1/sigma_F) %>% 
-        select(!contains("sigma"))%>% pivot_longer(!n), aes(xintercept=value,color="prior")) +
-  scale_color_manual(values = c("prior" = "blue")) + labs(color="") +
-  xlab("") + theme_bw() + standard_theme # scale_x_log10() + 
+        select(!contains("sigma"))%>% pivot_longer(!n),
+      aes(xintercept=value,color="prior")) +
+  geom_vline(data=(df_mcmc_params %>% 
+      filter(ACCEPT))[-(1:n_burn_in),c(fit_params,"ACCEPT")] %>%
+        mutate(`1/σ_S`=1/sigma_S_baseval,`1/σ_F`=1/sigma_F) %>% 
+        select(!c(sigma_S_baseval,sigma_F)) %>%
+      pivot_longer(!ACCEPT) %>% group_by(name) %>% summarise(mean=mean(value)),
+      aes(xintercept=mean,color="<posterior>")) +
+  scale_color_manual(values = c("prior"="blue","<posterior>"="red")) + labs(color="") +
+  xlab("") + theme_bw() + standard_theme # scale_x_log10() 
 if (F) {
   ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,"/param_histograms.png"),
          width=33,height=16,units="cm") 
@@ -217,7 +217,7 @@ if (F) {
   # filter(ACCEPT) %>%
   pivot_longer(!c(n_it,LLH,ACCEPT)) %>% # post_LLH,
 ggplot(aes(x=n_it,y=value,group=1)) + facet_wrap(~name,scales="free_y") +
-  geom_line(linewidth=1/3) + geom_point(aes(color=ACCEPT,size=ACCEPT),alpha=3/4) +
+  geom_line(linewidth=1/3) + # geom_point(aes(color=ACCEPT,size=ACCEPT),alpha=3/4) +
   scale_color_manual(values=c(NA,"red")) + scale_size_manual(values=c(0,1)) +
   ggtitle(label=sel_eth_group) + labs(caption=param_caption) +
   theme_bw() + standard_theme # + theme(axis.text.x = element_text(size=4))
@@ -228,12 +228,16 @@ if (F) {
   }
 
 # correlations? scatter plots
-pairs.panels(
-  (df_mcmc_params %>% filter(ACCEPT))[-(1:50),fit_params], 
-             method = "pearson", # correlation method
-             hist.col = "#00AFBB",
-             density = TRUE,  # show density plots
-             ellipses = TRUE) # show correlation ellipses
+# pairs.panels
+pairs.panels( (df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),fit_params], 
+             method="pearson", # correlation method
+             hist.col="lightgrey",cex.labels=1.5,
+             density=TRUE,  # show density plots
+             ellipses=TRUE,cex.cor=4,cex=1/2,alpha = 1/3) # show correlation ellipses
+if (F) {
+  ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,"/corr_plots.png"),
+         width=33,height=16,units="cm") 
+}
 
 
 # corr?

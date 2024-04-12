@@ -32,7 +32,8 @@ names(l_dyn_preval)=c("Ls","Lf","I")
 p_dyn <- l_dyn_preval[[k_var]] %>%
 ggplot(aes(x=year,y=value*100,color=dec_ind,group=dec_ind)) + 
   facet_wrap(~age_dec_char) + geom_line() + 
-  xlab("") + ylab("% popul") +
+  xlab("") + ylab("% popul") + 
+  ggtitle(paste0(k_var," prevalence in CoB popul")) +
   theme_bw() + standard_theme
 
 p_dyn

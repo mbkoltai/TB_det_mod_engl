@@ -9,8 +9,9 @@ ggplot(aes(x=year,y=value/1e3)) +
   facet_wrap(~age,scales="free_y") + 
   geom_line() + geom_point(aes(size=col_val),color="darkgrey",show.legend=F) +
   geom_point(aes(y=row_max),color=NA,show.legend=F) + 
-  geom_point(data=bind_rows( ons_2011_ethn_age_ROB %>% mutate(year=2011),
-                             ons_2021_ethn_age_ROB %>% mutate(year=2021)) %>%
+  geom_point(data=bind_rows(
+    ons_2011_ethn_age_ROB %>% mutate(year=2011),
+    ons_2021_ethn_age_ROB %>% mutate(year=2021)) %>%
                filter(grepl(sel_eth_group,Ethnicity) & grepl("foreign",ROB)) %>%
                mutate(age=unique(pop_age_tfrom_imm$age)[as.numeric(agegroup)]),
              color="red",size=3,alpha=2/3) +
@@ -27,11 +28,12 @@ pp_dom_pop_distr <- left_join( pop_age_tfrom_imm %>%
              summarise(value=sum(value)) %>%
              mutate(year=time+joint_CoB_UK_params$data_start_year) %>%
              filter(year %in% c(2011,2021)) %>% rename(simul=value),
-           bind_rows( ons_2011_ethn_age_ROB %>% mutate(year=2011),
-                      ons_2021_ethn_age_ROB %>% mutate(year=2021)) %>%
-             filter(grepl(sel_eth_group,Ethnicity) & grepl("foreign",ROB)) %>%
-             mutate(age=unique(pop_age_tfrom_imm$age)[as.numeric(agegroup)]) %>%
-             rename(ONS=value) ) %>% 
+           bind_rows( 
+             ons_2011_ethn_age_ROB %>% mutate(year=2011),
+             ons_2021_ethn_age_ROB %>% mutate(year=2021)) %>%
+              filter(grepl(sel_eth_group,Ethnicity) & grepl("foreign",ROB)) %>%
+              mutate(age=unique(pop_age_tfrom_imm$age)[as.numeric(agegroup)]) %>%
+              rename(ONS=value) ) %>% 
   pivot_longer(c(simul,ONS)) %>% 
   # mutate(age=factor(gsub(",","-\n",age),levels=unique(gsub(",","-\n",age)))) %>%
 ggplot(aes(x=age,y=value/1e3,color=name,group=name)) + # ,fill=name
