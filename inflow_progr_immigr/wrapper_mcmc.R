@@ -9,7 +9,7 @@
 
 folder_path <- paste0("output/inflow_progr_immigr/model_data_comp/mcmc/")
 # select ethnic group
-sel_eth_group=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[2]
+sel_eth_group=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[1]
 
 # load functions
 source("fcns/main_fcns.R")
@@ -55,10 +55,11 @@ source("inflow_progr_immigr/functions/cntr_of_orig_pop_model.R")
 # check pop dyn
 CoB_pop_dyn %>% as.data.frame() %>%
   mutate(t=cntr_orig_params$sim_start_yr:cntr_orig_params$sim_end_yr) %>% 
+  # ,total_pop=rowSums(CoB_pop_dyn)
   pivot_longer(!t) %>%
   mutate(agegr=as.numeric(gsub("V","",name))) %>%
 ggplot(aes(x=t,y=value/1e6)) + 
-  geom_line() + facet_wrap(~agegr) + 
+  geom_line() + facet_wrap(~agegr) +
   xlab("") + ylab("million ppl") +
   theme_bw() + standard_theme
 
@@ -76,6 +77,7 @@ for (n_t in 2:nrow(m_pop_dyn_dom)) {
                                         state_vars=m_pop_dyn_dom[n_t-1,],
                                         parms=joint_CoB_UK_params) }
 toc()
+
 # adjust init values
 flag_initcond_adj=T
 source("inflow_progr_immigr/functions/corr_init_val.R")
@@ -87,18 +89,16 @@ pop_age_tfrom_imm <- fcn_wrangle_popdyn_to_df(pop_dyn_matr=m_pop_dyn_dom,
                             pop_dom_pars=joint_CoB_UK_params,
                             age_max=max_agelim)
 # PLOT (aggregate ONLY by age, not time since immigr)
-source("inflow_progr_immigr/functions/dom_pop_dyn_plots.R")
 # plot of dynamics (from 1975)
-pp_dom_pop_dyn
+source("inflow_progr_immigr/functions/plot_dom_pop_dyn.R",print.eval = T)
 # age distrib only in 2011 and 2021
-pp_dom_pop_distr
-
+source("inflow_progr_immigr/functions/plot_dom_pop_distr_2011_2021.R",print.eval=T)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # JOINT MODEL: cntr of origin + immigration + progression in UK
 
 # create matrix for results
-joint_CoB_UK_params$time_step <- 1/2
+joint_CoB_UK_params$time_step=1/2; n_init_inf=1e3
 source("inflow_progr_immigr/functions/set_init_cond_joint_dde_sol.R")
 
 # RUN SIMULATION
@@ -112,39 +112,38 @@ joint_dde_sol <- run_joint_model(t_min=1+(1/joint_CoB_UK_params$time_step),
                                  contact_matr=cont_matr)
 toc()
 
-# prevalence at starting point of immigration (in CoB)
-sel_plot_var=c("stat","dyn")[2]; k_var=c("Ls","Lf","I")[2]
+# prevalence (in CoB) in 1975 or its dynamics
+sel_plot_var=c("stat","dyn")[1]; k_var=c("Ls","Lf","I")[2]
 val_abline=20
-source("inflow_progr_immigr/functions/CoB_prevalence_plot.R")
-p_dyn
+source("inflow_progr_immigr/functions/CoB_prevalence_plot.R",print.eval=T)
+# p_dyn
 
 # create dataframe of incident cases
 # source("inflow_progr_immigr/functions/create_incid_df.R")
 incid_age_tfrom_imm = fcn_incid_age_tfrom_imm(model_output=joint_dde_sol,
-                        joint_params=joint_CoB_UK_params,
-                        CoB_params=cntr_orig_params)
-
+                                              joint_params=joint_CoB_UK_params,
+                                              CoB_params=cntr_orig_params)
 # shape ETS data
 source("inflow_progr_immigr/functions/shape_ets_data.R")
 
 # plot single model run vs ETS
 fit_params <- c("p_F","sigma_F","sigma_S_baseval","slow_progr_expdep","foi_init")
-log_flag=F; sel_plot_var=c("t_since","age")[2]
-source("inflow_progr_immigr/functions/plot_incid_age_tfrom_imm_ETS.R")
-p_model_data
+log_flag=F; sel_plot_var=c("t_since","age")[1]
+source("inflow_progr_immigr/functions/plot_incid_age_tfrom_imm_ETS.R",print.eval = T)
+# p_model_data
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN MCMC
 # MCMC chain length
-niter=2e4
+niter=4e3
 # dataframe for results
 df_mcmc_params=data.frame(matrix(NA,nrow=niter,
   ncol=length(c(fit_params,"LLH","post_LLH","ACCEPT")))) 
 colnames(df_mcmc_params) <- c(fit_params,"LLH","post_LLH","ACCEPT")
 # initial condition for parameters
-df_mcmc_params[1,] <- c(p_F=cntr_orig_params$p_F,
-  sigma_F=cntr_orig_params$sigma_F,
-  sigma_S_baseval=cntr_orig_params$sigma_S_baseval,
+df_mcmc_params[1,] <- c(p_F=0.3, # cntr_orig_params$p_F
+  sigma_F=1/2, # cntr_orig_params$sigma_F
+  sigma_S_baseval=1/300, # cntr_orig_params$sigma_S_baseval
   slow_progr_expdep=cntr_orig_params$slow_progr_expdep,
   foi_init=cntr_orig_params$foi_init,
   LLH=NA,post_LLH=NA,ACCEPT=NA)
@@ -153,75 +152,56 @@ class(df_mcmc_params$ACCEPT)="logical"; df_mcmc_params$ACCEPT[1]=T
 # create new parameter vector as don't want to change default ones
 all_params_mcmc <- cntr_orig_params
 # upper limits of parameters
-prior_vals = unlist(c(tail(df_mcmc_params %>% filter(ACCEPT),1)[fit_params])) 
-param_upper_lims = prior_vals; param_upper_lims["p_F"]=1
-param_upper_lims["slow_progr_expdep"]=1; param_upper_lims["foi_init"]=2
+prior_vals=list()
+# mean values for priors
+prior_vals$means = unlist(c(tail(df_mcmc_params %>% filter(ACCEPT),1)[fit_params])) 
+# SDs for priors (sampling on log scale)
+prior_vals$SD=c("sigma_F"=1/2,"sigma_S_baseval"=1)
+# upper limits for some parameters
+param_upper_lims = prior_vals$means[c("p_F","slow_progr_expdep","foi_init")]
+param_upper_lims["p_F"]=1; param_upper_lims["foi_init"]=1
+param_upper_lims["slow_progr_expdep"]=1 
 source("inflow_progr_immigr/functions/calc_prior_prob.R")
 # standard deviations of the proposal distribution
-prop_dist_sd_val=45
+prop_dist_sd_val=50
 prop_dist_SD_vector = (cntr_orig_params[fit_params] %>% unlist %>% log %>% abs)/prop_dist_sd_val
 # !!!!!!!!!!!!!!!!!!!!!
 # RUN MCMC
 tic(); source("inflow_progr_immigr/functions/run_mcmc_loop.R"); toc()
+
+if (F) {
 write_csv(df_mcmc_params,
           paste0(folder_path,sel_eth_group,"/df_mcmc_params_",
-          paste0("nrow",nrow(df_mcmc_params),"_sd",prop_dist_sd_val,
-                 "_priors",paste0(signif(prior_vals,digits = 2),collapse="_")),".csv"))
+            paste0("nrow",nrow(df_mcmc_params),"_sd",prop_dist_sd_val,"_priors",
+            paste0(signif(prior_vals$means,digits=2),collapse="_")),".csv") )
+}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # EVALUATE results
 
 # trace LLH of accepted parsets
-plot((df_mcmc_params %>% filter(ACCEPT) %>% filter(row_number()<100))$post_LLH,type="b",ylab="logLLH")
+plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH") 
+#  %>% filter(row_number()<100)
 # select burn-in threshold
-n_burn_in=50; abline(v=50,col="red")
+n_burn_in=round(0.18*sum(df_mcmc_params$ACCEPT,na.rm=T)); abline(v=n_burn_in,col="red")
 
 # mean of accepted params
 acc_params_signif = signif(colMeans(
   ((df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),])[,fit_params]),digits=2)
 #  & post_LLH > 1.1*max(df_mcmc_params$post_LLH[df_mcmc_params$ACCEPT])
 param_subfolder = paste0(paste0(fit_params,"",acc_params_signif),collapse=",")
-param_caption=paste0(paste0(fit_params,"=",acc_params_signif),collapse=",")
+param_caption = paste0(paste0(fit_params,"=",acc_params_signif),collapse=",")
 
 # histograms of parameters (what logLLH cutoff?)
-(df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),] %>% 
-  select(!c(LLH,post_LLH,ACCEPT)) %>%
-  mutate(`1/σ_S`=1/sigma_S_baseval,
-         `1/σ_F`=1/sigma_F,
-         n_it=row_number()) %>% 
-  select(!c(sigma_S_baseval,sigma_F)) %>%
-  pivot_longer(!n_it) %>%
-ggplot() + facet_wrap(~name,scales="free_x") +
-  geom_histogram(aes(x=value),fill="lightgrey",color="black",linewidth=1/3) +
-  geom_vline(data=df_mcmc_params[1,fit_params] %>% 
-      mutate(n=1,`1/σ_S`=1/sigma_S_baseval,`1/σ_F`=1/sigma_F) %>% 
-        select(!contains("sigma"))%>% pivot_longer(!n),
-      aes(xintercept=value,color="prior")) +
-  geom_vline(data=(df_mcmc_params %>% 
-      filter(ACCEPT))[-(1:n_burn_in),c(fit_params,"ACCEPT")] %>%
-        mutate(`1/σ_S`=1/sigma_S_baseval,`1/σ_F`=1/sigma_F) %>% 
-        select(!c(sigma_S_baseval,sigma_F)) %>%
-      pivot_longer(!ACCEPT) %>% group_by(name) %>% summarise(mean=mean(value)),
-      aes(xintercept=mean,color="mean of \nposterior")) +
-  scale_y_continuous(expand=expansion(mult=c(1/100,1/20))) +
-  scale_color_manual(values = c("prior"="blue","mean of \nposterior"="red")) + labs(color="") +
-  xlab("") + theme_bw() + standard_theme # scale_x_log10() 
+source("inflow_progr_immigr/functions/plot_mcmc_posterior_histogr.R",print.eval=T)
 if (F) {
   ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,"/param_histograms.png"),
          width=33,height=16,units="cm") 
   }
 
 # caterpillar plot
-(df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),] %>%
-  mutate(n_it=row_number()) %>%
-  # filter(ACCEPT) %>%
-  pivot_longer(!c(n_it,LLH,ACCEPT)) %>% # post_LLH,
-ggplot(aes(x=n_it,y=value,group=1)) + facet_wrap(~name,scales="free_y") +
-  geom_line(linewidth=1/3) + # geom_point(aes(color=ACCEPT,size=ACCEPT),alpha=3/4) +
-  scale_color_manual(values=c(NA,"red")) + scale_size_manual(values=c(0,1)) +
-  ggtitle(label=sel_eth_group) + labs(caption=param_caption) +
-  theme_bw() + standard_theme # + theme(axis.text.x = element_text(size=4))
+source("inflow_progr_immigr/functions/plot_mcmc_trace_caterpillar.R",print.eval=T)
 # scale_y_log10() + 
 if (F) {
   ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,"/param_traces.png"),
@@ -229,47 +209,41 @@ if (F) {
   }
 
 # correlations? scatter plots
-# pairs.panels
+library(psych)
 pairs.panels( (df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),fit_params], 
              method="pearson", # correlation method
              hist.col="lightgrey",cex.labels=1.5,
              density=TRUE,  # show density plots
-             ellipses=TRUE,cex.cor=4,cex=1/2,alpha = 1/3) # show correlation ellipses
+             ellipses=TRUE,cex.cor=4,cex=1/2,alpha = 1/3)
 if (F) {
   ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,"/corr_plots.png"),
          width=33,height=16,units="cm") 
 }
 
-
-# corr?
-# plot((bind_rows(df_mcmc_params) %>% unique())$sigma_S_baseval,
-#       (bind_rows(df_mcmc_params) %>% unique())$slow_progr_expdep)
-
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # plot trajectories
 
-# rerun with given parameters
+# rerun with parameters from posterior
 df_mcmc_params %>% rownames_to_column() %>% filter(ACCEPT)
 # fill in parameters
-sample_type=c("all","n_random")[2]; n_size=100
+sample_type=c("all","n_random")[2]; n_size=50
 source("inflow_progr_immigr/functions/run_sample_from_posterior.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by time-since-entry (only)
-log_flag=F
-source("inflow_progr_immigr/functions/plot_post_sample_t_since_imm.R")
-p_post_sample_t_since_imm
+log_flag=T
+source("inflow_progr_immigr/functions/plot_post_sample_t_since_imm.R",print.eval=T)
 if (F) {
-ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,
+ggsave( paste0(folder_path,sel_eth_group,"/",param_subfolder,
   "/annualcases_by_tsinceimm",ifelse(log_flag,"_log",""),".png"),
-  width=44,height=22,units="cm")
+    width=44,height=22,units="cm")
 }
 
 # PLOT BY AGE
 log_flag=F
-source("inflow_progr_immigr/functions/plot_post_sample_age.R")
-p_post_sample_age
+source("inflow_progr_immigr/functions/plot_post_sample_age.R",print.eval=T)
+# p_post_sample_age
 if (F) {
   ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,"/annualcases_by_age.png"),
          width=44,height=22,units="cm")
@@ -281,15 +255,15 @@ if (F) {
 # order of variables in CoB: c("S","L_s","L_f","I")
 xx = t(lapply(1:140, function(x) colMeans(joint_dde_sol[(x-1)*2+(1:2),1:144]) ) %>% 
          bind_cols()); rownames(xx)=c()
-# 
+# plot prevalence % pop
 data.frame(time=cntr_orig_params$sim_start_yr+(1:nrow(joint_dde_sol))/2,
            (xx[,(1:36)+1*cntr_orig_params$n_age])/CoB_pop_dyn) %>% # 
-  pivot_longer(!time) %>% mutate(age=as.numeric(gsub("X","",name))) %>%
+  pivot_longer(!time) %>% 
+  mutate(age=as.numeric(gsub("X","",name))*2.5) %>%
   filter(time>1975) %>%
 ggplot() + geom_line(aes(x=time,y=value*100)) + 
   facet_wrap(~age,scales="free_y") + # ,group=name,color=age
   ylab("% pop") + theme_bw() + standard_theme
-  
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###

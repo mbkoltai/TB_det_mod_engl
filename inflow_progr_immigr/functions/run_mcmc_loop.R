@@ -1,3 +1,5 @@
+# MCMC chain
+
 for (k_val in 1:niter){
   
   if (k_val==1) {
@@ -10,27 +12,28 @@ for (k_val in 1:niter){
     }
   # proposedx[1] is a proportion so cannot be <0 or >1
   # p_F
-  if (proposedx[names(param_upper_lims) %in% "p_F"]>1) {
-    proposedx[names(param_upper_lims) %in% "p_F"]=param_upper_lims["p_F"]} 
+  if (proposedx[names(currentx) %in% "p_F"]>1) {
+    proposedx[names(currentx) %in% "p_F"]=param_upper_lims["p_F"] } 
         # if (proposedx[1]==0) {proposedx[1]=0.01}
   # slow_progr_expdep
-  if (proposedx[names(param_upper_lims) %in% "slow_progr_expdep"] >
+  if (proposedx[names(currentx) %in% "slow_progr_expdep"] >
       param_upper_lims["slow_progr_expdep"] ) {
-    proposedx[names(param_upper_lims) %in% "slow_progr_expdep"]=param_upper_lims["slow_progr_expdep"]
+    proposedx[names(currentx) %in% "slow_progr_expdep"]=param_upper_lims["slow_progr_expdep"]
     } # if (proposedx[4]==0) {proposedx[4]=0.01}
   # foi_init
-  if (proposedx[names(param_upper_lims) %in% "foi_init"] > param_upper_lims["foi_init"]) {
-    proposedx[names(param_upper_lims) %in% "foi_init"]=param_upper_lims["foi_init"]
+  if (proposedx[names(currentx) %in% "foi_init"] > param_upper_lims["foi_init"]) {
+    proposedx[names(currentx) %in% "foi_init"]=param_upper_lims["foi_init"]
     } # if (proposedx[5]==0) {proposedx[5]=0.01}
   
   # assign parameters
   # c("p_F","sigma_F","sigma_S_baseval","slow_progr_expdep","foi_init")
   all_params_mcmc[fit_params]=proposedx
   # recreate sigma_S vector
-  all_params_mcmc$sigma_S = fcn_sigmaS_vals(baseval=all_params_mcmc$sigma_S_baseval,
-                                            slow_progr_expdep=all_params_mcmc$slow_progr_expdep,
-                                            n_age=all_params_mcmc$n_age,
-                                            slow_progr_age=all_params_mcmc$slow_progr_age)
+  all_params_mcmc$sigma_S = fcn_sigmaS_vals(
+                baseval=all_params_mcmc$sigma_S_baseval,
+                slow_progr_expdep=all_params_mcmc$slow_progr_expdep,
+                n_age=all_params_mcmc$n_age,
+                slow_progr_age=all_params_mcmc$slow_progr_age)
   # max of slow progression should not be larger than ...
   if (max(all_params_mcmc$sigma_S)>1/2) {
     message(paste0("scale down baseline sigma_S (",k_val,")"))
@@ -70,11 +73,14 @@ for (k_val in 1:niter){
       row_inds=ets_row_inds)
     # if (!any(is.nan(c(matr_model)))) { } else { df_mcmc_params[k_val,"LLH"]=NA }
     # 
-    log_llh=dpois(x=c( as.matrix((matr_ets %>% filter(n_t_since_imm<=joint_CoB_UK_params$max_t/5))[,-(1:2)]) ),
+    log_llh=dpois(x=c( as.matrix(
+      (matr_ets %>% filter(n_t_since_imm<=joint_CoB_UK_params$max_t/5))[,-(1:2)]) ),
           lambda=c(matr_model),log=T); # sum(,na.rm = T)
     df_mcmc_params[k_val,"LLH"] = sum( log_llh[!is.infinite(log_llh)],na.rm=T)
     # posterior probability
-    prior_LLH = sum(log(prior_prob(proposedx, prior_vals,param_up_lims = param_upper_lims)))
+    prior_LLH = sum(log(prior_prob(proposedx,
+                                   prior_means=prior_vals$means, prior_SD = prior_vals$SD,
+                                   param_up_lims=param_upper_lims)))
     df_mcmc_params[k_val,"post_LLH"] = df_mcmc_params[k_val,"LLH"] + prior_LLH
     if (is.infinite(prior_LLH) | is.na(prior_LLH) | is.nan(prior_LLH)) {
       message("parameter likelihood wrt prior non-numeric!")

@@ -6,10 +6,10 @@ p_post_sample_t_since_imm <- bind_rows(
     group_by(n_t_5yr,year,iter) %>%
     summarise(value=sum(value),type="model"),
   # data
-  df_ets_plot %>% group_by(n_t_5yr,year) %>%
+df_ets_plot %>% group_by(n_t_5yr,year) %>%
     summarise(value=sum(value),type="ETS") ) %>%
   filter(year %in% unique(df_ets_plot$year)) %>%
-  ggplot(aes(x=n_t_5yr,y=value,color=type,group=iter)) +
+ggplot(aes(x=n_t_5yr,y=value,color=type,group=iter)) +
   facet_wrap(~year,scales = "free_y") + # 
   geom_line(aes(linewidth=type),alpha=1/2) + 
   geom_point(aes(size=type),alpha=1/2) + 
@@ -17,7 +17,9 @@ p_post_sample_t_since_imm <- bind_rows(
   scale_size_manual(values=c(2,0)) +
   scale_color_manual(values=c("red","black")) +
   xlab("yrs since entry") + ylab("n cases") + 
+  scale_x_continuous(breaks = (0:6)*10) +
   ggtitle(label=sel_eth_group) + labs(color="",linewidth="",size="",caption=param_caption) +
   theme_bw() + standard_theme + theme(axis.text.y=element_text(size=9))
 #
 if (log_flag) { p_post_sample_t_since_imm <- p_post_sample_t_since_imm + scale_y_log10() }
+p_post_sample_t_since_imm

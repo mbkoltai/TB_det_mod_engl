@@ -17,3 +17,5 @@ ggplot(aes(x=age,y=value,color=type,group=interaction(type,iter))) + facet_wrap(
   theme_bw() + standard_theme + # scale_y_log10() +
   theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=10))
 if (log_flag) { p_post_sample_age <- p_post_sample_age + scale_y_log10() }
+
+p_post_sample_age

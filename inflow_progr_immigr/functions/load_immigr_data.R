@@ -37,7 +37,7 @@ IPS_LTIM_2000_2019 <- read_csv(paste0(
   mutate(name="IPS_LTIM",mean=mean*1e3,CI=CI*1e3)
 
 # all immigr sources
-if (!exists("all_immigr_sources")) {
+# if (!exists("all_immigr_sources")) {
   all_immigr_sources <- bind_rows(
     south_asian_immigr_1975_2015 %>% select(year,mean) %>% 
       rename(value=mean) %>% 
@@ -70,8 +70,7 @@ if (!exists("all_immigr_sources")) {
     filter(!is.na(value)) %>%
     group_by(name) %>%
     mutate(norm_val=value/value[year==max(year)])
-
-}
+# }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # plot
@@ -88,7 +87,7 @@ ggplot(aes(x=year,y=get(sel_var)/ifelse(grepl("norm",sel_var),1,1e3),color=name)
     theme_bw() + standard_theme
 # save
 ggsave(paste0(folder_path,"immigr_data_sources_",ifelse(grepl("norm",sel_var),
-                "normalised value","thousand ppl"),".png"),width=44,height=22,units="cm")
+        "normalised value","thousand ppl"),".png"),width=44,height=22,units="cm")
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -102,9 +101,11 @@ ratio_MigrJ_IPS <- ( all_immigr_sources %>% filter(region %in% sel_eth_group) %>
 # } else {                           }
 # total immigr level as proportion of 2019 value
 norm_total_immigr_array <- c(
-  (bangl_india_pak_1975_2000_total_migr %>% filter(region %in% sel_eth_group))$value*1e3*ratio_MigrJ_IPS,
+  (bangl_india_pak_1975_2000_total_migr %>%
+     filter(region %in% sel_eth_group))$value*1e3*ratio_MigrJ_IPS,
   # 2001,2002,2003
-  (IPS_LTIM_2000_2019 %>% filter(region %in% sel_eth_group & year %in% 2001:2003))$mean*ratio_MigrJ_IPS,
+  (IPS_LTIM_2000_2019 %>% filter(region %in% sel_eth_group & 
+                                   year %in% 2001:2003))$mean*ratio_MigrJ_IPS,
   # from 2004 we have migrant journey
   (migrant_journey_totals %>% filter(Country %in% sel_eth_group))$value )/
   (migrant_journey_totals %>% filter(Country %in% sel_eth_group & EntryYear==2019))$value

@@ -28,6 +28,7 @@ ARI_dodd2016 <- (lari_dodd_bycntr %>%
   summarise(val_med=median(lari),val_mean=mean(lari)))$val_mean %>% 
   exp()
 
+rm(lari_dodd_bycntr)
 
 if (length(1950:2020)>length(ARI_dodd2016)) {
   ARI_dodd2016 <- c(ARI_dodd2016,

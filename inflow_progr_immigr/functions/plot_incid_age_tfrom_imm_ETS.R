@@ -49,3 +49,5 @@ ggplot(aes(x=age,y=value,color=type,group=type)) + facet_wrap(~year) +
 if (log_flag) { p_model_data <- p_model_data + scale_y_log10() }
 p_model_data
 }
+
+rm(p_model_data)
