@@ -38,16 +38,16 @@ IPS_LTIM_2000_2019 <- read_csv(paste0(
 
 # all immigr sources
 # if (!exists("all_immigr_sources")) {
-  all_immigr_sources <- bind_rows(
+all_immigr_sources <- bind_rows(
     south_asian_immigr_1975_2015 %>% select(year,mean) %>% 
       rename(value=mean) %>% 
       mutate(name="IPS_LTIM",region="South Asia") %>%
       filter(region %in% ifelse(grepl("Bangl|Pakis|India",sel_eth_group),
                     "South Asia","Sub_Saharan_Africa")),
-    migrant_journey_totals %>% 
-      filter(Country %in% sel_eth_group) %>% select(!Country) %>%
-      rename(year=EntryYear) %>% mutate(region=sel_eth_group,name="MigrantJ"),
-    migrant_journey_totals %>% 
+    # migrant_journey_totals %>% 
+    #   filter(Country %in% sel_eth_group) %>% select(!Country) %>%
+    #   rename(year=EntryYear) %>% mutate(region=sel_eth_group,name="MigrantJ"),
+    migrant_journey_totals %>%
       filter(grepl( ifelse(grepl("Bangl|Pakis|India",sel_eth_group),
                   "Bangl|Pakis|India","Africa"),Country)) %>%
       group_by(EntryYear) %>% 
@@ -64,9 +64,9 @@ IPS_LTIM_2000_2019 <- read_csv(paste0(
       filter(grepl(sel_eth_group,region)) %>% 
       mutate(value=value*1e3,name="IPS",region=sel_eth_group) %>%
       select(!CI),
-    IPS_LTIM_2000_2019  %>% rename(value=mean) %>%
+    IPS_LTIM_2000_2019 %>% rename(value=mean) %>%
       filter(grepl(sel_eth_group,region)) %>%
-      select(!c(CI))     ) %>% 
+      select(!c(CI)) ) %>% 
     filter(!is.na(value)) %>%
     group_by(name) %>%
     mutate(norm_val=value/value[year==max(year)])
@@ -96,7 +96,7 @@ ggsave(paste0(folder_path,"immigr_data_sources_",ifelse(grepl("norm",sel_var),
 # if (grepl("India",sel_eth_group)) {
 ratio_MigrJ_IPS <- ( all_immigr_sources %>% filter(region %in% sel_eth_group) %>% 
                            select(!c(norm_val,region)) %>% pivot_wider() %>% 
-                           filter(!is.na(MigrantJ)) %>% select(!IPS) %>%
+                           filter(!is.na(MigrantJ)) %>% # select(!contains()) %>%
                            mutate(ratio=MigrantJ/IPS_LTIM) )$ratio %>% median()
 # } else {                           }
 # total immigr level as proportion of 2019 value
@@ -117,6 +117,7 @@ norm_total_immigr_array[is.na(norm_total_immigr_array)] <- approx(
   y=norm_total_immigr_array[!is.na(norm_total_immigr_array)],
   xout=seq_along(norm_total_immigr_array))$y[is.na(norm_total_immigr_array)]
 }
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 
 # immigr age distrib

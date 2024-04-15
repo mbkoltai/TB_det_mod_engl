@@ -3,7 +3,9 @@
 # age-sex structure
 age_sex_pyramid <- read_csv("data/mortality/custom-filtered-2024-02-09T18 50 54Z.csv") %>% 
   select(!contains("Code")) %>%
-  filter(grepl(sel_eth_group,`Ethnic group (20 categories)`) & 
+  filter(grepl(
+    ifelse(grepl("Afric",sel_eth_group),"African: African",sel_eth_group),
+               `Ethnic group (20 categories)`) & 
            grepl("outside",`Country of birth (UK) (3 categories)`)) %>%
   mutate(age=as.numeric(str_extract(`Age (91 categories)`, "\\d+"))+
            ifelse(grepl("under",`Age (91 categories)`),-1,0),
