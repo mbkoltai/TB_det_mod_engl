@@ -9,7 +9,7 @@
 
 folder_path <- paste0("output/inflow_progr_immigr/model_data_comp/mcmc/")
 # select ethnic group
-sel_eth_group=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[1]
+sel_eth_group=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[4]
 
 # load functions
 source("fcns/main_fcns.R")
