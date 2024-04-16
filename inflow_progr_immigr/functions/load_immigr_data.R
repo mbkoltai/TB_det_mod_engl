@@ -79,15 +79,50 @@ ratio_MigrJ_IPS <- ( all_immigr_sources %>% filter(region %in% sel_eth_group) %>
                            mutate(ratio=MigrantJ/IPS_LTIM) )$ratio %>% median()
 
 # total immigr level as proportion of 2019 value
+if (grepl("Africa",sel_eth_group)) {
+
+  norm_total_immigr_array <- c(
+    (bangl_india_pak_1975_2000_total_migr %>%
+       filter(region %in% sel_eth_group))$value*1e3*ratio_MigrJ_IPS,
+    # 2001,2002,2003
+    (IPS_LTIM_2000_2019 %>% filter(region %in% sel_eth_group & 
+                 year<min(migrant_journey_totals$EntryYear)))$mean*ratio_MigrJ_IPS,
+    # from 2004 we have migrant journey
+    (migrant_journey_totals %>% filter(Country %in% sel_eth_group))$value )/
+    (migrant_journey_totals %>% filter(Country %in% sel_eth_group & EntryYear==2019))$value  
+  names(norm_total_immigr_array) <- c(
+    (bangl_india_pak_1975_2000_total_migr %>%
+       filter(region %in% sel_eth_group))$year,
+    # 2001,2002,2003
+    (IPS_LTIM_2000_2019 %>% filter(region %in% sel_eth_group & 
+                                     year<min(migrant_journey_totals$EntryYear)))$year,
+    # from 2004 we have migrant journey
+    (migrant_journey_totals %>% filter(Country %in% sel_eth_group))$EntryYear )
+} else {
 norm_total_immigr_array <- c(
   (bangl_india_pak_1975_2000_total_migr %>%
      filter(region %in% sel_eth_group))$value*1e3*ratio_MigrJ_IPS,
   # 2001,2002,2003
-  (IPS_LTIM_2000_2019 %>% filter(region %in% sel_eth_group & 
-                                   year %in% 2001:2003))$mean*ratio_MigrJ_IPS,
+  (IPS_LTIM_2000_2019 %>% 
+     filter(region %in% sel_eth_group & 
+            year %in% (max(bangl_india_pak_1975_2000_total_migr$year)+1):(
+              min(migrant_journey_totals$EntryYear)-1) ) )$mean*ratio_MigrJ_IPS,
   # from 2004 we have migrant journey
   (migrant_journey_totals %>% filter(Country %in% sel_eth_group))$value )/
   (migrant_journey_totals %>% filter(Country %in% sel_eth_group & EntryYear==2019))$value
+# which years?
+names(norm_total_immigr_array) <- c(
+  (bangl_india_pak_1975_2000_total_migr %>%
+     filter(region %in% sel_eth_group))$year,
+  # 2001,2002,2003
+  (IPS_LTIM_2000_2019 %>% filter(region %in% sel_eth_group & 
+      year %in% (max(bangl_india_pak_1975_2000_total_migr$year)+1):(
+                 min(migrant_journey_totals$EntryYear)-1) ))$year,
+  # from 2004 we have migrant journey
+  (migrant_journey_totals %>% filter(Country %in% sel_eth_group))$EntryYear )
+}
+
+
 
 # fill (we don't need this bc we have `IPS_LTIM_2000_2019` for the years 2001 to 2003)
 if (F) {
@@ -130,9 +165,6 @@ ggplot(aes(x=year,y=get(sel_var)/ifelse(grepl("norm",sel_var),1,1e3),color=name)
          "normalised value","thousand ppl"),".png"),
          width=44,height=22,units="cm")
 }
-
-### ### ### ### ### ### ### ### ### ### ### ### ### 
-
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
