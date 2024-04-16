@@ -10,11 +10,12 @@ lari_dodd_bycntr %>%
           "Bangladesh"="BGD","Sub_Saharan_Africa"="NGA")[names(c("India"="IND","Pakistan"="PAK",
           "Bangladesh"="BGD","Sub_Saharan_Africa"="NGA")) %in% sel_eth_group] & 
             year>=1950) %>%
-    group_by(year) %>%
+    group_by(year,iso3) %>%
     summarise(val_med=median(lari),val_mean=mean(lari)) %>%
-    pivot_longer(!year) %>%
-ggplot(aes(x=year,y=exp(value),color=name,group=name)) + geom_line() + 
-    # scale_y_continuous(limits=c(-10,0)) +
+    pivot_longer(!c(year,iso3)) %>%
+ggplot(aes(x=year,y=exp(value),color=name,group=name)) + 
+    facet_wrap(~iso3) + geom_line() + 
+    scale_y_continuous(limits=c(0,NA)) +
     ylab("FoI") +theme_bw() + standard_theme
 }
 
@@ -41,16 +42,13 @@ plot(1950:2020,ARI_dodd2016,type="b",xlab="",ylab="ARI",
      ylim=c(0,1.05*max(ARI_dodd2016,na.rm=T)),cex=2/3)
 }
 
-WHO_fill_in=F
-if (WHO_fill_in) {
+# fill in incid values from WHO? this is not correct bc these are indicdence numbers, 
+# not equal to FoI
+if (F) {
   # from https://ourworldindata.org/grapher/incidence-of-tuberculosis-sdgs
   ARI_dodd2016[is.na(ARI_dodd2016)] <- tail(
     ARI_dodd2016[!is.na(ARI_dodd2016)],1)*c(217,208,202,197)/225
 }
-
-# create
-# v_foi <- ARI_dodd2016 # list(ARI_dodd2016,pred_nls/pred_nls[1])[[1]]
-
 
 if (F) {
   # ARI estimates
@@ -66,7 +64,7 @@ if (F) {
     filter(iso3 %in% "India")
   Houben_Dodd_2016_S3_Data <- read_csv("data/Houben_Dodd_2016/S3 Data.CSV")
   
-  if (F){
+if (F) {
     prev_coeffs_lin <- lapply(list(1990:1997,2001:2014), function(yrs_input)
       lm(formula = y ~ x, data=data.frame(
         x = yrs_input,
@@ -74,11 +72,13 @@ if (F) {
     names(prev_coeffs_lin) <- c("pre2000","from2000")
   }
   
-  log_coeffs <- coef(nls(e_prev_100k ~ SSlogis(input=year, Asy, xmid, scal), 
-                         data = houben_dodd_prevalence_estim[,c("year","e_prev_100k")]) )
-  pred_nls <- log_coeffs[["Asy"]]/(exp((log_coeffs[["xmid"]]-(1949:2019))/log_coeffs[["scal"]])+1)
+  
 
   if (F) {
+    log_coeffs <- coef(nls(e_prev_100k ~ SSlogis(input=year, Asy, xmid, scal), 
+                           data = houben_dodd_prevalence_estim[,c("year","e_prev_100k")]) )
+    pred_nls <- log_coeffs[["Asy"]]/(exp((log_coeffs[["xmid"]]-(1949:2019))/log_coeffs[["scal"]])+1)
+    
     plot(1950:2020,ARI_dodd2016,type="b",ylab="ARI",ylim=c(0,1.05*max(ARI_dodd2016,na.rm=T)))
     points(1950:2020,pred_nls/(pred_nls[1]/0.017397263),col="blue",type="b") }
   
