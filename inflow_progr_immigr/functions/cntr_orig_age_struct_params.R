@@ -35,9 +35,9 @@ fcn_CoB_agedistrib <- lapply(unique(CoB_pop_age_struct$age_num),
 # split 5yr age groups to 2.5yr-groups
 if (F) {
   plot(seq.default(2.5,87.5,5),unlist(lapply(1:length(fcn_CoB_agedistrib),
-                function(x) fcn_CoB_agedistrib[[x]](0) ) ),type="b")
-  ss <- smooth.spline(seq.default(age_resol,87.5,by=5), 
-                unlist(lapply(1:length(fcn_CoB_agedistrib), 
+                function(x) fcn_CoB_agedistrib[[x]](0) ) ),type="b",xlab="age",ylab="# ppl")
+  ss <- smooth.spline(seq.default(age_resol,87.5,by=5),
+                unlist(lapply(1:length(fcn_CoB_agedistrib),
                 function(x) fcn_CoB_agedistrib[[x]](0))) )
   points(seq.default(1.25,88.75,age_resol),
          predict(object=ss,x=seq.default(1.25,88.75,age_resol))$y,type="b",col="blue")
@@ -79,11 +79,35 @@ ggplot(aes(x=age,y=value/1e3,group=year,color=factor(year-decade))) +
     theme_bw() + standard_theme
 }
 
+### ###
+# death data doesnt have SSA Africa, need to build this
+
+if (grepl("Africa",sel_eth_group)) {
+  # no death data separately for SS Africa, 
+  # but we can subtract non-SSA country numbers from Africa total
+  annual_deaths_by_age <- left_join(
+    # take all of Africa
+    read_csv("data/mortality/annual-deaths-by-age.csv") %>%
+      filter(Entity %in% "Africa (UN)") %>% select(!c(Code)) %>%
+      pivot_longer(!c(Entity,Year),names_to="agegroup"), #  %>% rename(value_all_Afr=value)
+    # take non-SubSah Afr countries
+    read_csv("data/mortality/annual-deaths-by-age.csv") %>%
+    filter(grepl(paste0(c("Algeria","Djibouti","Egypt","Libya",
+              "Morocco","Somalia","Sudan","Tunisia"),collapse="|"),Entity)) %>% 
+    select(!c(Code)) %>% pivot_longer(!c(Entity,Year),names_to="agegroup") %>%
+    group_by(Year,agegroup) %>% 
+    summarise(value_other_Afr=sum(value)) ) %>%
+    mutate(Entity=sel_eth_group,value=value-value_other_Afr) %>% 
+    select(!value_other_Afr) 
+  } else {
+    annual_deaths_by_age <- read_csv("data/mortality/annual-deaths-by-age.csv") %>%
+      filter(grepl(sel_eth_group,Entity)) %>% select(!c(Code)) %>%
+      pivot_longer(!c(Entity,Year),names_to="agegroup") 
+  }
+
 # death rates
 CoB_annual_deaths_by_age <- left_join(
-  read_csv("data/mortality/annual-deaths-by-age.csv") %>%
-    filter(grepl(sel_eth_group,Entity)) %>% select(!c(Code)) %>%
-    pivot_longer(!c(Entity,Year),names_to = "agegroup") %>%
+  annual_deaths_by_age  %>%
     mutate(agegroup=str_extract(agegroup,"(?<=Age: )\\d+-\\d+|\\d+\\+"),
            agegroup=factor(agegroup,levels=unique(agegroup)),
            age_num=as.numeric(agegroup),

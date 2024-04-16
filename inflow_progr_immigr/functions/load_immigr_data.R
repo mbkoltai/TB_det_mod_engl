@@ -37,16 +37,17 @@ IPS_LTIM_2000_2019 <- read_csv(paste0(
   mutate(name="IPS_LTIM",mean=mean*1e3,CI=CI*1e3)
 
 # all immigr sources
-# if (!exists("all_immigr_sources")) {
 all_immigr_sources <- bind_rows(
     south_asian_immigr_1975_2015 %>% select(year,mean) %>% 
       rename(value=mean) %>% 
       mutate(name="IPS_LTIM",region="South Asia") %>%
       filter(region %in% ifelse(grepl("Bangl|Pakis|India",sel_eth_group),
                     "South Asia","Sub_Saharan_Africa")),
+    # country only
     migrant_journey_totals %>%
       filter(Country %in% sel_eth_group) %>% select(!Country) %>%
       rename(year=EntryYear) %>% mutate(region=sel_eth_group,name="MigrantJ"),
+    # whole region
     migrant_journey_totals %>%
       filter(grepl( ifelse(grepl("Bangl|Pakis|India",sel_eth_group),
                   "Bangl|Pakis|India","Africa"),Country)) %>%
@@ -54,7 +55,7 @@ all_immigr_sources <- bind_rows(
       summarise(value=sum(value)) %>%
       rename(year=EntryYear) %>% 
       mutate(region=ifelse(grepl("Bangl|Pakis|India",sel_eth_group),
-                "South Asia","Sub_Saharan_Africa"), name="MigrantJ"),
+                "South Asia","Sub_Saharan_Africa(cont)"), name="MigrantJ"),
     read_csv(
       "data/demogr_migration_data/ONS_migration_tables/immigration_1964_to_2019.csv") %>% 
       select(year,Non_EU) %>% 
@@ -67,10 +68,9 @@ all_immigr_sources <- bind_rows(
     IPS_LTIM_2000_2019 %>% rename(value=mean) %>%
       filter(grepl(sel_eth_group,region)) %>%
       select(!c(CI)) ) %>% 
-    filter(!is.na(value)) %>%
-    group_by(name) %>%
-    mutate(norm_val=value/value[year==max(year)])
-# }
+      filter(!is.na(value)) %>%
+      group_by(name) %>%
+      mutate(norm_val=value/value[year==max(year)])
 
 # normalised values
 ratio_MigrJ_IPS <- ( all_immigr_sources %>% filter(region %in% sel_eth_group) %>% 
@@ -111,15 +111,16 @@ immigr_agedistrib_aggr <- read_csv(
             st=sum(shortterm_imm,na.rm=T),
             total=st+lt, lt_prop=lt/total)
 
-### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # plot
-if (plot_flag) {
-  # plot
-  sel_var <- c("value","norm_val")[1]
-  all_immigr_sources %>%
+if (F) {
+
+sel_var <- c("value","norm_val")[1]
+all_immigr_sources %>%
     filter(!grepl("Non",region)) %>%
-    ggplot(aes(x=year,y=get(sel_var)/ifelse(grepl("norm",sel_var),1,1e3),color=name)) + 
-    geom_line() + geom_point() + facet_wrap(~region,scales = "free") + 
+ggplot(aes(x=year,y=get(sel_var)/ifelse(grepl("norm",sel_var),1,1e3),color=name)) + 
+    geom_line() + geom_point() + facet_wrap(~region,scales="free") +
     xlab("") + ylab(ifelse(grepl("norm",sel_var),"normalised value","thousand ppl")) +
     scale_y_continuous(limits=c(0,NA),expand=expansion(add=c(0.3,0.3))) +
     scale_x_continuous(breaks=1975+(0:9)*5,expand=expansion(0.01,0.01)) +
