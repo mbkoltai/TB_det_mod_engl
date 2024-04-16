@@ -7,7 +7,7 @@ if (slow_prograte_age_dep) {
     sigma_S_baseval*exp(slow_progr_expdep*((slow_progr_age:n_age)-slow_progr_age)) ) 
   } else { 
   cntr_orig_params$sigma_S <- sigma_S_baseval 
-  }
+}
 # plot(cntr_orig_params$sigma_S,type = "b",ylim=c(0,max(cntr_orig_params$sigma_S)*1.1))
 
 # extra params
@@ -74,9 +74,11 @@ cntr_orig_params$n_switch_yr <- with(cntr_orig_params,agestr_data_start_yr-sim_s
 # historical birth rate
 CoB_crude_birth_rate_hist <- read_csv(
   "data/demogr_migration_data/crude_birth_rate_births_per_1000_population.csv") %>%
-  filter(country %in% sel_eth_group) %>% pivot_longer(!country,names_to = "year") %>%
+  filter(country %in% ifelse(grepl("Africa",sel_eth_group),"Nigeria",sel_eth_group)) %>% 
+  pivot_longer(!country,names_to="year") %>%
   mutate(year=as.numeric(year)) %>%
   filter(year>=cntr_orig_params$sim_start_yr)
+
 if (max(CoB_crude_birth_rate_hist$year)<cntr_orig_params$sim_end_yr) {
   CoB_crude_birth_rate_hist <- bind_rows(CoB_crude_birth_rate_hist,
   lapply(1:(cntr_orig_params$sim_end_yr-max(CoB_crude_birth_rate_hist$year)), 
@@ -92,19 +94,37 @@ cntr_orig_params$ann_births <- (CoB_crude_birth_rate_hist$value[CoB_crude_birth_
 #                         y=CoB_crude_birth_rate_hist$value/1e3,
 #                         xout=with(CoB_crude_birth_rate_hist,min(year):max(year)))
 
+# SubSah Africa countries
+# worldbank_country_regions$`Country Code`[grepl("Sahara",worldbank_country_regions$Region)]
+
+if (grepl("Africa",sel_eth_group)) {
+
+  CoB_hist_pop <- "data/demogr_migration_data/Population-data-for-countries-etc-by-year.csv" %>% 
+    read_csv() %>% rename(year=time,pop_n=Population) %>%
+    filter(geo %in% tolower(c("AGO","BDI","BEN","BFA","BWA","CAF","CIV","CMR","COD","COG","COM","CPV",
+                              "ERI","ETH","GAB","GHA","GIN","GMB","GNB","GNQ","KEN",
+                              "LBR","LSO","MDG","MLI","MOZ","MRT","MUS","MWI","NAM","NER","NGA",
+                              "RWA","SDN","SEN","SLE","SOM","SSD","STP","SWZ","SYC","TCD",
+                              "TGO","TZA","UGA","ZAF","ZMB","ZWE")) &
+             year >= min(CoB_crude_birth_rate_hist$year) & 
+             year <= cntr_orig_params$sim_end_yr) %>%
+    select(!geo) %>% group_by(year) %>%
+    summarise(name=sel_eth_group,pop_n=sum(pop_n))
+    
+} else {
 CoB_hist_pop <- "data/demogr_migration_data/Population-data-for-countries-etc-by-year.csv" %>% 
   read_csv() %>% rename(year=time,pop_n=Population) %>%
   filter(name %in% sel_eth_group &
     year >= min(CoB_crude_birth_rate_hist$year) & 
     year <= cntr_orig_params$sim_end_yr) %>%
   select(!geo)
+}
 
 # number of births (per yr) before 1950
 cntr_orig_params$birth_rate_pre1950 <- CoB_hist_pop$pop_n[
   CoB_hist_pop$year %in% with(cntr_orig_params,sim_start_yr:(agestr_data_start_yr-1))]*(
     CoB_crude_birth_rate_hist$value/1e3)[
   CoB_crude_birth_rate_hist$year %in% with(cntr_orig_params,sim_start_yr:(agestr_data_start_yr-1))]
-
 
 # death rates to get 1950 age distrib
 cntr_orig_params$death_rate_1950 <- c( 
