@@ -1,6 +1,7 @@
 # print arguments
 print("# cmd line arguments:"); print(length(commandArgs(trailingOnly=TRUE)))
 # what are the cmd line args?
+command_arg_vals <- as.numeric(commandArgs(trailingOnly=TRUE))
 paste0(paste0(
   c("k select eth group: ","adjust initial cond: ","chain length: ","save MCMC: "),
   commandArgs(trailingOnly=TRUE)),collapse = ", ")
@@ -17,7 +18,7 @@ paste0(paste0(
 
 folder_path <- paste0("output/inflow_progr_immigr/mcmc/")
 # select ethnic group
-sel_eth_group=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[as.numeric(commandArgs(trailingOnly=TRUE))[1]]
+sel_eth_group=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[command_arg_vals[1]]
 
 print(paste("sel eth group:",sel_eth_group))
 print(paste0("file will be saved to: ",folder_path,sel_eth_group,"/"))
@@ -80,8 +81,9 @@ for (n_t in 2:nrow(m_pop_dyn_dom)) {
 toc()
 
 # adjust init values
-flag_initcond_adj=commandArgs(trailingOnly=TRUE)[2]
-source("inflow_progr_immigr/functions/corr_init_val.R")
+flag_initcond_adj=command_arg_vals[2]
+if (flag_initcond_adj) {
+source("inflow_progr_immigr/functions/corr_init_val.R") }
 # init conditions:
 # round(m_pop_dyn_dom[1,1:joint_CoB_UK_params$n_age],1)
 
@@ -97,18 +99,6 @@ source("inflow_progr_immigr/functions/corr_init_val.R")
 joint_CoB_UK_params$time_step=1/2; n_init_inf=1e3
 source("inflow_progr_immigr/functions/set_init_cond_joint_dde_sol.R")
 
-# RUN SIMULATION
-# tic()
-# # source("inflow_progr_immigr/functions/run_joint_CoB_immigr_progr_model.R")
-# joint_dde_sol <- run_joint_model(t_min=1+(1/joint_CoB_UK_params$time_step),
-#                                  t_max_val=t_max,
-#                                  joint_params=joint_CoB_UK_params,
-#                                  orig_cntr_params=cntr_orig_params,
-#                                  df_sol=joint_dde_sol, cntr_orig_pop_dyn=CoB_pop_dyn,
-#                                  contact_matr=cont_matr)
-# toc()
-
-
 # create dataframe of incident cases
 # source("inflow_progr_immigr/functions/create_incid_df.R")
 incid_age_tfrom_imm = fcn_incid_age_tfrom_imm(model_output=joint_dde_sol,
@@ -123,7 +113,7 @@ fit_params <- c("p_F","sigma_F","sigma_S_baseval","slow_progr_expdep","foi_init"
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN MCMC
 # MCMC chain length
-niter=as.numeric(commandArgs(trailingOnly=TRUE))[3]
+niter=command_arg_vals[3]
 # dataframe for results
 df_mcmc_params=data.frame(matrix(NA,nrow=niter,
                                  ncol=length(c(fit_params,"LLH","post_LLH","ACCEPT")))) 
@@ -157,7 +147,7 @@ prop_dist_SD_vector = (cntr_orig_params[fit_params] %>% unlist %>% log %>% abs)/
 # RUN MCMC
 tic(); source("inflow_progr_immigr/functions/run_mcmc_loop.R"); toc()
 
-if (commandArgs(trailingOnly=TRUE)[4]) {
+if (command_arg_vals[4]) {
   csv_filename <- paste0("df_mcmc_params_",
                    paste0("nrow",nrow(df_mcmc_params),"_sd",prop_dist_sd_val,"_priors",
                           paste0(signif(prior_vals$means,digits=2),collapse="_")),".csv")
