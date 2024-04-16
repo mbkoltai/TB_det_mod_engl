@@ -44,9 +44,9 @@ all_immigr_sources <- bind_rows(
       mutate(name="IPS_LTIM",region="South Asia") %>%
       filter(region %in% ifelse(grepl("Bangl|Pakis|India",sel_eth_group),
                     "South Asia","Sub_Saharan_Africa")),
-    # migrant_journey_totals %>% 
-    #   filter(Country %in% sel_eth_group) %>% select(!Country) %>%
-    #   rename(year=EntryYear) %>% mutate(region=sel_eth_group,name="MigrantJ"),
+    migrant_journey_totals %>%
+      filter(Country %in% sel_eth_group) %>% select(!Country) %>%
+      rename(year=EntryYear) %>% mutate(region=sel_eth_group,name="MigrantJ"),
     migrant_journey_totals %>%
       filter(grepl( ifelse(grepl("Bangl|Pakis|India",sel_eth_group),
                   "Bangl|Pakis|India","Africa"),Country)) %>%
@@ -72,33 +72,12 @@ all_immigr_sources <- bind_rows(
     mutate(norm_val=value/value[year==max(year)])
 # }
 
-### ### ### ### ### ### ### ### ### ### ### ### ### 
-# plot
-if (plot_flag) {
-  # plot
-  sel_var <- c("value","norm_val")[1]
-all_immigr_sources %>%
-  filter(!grepl("Non",region)) %>%
-ggplot(aes(x=year,y=get(sel_var)/ifelse(grepl("norm",sel_var),1,1e3),color=name)) + 
-    geom_line() + geom_point() + facet_wrap(~region,scales = "free") + 
-    xlab("") + ylab(ifelse(grepl("norm",sel_var),"normalised value","thousand ppl")) +
-    scale_y_continuous(limits=c(0,NA),expand=expansion(add=c(0.3,0.3))) +
-    scale_x_continuous(breaks=1975+(0:9)*5,expand=expansion(0.01,0.01)) +
-    theme_bw() + standard_theme
-# save
-ggsave(paste0(folder_path,"immigr_data_sources_",ifelse(grepl("norm",sel_var),
-        "normalised value","thousand ppl"),".png"),width=44,height=22,units="cm")
-}
-
-### ### ### ### ### ### ### ### ### ### ### ### ### 
-
 # normalised values
-# if (grepl("India",sel_eth_group)) {
 ratio_MigrJ_IPS <- ( all_immigr_sources %>% filter(region %in% sel_eth_group) %>% 
                            select(!c(norm_val,region)) %>% pivot_wider() %>% 
                            filter(!is.na(MigrantJ)) %>% # select(!contains()) %>%
                            mutate(ratio=MigrantJ/IPS_LTIM) )$ratio %>% median()
-# } else {                           }
+
 # total immigr level as proportion of 2019 value
 norm_total_immigr_array <- c(
   (bangl_india_pak_1975_2000_total_migr %>%
@@ -132,6 +111,28 @@ immigr_agedistrib_aggr <- read_csv(
             st=sum(shortterm_imm,na.rm=T),
             total=st+lt, lt_prop=lt/total)
 
+### ### ### ### ### ### ### ### ### ### ### ### ### 
+# plot
+if (plot_flag) {
+  # plot
+  sel_var <- c("value","norm_val")[1]
+  all_immigr_sources %>%
+    filter(!grepl("Non",region)) %>%
+    ggplot(aes(x=year,y=get(sel_var)/ifelse(grepl("norm",sel_var),1,1e3),color=name)) + 
+    geom_line() + geom_point() + facet_wrap(~region,scales = "free") + 
+    xlab("") + ylab(ifelse(grepl("norm",sel_var),"normalised value","thousand ppl")) +
+    scale_y_continuous(limits=c(0,NA),expand=expansion(add=c(0.3,0.3))) +
+    scale_x_continuous(breaks=1975+(0:9)*5,expand=expansion(0.01,0.01)) +
+    theme_bw() + standard_theme
+  # save
+  ggsave(paste0(folder_path,"immigr_data_sources_",ifelse(grepl("norm",sel_var),
+         "normalised value","thousand ppl"),".png"),
+         width=44,height=22,units="cm")
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### 
+
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # historical data
@@ -154,3 +155,4 @@ if (F) {
     unique() %>% pivot_longer(!geography) %>% 
     group_by(name) %>% summarise(sum(value,na.rm=T))
 }
+

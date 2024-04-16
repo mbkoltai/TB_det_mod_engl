@@ -7,9 +7,9 @@
 # cntr_orig_params$slow_progr_expdep
 # cntr_orig_params$foi_init
 
-folder_path <- paste0("output/inflow_progr_immigr/model_data_comp/mcmc/")
+folder_path <- paste0("output/inflow_progr_immigr/mcmc/")
 # select ethnic group
-sel_eth_group=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[4]
+sel_eth_group=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[3]
 
 # load functions
 source("fcns/main_fcns.R")
