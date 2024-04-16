@@ -9,9 +9,14 @@ tot_immigr_2019 <- sum(
 
 # load india data
 CoB_pop_age_struct <- left_join(
-  popF %>% filter(grepl(sel_eth_group,name)) %>% select(!country_code) %>%
+  popF %>% 
+    filter(grepl(ifelse(grepl("Africa",sel_eth_group),
+                    "Sub-Saharan Africa",sel_eth_group),name)) %>% 
+    select(!country_code) %>%
     pivot_longer(!c(age,name),names_to="year") %>% rename(value_F=value),
-  popM %>% filter(grepl(sel_eth_group,name)) %>% select(!country_code) %>%
+  popM %>% filter(grepl(ifelse(grepl("Africa",sel_eth_group),
+                    "Sub-Saharan Africa",sel_eth_group),name)) %>% 
+    select(!country_code) %>%
     pivot_longer(!c(age,name),names_to="year") %>% rename(value_M=value)) %>%
   mutate(value=value_M+value_F,
          age_num=as.numeric(factor(age,levels=unique(age)))) %>%
@@ -31,22 +36,22 @@ fcn_CoB_agedistrib <- lapply(unique(CoB_pop_age_struct$age_num),
 if (F) {
   plot(seq.default(2.5,87.5,5),unlist(lapply(1:length(fcn_CoB_agedistrib),
                 function(x) fcn_CoB_agedistrib[[x]](0) ) ),type="b")
-  ss <- smooth.spline(seq.default(2.5,87.5,by=5), 
+  ss <- smooth.spline(seq.default(age_resol,87.5,by=5), 
                 unlist(lapply(1:length(fcn_CoB_agedistrib), 
                 function(x) fcn_CoB_agedistrib[[x]](0))) )
-  points(seq.default(1.25,88.75,2.5),
-         predict(object=ss,x=seq.default(1.25,88.75,2.5))$y,type="b",col="blue")
+  points(seq.default(1.25,88.75,age_resol),
+         predict(object=ss,x=seq.default(1.25,88.75,age_resol))$y,type="b",col="blue")
 }
 
-finer_age_resol <- seq.default(1.25,88.75,2.5)
+finer_age_resol <- seq.default(1.25,max_agelim-1.25,age_resol)
 split_pop_props <- lapply(0:70, 
-                          function(t) ( (predict(object=smooth.spline(seq.default(2.5,87.5,by=5), 
+        function(t) ( (predict(object=smooth.spline(seq.default(age_resol,max_agelim-age_resol,by=5), 
                 unlist(lapply(1:length(fcn_CoB_agedistrib), 
-                    function(x) fcn_CoB_agedistrib[[x]](t))) ),
+        function(x) fcn_CoB_agedistrib[[x]](t))) ),
                     x=finer_age_resol)$y)/(rep(sapply(seq(1,length(finer_age_resol),by=2), 
-                    function(x) sum(predict(object=smooth.spline(seq.default(2.5,87.5,by=5), 
+        function(x) sum(predict(object=smooth.spline(seq.default(age_resol,max_agelim-age_resol,by=5), 
                     unlist(lapply(1:length(fcn_CoB_agedistrib), 
-                    function(x) fcn_CoB_agedistrib[[x]](t))) ),
+        function(x) fcn_CoB_agedistrib[[x]](t))) ),
                     x=finer_age_resol)$y[x:(x+1)])),each=2)) ) )
 to_split_pop_sizes <- lapply(0:70, function(t_x) unlist(lapply(1:length(fcn_CoB_agedistrib), 
                     function(x) rep(fcn_CoB_agedistrib[[x]](t_x),2) ) ))
@@ -59,6 +64,7 @@ to_split_pop_sizes <- lapply(0:70, function(t_x) unlist(lapply(1:length(fcn_CoB_
 matr_CoB_agestruct <- t(bind_cols(lapply((0:70)+1, function(x) 
   to_split_pop_sizes[[x]]*split_pop_props[[x]] ) )) %>% as.matrix()
 rownames(matr_CoB_agestruct) <- c()
+
 # plot
 if (F) {
 data.frame(year=1950:2020,matr_CoB_agestruct) %>%
@@ -99,9 +105,9 @@ fcn_CoB_death_rate_byage <- lapply(unique(CoB_annual_deaths_by_age$age_num),
     y=CoB_annual_deaths_by_age$rate_per_cap[CoB_annual_deaths_by_age$age_num %in% x],rule=2) )
 # by year
 fcn_CoB_death_rate_by_year <- lapply(unique(CoB_annual_deaths_by_age$Year), 
-                                       function(x) approxfun(
-                    x=unique(CoB_annual_deaths_by_age$age_num),
-                    y=unlist(lapply(unique(CoB_annual_deaths_by_age$age_num), function(x_age)
+               function(x) approxfun(
+                x=unique(CoB_annual_deaths_by_age$age_num),
+                y=unlist(lapply(unique(CoB_annual_deaths_by_age$age_num), function(x_age)
                           fcn_CoB_death_rate_byage[[x_age]](x-1950))),rule=1) )
 # values in matrix
 matr_CoB_deaths_by_age <- t(bind_cols(

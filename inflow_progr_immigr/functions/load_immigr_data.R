@@ -139,7 +139,7 @@ if (F) {
   # 1961 CENSUS
   countryofbirth_1961 <- read_csv(
     "data/demogr_migration_data/ONS_demographics/1961census/countryofbirth.csv")
-  #
+
   (countryofbirth_1961 %>% select(geography,date,contains("India")) %>% 
       pivot_longer(!c(date,geography)) %>% filter(grepl("Sex: All",name)) %>% 
       unique() )$value %>% sum(na.rm=T)
