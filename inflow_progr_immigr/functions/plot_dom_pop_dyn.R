@@ -13,6 +13,8 @@ ggplot(aes(x=year,y=value/1e3)) +
   geom_point(data=bind_rows(
     ons_2011_ethn_age_ROB %>% mutate(year=2011),
     ons_2021_ethn_age_ROB %>% mutate(year=2021)) %>%
+      mutate(Ethnicity=ifelse(grepl("Africa",sel_eth_group),
+                  gsub("-","_",Ethnicity),Ethnicity)) %>%
                filter(grepl(sel_eth_group,Ethnicity) & grepl("foreign",ROB)) %>%
                mutate(age=unique(pop_age_tfrom_imm$age)[as.numeric(agegroup)]),
              color="red",size=3,alpha=2/3) +

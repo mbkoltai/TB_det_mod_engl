@@ -51,7 +51,7 @@ source("inflow_progr_immigr/functions/params_forcing_functions.R")
 source("inflow_progr_immigr/functions/contact_matrix.R")
 
 # COUNTRY of ORIGIN POPUL model
-source("inflow_progr_immigr/functions/cntr_of_orig_pop_model.R")
+source("inflow_progr_immigr/functions/cntr_of_orig_pop_model.R",print.eval = T)
 # check pop dyn
 CoB_pop_dyn %>% as.data.frame() %>%
   mutate(t=cntr_orig_params$sim_start_yr:cntr_orig_params$sim_end_yr) %>% 
@@ -101,7 +101,7 @@ source("inflow_progr_immigr/functions/plot_dom_pop_distr_2011_2021.R",print.eval
 joint_CoB_UK_params$time_step=1/2; n_init_inf=1e3
 source("inflow_progr_immigr/functions/set_init_cond_joint_dde_sol.R")
 
-# RUN SIMULATION
+# RUN single SIMULATION
 tic()
 # source("inflow_progr_immigr/functions/run_joint_CoB_immigr_progr_model.R")
 joint_dde_sol <- run_joint_model(t_min=1+(1/joint_CoB_UK_params$time_step),
@@ -113,7 +113,7 @@ joint_dde_sol <- run_joint_model(t_min=1+(1/joint_CoB_UK_params$time_step),
 toc()
 
 # prevalence (in CoB) in 1975 or its dynamics
-sel_plot_var=c("stat","dyn")[1]; k_var=c("Ls","Lf","I")[2]
+sel_plot_var=c("stat","dyn")[2]; k_var=c("Ls","Lf","I")[2]
 val_abline=20
 source("inflow_progr_immigr/functions/CoB_prevalence_plot.R",print.eval=T)
 # p_dyn
@@ -135,7 +135,7 @@ source("inflow_progr_immigr/functions/plot_incid_age_tfrom_imm_ETS.R",print.eval
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN MCMC
 # MCMC chain length
-niter=4e3
+niter=1e3
 # dataframe for results
 df_mcmc_params=data.frame(matrix(NA,nrow=niter,
   ncol=length(c(fit_params,"LLH","post_LLH","ACCEPT")))) 

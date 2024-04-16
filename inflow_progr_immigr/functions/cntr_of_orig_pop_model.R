@@ -1,34 +1,5 @@
 # country of origin model only
 
-# age structure
-if (F) {
-  # popul structure cntr_orig_params$agestr_data_start_yr-2020
-  # in India, Pakistan, Bangladesh, Sub-Sah Afr
-  bind_rows(
-    popF %>% select(!country_code) %>% 
-      filter(grepl("India|Pakist|Bangl|Sub-Saharan",name)) %>%
-      pivot_longer(!c(name,age),names_to="year") %>% mutate(sex="F"),
-    popM %>% select(!country_code) %>% 
-      filter(grepl("India|Pakist|Bangl|Sub-Saharan",name)) %>%
-      pivot_longer(!c(name,age),names_to="year") %>% mutate(sex="M")) %>%
-    group_by(name,age,year) %>%
-    summarise(value=sum(value)) %>% rowwise() %>%
-    mutate(year=as.numeric(year),
-           age_dec=floor(as.numeric(strsplit(split = "-|\\+",age)[[1]][1])/10),
-           age_intra_cat=ceiling((as.numeric(strsplit(
-             split = "-|\\+",age)[[1]][1]) %% 10)/10)+1,
-           age_dec=ifelse(age_dec<8,paste0(age_dec*10,"-",(age_dec+1)*10),"80+")) %>%
-    group_by(name,year) %>% mutate(prop_total=value/sum(value)) %>%
-  # plot # agestr_data_start_yr_4ethn_grps 
-ggplot(aes(x=year,y=100*prop_total,group=age,color=factor(age_intra_cat))) + 
-    geom_line() + facet_grid(name~age_dec,scales="free_y") + 
-    labs(color="5-yr age group within bracket") + # scale_y_log10() +
-    xlab("") + ylab("% total") + theme_bw() + 
-    standard_theme + theme(legend.position="top")
-  # save
-  ggsave("output/ODEs/time_since_immigr/pop_dynamics_4groups.png",
-         width=33,height=22,units="cm")
-}
 
 # lets try having the same age struct as %s but starting from 1980 absolute value
 if (F) {
@@ -76,7 +47,7 @@ for (t_k in 2:nrow(CoB_pop_dyn)) {
 }
 
 # plot
-if (F) {
+
   bind_rows(data.frame(
     cntr_orig_params$m_CoB_agestruct/1e3,
     year=(cntr_orig_params$agestr_data_start_yr-1)+
@@ -97,4 +68,34 @@ ggplot(aes(x=year,y=value,color=type,group=type)) +
   ggsave(paste0("output/ODEs/time_since_immigr/CoB_domestic/",sel_eth_group,
                 "_age_struct_model_data.png"),
          width=33,height=16,units="cm") }
+
+
+# PLOT age structure DATA
+if (F) {
+  # popul structure cntr_orig_params$agestr_data_start_yr-2020
+  # in India, Pakistan, Bangladesh, Sub-Sah Afr
+  bind_rows(
+    popF %>% select(!country_code) %>% 
+      filter(grepl("India|Pakist|Bangl|Sub-Saharan",name)) %>%
+      pivot_longer(!c(name,age),names_to="year") %>% mutate(sex="F"),
+    popM %>% select(!country_code) %>% 
+      filter(grepl("India|Pakist|Bangl|Sub-Saharan",name)) %>%
+      pivot_longer(!c(name,age),names_to="year") %>% mutate(sex="M")) %>%
+    group_by(name,age,year) %>%
+    summarise(value=sum(value)) %>% rowwise() %>%
+    mutate(year=as.numeric(year),
+           age_dec=floor(as.numeric(strsplit(split = "-|\\+",age)[[1]][1])/10),
+           age_intra_cat=ceiling((as.numeric(strsplit(
+             split = "-|\\+",age)[[1]][1]) %% 10)/10)+1,
+           age_dec=ifelse(age_dec<8,paste0(age_dec*10,"-",(age_dec+1)*10),"80+")) %>%
+    group_by(name,year) %>% mutate(prop_total=value/sum(value)) %>%
+    # plot # agestr_data_start_yr_4ethn_grps 
+    ggplot(aes(x=year,y=100*prop_total,group=age,color=factor(age_intra_cat))) + 
+    geom_line() + facet_grid(name~age_dec,scales="free_y") + 
+    labs(color="5-yr age group within bracket") + # scale_y_log10() +
+    xlab("") + ylab("% total") + theme_bw() + 
+    standard_theme + theme(legend.position="top")
+  # save
+  ggsave("output/ODEs/time_since_immigr/pop_dynamics_4groups.png",
+         width=33,height=22,units="cm")
 }

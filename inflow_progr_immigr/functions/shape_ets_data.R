@@ -1,6 +1,6 @@
 # shape ETS data
 df_ets_plot <- ETS_time_since_entry_aggr %>% select(!age) %>%
-  filter(grepl(sel_eth_group,ethgrp)) %>% 
+  filter(grepl(ifelse(grepl("Africa",sel_eth_group),"Africa",sel_eth_group),ethgrp)) %>% 
   rename(age=age_grp5,n_t_5yr=yr_since_imm) %>%
   mutate(age=as.character(age),
          age=factor(gsub("-",",",age),

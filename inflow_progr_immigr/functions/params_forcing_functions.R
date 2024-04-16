@@ -195,10 +195,9 @@ ggplot(aes(x=EntryYear,y=p,color=Visa)) +
 }
 
 if (F) {
-bind_rows(lapply(1:length(joint_CoB_UK_params$forcing_prop_LT_smooth), 
+bind_rows(
+  lapply(1:length(joint_CoB_UK_params$forcing_prop_LT_smooth), 
                    function(n_age) data.frame(year=2000:2019,n_age=n_age,
-                                              # approx_dir=forcing_prop_LT[[n_age]]((2000:2019)-
-                                              #      joint_CoB_UK_params$data_start_year),
           smooth=joint_CoB_UK_params$forcing_prop_LT_smooth[[n_age]]((2000:2019)-
     joint_CoB_UK_params$data_start_year)) )) %>%
     pivot_longer(!c(year,n_age)) %>%
@@ -211,6 +210,10 @@ ggplot(aes(x=year,y=value,color=factor(n_age %% 2),linetype=factor(n_age %% 2)))
   ggsave(paste0("output/inflow_progr_immigr/model_inputs/",
                 sel_eth_group,"_prop_LT_dynamics_smooth.png"),
          width=44,height=22,units="cm")
+  
+  # approx_dir=forcing_prop_LT[[n_age]]((2000:2019)-
+  #      joint_CoB_UK_params$data_start_year),
+  
 }
 
 # total immigration (from India) in 2019

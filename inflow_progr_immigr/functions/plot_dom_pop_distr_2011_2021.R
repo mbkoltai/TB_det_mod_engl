@@ -6,12 +6,14 @@ left_join( pop_age_tfrom_imm %>%
             bind_rows( 
               ons_2011_ethn_age_ROB %>% mutate(year=2011),
               ons_2021_ethn_age_ROB %>% mutate(year=2021)) %>%
+              mutate(Ethnicity=ifelse(grepl("Africa",sel_eth_group),
+                                     gsub("-","_",Ethnicity),Ethnicity)) %>%
               filter(grepl(sel_eth_group,Ethnicity) & grepl("foreign",ROB)) %>%
               mutate(age=unique(pop_age_tfrom_imm$age)[as.numeric(agegroup)]) %>%
               rename(ONS=value) ) %>% 
   pivot_longer(c(simul,ONS)) %>% 
   # mutate(age=factor(gsub(",","-\n",age),levels=unique(gsub(",","-\n",age)))) %>%
-  ggplot(aes(x=age,y=value/1e3,color=name,group=name)) + # ,fill=name
+ggplot(aes(x=age,y=value/1e3,color=name,group=name)) + # ,fill=name
   facet_wrap(~year) + # ,scales="free_y"
   # geom_bar(stat="identity",position="dodge",color="black",linewidth=1/3,alpha=1/2) +
   geom_line(show.legend=F) + 
