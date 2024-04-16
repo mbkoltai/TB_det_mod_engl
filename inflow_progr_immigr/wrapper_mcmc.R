@@ -171,7 +171,7 @@ tic(); source("inflow_progr_immigr/functions/run_mcmc_loop.R"); toc()
 
 if (F) {
 write_csv(df_mcmc_params,
-          paste0(folder_path,sel_eth_group,"/df_mcmc_params_",
+          file=paste0(folder_path,sel_eth_group,"/df_mcmc_params_",
             paste0("nrow",nrow(df_mcmc_params),"_sd",prop_dist_sd_val,"_priors",
             paste0(signif(prior_vals$means,digits=2),collapse="_")),".csv") )
 }
@@ -184,7 +184,7 @@ write_csv(df_mcmc_params,
 plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH") 
 #  %>% filter(row_number()<100)
 # select burn-in threshold
-n_burn_in=round(0.18*sum(df_mcmc_params$ACCEPT,na.rm=T)); abline(v=n_burn_in,col="red")
+n_burn_in=round(0.6*sum(df_mcmc_params$ACCEPT,na.rm=T)); abline(v=n_burn_in,col="red")
 
 # mean of accepted params
 acc_params_signif = signif(colMeans(
@@ -227,12 +227,12 @@ if (F) {
 # rerun with parameters from posterior
 df_mcmc_params %>% rownames_to_column() %>% filter(ACCEPT)
 # fill in parameters
-sample_type=c("all","n_random")[2]; n_size=50
+sample_type=c("all","n_random")[2]; n_size=25
 source("inflow_progr_immigr/functions/run_sample_from_posterior.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by time-since-entry (only)
-log_flag=T
+log_flag=F
 source("inflow_progr_immigr/functions/plot_post_sample_t_since_imm.R",print.eval=T)
 if (F) {
 ggsave( paste0(folder_path,sel_eth_group,"/",param_subfolder,
