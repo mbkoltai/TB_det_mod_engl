@@ -91,13 +91,26 @@ if (grepl("Africa",sel_eth_group)) {
     (migrant_journey_totals %>% filter(Country %in% sel_eth_group))$value )/
     (migrant_journey_totals %>% filter(Country %in% sel_eth_group & EntryYear==2019))$value  
   names(norm_total_immigr_array) <- c(
-    (bangl_india_pak_1975_2000_total_migr %>%
-       filter(region %in% sel_eth_group))$year,
+    (bangl_india_pak_1975_2000_total_migr %>% filter(region %in% sel_eth_group))$year,
     # 2001,2002,2003
     (IPS_LTIM_2000_2019 %>% filter(region %in% sel_eth_group & 
                                      year<min(migrant_journey_totals$EntryYear)))$year,
     # from 2004 we have migrant journey
     (migrant_journey_totals %>% filter(Country %in% sel_eth_group))$EntryYear )
+  
+  immigr_assump_pre2000 <-T
+  if (immigr_assump_pre2000) {
+    ssa_imm_start <- 1990
+    message("assuming gradual increase of immigr from SS Africa from 1975")
+    norm_total_immigr_array = c(
+      rep(0,length(1975:ssa_imm_start)),
+    seq.default(0,norm_total_immigr_array[1],
+                length.out=length(ssa_imm_start:(min(as.numeric(names(norm_total_immigr_array)))-1) )),
+    norm_total_immigr_array)
+    names(norm_total_immigr_array) = 1975:max(as.numeric(names(norm_total_immigr_array)),na.rm = T)
+    
+  }
+  
 } else {
 norm_total_immigr_array <- c(
   (bangl_india_pak_1975_2000_total_migr %>%

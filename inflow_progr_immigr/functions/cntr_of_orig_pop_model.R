@@ -46,9 +46,8 @@ for (t_k in 2:nrow(CoB_pop_dyn)) {
       state_vars=CoB_pop_dyn[t_k-1,], pop_params=cntr_orig_params)
 }
 
-# plot
-
-  bind_rows(data.frame(
+# plot model VS DATA
+bind_rows(data.frame(
     cntr_orig_params$m_CoB_agestruct/1e3,
     year=(cntr_orig_params$agestr_data_start_yr-1)+
       (1:nrow(cntr_orig_params$m_CoB_agestruct)),type="data"),
@@ -69,6 +68,19 @@ ggplot(aes(x=year,y=value,color=type,group=type)) +
                 "_age_struct_model_data.png"),
          width=33,height=16,units="cm") }
 
+if (F) {
+  # check pop dyn
+  CoB_pop_dyn %>% as.data.frame() %>%
+    mutate(t=cntr_orig_params$sim_start_yr:cntr_orig_params$sim_end_yr) %>% 
+    # ,total_pop=rowSums(CoB_pop_dyn)
+    pivot_longer(!t) %>%
+    mutate(agegr=as.numeric(gsub("V","",name))) %>%
+    ggplot(aes(x=t,y=value/1e6)) + 
+    geom_line() + facet_wrap(~agegr) +
+    xlab("") + ylab("million ppl") +
+    theme_bw() + standard_theme
+
+}
 
 # PLOT age structure DATA
 if (F) {

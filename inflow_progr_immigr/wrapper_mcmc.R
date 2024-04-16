@@ -51,17 +51,7 @@ source("inflow_progr_immigr/functions/params_forcing_functions.R")
 source("inflow_progr_immigr/functions/contact_matrix.R")
 
 # COUNTRY of ORIGIN POPUL model
-source("inflow_progr_immigr/functions/cntr_of_orig_pop_model.R",print.eval = T)
-# check pop dyn
-CoB_pop_dyn %>% as.data.frame() %>%
-  mutate(t=cntr_orig_params$sim_start_yr:cntr_orig_params$sim_end_yr) %>% 
-  # ,total_pop=rowSums(CoB_pop_dyn)
-  pivot_longer(!t) %>%
-  mutate(agegr=as.numeric(gsub("V","",name))) %>%
-ggplot(aes(x=t,y=value/1e6)) + 
-  geom_line() + facet_wrap(~agegr) +
-  xlab("") + ylab("million ppl") +
-  theme_bw() + standard_theme
+source("inflow_progr_immigr/functions/cntr_of_orig_pop_model.R",print.eval=T)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # SOLVE EQUATIONS for population dynamics IN THE UK
@@ -135,7 +125,7 @@ source("inflow_progr_immigr/functions/plot_incid_age_tfrom_imm_ETS.R",print.eval
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN MCMC
 # MCMC chain length
-niter=1e3
+niter=1e4
 # dataframe for results
 df_mcmc_params=data.frame(matrix(NA,nrow=niter,
   ncol=length(c(fit_params,"LLH","post_LLH","ACCEPT")))) 
@@ -169,7 +159,7 @@ prop_dist_SD_vector = (cntr_orig_params[fit_params] %>% unlist %>% log %>% abs)/
 # RUN MCMC
 tic(); source("inflow_progr_immigr/functions/run_mcmc_loop.R"); toc()
 
-if (F) {
+if (T) {
 write_csv(df_mcmc_params,
           file=paste0(folder_path,sel_eth_group,"/df_mcmc_params_",
             paste0("nrow",nrow(df_mcmc_params),"_sd",prop_dist_sd_val,"_priors",
