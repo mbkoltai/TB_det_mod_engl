@@ -101,7 +101,7 @@ immigr_scaling_reps <- unlist(lapply( immigr_scaling$age_num,
                     function(x) rep(immigr_scaling$scaling_fact[x],rep_immigr_scale[x])))
 # scaling?
 exp_series <- rep(0,length(0:joint_CoB_UK_params$max_t))
-flag_imm_scaling=T
+# flag_imm_scaling=T
 if (flag_imm_scaling) {
   scale_start_yr <- 1990
   exp_series <- c(rep(0,length(0:(scale_start_yr-joint_CoB_UK_params$data_start_year))),

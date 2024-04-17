@@ -56,17 +56,20 @@ bind_rows(data.frame(
     pivot_longer(!c(year,type),names_to = "agegroup") %>%
     mutate(agegroup=2.5*as.numeric(gsub("X","",agegroup))) %>%
 ggplot(aes(x=year,y=value,color=type,group=type)) +
-    geom_point(aes(size=ifelse(type %in% "data",1/30,NA)),shape=21,show.legend = F) +  
-    geom_line(aes(linewidth=ifelse(type %in% "data",NA,1/30)),show.legend = F) + 
-    scale_size_continuous(range = c(0,1)) + scale_linewidth_continuous(range = c(0,1)) +
-    facet_wrap(~agegroup,scales="free_y") + xlab("") + ylab("million") +
-    theme_bw() + standard_theme + theme(strip.text=element_text(size=9),
-        axis.text.x=element_text(size=12),axis.text.y=element_text(size=10))
+  facet_wrap(~agegroup,scales="free_y") +   
+  geom_point(aes(size=ifelse(type %in% "data",round(1/30,2),NA)),shape=21,show.legend=F) +  
+  geom_line(aes(linewidth=ifelse(type %in% "data",NA,round(1/30,2)))) + # ,show.legend=F
+  scale_size_continuous(range=c(0,1)) + scale_linewidth_continuous(range=c(0,1)) +
+  xlab("") + ylab("million") + ggtitle(paste0(sel_eth_group," pop. dyn. by age group")) +
+  labs(linewidth="",color="") +
+  theme_bw() + standard_theme + theme(strip.text=element_text(size=9),
+    axis.text.x=element_text(size=12),axis.text.y=element_text(size=10))
   # save
   if (F) {
-  ggsave(paste0("output/ODEs/time_since_immigr/CoB_domestic/",sel_eth_group,
-                "_age_struct_model_data.png"),
-         width=33,height=16,units="cm") }
+  # ggsave(paste0("output/ODEs/time_since_immigr/CoB_domestic/",sel_eth_group,
+  #       "_age_struct_model_data.png"),width=33,height=16,units="cm")
+  ggsave(paste0(folder_path,sel_eth_group,"/CoB_pop_dyn_hist.png"), width=44,height=22,units="cm")
+    }
 
 if (F) {
   # check pop dyn
@@ -75,9 +78,9 @@ if (F) {
     # ,total_pop=rowSums(CoB_pop_dyn)
     pivot_longer(!t) %>%
     mutate(agegr=as.numeric(gsub("V","",name))) %>%
-    ggplot(aes(x=t,y=value/1e6)) + 
+ggplot(aes(x=t,y=value/1e6)) + 
     geom_line() + facet_wrap(~agegr) +
-    xlab("") + ylab("million ppl") +
+    xlab("") + ylab("million ppl") + ggtitle(sel_eth_group) +
     theme_bw() + standard_theme
 
 }
@@ -102,10 +105,10 @@ if (F) {
            age_dec=ifelse(age_dec<8,paste0(age_dec*10,"-",(age_dec+1)*10),"80+")) %>%
     group_by(name,year) %>% mutate(prop_total=value/sum(value)) %>%
     # plot # agestr_data_start_yr_4ethn_grps 
-    ggplot(aes(x=year,y=100*prop_total,group=age,color=factor(age_intra_cat))) + 
+ggplot(aes(x=year,y=100*prop_total,group=age,color=factor(age_intra_cat))) + 
     geom_line() + facet_grid(name~age_dec,scales="free_y") + 
     labs(color="5-yr age group within bracket") + # scale_y_log10() +
-    xlab("") + ylab("% total") + theme_bw() + 
+    xlab("") + ylab("% total") + theme_bw() + ggtitle(sel_eth_group) +
     standard_theme + theme(legend.position="top")
   # save
   ggsave("output/ODEs/time_since_immigr/pop_dynamics_4groups.png",

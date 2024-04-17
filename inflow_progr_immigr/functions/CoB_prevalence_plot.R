@@ -30,10 +30,10 @@ rowwise() %>% mutate(age_dec_char=paste0((age_dec-1)*10,"-",age_dec*10)) )
 names(l_dyn_preval)=c("Ls","Lf","I")
 # plot
 l_dyn_preval[[k_var]] %>%
-ggplot(aes(x=year,y=value*100,color=dec_ind,group=dec_ind)) + 
+ggplot(aes(x=year,y=value*100,color=factor(dec_ind),group=dec_ind)) + 
   facet_wrap(~age_dec_char) + geom_line() + 
-  xlab("") + ylab("% popul") + 
-  ggtitle(paste0(k_var," prevalence in CoB popul")) +
+  xlab("") + ylab("% popul") + labs(color="index of 2.5 yr \nagegroup within decade") +
+  ggtitle(paste0(k_var," prevalence in ",sel_eth_group, " popul")) +
   theme_bw() + standard_theme
 
 # p_dyn <- 

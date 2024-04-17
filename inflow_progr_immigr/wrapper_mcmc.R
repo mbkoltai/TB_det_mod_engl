@@ -23,6 +23,8 @@ source("inflow_progr_immigr/functions/mortality_calc.R")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # load immigration data
 source("inflow_progr_immigr/functions/load_immigr_data.R")
+# plot
+source("inflow_progr_immigr/functions/plot_immigr_sources.R",print.eval=T)
 
 # system dimensions
 max_agelim <- 90; age_resol <- 2.5
@@ -46,6 +48,8 @@ cntr_orig_params <- list(n_age=max_agelim/age_resol,d_age=age_resol,t_max=2020-1
                          k_recov=1/3,k_TB_death=1/4)
 source("inflow_progr_immigr/functions/construc_param_list.R")
 # INCLUDE forcing functions in `params` list
+# scale up to account for immigr from other countries?
+flag_imm_scaling=T
 source("inflow_progr_immigr/functions/params_forcing_functions.R")
 # load contact matrix for country of orig
 source("inflow_progr_immigr/functions/contact_matrix.R")
@@ -103,7 +107,7 @@ joint_dde_sol <- run_joint_model(t_min=1+(1/joint_CoB_UK_params$time_step),
 toc()
 
 # prevalence (in CoB) in 1975 or its dynamics
-sel_plot_var=c("stat","dyn")[2]; k_var=c("Ls","Lf","I")[2]
+sel_plot_var=c("stat","dyn")[2]; k_var=c("Ls","Lf","I")[1]
 val_abline=20
 source("inflow_progr_immigr/functions/CoB_prevalence_plot.R",print.eval=T)
 # p_dyn
@@ -174,7 +178,7 @@ write_csv(df_mcmc_params,
 plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH") 
 #  %>% filter(row_number()<100)
 # select burn-in threshold
-n_burn_in=round(0.6*sum(df_mcmc_params$ACCEPT,na.rm=T)); abline(v=n_burn_in,col="red")
+n_burn_in=round(0.55*sum(df_mcmc_params$ACCEPT,na.rm=T)); abline(v=n_burn_in,col="red")
 
 # mean of accepted params
 acc_params_signif = signif(colMeans(
