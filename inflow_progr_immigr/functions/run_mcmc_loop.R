@@ -6,7 +6,7 @@ for (k_val in 1:niter){
     k_acc=0; k_nan=0
     currentx = unlist(c(df_mcmc_params[k_val,fit_params])); proposedx=currentx 
             } else {
-      currentx = unlist(c(df_mcmc_params[k_val-1,fit_params]))
+      currentx = last_accepted_pars; names(currentx)=fit_params
       proposedx = exp( rnorm(n=length(currentx),mean=log(last_accepted_pars),
                             sd=prop_dist_SD_vector )) # /5
     }
@@ -34,6 +34,10 @@ for (k_val in 1:niter){
                 slow_progr_expdep=all_params_mcmc$slow_progr_expdep,
                 n_age=all_params_mcmc$n_age,
                 slow_progr_age=all_params_mcmc$slow_progr_age)
+  # rescale foi in last 6 years
+  all_params_mcmc$vect_foi=cntr_orig_params$vect_foi
+  all_params_mcmc$vect_foi[with(all_params_mcmc,(length(vect_foi)-5):length(vect_foi))]=
+    tail(all_params_mcmc$vect_foi,6)*all_params_mcmc$foi_exp_last_yrs^(1:6)
   # max of slow progression should not be larger than ...
   if (max(all_params_mcmc$sigma_S)>1/2) {
     message(paste0("scale down baseline sigma_S (",k_val,")"))
@@ -59,7 +63,7 @@ for (k_val in 1:niter){
                                    orig_cntr_params=all_params_mcmc,
                                    df_sol=joint_dde_sol, cntr_orig_pop_dyn=CoB_pop_dyn,
                                    contact_matr=cont_matr)
-  if (any(is.nan(joint_dde_sol))) { 
+  if (any(is.nan(joint_dde_sol))) {
     k_nan=k_nan+1
     message(paste0("*** NaN in output! *** (",k_nan,"/",k_val,")")) 
   } else {
@@ -73,9 +77,9 @@ for (k_val in 1:niter){
       row_inds=ets_row_inds)
     # if (!any(is.nan(c(matr_model)))) { } else { df_mcmc_params[k_val,"LLH"]=NA }
     # 
-    log_llh=dpois(x=c( as.matrix(
+    log_llh = dpois(x=c( as.matrix(
       (matr_ets %>% filter(n_t_since_imm<=joint_CoB_UK_params$max_t/5))[,-(1:2)]) ),
-          lambda=c(matr_model),log=T); # sum(,na.rm = T)
+          lambda=c(matr_model),log=T) # sum(,na.rm = T)
     df_mcmc_params[k_val,"LLH"] = sum( log_llh[!is.infinite(log_llh)],na.rm=T)
     # posterior probability
     prior_LLH = sum(log(prior_prob(proposedx,
@@ -86,7 +90,7 @@ for (k_val in 1:niter){
       message("parameter likelihood wrt prior non-numeric!")
     }
     # score
-    if (k_val==1) {A=1} else {
+    if (k_val==1) { A=1 } else {
       A = exp( df_mcmc_params[k_val,"post_LLH"] - last_accepted_post_LLH) }
     # fill in current params
     df_mcmc_params[k_val,fit_params]=proposedx
@@ -96,8 +100,8 @@ for (k_val in 1:niter){
       last_accepted_post_LLH = df_mcmc_params[k_val,"post_LLH"]
       df_mcmc_params$ACCEPT[k_val] = T
       message(paste0("accept (",k_acc,"/",k_val,"). LLH: ",
-                     round(df_mcmc_params[k_val,"post_LLH"],1), " (params: ",
-                     paste0(signif(df_mcmc_params[k_val,fit_params],digits=2),collapse=","),")") )
+              round(df_mcmc_params[k_val,"post_LLH"],1), " (params: ",
+              paste0(signif(df_mcmc_params[k_val,fit_params],digits=3),collapse=","),")") )
     } else {
       df_mcmc_params$ACCEPT[k_val]=F
       message(paste0("reject (",k_val-(k_acc+k_nan),"/",k_val,")"))

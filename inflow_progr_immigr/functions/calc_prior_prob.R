@@ -15,5 +15,9 @@ prior_prob <- function(prop_par,prior_means,prior_SD,param_up_lims) {
     # (4) age dependence of slow progression over the age of 60
     dunif(prop_par[4],min=0,max=param_up_lims["slow_progr_expdep"]),
     # (5) initial foi_init
-    dunif(prop_par[5],min = 0,max=param_up_lims["foi_init"]))
+    dunif(prop_par[5],min = 0,max=param_up_lims["foi_init"]) # ,
+    # (6) initial foi_exp_last_yrs
+    # dnorm(x=log(prop_par[6]),mean=log(prior_means["foi_exp_last_yrs"]),
+    #       sd=prior_SD["foi_exp_last_yrs"] ) 
+    )
 }
