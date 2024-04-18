@@ -7,8 +7,8 @@ if (!exists("dyn_age_distrib") & flag_dyn_agestruct) {
     unique(read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv")$EntryYear), 
           function(yy) data.frame(year=yy,age_group=1:(max_agelim/age_resol),
                 age_share=unlist(lapply(1:length(unique(immigr_agedistrib_aggr$agegroup)), 
-                    function(n_age) 
-                      rep( ( read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>% 
+                    function(n_age) rep(
+                       ( read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>% 
                               filter(Country %in% sel_eth_group) %>%
                           mutate(value=I0*age_share) %>%
                             group_by(EntryYear,agegroup) %>% 
@@ -103,7 +103,7 @@ immigr_scaling_reps <- unlist(lapply( immigr_scaling$age_num,
 exp_series <- rep(0,length(0:joint_CoB_UK_params$max_t))
 # flag_imm_scaling=T
 if (flag_imm_scaling) {
-  scale_start_yr <- 1990
+  # scale_start_yr <- 1990
   exp_series <- c(rep(0,length(0:(scale_start_yr-joint_CoB_UK_params$data_start_year))),
                   rep(1,length((
                     scale_start_yr-joint_CoB_UK_params$data_start_year+1):joint_CoB_UK_params$max_t)) )

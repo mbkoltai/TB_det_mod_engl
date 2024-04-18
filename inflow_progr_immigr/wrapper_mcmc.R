@@ -48,15 +48,16 @@ cntr_orig_params <- list(n_age=max_agelim/age_resol,d_age=age_resol,t_max=2020-1
                          vect_foi=ARI_dodd2016/ARI_dodd2016[1],foi_init=1/10, # 1/50
                          k_recov=1/3,k_TB_death=1/4)
 source("inflow_progr_immigr/functions/construc_param_list.R")
-# INCLUDE forcing functions in `params` list
-# scale up to account for immigr from other countries?
-flag_imm_scaling=T; scale_start_yr=2004
-source("inflow_progr_immigr/functions/params_forcing_functions.R")
 # load contact matrix for country of orig
 source("inflow_progr_immigr/functions/contact_matrix.R")
+# INCLUDE forcing functions in `params` list
+# scale up to account for immigr from other countries?
+flag_imm_scaling=F; scale_start_yr=2004
+source("inflow_progr_immigr/functions/params_forcing_functions.R")
 
 # COUNTRY of ORIGIN POPUL model
-source("inflow_progr_immigr/functions/cntr_of_orig_pop_model.R",print.eval=T)
+source("inflow_progr_immigr/functions/cntr_of_orig_pop_model.R")
+if (F) { source("inflow_progr_immigr/functions/plot_CoB_pop_dyn.R",print.eval=T) }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # SOLVE EQUATIONS for population dynamics IN THE UK
@@ -74,20 +75,22 @@ for (n_t in 2:nrow(m_pop_dyn_dom)) {
 toc()
 
 # adjust init values
+if (F) {
 flag_initcond_adj=T
 source("inflow_progr_immigr/functions/corr_init_val.R")
-# init conditions:
-round(m_pop_dyn_dom[1,1:joint_CoB_UK_params$n_age],1)
+# init conditions: round(m_pop_dyn_dom[1,1:joint_CoB_UK_params$n_age],1)
+}
 
 # dataframe for whole pop dynamics
 pop_age_tfrom_imm <- fcn_wrangle_popdyn_to_df(pop_dyn_matr=m_pop_dyn_dom,
                             pop_dom_pars=joint_CoB_UK_params,
                             age_max=max_agelim)
 # PLOT (aggregate ONLY by age, not time since immigr)
-# plot of dynamics (from 1975)
-source("inflow_progr_immigr/functions/plot_dom_pop_dyn.R",print.eval = T)
-# age distrib only in 2011 and 2021
+# age distrib in 2011 and 2021
 source("inflow_progr_immigr/functions/plot_dom_pop_distr_2011_2021.R",print.eval=T)
+#
+# plot of dynamics (from 1975)
+source("inflow_progr_immigr/functions/plot_dom_pop_dyn.R",print.eval=T)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # JOINT MODEL: cntr of origin + immigration + progression in UK
