@@ -165,6 +165,7 @@ source("inflow_progr_immigr/functions/calc_prior_prob.R")
 # standard deviations of the proposal distribution
 prop_dist_sd_val=75
 prop_dist_SD_vector = (cntr_orig_params[fit_params] %>% unlist %>% log %>% abs)/prop_dist_sd_val
+# SD of exponent to scale FoI in 2015:1019 
 prop_dist_SD_vector["foi_exp_last_yrs"]=log(1.5)/10
 # !!!!!!!!!!!!!!!!!!!!!
 # RUN MCMC
@@ -215,7 +216,7 @@ pairs.panels( (df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),fit_params],
              method="pearson", # correlation method
              hist.col="lightgrey",cex.labels=1.5,
              density=TRUE,  # show density plots
-             ellipses=TRUE,cex.cor=4,cex=1/2,alpha = 1/3)
+             ellipses=TRUE,cex.cor=4,cex=1/2,alpha=1/3)
 if (F) {
   ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,"/corr_plots.png"),
          width=33,height=16,units="cm") 

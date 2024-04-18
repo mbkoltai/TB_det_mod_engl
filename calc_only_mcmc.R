@@ -2,9 +2,31 @@
 print("# cmd line arguments:"); print(length(commandArgs(trailingOnly=TRUE)))
 # what are the cmd line args?
 command_arg_vals <- as.numeric(commandArgs(trailingOnly=TRUE))
-paste0(paste0(
-  c("k select eth group: ","adjust initial cond: ","chain length: ","save MCMC: "),
-  commandArgs(trailingOnly=TRUE)),collapse = ", ")
+
+# assign parameters
+# #1 select ethnic group
+sel_eth_group=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[command_arg_vals[1]]
+# #2 scale inflow to account for ppl coming from elsewhere
+flag_imm_scaling=command_arg_vals[2]; 
+# #3 when to start scaling?
+scale_start_yr=command_arg_vals[3]
+# #4 adjust init values?
+flag_initcond_adj=command_arg_vals[4]
+# #5 MCMC chain length
+niter=command_arg_vals[5]
+# #6 save the table?
+df_mcmc_save=command_arg_vals[6]
+# #7 SD for Foi scaling 2015:2020
+SD_foi_exp_last_yrs=command_arg_vals[7]
+
+paste0(paste0( c("k select eth group: ", #1
+                 "scale inflow to account for ppl from other cntrs: ", #2
+                 "start scaling in: ", #3
+                 "adjust initial cond: ", #4
+                 "chain length: ", #5
+                 "save MCMC: ", #6
+                  "SD for FoI scaling after 2015: "), # 7
+  c(sel_eth_group,command_arg_vals[2:length(command_arg_vals)])),collapse=", ")
 
 ### ### ### ### ### ### ### ### 
 # MCMC
@@ -17,8 +39,6 @@ paste0(paste0(
 # cntr_orig_params$foi_init
 
 folder_path <- paste0("output/inflow_progr_immigr/mcmc/")
-# select ethnic group
-sel_eth_group=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[command_arg_vals[1]]
 
 print(paste("sel eth group:",sel_eth_group))
 print(paste0("file will be saved to: ",folder_path,sel_eth_group,"/"))
@@ -57,7 +77,6 @@ cntr_orig_params <- list(n_age=max_agelim/age_resol,d_age=age_resol,t_max=2020-1
                          vect_foi=ARI_dodd2016/ARI_dodd2016[1],foi_init=1/10, # 1/50
                          k_recov=1/3,k_TB_death=1/4)
 source("inflow_progr_immigr/functions/construc_param_list.R")
-# INCLUDE forcing functions in `params` list
 source("inflow_progr_immigr/functions/params_forcing_functions.R")
 # load contact matrix for country of orig
 source("inflow_progr_immigr/functions/contact_matrix.R")
@@ -80,17 +99,9 @@ for (n_t in 2:nrow(m_pop_dyn_dom)) {
                                         parms=joint_CoB_UK_params) }
 toc()
 
-# adjust init values
-flag_initcond_adj=command_arg_vals[2]
 if (flag_initcond_adj) {
-source("inflow_progr_immigr/functions/corr_init_val.R") }
-# init conditions:
-# round(m_pop_dyn_dom[1,1:joint_CoB_UK_params$n_age],1)
-
-# dataframe for whole pop dynamics
-# pop_age_tfrom_imm <- fcn_wrangle_popdyn_to_df(pop_dyn_matr=m_pop_dyn_dom,
-#                                               pop_dom_pars=joint_CoB_UK_params,
-#                                               age_max=max_agelim)
+source("inflow_progr_immigr/functions/corr_init_val.R") 
+  }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # JOINT MODEL: cntr of origin + immigration + progression in UK
@@ -108,12 +119,12 @@ incid_age_tfrom_imm = fcn_incid_age_tfrom_imm(model_output=joint_dde_sol,
 source("inflow_progr_immigr/functions/shape_ets_data.R")
 
 # plot single model run vs ETS
-fit_params <- c("p_F","sigma_F","sigma_S_baseval","slow_progr_expdep","foi_init")
+fit_params <- c("p_F","sigma_F","sigma_S_baseval","slow_progr_expdep",
+                "foi_init","foi_exp_last_yrs")
+cntr_orig_params$foi_exp_last_yrs=1
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN MCMC
-# MCMC chain length
-niter=command_arg_vals[3]
 # dataframe for results
 df_mcmc_params=data.frame(matrix(NA,nrow=niter,
                                  ncol=length(c(fit_params,"LLH","post_LLH","ACCEPT")))) 
@@ -122,8 +133,9 @@ colnames(df_mcmc_params) <- c(fit_params,"LLH","post_LLH","ACCEPT")
 df_mcmc_params[1,] <- c(p_F=0.3, # cntr_orig_params$p_F
                         sigma_F=1/2, # cntr_orig_params$sigma_F
                         sigma_S_baseval=1/300, # cntr_orig_params$sigma_S_baseval
-                        slow_progr_expdep=cntr_orig_params$slow_progr_expdep,
-                        foi_init=cntr_orig_params$foi_init,
+                        slow_progr_expdep=0.2, # cntr_orig_params$slow_progr_expdep
+                        foi_init=1/10, # cntr_orig_params$foi_init
+                        foi_exp_last_yrs=cntr_orig_params$foi_exp_last_yrs,
                         LLH=NA,post_LLH=NA,ACCEPT=NA)
 class(df_mcmc_params$ACCEPT)="logical"; df_mcmc_params$ACCEPT[1]=T
 
@@ -143,11 +155,13 @@ source("inflow_progr_immigr/functions/calc_prior_prob.R")
 # standard deviations of the proposal distribution
 prop_dist_sd_val=50
 prop_dist_SD_vector = (cntr_orig_params[fit_params] %>% unlist %>% log %>% abs)/prop_dist_sd_val
+# SD of exponent to scale FoI in 2015:1019 
+prop_dist_SD_vector["foi_exp_last_yrs"]=SD_foi_exp_last_yrs # log(1.5)/20
 # !!!!!!!!!!!!!!!!!!!!!
 # RUN MCMC
 tic(); source("inflow_progr_immigr/functions/run_mcmc_loop.R"); toc()
 
-if (command_arg_vals[4]) {
+if (df_mcmc_save) {
   csv_filename <- paste0("df_mcmc_params_",
                    paste0("nrow",nrow(df_mcmc_params),"_sd",prop_dist_sd_val,"_priors",
                           paste0(signif(prior_vals$means,digits=2),collapse="_")),".csv")
