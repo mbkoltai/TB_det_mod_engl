@@ -240,6 +240,7 @@ run_joint_model <- function(t_min,t_max_val,joint_params,orig_cntr_params,
   
   for (t_k in t_min:t_max_val ) {
     t_val <- floor(t_k/(1/joint_params$time_step))
+    # print(t_k)
     df_sol[t_k,] <- df_sol[t_k-1,] + 
       joint_params$time_step*deriv_fast_slow_joint_CoB_domestic(
         time=t_val,
@@ -459,6 +460,9 @@ deriv_fast_slow_joint_CoB_domestic <- function(time, state_vars, pop_params, C_M
   with(pop_params,{
     if (time>n_switch_yr){
       lambda <- foi_init*vect_foi[time-n_switch_yr] # exp(-alpha_time*(time/t_max))
+      ## PRINT
+      # print(time - n_switch_yr)
+      #
       death_rates <- m_CoB_deaths_by_age[time-n_switch_yr,]
       n_birth_year_n <- ann_births[time-n_switch_yr] } else {
         lambda <- foi_init*vect_foi[1]
@@ -492,7 +496,7 @@ deriv_fast_slow_joint_CoB_domestic <- function(time, state_vars, pop_params, C_M
     Lfdom_vect <- state_vars[(1:n_dim)+4*n_age+n_dim]
     # volume inflows: L_s, L_f
     time_dom <- time - (data_start_year-sim_start_yr)
-    if (time+sim_start_yr<data_start_year) {
+    if (time+sim_start_yr < data_start_year) {
       dLsdom_dt <- rep(0,n_dim)
       dLfdom_dt <- rep(0,n_dim)
     } else {

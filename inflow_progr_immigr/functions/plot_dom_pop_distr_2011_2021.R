@@ -35,6 +35,7 @@ ggplot(aes(x=age,y=value/1e3,color=name,group=name)) + # ,fill=name
         axis.text.y=element_text(size=18))
 
 if (F) {
-  ggsave(paste0("output/inflow_progr_immigr/model_inputs/",sel_eth_group,
-                "_pp_dom_pop_distr.png"),width=44,height=22,units="cm")
+  paste0(folder_path,sel_eth_group,"/dom_pop_distr_",
+         ifelse(flag_imm_scaling,paste0("scale_inflow",scale_start_yr),"noscale"),".png") %>% 
+  ggsave(width=44,height=22,units="cm")
 }

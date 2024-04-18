@@ -56,7 +56,8 @@ for (k_val in 1:niter){
                                                joint_CoB_UK_params$max_t/all_params_mcmc$d_age))
   diag(joint_CoB_UK_params$K_progr_fast) = (-rep(all_params_mcmc$sigma_F,joint_CoB_UK_params$n_dim))
   # run model
-  # source("inflow_progr_immigr/functions/run_joint_CoB_immigr_progr_model.R")
+  # joint_CoB_UK_params$time_step=1/2; n_init_inf=1e3
+  source("inflow_progr_immigr/functions/set_init_cond_joint_dde_sol.R")
   joint_dde_sol <- run_joint_model(t_min=1+(1/joint_CoB_UK_params$time_step),
                                    t_max_val=t_max,
                                    joint_params=joint_CoB_UK_params,
@@ -65,7 +66,11 @@ for (k_val in 1:niter){
                                    contact_matr=cont_matr)
   if (any(is.nan(joint_dde_sol))) {
     k_nan=k_nan+1
-    message(paste0("*** NaN in output! *** (",k_nan,"/",k_val,")")) 
+    df_mcmc_params[k_val,fit_params]=proposedx
+    message( paste0("*** NaN in output! *** ",
+                   " (",k_nan,"/",k_val,")",
+                   paste0(" (params: ", paste0(signif(df_mcmc_params[k_val,fit_params],digits=3),
+                             collapse=","),")") ) )
   } else {
     # reshape output
     matr_model <- fnc_reshape_modeloutput_matrix(

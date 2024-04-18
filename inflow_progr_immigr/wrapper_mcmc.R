@@ -52,7 +52,7 @@ source("inflow_progr_immigr/functions/construc_param_list.R")
 source("inflow_progr_immigr/functions/contact_matrix.R")
 # INCLUDE forcing functions in `params` list
 # scale up to account for immigr from other countries?
-flag_imm_scaling=F; scale_start_yr=2004
+flag_imm_scaling=T; scale_start_yr=2004
 source("inflow_progr_immigr/functions/params_forcing_functions.R")
 
 # COUNTRY of ORIGIN POPUL model
@@ -111,9 +111,11 @@ joint_dde_sol <- run_joint_model(t_min=1+(1/joint_CoB_UK_params$time_step),
 toc()
 
 # prevalence (in CoB) in 1975 or its dynamics
+if (F) {
 sel_plot_var=c("stat","dyn")[1]; k_var=c("Ls","Lf","I")[1]
 val_abline=20
 source("inflow_progr_immigr/functions/CoB_prevalence_plot.R",print.eval=T)
+}
 
 # create dataframe of incident cases
 # source("inflow_progr_immigr/functions/create_incid_df.R")
@@ -186,7 +188,7 @@ write_csv(df_mcmc_params,
 plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH") 
 #  %>% filter(row_number()<100)
 # select burn-in threshold
-n_burn_in=round(0.69*sum(df_mcmc_params$ACCEPT,na.rm=T)); abline(v=n_burn_in,col="red")
+n_burn_in=round(0.52*sum(df_mcmc_params$ACCEPT,na.rm=T)); abline(v=n_burn_in,col="red")
 
 # mean of accepted params
 acc_params_signif = signif(colMeans(
@@ -207,7 +209,7 @@ source("inflow_progr_immigr/functions/plot_mcmc_trace_caterpillar.R",print.eval=
 # scale_y_log10() + 
 if (F) {
   ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,"/param_traces.png"),
-         width=33,height=16,units="cm") 
+         width=33,height=16,units="cm")
   }
 
 # correlations? scatter plots
@@ -234,13 +236,13 @@ source("inflow_progr_immigr/functions/run_sample_from_posterior.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by time-since-entry (only)
-log_flag=F
+log_flag=T
 source("inflow_progr_immigr/functions/plot_post_sample_t_since_imm.R",print.eval=T)
 if (F) {
 ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,
   "/annualcases_by_tsinceimm",ifelse(log_flag,"_log",""),".png"),
-    width=44,height=22,units="cm")
-}
+    width=44,height=22,units="cm") 
+  }
 
 # PLOT BY AGE
 log_flag=F
