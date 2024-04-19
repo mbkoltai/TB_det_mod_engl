@@ -276,6 +276,99 @@ run_joint_model <- function(t_min,t_max_val,joint_params,orig_cntr_params,
   
 }
 
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+
+fcn_plot_incid_model_ETS_tsince_age <- function(df_incid,df_ets,log_flag_val,var_plot,
+                                                cob_params,fit_param_names,stand_theme) {
+  
+  par_caption=gsub("sigma","σ",paste0(paste0(fit_param_names,"=",
+      signif(unlist(cob_params[fit_param_names]),digits=2)),collapse=","))
+  
+  
+  if (grepl("t|t_since",var_plot)) {
+    p_model_data <- bind_rows(
+      # model
+      df_incid %>%
+        group_by(n_t_5yr,year) %>%
+        summarise(value=sum(value),type="model"),
+      # data
+      df_ets %>% group_by(n_t_5yr,year) %>%
+        summarise(value=sum(value),type="ETS") ) %>%
+      filter(year %in% unique(df_ets$year)) %>%
+      ggplot(aes(x=n_t_5yr,y=value,color=type)) +
+      facet_wrap(~year,scales = "free_y") + # 
+      geom_line(aes(linewidth=type)) + 
+      geom_point(aes(size=type),alpha=1/2) + 
+      scale_linewidth_manual(values=c(0,1/2)) + 
+      scale_size_manual(values=c(2,3/4)) +
+      scale_color_manual(values=c("red","black"))  +
+      xlab("yrs since entry") + ylab("n cases") + 
+      labs(color="",linewidth="",size="",caption=par_caption) +
+      ggtitle(label=sel_eth_group) +
+      theme_bw() + stand_theme + theme(axis.text.y=element_text(size=9))
+    
+    if (log_flag_val) { p_model_data <- p_model_data + scale_y_log10() }
+    p_model_data
+    
+  } else {
+    
+    # PLOT BY AGE
+    p_model_data <- bind_rows(
+      df_incid %>%
+        group_by(age,year) %>%
+        summarise(value=sum(value),type="model"),
+      df_ets %>% group_by(age,year) %>%
+        summarise(value=sum(value),type="ETS") ) %>%
+      filter(year %in% unique(df_ets$year) ) %>% 
+      ggplot(aes(x=age,y=value,color=type,group=type)) + facet_wrap(~year) +
+      geom_line(aes(linewidth=type)) + #,alpha=1/3
+      geom_point(aes(size=type),alpha=1/2) + 
+      scale_linewidth_manual(values=c(1/4,2/3)) + 
+      scale_size_manual(values=c(2,2/3)) +  
+      scale_color_manual(values=c("red","black")) +
+      xlab("") + ylab("n cases") + 
+      labs(color="",linewidth="",size="",caption=par_caption ) +
+      ggtitle(label=sel_eth_group) + theme_bw() + stand_theme + # scale_y_log10() +
+      theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=10))
+    
+    if (log_flag_val) { p_model_data <- p_model_data + scale_y_log10() }
+    p_model_data
+  }
+  p_model_data
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# shape ETS data
+# ETS_time_since_entry_aggr,,levels(incid_age_tfrom_imm$age)
+fcn_df_ETS_plot <- function(ETS_tsince_aggr,sel_eth,age_levels,cob_params,joint_params) {
+  
+  df_ets <- ETS_tsince_aggr %>% select(!age) %>%
+    filter(grepl(ifelse(grepl("Africa",sel_eth),"Africa",sel_eth),ethgrp)) %>% 
+    rename(age=age_grp5,n_t_5yr=yr_since_imm) %>%
+    mutate(age=as.character(age),
+           age=factor(gsub("-",",",age), levels=age_levels) ) %>%
+    group_by(year,age,n_t_5yr) %>% summarise(value=sum(n)) 
+  
+  # row indices
+  ets_row_inds <- seq.default(
+    (min(ETS_tsince_aggr$year)-
+       cob_params$sim_start_yr)/joint_params$time_step,
+    (1/2+max(ETS_tsince_aggr$year)-
+       cob_params$sim_start_yr)/joint_params$time_step,by=1)
+  
+  # ETS DATA in matrix format (has years 2006-2018)
+  # in matrix form, for LLH calculation
+  m_ets <- df_ets  %>% 
+    mutate(n_t_since_imm=n_t_5yr/5) %>%
+    arrange(year,n_t_since_imm,age) %>% ungroup() %>%
+    select(!c(n_t_5yr)) %>%
+    pivot_wider(names_from=age,names_sort=T)
+  
+  list("df_ets_plot"=df_ets,"ets_row_inds"=ets_row_inds,"matr_ets"=m_ets)
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # ODE system for whole immigrant population
 

@@ -2,19 +2,21 @@
 
 for (k_val in 1:niter){
   
+  # propose new params
   if (k_val==1) {
     k_acc=0; k_nan=0
-    currentx = unlist(c(df_mcmc_params[k_val,fit_params])); proposedx=currentx 
+    currentx = unlist(c(df_mcmc_params[k_val,fit_params]))
+    proposedx=currentx 
             } else {
       currentx = last_accepted_pars; names(currentx)=fit_params
-      proposedx = exp( rnorm(n=length(currentx),mean=log(last_accepted_pars),
-                            sd=prop_dist_SD_vector )) # /5
-    }
-  # proposedx[1] is a proportion so cannot be <0 or >1
-  # p_F
+      proposedx = exp( rnorm(n=length(currentx),
+                             mean=log(last_accepted_pars),
+                             sd=prop_dist_SD_vector )) }
+  
+  # CAP some params to avoid nonsensical values
+  # p_F (cannot be <0 or >1)
   if (proposedx[names(currentx) %in% "p_F"]>1) {
     proposedx[names(currentx) %in% "p_F"]=param_upper_lims["p_F"] } 
-        # if (proposedx[1]==0) {proposedx[1]=0.01}
   # slow_progr_expdep
   if (proposedx[names(currentx) %in% "slow_progr_expdep"] >
       param_upper_lims["slow_progr_expdep"] ) {
@@ -26,7 +28,6 @@ for (k_val in 1:niter){
     } # if (proposedx[5]==0) {proposedx[5]=0.01}
   
   # assign parameters
-  # c("p_F","sigma_F","sigma_S_baseval","slow_progr_expdep","foi_init")
   all_params_mcmc[fit_params]=proposedx
   # recreate sigma_S vector
   all_params_mcmc$sigma_S = fcn_sigmaS_vals(
@@ -57,13 +58,14 @@ for (k_val in 1:niter){
   diag(joint_CoB_UK_params$K_progr_fast) = (-rep(all_params_mcmc$sigma_F,joint_CoB_UK_params$n_dim))
   # run model
   # joint_CoB_UK_params$time_step=1/2; n_init_inf=1e3
-  source("inflow_progr_immigr/functions/set_init_cond_joint_dde_sol.R")
-  joint_dde_sol <- run_joint_model(t_min=1+(1/joint_CoB_UK_params$time_step),
-                                   t_max_val=t_max,
+  joint_dde_sol <- run_joint_model(
+    t_min=1+(1/joint_CoB_UK_params$time_step),
+    t_max_val=with(cntr_orig_params,length(sim_end_yr:sim_start_yr))/joint_CoB_UK_params$time_step,
                                    joint_params=joint_CoB_UK_params,
                                    orig_cntr_params=all_params_mcmc,
-                                   df_sol=joint_dde_sol, cntr_orig_pop_dyn=CoB_pop_dyn,
-                                   contact_matr=cont_matr)
+                                   cntr_orig_pop_dyn=CoB_pop_dyn,
+                                   contact_matr=cont_matr,
+                                   n_init_infect = 1e3)
   if (any(is.nan(joint_dde_sol))) {
     k_nan=k_nan+1
     df_mcmc_params[k_val,fit_params]=proposedx
@@ -79,16 +81,17 @@ for (k_val in 1:niter){
         n_age=joint_CoB_UK_params$n_age,
         sigma_S=all_params_mcmc$sigma_S,
         sigma_F=all_params_mcmc$sigma_F),
-      row_inds=ets_row_inds)
-    # if (!any(is.nan(c(matr_model)))) { } else { df_mcmc_params[k_val,"LLH"]=NA }
-    # 
+      row_inds=l_ets_plot$ets_row_inds)
+    
+    # LIKELIHOOD CALCULATION
     log_llh = dpois(x=c( as.matrix(
-      (matr_ets %>% filter(n_t_since_imm<=joint_CoB_UK_params$max_t/5))[,-(1:2)]) ),
+      (l_ets_plot$matr_ets %>% filter(n_t_since_imm<=joint_CoB_UK_params$max_t/5))[,-(1:2)]) ),
           lambda=c(matr_model),log=T) # sum(,na.rm = T)
-    df_mcmc_params[k_val,"LLH"] = sum( log_llh[!is.infinite(log_llh)],na.rm=T)
+    df_mcmc_params[k_val,"LLH"] = sum(log_llh[!is.infinite(log_llh)],na.rm=T)
     # posterior probability
     prior_LLH = sum(log(prior_prob(proposedx,
-                                   prior_means=prior_vals$means, prior_SD = prior_vals$SD,
+                                   prior_means=prior_vals$means, 
+                                   prior_SD=prior_vals$SD,
                                    param_up_lims=param_upper_lims)))
     df_mcmc_params[k_val,"post_LLH"] = df_mcmc_params[k_val,"LLH"] + prior_LLH
     if (is.infinite(prior_LLH) | is.na(prior_LLH) | is.nan(prior_LLH)) {

@@ -97,17 +97,18 @@ source("inflow_progr_immigr/functions/plot_dom_pop_dyn.R",print.eval=T)
 
 # create matrix for results
 joint_CoB_UK_params$time_step=1/2; n_init_inf=1e3
-source("inflow_progr_immigr/functions/set_init_cond_joint_dde_sol.R")
 
 # RUN single SIMULATION
 tic()
 # source("inflow_progr_immigr/functions/run_joint_CoB_immigr_progr_model.R")
-joint_dde_sol <- run_joint_model(t_min=1+(1/joint_CoB_UK_params$time_step),
-                                 t_max_val=t_max,
-                                 joint_params=joint_CoB_UK_params,
-                                 orig_cntr_params=cntr_orig_params,
-                                 cntr_orig_pop_dyn=CoB_pop_dyn,
-                                 contact_matr=cont_matr,n_init_infect=1e3)
+joint_dde_sol <- run_joint_model(
+  t_min=1+(1/joint_CoB_UK_params$time_step),
+  t_max_val=with(cntr_orig_params,length(sim_end_yr:sim_start_yr))/joint_CoB_UK_params$time_step,
+  joint_params=joint_CoB_UK_params,
+  orig_cntr_params=cntr_orig_params,
+  cntr_orig_pop_dyn=CoB_pop_dyn,
+  contact_matr=cont_matr,
+  n_init_infect=1e3)
 toc()
 
 # prevalence (in CoB) in 1975 or its dynamics
@@ -123,15 +124,24 @@ incid_age_tfrom_imm = fcn_incid_age_tfrom_imm(model_output=joint_dde_sol,
                               joint_params=joint_CoB_UK_params,
                               CoB_params=cntr_orig_params)
 # shape ETS data
-source("inflow_progr_immigr/functions/shape_ets_data.R")
+l_ets_plot = fcn_df_ETS_plot(ETS_tsince_aggr = ETS_time_since_entry_aggr,
+                              sel_eth = sel_eth_group,
+                              age_levels = levels(incid_age_tfrom_imm$age),
+                              cob_params = cntr_orig_params,
+                              joint_params = joint_CoB_UK_params )
+
 
 # plot single model run vs ETS
 fit_params <- c("p_F","sigma_F","sigma_S_baseval","slow_progr_expdep",
                 "foi_init","foi_exp_last_yrs")
 cntr_orig_params$foi_exp_last_yrs=1
-log_flag=F; sel_plot_var=c("t_since","age")[1]
-source("inflow_progr_immigr/functions/plot_incid_age_tfrom_imm_ETS.R",print.eval=T)
-# p_model_data
+# source("inflow_progr_immigr/functions/plot_incid_age_tfrom_imm_ETS.R",print.eval=T)
+fcn_plot_incid_model_ETS_tsince_age(df_incid=incid_age_tfrom_imm,
+                                    df_ets=l_ets_plot$df_ets_plot,log_flag_val=F, 
+                                    var_plot=c("t_since","age")[1],
+                                    cob_params=cntr_orig_params,
+                                    fit_param_names=fit_params,
+                                    stand_theme=standard_theme)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN MCMC
@@ -158,7 +168,7 @@ prior_vals=list()
 # mean values for priors
 prior_vals$means = unlist(c(tail(df_mcmc_params %>% filter(ACCEPT),1)[fit_params])) 
 # SDs for priors (sampling on log scale)
-prior_vals$SD=c("sigma_F"=1/2,"sigma_S_baseval"=1) # ,"foi_exp_last_yrs"=1/2
+prior_vals$SD=c("sigma_F"=1/2,"sigma_S_baseval"=1)
 # upper limits for some parameters
 param_upper_lims = prior_vals$means[c("p_F","slow_progr_expdep","foi_init")]
 param_upper_lims["p_F"]=1; param_upper_lims["foi_init"]=1
