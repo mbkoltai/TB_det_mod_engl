@@ -207,10 +207,29 @@ fcn_params_list_create <- function(max_age,max_t_fromimmigr,age_bracket_size,
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# set init cond for joint model
+
+fcn_init_cond_joint_sol <- function(cob_params,joint_params,m_cob_pop,num_init_infect) {
+  t_max <- with(cob_params,
+                length(sim_start_yr:sim_end_yr) )*(1/joint_params$time_step)
+  joint_sol <- matrix(0,ncol=joint_params$n_age*4 + 
+                        joint_params$n_dim*2,nrow=t_max)
+  
+  # init cond (assuming no latents in the UK at t=0 (in 1975) )
+  for (k in 1:(1/joint_params$time_step) ) {
+    # susceptibles
+    joint_sol[k,1:joint_params$n_age] <- round(m_cob_pop[1,])
+    # infections
+    joint_sol[k,(1:joint_params$n_age)+3*joint_params$n_age] <- num_init_infect 
+  }
+  joint_sol
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # run joint model
 
 run_joint_model <- function(t_min,t_max_val,joint_params,orig_cntr_params,
-                            df_sol,cntr_orig_pop_dyn,contact_matr) {
+                            cntr_orig_pop_dyn,contact_matr,n_init_infect) {
   
   l_pop_params=list(t_step=joint_params$time_step,
                     n_dim=joint_params$n_dim,
@@ -237,7 +256,11 @@ run_joint_model <- function(t_min,t_max_val,joint_params,orig_cntr_params,
                     K_death=joint_params$K_death,
                     m_inflow_total_volumes=joint_params$m_inflow_total_volumes,
                     m_pop_dyn=cntr_orig_pop_dyn)
-  
+
+    df_sol=fcn_init_cond_joint_sol(cob_params=orig_cntr_params,joint_params=joint_params,
+                                   m_cob_pop=cntr_orig_pop_dyn,num_init_infect=n_init_infect)
+    # df_sol[1:(t_min-1),]=
+      
   for (t_k in t_min:t_max_val ) {
     t_val <- floor(t_k/(1/joint_params$time_step))
     # print(t_k)

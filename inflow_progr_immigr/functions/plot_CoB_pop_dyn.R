@@ -1,5 +1,5 @@
 # plot model VS DATA
-bind_rows(data.frame(
+p <- bind_rows(data.frame(
   cntr_orig_params$m_CoB_agestruct/1e3,
   year=(cntr_orig_params$agestr_data_start_yr-1)+
     (1:nrow(cntr_orig_params$m_CoB_agestruct)),type="data"),
@@ -7,7 +7,7 @@ bind_rows(data.frame(
                (1:nrow(CoB_pop_dyn)),type="model")) %>%
   pivot_longer(!c(year,type),names_to = "agegroup") %>%
   mutate(agegroup=2.5*as.numeric(gsub("X","",agegroup))) %>%
-  ggplot(aes(x=year,y=value,color=type,group=type)) +
+ggplot(aes(x=year,y=value,color=type,group=type)) +
   facet_wrap(~agegroup,scales="free_y") +   
   geom_point(aes(size=ifelse(type %in% "data",round(1/30,2),NA)),shape=21,show.legend=F) +  
   geom_line(aes(linewidth=ifelse(type %in% "data",NA,round(1/30,2)))) + # ,show.legend=F
@@ -15,7 +15,8 @@ bind_rows(data.frame(
   xlab("") + ylab("million") + ggtitle(paste0(sel_eth_group," pop. dyn. by age group")) +
   labs(linewidth="",color="") +
   theme_bw() + standard_theme + theme(strip.text=element_text(size=9),
-                                      axis.text.x=element_text(size=12),axis.text.y=element_text(size=10))
+      axis.text.x=element_text(size=12),axis.text.y=element_text(size=10))
+if (log_flag) { p <- p+scale_y_log10() }; p
 # save
 if (F) {
   # ggsave(paste0("output/ODEs/time_since_immigr/CoB_domestic/",sel_eth_group,

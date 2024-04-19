@@ -57,7 +57,7 @@ source("inflow_progr_immigr/functions/params_forcing_functions.R")
 
 # COUNTRY of ORIGIN POPUL model
 source("inflow_progr_immigr/functions/cntr_of_orig_pop_model.R")
-if (F) { source("inflow_progr_immigr/functions/plot_CoB_pop_dyn.R",print.eval=T) }
+if (F) {log_flag=T; source("inflow_progr_immigr/functions/plot_CoB_pop_dyn.R",print.eval=T) }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # SOLVE EQUATIONS for population dynamics IN THE UK
@@ -106,13 +106,13 @@ joint_dde_sol <- run_joint_model(t_min=1+(1/joint_CoB_UK_params$time_step),
                                  t_max_val=t_max,
                                  joint_params=joint_CoB_UK_params,
                                  orig_cntr_params=cntr_orig_params,
-                                 df_sol=joint_dde_sol, cntr_orig_pop_dyn=CoB_pop_dyn,
-                                 contact_matr=cont_matr)
+                                 cntr_orig_pop_dyn=CoB_pop_dyn,
+                                 contact_matr=cont_matr,n_init_infect=1e3)
 toc()
 
 # prevalence (in CoB) in 1975 or its dynamics
 if (F) {
-sel_plot_var=c("stat","dyn")[1]; k_var=c("Ls","Lf","I")[1]
+sel_plot_var=c("stat","dyn")[2]; k_var=c("Ls","Lf","I")[1]
 val_abline=20
 source("inflow_progr_immigr/functions/CoB_prevalence_plot.R",print.eval=T)
 }
