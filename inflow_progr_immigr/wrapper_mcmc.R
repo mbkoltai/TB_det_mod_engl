@@ -112,11 +112,11 @@ joint_dde_sol <- run_joint_model(
 toc()
 
 # prevalence (in CoB) in 1975 or its dynamics
-if (F) {
-sel_plot_var=c("stat","dyn")[2]; k_var=c("Ls","Lf","I")[1]
-val_abline=20
-source("inflow_progr_immigr/functions/CoB_prevalence_plot.R",print.eval=T)
-}
+fcn_CoB_prevalence_plot(joint_sol=joint_dde_sol,plot_type=c("stat","dyn")[2],
+                        cob_params=cntr_orig_params,cob_matr_pop_dyn = CoB_pop_dyn,
+                        joint_params=joint_CoB_UK_params,val_abline=20,
+                        var_name=c("Ls","Lf","I")[1],sel_eth=sel_eth_group,
+                                    plot_theme=standard_theme)
 
 # create dataframe of incident cases
 # source("inflow_progr_immigr/functions/create_incid_df.R")

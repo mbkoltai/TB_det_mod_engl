@@ -66,6 +66,8 @@ for (k_val in 1:niter){
                                    cntr_orig_pop_dyn=CoB_pop_dyn,
                                    contact_matr=cont_matr,
                                    n_init_infect = 1e3)
+  
+  if (any(joint_dde_sol<0)) { "Negative values in output" }
   if (any(is.nan(joint_dde_sol))) {
     k_nan=k_nan+1
     df_mcmc_params[k_val,fit_params]=proposedx
