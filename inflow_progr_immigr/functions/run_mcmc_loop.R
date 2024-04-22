@@ -60,12 +60,13 @@ for (k_val in 1:niter){
   # joint_CoB_UK_params$time_step=1/2; n_init_inf=1e3
   joint_dde_sol <- run_joint_model(
     t_min=1+(1/joint_CoB_UK_params$time_step),
-    t_max_val=with(cntr_orig_params,length(sim_end_yr:sim_start_yr))/joint_CoB_UK_params$time_step,
+    t_max_val=with(cntr_orig_params,
+                   length(sim_end_yr:sim_start_yr))/joint_CoB_UK_params$time_step,
                                    joint_params=joint_CoB_UK_params,
                                    orig_cntr_params=all_params_mcmc,
                                    cntr_orig_pop_dyn=CoB_pop_dyn,
                                    contact_matr=cont_matr,
-                                   n_init_infect = 1e3)
+                                   n_init_infect=1e3)
   
   if (any(joint_dde_sol<0)) { "Negative values in output" }
   if (any(is.nan(joint_dde_sol))) {
