@@ -123,19 +123,6 @@ if (grepl("Africa",sel_eth_group)) {
     # from 2004 we have migrant journey
     (migrant_journey_totals %>% filter(Country %in% sel_eth_group))$EntryYear )
   
-  # immigr_assump_pre2000 <-T
-  # if (immigr_assump_pre2000) {
-  #   ssa_imm_start <- 1990
-  #   message("assuming gradual increase of immigr from SS Africa from 1975")
-  #   norm_total_immigr_array = c(
-  #     rep(0,length(1975:ssa_imm_start)),
-  #   seq.default(0,norm_total_immigr_array[1],
-  #       length.out=length(ssa_imm_start:(min(as.numeric(names(norm_total_immigr_array)))-1) )),
-  #   norm_total_immigr_array)
-  #   names(norm_total_immigr_array) = 1975:max(
-  #                 as.numeric(names(norm_total_immigr_array)),na.rm=T)
-  # }
-  
 } else {
   
 norm_total_immigr_array <- c(
@@ -228,3 +215,16 @@ if (F) {
     group_by(name) %>% summarise(sum(value,na.rm=T))
 }
 
+
+# immigr_assump_pre2000 <-T
+# if (immigr_assump_pre2000) {
+#   ssa_imm_start <- 1990
+#   message("assuming gradual increase of immigr from SS Africa from 1975")
+#   norm_total_immigr_array = c(
+#     rep(0,length(1975:ssa_imm_start)),
+#   seq.default(0,norm_total_immigr_array[1],
+#       length.out=length(ssa_imm_start:(min(as.numeric(names(norm_total_immigr_array)))-1) )),
+#   norm_total_immigr_array)
+#   names(norm_total_immigr_array) = 1975:max(
+#                 as.numeric(names(norm_total_immigr_array)),na.rm=T)
+# }

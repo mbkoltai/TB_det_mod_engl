@@ -20,6 +20,10 @@ source("inflow_progr_immigr/functions/ets_data_ons_denoms.R")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # mortality calculation
 source("inflow_progr_immigr/functions/mortality_calc.R")
+death_rate_per_yr <- fcn_load_mort_rates(sel_eth = sel_eth_group,
+  file_path_age_sex_pyramid="data/mortality/custom-filtered-2024-02-09T18 50 54Z.csv",
+  folder_path_surv_rates="data/mortality/")
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # load immigration data
 source("inflow_progr_immigr/functions/load_immigr_data.R")

@@ -19,7 +19,7 @@ ETS_total_TB_cases_aggr <- read_csv("data/ETS files/ETS_total_TB_cases.csv") %>%
 # per capita rates by connecting w/ ONS census 2011-2001
 # ONS 2021 census: 6 ethnicity of interest, foreign-born/UK-born
 #  (White, Indian, Bangl, Pakistani, Black-Afr, Chinese)
-sel_ethn_code <- c("African: African","Bangladeshi","Chinese","Indian","Pakistani","White")
+# sel_ethn_code <- c("African: African","Bangladeshi","Chinese","Indian","Pakistani","White")
 # "White: Other White","White: English"
 
 # aggregate
@@ -34,8 +34,8 @@ ons_2021_ethn_age_ROB <- fcn_ons_census_agegr_ethn(ons_custom_data=read_csv(
 # mapping for IBM input files
 data_col_dict <- read_csv("data/demogr_migration_data/IBM/reformat_txt_to_csv/data_col_dict.csv",
                           show_col_types=F)
-age_cutpoints <- as.numeric(gsub(".*?([0-9]+).*", "\\1",
-                      unique(ons_2021_ethn_age_ROB$agegroup))[-1])
+# age_cutpoints <- as.numeric(gsub(".*?([0-9]+).*", "\\1",
+#                       unique(ons_2021_ethn_age_ROB$agegroup))[-1])
 # read in 2011 ONS data
 ons_2011_ethn_age_ROB <- left_join(
   fcn_readin_or_downloadgithub(url_path = url_list[1],
@@ -44,7 +44,8 @@ ons_2011_ethn_age_ROB <- left_join(
   data_col_dict %>% filter(name %in% "ROB") %>% 
     select(num_value,meaning) %>% rename(ROB=num_value)) %>% 
   select(!ROB) %>% rename(ROB=meaning) %>%
-  mutate(age_grp=cut(Age,breaks=c(0,age_cutpoints,121),right=F),
+  mutate(age_grp=cut(Age,breaks=c(0,as.numeric(gsub(".*?([0-9]+).*", "\\1",
+                  unique(ons_2021_ethn_age_ROB$agegroup))[-1]),121),right=F),
          agegroup=unique(ons_2021_ethn_age_ROB$agegroup)[as.numeric(age_grp)]) %>%
   group_by(Ethnicity,ROB,agegroup) %>% summarise(value=sum(Value)) %>%
   mutate(Ethnicity=gsub("_","-",Ethnicity))

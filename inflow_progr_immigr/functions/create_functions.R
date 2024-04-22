@@ -554,69 +554,39 @@ latents_age_timefromimmigr_deriv <- function(time, state_vars, parms) {
   })
 }
 
-# K_emigr
-# unlist(lapply(1:n_age, function(x) 1-(forcing_LT_prop[[x]](time))^(1/fast_emigr_dur) ) )
-# log(unlist(lapply(1:n_age, function(x) forcing_LT_prop[[x]](time))))/fast_emigr_dur,
-#
-# m_inflow_Ls_volumes | m_inflow_Lf_volumes
-# c( unlist( lapply(1:n_age, function(x) fcn_inflow_Ls_volumes[[x]](time)) ), rep(0,n_dim-n_age),
-#    unlist( lapply(1:n_age, function(x) fcn_inflow_Lf_volumes[[x]](time)) ), rep(0,n_dim-n_age) )
-# if (dyn_prop_LT) { }
-#
-# incid_progr = -rbind(K_progr_slow %*% x_t[1:n_dim], K_progr_fast %*% x_t[(1:n_dim)+n_dim])
-# rbind(,incid_progr)
-#
-# exponential:
-# log(unlist(lapply(1:n_age, function(x) forcing_LT_prop[[x]](time) ) ) )/fast_emigr_dur
-# unlist(lapply(1:length(immigr_agedistrib_aggr$lt_prop), function(x)
-#    rep( 1- immigr_agedistrib_aggr$lt_prop[x]^(1/(n_fast)),age_rep_struct[x])))
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# country of origin model, WITH contacts
-
-deriv_fast_slow_latent_contacts_extFoI <- function(time, state_vars, pop_params, C_M) {
-  with(pop_params,{
-    # time-dep FoI
-    # time-dep mortality
-    # death_rates <- m_CoB_deaths_by_age[time,]
-    if (time>n_switch_yr){
-      lambda <- foi_init*vect_foi[time-n_switch_yr] # exp(-alpha_time*(time/t_max))
-      death_rates <- m_CoB_deaths_by_age[time-n_switch_yr,]
-      n_birth_year_n <- ann_births[time-n_switch_yr] } else {
-        lambda <- foi_init*vect_foi[1]
-        death_rates <- death_rate_1950
-        n_birth_year_n <- birth_rate_pre1950[time]
-      }
-    
+### ### ### ### ### ### ### ### ### ### ### ### 
+# SEIR model for CoB up to 1950 (ODE formalism)
+deriv_seir_CoB_ODE <- function(time, state_vars, parms) {
+  with(parms,{
     # state variable indices stacked: [S;Ls;Lf;I]
     first_n_inds <- 1:n_age
     S_vect <- state_vars[first_n_inds]
     Ls_vect <- state_vars[first_n_inds+n_age]
     Lf_vect <- state_vars[first_n_inds+2*n_age]
     I_vect <- state_vars[first_n_inds+3*n_age]
-    pop_vect <- m_pop_dyn[time,] # *1e3
-    # Force of infection
-    FoI_vect <- C_M %*% (I_vect/pop_vect)
-    new_infects <- lambda*S_vect*FoI_vect
-    
+    R_vect <- state_vars[first_n_inds+4*n_age]
+    # Force of infection: FoI_vect <- C_M %*% (I_vect/pop_vect)
+    pop_vect <- S_vect + Ls_vect + Lf_vect + I_vect + R_vect
+    # t_round=max(c(1,round(time)))
+    new_infects <- foi_init*S_vect*(C_M %*% (I_vect/pop_vect))
+    # print(new_infects)
     # derivatives
-    dS_dt <- (-new_infects) + c(n_birth_year_n,rep(0,n_age-1)) + 
-      (1/d_age)*c(0,S_vect[1:(n_age-1)]) - (1/(d_age) + death_rates)*S_vect
+    dS_dt <- (-new_infects) + c(birth_rate_pre1950[ceiling(time)],rep(0,n_age-1)) + 
+      (1/d_age)*c(0,S_vect[1:(n_age-1)]) - (1/d_age + death_rate_1950)*S_vect
     dLs_dt <- (1-p_F)*new_infects + (1/d_age)*c(0,Ls_vect[1:(n_age-1)]) -
-      (sigma_S + (1/d_age) + death_rates)*Ls_vect
+      (sigma_S + (1/d_age) + death_rate_1950)*Ls_vect
     dLf_dt <- p_F*new_infects + (1/d_age)*c(0,Lf_vect[1:(n_age-1)]) - 
-      (sigma_F + (1/d_age) + death_rates)*Lf_vect
+      (sigma_F + (1/d_age) + death_rate_1950)*Lf_vect
     dI_dt <- sigma_S*Ls_vect +  sigma_F*Lf_vect + (1/d_age)*c(0,I_vect[1:(n_age-1)]) - 
-      (k_recov + (1/d_age) + death_rates + k_TB_death)*I_vect
-    #     print(c(lambda))
+      (k_recov + (1/d_age) + death_rate_1950 + k_TB_death)*I_vect
+    dR_dt <- k_recov*I_vect - (1/d_age + death_rate_1950)*R_vect
+    # message(c(birth_rate_pre1950[t_round]))
     # output
-    if (model_type %in% "ode") {
-      list(c(dS_dt,dLs_dt,dLf_dt,dI_dt)) } else {
-        c(dS_dt,dLs_dt,dLf_dt,dI_dt) }
+    list(c(dS_dt,dLs_dt,dLf_dt,dI_dt,dR_dt))
   })
 }
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # joint model of country of origin AND immigration
 
@@ -681,33 +651,56 @@ deriv_fast_slow_joint_CoB_domestic <- function(time, state_vars, pop_params, C_M
   })
 }
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# country of origin model, with uniform FoI (no contact structure)
-if (F) {
-  deriv_fast_slow_latent_ext_FoI <- function(time, state_vars, pop_params) {
-    with(pop_params,{
-      # time-dep population size and agedistr
-      pop_vect <- pop_dyn[time,]
-      # time-dep FoI
-      lambda <- foi_init*vect_foi[time]
-      # exp(-alpha_time*(time/t_max))
-      # time-dep mortality
-      death_rates <- m_CoB_deaths_by_age[time,]
-      
-      # susceptible pop by age groups
-      S_vect <- pop_vect*exp(-(alpha_age*((1:n_age)-1))*lambda )
-      # output derivatives
-      dLs_dt <- lambda*(1-p_F)*S_vect + (1/d_age)*c(0,state_vars[1:(n_age-1)]) - 
-        (sigma_S + (1/d_age) + death_rates)*state_vars[1:n_age]
-      dLf_dt <- lambda*p_F*S_vect + (1/d_age)*c(0,state_vars[(1:(n_age-1))+n_age]) - 
-        (sigma_F + (1/d_age) + death_rates)*state_vars[(1:n_age)+n_age]
-      # output
-      return(c(dLs_dt,dLf_dt))
-    })
-  }
-}
-
 ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# country of origin model, WITH contacts
+
+if (F) {
+deriv_fast_slow_latent_contacts_extFoI <- function(time, state_vars, pop_params, C_M) {
+  with(pop_params,{
+    # time-dep FoI
+    # time-dep mortality
+    # death_rates <- m_CoB_deaths_by_age[time,]
+    if (time>n_switch_yr){
+      lambda <- foi_init*vect_foi[time-n_switch_yr] # exp(-alpha_time*(time/t_max))
+      death_rates <- m_CoB_deaths_by_age[time-n_switch_yr,]
+      n_birth_year_n <- ann_births[time-n_switch_yr] } else {
+        lambda <- foi_init*vect_foi[1]
+        death_rates <- death_rate_1950
+        n_birth_year_n <- birth_rate_pre1950[time]
+      }
+    
+    # state variable indices stacked: [S;Ls;Lf;I]
+    first_n_inds <- 1:n_age
+    S_vect <- state_vars[first_n_inds]
+    Ls_vect <- state_vars[first_n_inds+n_age]
+    Lf_vect <- state_vars[first_n_inds+2*n_age]
+    I_vect <- state_vars[first_n_inds+3*n_age]
+    pop_vect <- m_pop_dyn[time,] # *1e3
+    # Force of infection
+    FoI_vect <- C_M %*% (I_vect/pop_vect)
+    new_infects <- lambda*S_vect*FoI_vect
+    
+    # derivatives
+    dS_dt <- (-new_infects) + c(n_birth_year_n,rep(0,n_age-1)) + 
+      (1/d_age)*c(0,S_vect[1:(n_age-1)]) - (1/(d_age) + death_rates)*S_vect
+    dLs_dt <- (1-p_F)*new_infects + (1/d_age)*c(0,Ls_vect[1:(n_age-1)]) -
+      (sigma_S + (1/d_age) + death_rates)*Ls_vect
+    dLf_dt <- p_F*new_infects + (1/d_age)*c(0,Lf_vect[1:(n_age-1)]) - 
+      (sigma_F + (1/d_age) + death_rates)*Lf_vect
+    dI_dt <- sigma_S*Ls_vect +  sigma_F*Lf_vect + (1/d_age)*c(0,I_vect[1:(n_age-1)]) - 
+      (k_recov + (1/d_age) + death_rates + k_TB_death)*I_vect
+    #     print(c(lambda))
+    # output
+    if (model_type %in% "ode") {
+      list(c(dS_dt,dLs_dt,dLf_dt,dI_dt)) } else {
+        c(dS_dt,dLs_dt,dLf_dt,dI_dt) }
+  })
+}
+}
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+
 ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## 
 # population structure for CoB (eg. India)
 
@@ -730,6 +723,33 @@ deriv_pop_struct <- function(time, state_vars, pop_params) {
       (1/(d_age) + death_rates)*state_vars
     return(c(dN_dt)) })
 }
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# country of origin model, with uniform FoI (no contact structure)
+# if (F) {
+#   deriv_fast_slow_latent_ext_FoI <- function(time, state_vars, pop_params) {
+#     with(pop_params,{
+#       # time-dep population size and agedistr
+#       pop_vect <- pop_dyn[time,]
+#       # time-dep FoI
+#       lambda <- foi_init*vect_foi[time]
+#       # exp(-alpha_time*(time/t_max))
+#       # time-dep mortality
+#       death_rates <- m_CoB_deaths_by_age[time,]
+#       
+#       # susceptible pop by age groups
+#       S_vect <- pop_vect*exp(-(alpha_age*((1:n_age)-1))*lambda )
+#       # output derivatives
+#       dLs_dt <- lambda*(1-p_F)*S_vect + (1/d_age)*c(0,state_vars[1:(n_age-1)]) - 
+#         (sigma_S + (1/d_age) + death_rates)*state_vars[1:n_age]
+#       dLf_dt <- lambda*p_F*S_vect + (1/d_age)*c(0,state_vars[(1:(n_age-1))+n_age]) - 
+#         (sigma_F + (1/d_age) + death_rates)*state_vars[(1:n_age)+n_age]
+#       # output
+#       return(c(dLs_dt,dLf_dt))
+#     })
+#   }
+# }
+
 
 ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## 
 ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## 

@@ -1,9 +1,7 @@
 # library(wpp2019); 
 data(pop)
 
-tot_immigr_2019 <- sum(
-  unique((read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>% 
-            filter(grepl(sel_eth_group,Country) & EntryYear==2019))$I0))
+
 # same as
 # (migrant_journey_totals %>% filter(Country %in% sel_eth_group & EntryYear==2019))$value
 
