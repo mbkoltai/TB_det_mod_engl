@@ -5,7 +5,7 @@ data(pop)
 # same as
 # (migrant_journey_totals %>% filter(Country %in% sel_eth_group & EntryYear==2019))$value
 
-# load india data
+# load CoB data
 CoB_pop_age_struct <- left_join(
   popF %>% 
     filter(grepl(ifelse(grepl("Africa",sel_eth_group),

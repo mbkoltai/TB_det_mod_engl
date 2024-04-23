@@ -554,8 +554,10 @@ latents_age_timefromimmigr_deriv <- function(time, state_vars, parms) {
   })
 }
 
-### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # SEIR model for CoB up to 1950 (ODE formalism)
+
 deriv_seir_CoB_ODE <- function(time, state_vars, parms) {
   with(parms,{
     # state variable indices stacked: [S;Ls;Lf;I]
@@ -567,24 +569,27 @@ deriv_seir_CoB_ODE <- function(time, state_vars, parms) {
     R_vect <- state_vars[first_n_inds+4*n_age]
     # Force of infection: FoI_vect <- C_M %*% (I_vect/pop_vect)
     pop_vect <- S_vect + Ls_vect + Lf_vect + I_vect + R_vect
-    # t_round=max(c(1,round(time)))
+    t_round=ceiling(time)
     new_infects <- foi_init*S_vect*(C_M %*% (I_vect/pop_vect))
-    # print(new_infects)
+    
+    death_rate=m_death_rates[t_round,]
+    
     # derivatives
-    dS_dt <- (-new_infects) + c(birth_rate_pre1950[ceiling(time)],rep(0,n_age-1)) + 
-      (1/d_age)*c(0,S_vect[1:(n_age-1)]) - (1/d_age + death_rate_1950)*S_vect
+    dS_dt <- c(birth_rate[t_round],rep(0,n_age-1)) - new_infects + 
+      (1/d_age)*c(0,S_vect[1:(n_age-1)]) - (1/d_age + death_rate)*S_vect
     dLs_dt <- (1-p_F)*new_infects + (1/d_age)*c(0,Ls_vect[1:(n_age-1)]) -
-      (sigma_S + (1/d_age) + death_rate_1950)*Ls_vect
+      (sigma_S + (1/d_age) + death_rate)*Ls_vect
     dLf_dt <- p_F*new_infects + (1/d_age)*c(0,Lf_vect[1:(n_age-1)]) - 
-      (sigma_F + (1/d_age) + death_rate_1950)*Lf_vect
+      (sigma_F + (1/d_age) + death_rate)*Lf_vect
     dI_dt <- sigma_S*Ls_vect +  sigma_F*Lf_vect + (1/d_age)*c(0,I_vect[1:(n_age-1)]) - 
-      (k_recov + (1/d_age) + death_rate_1950 + k_TB_death)*I_vect
-    dR_dt <- k_recov*I_vect - (1/d_age + death_rate_1950)*R_vect
+      (k_recov + (1/d_age) + death_rate + k_TB_death)*I_vect
+    dR_dt <- k_recov*I_vect + (1/d_age)*c(0,R_vect[1:(n_age-1)]) - (1/d_age + death_rate)*R_vect
     # message(c(birth_rate_pre1950[t_round]))
     # output
     list(c(dS_dt,dLs_dt,dLf_dt,dI_dt,dR_dt))
   })
 }
+
 
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
