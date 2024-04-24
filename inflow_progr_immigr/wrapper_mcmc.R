@@ -225,7 +225,7 @@ write_csv(df_mcmc_params,
 plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH") 
 #  %>% filter(row_number()<100)
 # select burn-in threshold
-n_burn_in=round(0.52*sum(df_mcmc_params$ACCEPT,na.rm=T)); abline(v=n_burn_in,col="red")
+n_burn_in=round(0.2*sum(df_mcmc_params$ACCEPT,na.rm=T)); abline(v=n_burn_in,col="red")
 
 # mean of accepted params
 acc_params_signif = signif(colMeans(
@@ -282,7 +282,7 @@ ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,
   }
 
 # PLOT BY AGE
-log_flag=F
+log_flag=T
 source("inflow_progr_immigr/functions/plot_post_sample_age.R",print.eval=T)
 # p_post_sample_age
 if (F) {

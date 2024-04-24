@@ -6,9 +6,9 @@ p_post_sample_t_since_imm <- bind_rows(
     group_by(n_t_5yr,year,iter) %>%
     summarise(value=sum(value),type="model"),
   # data
-df_ets_plot %>% group_by(n_t_5yr,year) %>%
+l_ets_plot$df_ets_plot %>% group_by(n_t_5yr,year) %>%
     summarise(value=sum(value),type="ETS") ) %>%
-  filter(year %in% unique(df_ets_plot$year)) %>%
+  filter(year %in% unique(l_ets_plot$df_ets_plot$year)) %>%
 ggplot(aes(x=n_t_5yr,y=value,color=type,group=iter)) +
   facet_wrap(~year,scales = "free_y") + # 
   geom_line(aes(linewidth=type),alpha=1/2) + 

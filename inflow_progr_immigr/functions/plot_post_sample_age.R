@@ -4,7 +4,7 @@ p_post_sample_age <- bind_rows(
     bind_rows() %>% # incid_age_tfrom_imm %>%
     group_by(age,year,iter) %>%
     summarise(value=sum(value),type="model"),
-  df_ets_plot %>% group_by(age,year) %>%
+l_ets_plot$df_ets_plot %>% group_by(age,year) %>%
     summarise(value=sum(value),type="ETS") ) %>%
   filter(year %in% c(2006:2018)) %>% 
 ggplot(aes(x=age,y=value,color=type,group=interaction(type,iter))) + facet_wrap(~year) +
