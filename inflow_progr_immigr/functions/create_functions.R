@@ -343,21 +343,22 @@ fcn_plot_incid_model_ETS_tsince_age <- function(df_incid,df_ets,log_flag_val,var
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # shape ETS data
 # ETS_time_since_entry_aggr,,levels(incid_age_tfrom_imm$age)
-fcn_df_ETS_plot <- function(ETS_tsince_aggr,sel_eth,age_levels,cob_params,joint_params) {
+fcn_df_ETS_plot <- function(ETS_tsince_aggr,sel_eth,
+                            age_levels,cob_params,joint_params) {
   
   df_ets <- ETS_tsince_aggr %>% select(!age) %>%
     filter(grepl(ifelse(grepl("Africa",sel_eth),"Africa",sel_eth),ethgrp)) %>% 
     rename(age=age_grp5,n_t_5yr=yr_since_imm) %>%
     mutate(age=as.character(age),
            age=factor(gsub("-",",",age), levels=age_levels) ) %>%
-    group_by(year,age,n_t_5yr) %>% summarise(value=sum(n)) 
+    group_by(year,age,n_t_5yr) %>% 
+    summarise(value=sum(n)) 
   
   # row indices
   ets_row_inds <- seq.default(
-    (min(ETS_tsince_aggr$year)-
-       cob_params$sim_start_yr)/joint_params$time_step,
-    (1/2+max(ETS_tsince_aggr$year)-
-       cob_params$sim_start_yr)/joint_params$time_step,by=1)
+    ( min(ETS_tsince_aggr$year) - joint_params$data_start_year)/joint_params$time_step,
+    (1/2+max(ETS_tsince_aggr$year) - joint_params$data_start_year)/joint_params$time_step,
+    by=1)
   
   # ETS DATA in matrix format (has years 2006-2018)
   # in matrix form, for LLH calculation
@@ -365,7 +366,8 @@ fcn_df_ETS_plot <- function(ETS_tsince_aggr,sel_eth,age_levels,cob_params,joint_
     mutate(n_t_since_imm=n_t_5yr/5) %>%
     arrange(year,n_t_since_imm,age) %>% ungroup() %>%
     select(!c(n_t_5yr)) %>%
-    pivot_wider(names_from=age,names_sort=T)
+    pivot_wider(names_from=age,names_sort=T) %>%
+    complete(year,n_t_since_imm)
   
   list("df_ets_plot"=df_ets,"ets_row_inds"=ets_row_inds,"matr_ets"=m_ets)
 }
@@ -380,9 +382,8 @@ fcn_CoB_prevalence_plot <- function(joint_sol,plot_type,cob_matr_pop_dyn,
   
   if (grepl("last|stat|end",plot_type)) {
     l_preval_t_end <- lapply(1:3, function(x) 
-      100*joint_sol[nrow(joint_sol),(1:joint_params$n_age) +
-                      x*joint_params$n_age]/cob_matr_pop_dyn[
-                        nrow(joint_sol)*joint_params$time_step,] )
+      100*joint_sol[nrow(joint_sol), (1:joint_params$n_age) + x*joint_params$n_age]/cob_matr_pop_dyn[
+                        nrow(joint_sol)*joint_params$time_step,] ) # 
     y_max <- lapply(l_preval_t_end, max)
     par(mfrow=c(1,2))
     plot( (1:joint_params$n_age)*cob_params$d_age, l_preval_t_end[[1]],
@@ -394,26 +395,29 @@ fcn_CoB_prevalence_plot <- function(joint_sol,plot_type,cob_matr_pop_dyn,
     
     # dev.off()
   } else {
-    # prevalence dynamics 
+    # prevalence dynamics  
     l_dyn_preval = lapply(1:3, function(x) 
-      (joint_sol[seq.default(1,nrow(joint_sol),by=2),(1:joint_params$n_age) + 
-                   x*joint_params$n_age]/cob_matr_pop_dyn) %>%
-        as.data.frame() %>% mutate(year=cob_params$sim_start_yr:cob_params$sim_end_yr) %>%
+      # seq.default(1,nrow(joint_sol),by=2)
+      (joint_sol[,(1:joint_params$n_age)+x*joint_params$n_age]/cob_matr_pop_dyn[
+        -nrow(cob_matr_pop_dyn),]) %>%
+        as.data.frame() %>% 
+        mutate(year=with(cob_params,sim_start_yr:(sim_end_yr-1))) %>%
         pivot_longer(!year) %>% 
         mutate(varname=c("Ls","Lf","I")[x],
-               age=as.numeric(gsub("V","",name))*cob_params$d_age,
+               age=(as.numeric(gsub("V","",name))-x*joint_params$n_age)*cob_params$d_age,
                age_dec=ceiling(age/10),
                dec_ind=1+((age-cob_params$d_age) %% 10)/cob_params$d_age ) %>%
         rowwise() %>% mutate(age_dec_char=paste0((age_dec-1)*10,"-",age_dec*10)) )
     names(l_dyn_preval)=c("Ls","Lf","I")
     # plot
-    l_dyn_preval[[var_name]] %>%
-      ggplot(aes(x=year,y=value*100,color=factor(dec_ind),group=dec_ind)) + 
+  l_dyn_preval[[var_name]] %>%
+  ggplot(aes(x=year,y=value*100,color=factor(dec_ind),group=dec_ind)) + 
       facet_wrap(~age_dec_char) + geom_line() + 
       xlab("") + ylab("% popul") + labs(color="index of 2.5 yr \nagegroup within decade") +
       ggtitle(paste0(var_name," prevalence in ",sel_eth, " popul")) +
       theme_bw() + plot_theme
   }
+ # return(l_dyn_preval)
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -441,9 +445,11 @@ deriv_pop_linear_age_timefromimmigr <- function(time, state_vars, parms) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 
 fnc_reshape_modeloutput_matrix <- function(model_output,param_list,row_inds) {
+  
   mm = as.matrix(t(as.data.frame(
-    lapply( lapply((1:(length(row_inds)/2))*2, function(x) x+(-1:0)), function(r_i)
-      colMeans(model_output[row_inds[r_i],-(1:(4*param_list$n_age))]) ))))
+    lapply( row_inds, function(r_i) model_output[r_i,]) ) ) ) 
+  # -(1:(4*param_list$n_age))
+  
   # first 720 cols is Ls, 2nd is Lf
   # columns are: 1->36 age groups of given time since entry
   mm_incid = # L_s -> convert to incidence
@@ -465,14 +471,15 @@ fnc_reshape_modeloutput_matrix <- function(model_output,param_list,row_inds) {
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### convert output matrix (domestic prevalence of Ls/Lf) to dataframe ----
 
 fcn_incid_age_tfrom_imm <- function(model_output,joint_params,CoB_params)  {
-  model_output[,-(1:(4*joint_params$n_age))] %>% # 
+  model_output %>% # [,-(1:(4*joint_params$n_age))]
     data.frame() %>% 
-    mutate(time=row_number()*joint_params$time_step,
-           year=time+CoB_params$sim_start_yr) %>%
-    filter(year>=joint_params$data_start_year & time %% 1 == 0) %>%
-    pivot_longer(!c(time,year)) %>% 
+    mutate(time=row_number(), # *joint_params$time_step,
+           year=time+joint_params$data_start_year-1) %>%
+    # filter(year>=joint_params$data_start_year & time %% 1 == 0) %>%
+    pivot_longer(!c(time,year)) %>% # 
     mutate(var_num=as.numeric(gsub("X","",name)) - 
              ifelse(as.numeric(gsub("X","",name)) <= joint_params$n_dim,0,1)*joint_params$n_dim,
            n_t_imm=ceiling(var_num/(joint_params$n_age))*age_resol,

@@ -105,26 +105,49 @@ joint_CoB_UK_params$time_step=1/2; n_init_inf=1e3
 # RUN single SIMULATION
 tic()
 # source("inflow_progr_immigr/functions/run_joint_CoB_immigr_progr_model.R")
-joint_dde_sol <- run_joint_model(
-  t_min=1+(1/joint_CoB_UK_params$time_step),
-  t_max_val=with(cntr_orig_params,length(sim_end_yr:sim_start_yr))/joint_CoB_UK_params$time_step,
-  joint_params=joint_CoB_UK_params,
-  orig_cntr_params=cntr_orig_params,
-  cntr_orig_pop_dyn=CoB_pop_dyn,
-  contact_matr=cont_matr,
-  n_init_infect=1e3)
+list_joint_sol <- run_joint_ode_dde_model(l_pop_params=list(
+  t_step=1, # joint_CoB_UK_params$time_step
+  n_dim=joint_CoB_UK_params$n_dim,
+  d_age=cntr_orig_params$d_age,
+  n_age=cntr_orig_params$n_age,
+  p_F=cntr_orig_params$p_F,
+  sigma_S=cntr_orig_params$sigma_S,
+  sigma_F=cntr_orig_params$sigma_F,
+  k_recov=cntr_orig_params$k_recov,
+  k_TB_death=cntr_orig_params$k_TB_death,
+  sim_start_yr=cntr_orig_params$sim_start_yr,
+  sim_end_yr=cntr_orig_params$sim_end_yr,
+  m_CoB_deaths_by_age=cntr_orig_params$m_CoB_deaths_by_age,
+  data_start_year=joint_CoB_UK_params$data_start_year,
+  n_switch_yr=cntr_orig_params$n_switch_yr,
+  foi_init=cntr_orig_params$foi_init,
+  vect_foi=cntr_orig_params$vect_foi,
+  death_rate_1950=cntr_orig_params$death_rate_1950,
+  birth_rate_pre1950=cntr_orig_params$birth_rate_pre1950,
+  ann_births=cntr_orig_params$ann_births,
+  K_progr_slow=joint_CoB_UK_params$K_progr_slow,
+  K_progr_fast=joint_CoB_UK_params$K_progr_fast,
+  K_age=joint_CoB_UK_params$K_age,
+  K_emigr=joint_CoB_UK_params$K_emigr,
+  K_death=joint_CoB_UK_params$K_death,
+  m_inflow_total_volumes=joint_CoB_UK_params$m_inflow_total_volumes,
+  CoB_init_cond=CoB_pop_dyn[nrow(CoB_pop_dyn)-
+                      with(cntr_orig_params,sim_end_yr-sim_start_yr),], 
+  contact_matr = cont_matr, n_init_infect=1e3) )
+m_joint_sol <- list_joint_sol[["df_dom"]]
 toc()
 
 # prevalence (in CoB) in 1975 or its dynamics
-fcn_CoB_prevalence_plot(joint_sol=joint_dde_sol,plot_type=c("stat","dyn")[2],
-                        cob_params=cntr_orig_params,cob_matr_pop_dyn = CoB_pop_dyn,
-                        joint_params=joint_CoB_UK_params,val_abline=20,
-                        var_name=c("Ls","Lf","I")[1],sel_eth=sel_eth_group,
-                                    plot_theme=standard_theme)
+fcn_CoB_prevalence_plot(joint_sol=list_joint_sol$ode_sol[,-1],
+                        plot_type=c("stat","dyn")[2],
+                        joint_params=joint_CoB_UK_params, cob_params=cntr_orig_params,
+                        cob_matr_pop_dyn = CoB_pop_dyn,
+                        val_abline=20, var_name=c("Ls","Lf","I")[3],
+                        sel_eth=sel_eth_group,plot_theme=standard_theme)
 
 # create dataframe of incident cases
 # source("inflow_progr_immigr/functions/create_incid_df.R")
-incid_age_tfrom_imm = fcn_incid_age_tfrom_imm(model_output=joint_dde_sol,
+incid_age_tfrom_imm = fcn_incid_age_tfrom_imm(model_output=m_joint_sol,
                               joint_params=joint_CoB_UK_params,
                               CoB_params=cntr_orig_params)
 # shape ETS data
@@ -271,10 +294,10 @@ if (F) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # look into indiv simuls
 # order of variables in CoB: c("S","L_s","L_f","I")
-xx = t(lapply(1:140, function(x) colMeans(joint_dde_sol[(x-1)*2+(1:2),1:144]) ) %>% 
+xx = t(lapply(1:140, function(x) colMeans(m_joint_sol[(x-1)*2+(1:2),1:144]) ) %>% 
          bind_cols()); rownames(xx)=c()
 # plot prevalence % pop
-data.frame(time=cntr_orig_params$sim_start_yr+(1:nrow(joint_dde_sol))/2,
+data.frame(time=cntr_orig_params$sim_start_yr+(1:nrow(m_joint_sol))/2,
            (xx[,(1:36)+1*cntr_orig_params$n_age])/CoB_pop_dyn) %>% # 
   pivot_longer(!time) %>% 
   mutate(age=as.numeric(gsub("X","",name))*2.5) %>%
@@ -285,6 +308,16 @@ ggplot() + geom_line(aes(x=time,y=value*100)) +
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+#
+# joint_dde_sol <- run_joint_model(
+#   t_min=1+(1/joint_CoB_UK_params$time_step),
+#   t_max_val=with(cntr_orig_params,length(sim_end_yr:sim_start_yr))/joint_CoB_UK_params$time_step,
+#   joint_params=joint_CoB_UK_params,
+#   orig_cntr_params=cntr_orig_params,
+#   cntr_orig_pop_dyn=CoB_pop_dyn,
+#   contact_matr=cont_matr,
+#   n_init_infect=1e3)
+#
 # sigma S is defined by 
 # cntr_orig_params$sigma_S <- rep(cntr_orig_params$sigma_S_baseval,cntr_orig_params$n_age)
 # cntr_orig_params$sigma_S[with(cntr_orig_params,slow_progr_age:n_age)] <- with(

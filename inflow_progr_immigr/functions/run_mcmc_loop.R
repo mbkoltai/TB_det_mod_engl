@@ -56,20 +56,40 @@ for (k_val in 1:niter){
   diag(joint_CoB_UK_params$K_progr_slow) = (-rep(all_params_mcmc$sigma_S,
                                                joint_CoB_UK_params$max_t/all_params_mcmc$d_age))
   diag(joint_CoB_UK_params$K_progr_fast) = (-rep(all_params_mcmc$sigma_F,joint_CoB_UK_params$n_dim))
-  # run model
-  # joint_CoB_UK_params$time_step=1/2; n_init_inf=1e3
-  joint_dde_sol <- run_joint_model(
-    t_min=1+(1/joint_CoB_UK_params$time_step),
-    t_max_val=with(cntr_orig_params,
-                   length(sim_end_yr:sim_start_yr))/joint_CoB_UK_params$time_step,
-                                   joint_params=joint_CoB_UK_params,
-                                   orig_cntr_params=all_params_mcmc,
-                                   cntr_orig_pop_dyn=CoB_pop_dyn,
-                                   contact_matr=cont_matr,
-                                   n_init_infect=1e3)
   
-  if (any(joint_dde_sol<0)) { "Negative values in output" }
-  if (any(is.nan(joint_dde_sol))) {
+  # run model
+  m_joint_sol <- run_joint_ode_dde_model(l_pop_params=list(
+    t_step=1, # joint_CoB_UK_params$time_step
+    n_dim=joint_CoB_UK_params$n_dim,
+    d_age=all_params_mcmc$d_age,
+    n_age=all_params_mcmc$n_age,
+    p_F=all_params_mcmc$p_F,
+    sigma_S=all_params_mcmc$sigma_S,
+    sigma_F=all_params_mcmc$sigma_F,
+    k_recov=all_params_mcmc$k_recov,
+    k_TB_death=all_params_mcmc$k_TB_death,
+    sim_start_yr=all_params_mcmc$sim_start_yr,
+    sim_end_yr=all_params_mcmc$sim_end_yr,
+    m_CoB_deaths_by_age=all_params_mcmc$m_CoB_deaths_by_age,
+    data_start_year=joint_CoB_UK_params$data_start_year,
+    n_switch_yr=all_params_mcmc$n_switch_yr,
+    foi_init=all_params_mcmc$foi_init,
+    vect_foi=all_params_mcmc$vect_foi,
+    death_rate_1950=all_params_mcmc$death_rate_1950,
+    birth_rate_pre1950=all_params_mcmc$birth_rate_pre1950,
+    ann_births=all_params_mcmc$ann_births,
+    K_progr_slow=joint_CoB_UK_params$K_progr_slow,
+    K_progr_fast=joint_CoB_UK_params$K_progr_fast,
+    K_age=joint_CoB_UK_params$K_age,
+    K_emigr=joint_CoB_UK_params$K_emigr,
+    K_death=joint_CoB_UK_params$K_death,
+    m_inflow_total_volumes=joint_CoB_UK_params$m_inflow_total_volumes,
+    CoB_init_cond=CoB_pop_dyn[nrow(CoB_pop_dyn)-
+                                with(all_params_mcmc,sim_end_yr-sim_start_yr),], 
+    contact_matr = cont_matr, n_init_infect=1e3) )[["df_dom"]]
+  
+  if (any(m_joint_sol<0)) { "Negative values in output" }
+  if (any(is.nan(m_joint_sol))) {
     k_nan=k_nan+1
     df_mcmc_params[k_val,fit_params]=proposedx
     message( paste0("*** NaN in output! *** ",
@@ -79,7 +99,8 @@ for (k_val in 1:niter){
   } else {
     # reshape output
     matr_model <- fnc_reshape_modeloutput_matrix(
-      model_output=joint_dde_sol, param_list=list(
+      model_output=m_joint_sol, 
+      param_list=list(
         n_dim=joint_CoB_UK_params$n_dim,
         n_age=joint_CoB_UK_params$n_age,
         sigma_S=all_params_mcmc$sigma_S,
@@ -88,7 +109,7 @@ for (k_val in 1:niter){
     
     # LIKELIHOOD CALCULATION
     log_llh = dpois(x=c( as.matrix(
-      (l_ets_plot$matr_ets %>% filter(n_t_since_imm<=joint_CoB_UK_params$max_t/5))[,-(1:2)]) ),
+      (l_ets_plot$matr_ets %>% filter(n_t_since_imm<=joint_CoB_UK_params$max_t/5))[,-(1:2)] ) ),
           lambda=c(matr_model),log=T) # sum(,na.rm = T)
     df_mcmc_params[k_val,"LLH"] = sum(log_llh[!is.infinite(log_llh)],na.rm=T)
     # posterior probability
@@ -119,3 +140,14 @@ for (k_val in 1:niter){
     }
   } # if output has NaNs
 }
+
+# joint_CoB_UK_params$time_step=1/2; n_init_inf=1e3
+# joint_dde_sol <- run_joint_model(
+#   t_min=1+(1/joint_CoB_UK_params$time_step),
+#   t_max_val=with(cntr_orig_params,
+#                  length(sim_end_yr:sim_start_yr))/joint_CoB_UK_params$time_step,
+#                                  joint_params=joint_CoB_UK_params,
+#                                  orig_cntr_params=all_params_mcmc,
+#                                  cntr_orig_pop_dyn=CoB_pop_dyn,
+#                                  contact_matr=cont_matr,
+#                                  n_init_infect=1e3)

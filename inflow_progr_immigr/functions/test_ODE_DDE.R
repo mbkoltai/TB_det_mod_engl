@@ -140,7 +140,7 @@ ll = run_joint_ode_dde_model(l_pop_params=list(
   m_CoB_deaths_by_age=cntr_orig_params$m_CoB_deaths_by_age,
   data_start_year=joint_CoB_UK_params$data_start_year,
   n_switch_yr=cntr_orig_params$n_switch_yr,
-  foi_init=cntr_orig_params$foi_init,
+  foi_init=2,
   vect_foi=cntr_orig_params$vect_foi,
   death_rate_1950=cntr_orig_params$death_rate_1950,
   birth_rate_pre1950=cntr_orig_params$birth_rate_pre1950,
@@ -158,7 +158,7 @@ toc()
 
 # Ls
 k_val=2
-plot((1:139)+1880,ll$ode_sol[,(1+cntr_orig_params$n_age)+1]/1e6,ylim=c(0,25))
+plot((1:139)+1880,ll$ode_sol[,(1+cntr_orig_params$n_age)+1]/1e6,ylim=c(0,max(c(ll$ode_sol))/1e6))
 lapply(2:36, function(x) lines((1:139)+1880,
         ll$ode_sol[,(1+cntr_orig_params$n_age)+x]/1e6))
 
@@ -185,5 +185,11 @@ data.frame(year=1975:2020, rbind(
 # plot/compare
 xx %>% filter(varname %in% "Ls" & t_since %in% 4:5) %>%
   ggplot(aes(x=year,y=1+value,group=interaction(t_since,type),color=t_since,linetype=type)) + 
-  facet_wrap(~agegroup,scales="free_y") + geom_line() + scale_y_log10() + # 
+  facet_wrap(~agegroup,scales="free_y") + geom_line() + # scale_y_log10() + # 
   xlab("") + theme_bw() # + standard_theme
+
+# 
+k_var=2*36+8
+plot(1881:2020,joint_dde_sol[seq.default(1,nrow(joint_dde_sol),2),k_var]/1e6,
+     ylim=c(0,1.3*max(joint_dde_sol[,k_var]/1e6)),ylab="million ppl" )
+lines(1881:2019,(ll$ode_sol[,-1])[,k_var]/1e6)
