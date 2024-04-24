@@ -569,9 +569,15 @@ deriv_seir_CoB_ODE <- function(time, state_vars, parms) {
     R_vect <- state_vars[first_n_inds+4*n_age]
     # Force of infection: FoI_vect <- C_M %*% (I_vect/pop_vect)
     pop_vect <- S_vect + Ls_vect + Lf_vect + I_vect + R_vect
+    # discretised time value
     t_round=ceiling(time)
-    new_infects <- foi_init*S_vect*(C_M %*% (I_vect/pop_vect))
-    
+    # FoI time trend
+    foi_t = vect_foi[ifelse(t_round<=n_switch_yr,
+                            1, min(t_round-n_switch_yr,length(vect_foi)))]
+    # message(paste0("FOI value: ",foi_t))
+    # vector of new infections
+    new_infects <- foi_init*foi_t*S_vect*(C_M %*% (I_vect/pop_vect))
+    # vector of ages-spec death rates
     death_rate=m_death_rates[t_round,]
     
     # derivatives
@@ -590,7 +596,7 @@ deriv_seir_CoB_ODE <- function(time, state_vars, parms) {
   })
 }
 
-
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # CoB solved as an ODE, domestic dynamics as discrete system
 
@@ -606,7 +612,9 @@ run_joint_ode_dde_model <- function(l_pop_params) {
                    func=deriv_seir_CoB_ODE, 
                    parms=list(n_age=n_age, 
                               d_age=d_age,
-                              foi_init=foi_init, sigma_F=sigma_F,
+                              foi_init=foi_init, vect_foi=vect_foi,
+                              n_switch_yr=n_switch_yr,
+                              sigma_F=sigma_F,
                               sigma_S=sigma_S,p_F=p_F,
                               k_recov=k_recov,
                               k_TB_death=k_TB_death,

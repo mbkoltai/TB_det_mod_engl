@@ -34,30 +34,34 @@ plot(cntr_orig_params$death_rate_1950,log="y",type="b",ylim=c(1/300,0.73))
 lines(cntr_orig_params$m_CoB_deaths_by_age[1,],col="red",type="b")
 
 # run at single point
-deriv_seir_CoB_ODE(time=140,
+deriv_seir_CoB_ODE(time=72,
     state_vars = c(round(CoB_pop_dyn[1,])-1e3,
                     rep(0,cntr_orig_params$n_age), rep(0,cntr_orig_params$n_age),
                     rep(1e3,cntr_orig_params$n_age), rep(0,cntr_orig_params$n_age)),
     parms=list(n_age=cntr_orig_params$n_age, d_age=cntr_orig_params$d_age,
-                foi_init=1/10, sigma_F=cntr_orig_params$sigma_F,
+                foi_init=1/10, vect_foi=cntr_orig_params$vect_foi,
+                n_switch_yr=cntr_orig_params$n_switch_yr,
+                sigma_F=cntr_orig_params$sigma_F,
                 sigma_S=cntr_orig_params$sigma_S,p_F=cntr_orig_params$p_F,
                 k_recov=cntr_orig_params$k_recov,k_TB_death=cntr_orig_params$k_TB_death,
                 m_death_rates=rbind(
                         with(cntr_orig_params,matrix(rep(death_rate_1950,n_switch_yr),ncol=n_age,byrow=T)),
                         cntr_orig_params$m_CoB_deaths_by_age),
                 birth_rate=c(cntr_orig_params$birth_rate_pre1950,cntr_orig_params$ann_births),
-                      C_M=cont_matr)) %>% 
-  unlist() %>% round(1)
+                      C_M=cont_matr)) %>% unlist() %>% round
 
 # Solve the ODE system
 tic()
-output <- ode(y=c(round(CoB_pop_dyn[1,])-1e3,
+sol_ode <- ode(y=c(round(CoB_pop_dyn[1,])-1e3,
                     rep(0,cntr_orig_params$n_age), rep(0,cntr_orig_params$n_age),
                     rep(1e3,cntr_orig_params$n_age), rep(0,cntr_orig_params$n_age)),
               times=1:139, func=deriv_seir_CoB_ODE, 
               parms=list(n_age=cntr_orig_params$n_age, d_age=cntr_orig_params$d_age,
-                         foi_init=1/10, sigma_F=cntr_orig_params$sigma_F,
-                         sigma_S=cntr_orig_params$sigma_S,p_F=cntr_orig_params$p_F,
+                         foi_init=1/10, vect_foi=cntr_orig_params$vect_foi,
+                         n_switch_yr=cntr_orig_params$n_switch_yr, 
+                         p_F=cntr_orig_params$p_F, 
+                         sigma_F=cntr_orig_params$sigma_F,
+                         sigma_S=cntr_orig_params$sigma_S, 
                          k_recov=cntr_orig_params$k_recov,
                          k_TB_death=c(0,1/5)[1],
                          m_death_rates=rbind( with(cntr_orig_params,
@@ -69,8 +73,8 @@ toc()
 
 # plot dynam
 bind_rows(lapply(0:3, function(x) 
-  data.frame(time=1:nrow(output), varname=c("S","Ls","Lf","I")[x+1], 
-             output[,1+(1:cntr_orig_params$n_age)+x*cntr_orig_params$n_age]) %>% 
+  data.frame(time=1:nrow(sol_ode), varname=c("S","Ls","Lf","I")[x+1], 
+             sol_ode[,1+(1:cntr_orig_params$n_age)+x*cntr_orig_params$n_age]) %>% 
   pivot_longer(!c(time,varname),names_to = "agegroup") ) ) %>%
   mutate(agegroup=1+((as.numeric(gsub("X","",agegroup))-1) %% cntr_orig_params$n_age) ) %>%
 ggplot(aes(x=time,y=(1+value)/1e6,group=agegroup,color=agegroup)) + 
@@ -80,17 +84,18 @@ ggplot(aes(x=time,y=(1+value)/1e6,group=agegroup,color=agegroup)) +
 
 # plot total pop vs histor estimates
 plot(with(cntr_orig_params,sim_start_yr:(sim_end_yr-1)),
-     rowSums(output[,-1])/1e6,ylim=c(min(rowSums(output[,-1])),
-          max(rowSums(output[,-1])))*(0.7^c(1,-1))/1e6, xlab="",ylab="million ppl")
+     rowSums(sol_ode[,-1])/1e6,ylim=c(0, # min(rowSums(sol_ode[,-1]))
+          max(rowSums(sol_ode[,-1])))*(0.7^c(1,-1))/1e6,
+     xlab="",ylab="million ppl",)
 lines(with(cntr_orig_params,sim_start_yr:(sim_end_yr-1)),
-      rowSums(CoB_pop_dyn[1:nrow(output),])/1e6, col="red")
+      rowSums(CoB_pop_dyn[1:nrow(sol_ode),])/1e6, col="red")
 lines(with(cntr_orig_params,sim_start_yr:(sim_end_yr-1)),
-      CoB_tot_pop_hist$pop_n[1:nrow(output)]/1e6, col="blue")
+      CoB_tot_pop_hist$pop_n[1:nrow(sol_ode)]/1e6, col="blue")
 
 # compare age structure
 bind_rows(
 data.frame(time=1881:2019,matrix(unlist(lapply(1:36, function(x) 
-           rowSums(output[,1+x+(0:4)*cntr_orig_params$n_age]))), nrow=nrow(output)) ) %>%
+           rowSums(sol_ode[,1+x+(0:4)*cntr_orig_params$n_age]))), nrow=nrow(sol_ode)) ) %>%
   pivot_longer(!time,names_to="agegroup") %>% 
   mutate(agegroup=as.numeric(gsub("X","",agegroup)),type="seir_model"),
 data.frame(time=1881:2019,CoB_pop_dyn[-nrow(CoB_pop_dyn),]) %>%
@@ -105,17 +110,18 @@ ggplot(aes(x=time,y=value/1e6,color=type)) +
   theme_bw() # + standard_theme
 
 # prevalence (% popul):
-plot(100*output[nrow(output),1+(1:cntr_orig_params$n_age)+cntr_orig_params$n_age]/
-       rowSums(matrix(output[nrow(output),-1],ncol=5)),ylim=c(0,100),ylab="% Ls preval",type="b")
+plot(100*sol_ode[nrow(sol_ode),1+(1:cntr_orig_params$n_age)+cntr_orig_params$n_age]/
+       rowSums(matrix(sol_ode[nrow(sol_ode),-1],ncol=5)),ylim=c(0,100),ylab="% Ls preval",type="b")
 # Lf
-plot(2.5*(1:36),100*output[nrow(output),1+(1:cntr_orig_params$n_age)+2*cntr_orig_params$n_age]/
-       rowSums(matrix(output[nrow(output),-1],ncol=5)),
+plot(2.5*(1:36),100*sol_ode[nrow(sol_ode),1+(1:cntr_orig_params$n_age)+2*cntr_orig_params$n_age]/
+       rowSums(matrix(sol_ode[nrow(sol_ode),-1],ncol=5)),
      col="red",type="b",xlab="age",ylab="% Lf preval")
 # I
-plot(2.5*(1:36),100*output[nrow(output),1+(1:cntr_orig_params$n_age)+3*cntr_orig_params$n_age]/
-       rowSums(matrix(output[nrow(output),-1],ncol=5)),
+plot(2.5*(1:36),100*sol_ode[nrow(sol_ode),1+(1:cntr_orig_params$n_age)+3*cntr_orig_params$n_age]/
+       rowSums(matrix(sol_ode[nrow(sol_ode),-1],ncol=5)),
      col="red",type="b",xlab="age",ylab="% I preval")
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 
 tic()
@@ -152,5 +158,32 @@ toc()
 
 # Ls
 k_val=2
-plot((1:139)+1880,ll$ode_sol[,37],ylim = c(0,3e7))
-lapply(2:36, function(x) lines((1:139)+1880,ll$ode_sol[,36+x]))
+plot((1:139)+1880,ll$ode_sol[,(1+cntr_orig_params$n_age)+1]/1e6,ylim=c(0,25))
+lapply(2:36, function(x) lines((1:139)+1880,
+        ll$ode_sol[,(1+cntr_orig_params$n_age)+x]/1e6))
+
+xx = with(joint_CoB_UK_params,
+bind_rows(
+data.frame(year=rep(1975:2020,2),
+           rbind(ll$df_dom[,1:n_dim],
+                 ll$df_dom[,(1:n_dim)+n_dim]),
+           varname=unlist(lapply(c("Ls","Lf"), function(x) rep(x,length(1975:2020)))),
+           type="ode_dde") %>%
+            pivot_longer(!c(year,type,varname)),
+data.frame(year=1975:2020, rbind(
+  (tail(joint_dde_sol,
+        length(1975:2020)*2)[(1:length(1975:2020))*2,-(1:(4*cntr_orig_params$n_age))])[,1:n_dim],
+  (tail(joint_dde_sol,
+        length(1975:2020)*2)[(1:length(1975:2020))*2,-(1:(4*cntr_orig_params$n_age))])[,n_dim+(1:n_dim)]),
+  varname=unlist(lapply(c("Ls","Lf"), function(x) rep(x,length(1975:2020)))),
+     type="old") %>%
+  pivot_longer(!c(year,type,varname))  ) ) %>%
+  mutate(agegroup=as.numeric(gsub("X","",name)),
+         t_since=ceiling(agegroup/cntr_orig_params$n_age),
+         agegroup=1+ceiling((agegroup-1) %% cntr_orig_params$n_age) )
+
+# plot/compare
+xx %>% filter(varname %in% "Ls" & t_since %in% 4:5) %>%
+  ggplot(aes(x=year,y=1+value,group=interaction(t_since,type),color=t_since,linetype=type)) + 
+  facet_wrap(~agegroup,scales="free_y") + geom_line() + scale_y_log10() + # 
+  xlab("") + theme_bw() # + standard_theme
