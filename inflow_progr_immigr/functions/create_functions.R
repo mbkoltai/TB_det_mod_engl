@@ -591,6 +591,63 @@ deriv_seir_CoB_ODE <- function(time, state_vars, parms) {
 }
 
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# CoB solved as an ODE, domestic dynamics as discrete system
+
+run_joint_ode_dde_model <- function(l_pop_params) {
+  
+  # CoB dynamics from ODE
+  with(l_pop_params,{
+    # simulate CoB with ODE system
+    # order of variables: S_vect, Ls_vect, Lf_vect, I_vect, R_vect
+    ode_sol <- ode(y=c(round(CoB_init_cond)-n_init_infect,
+                       rep(0,n_age), rep(0,n_age), rep(1e3,n_age), rep(0,n_age)),
+                   times=1:(length(sim_start_yr:sim_end_yr)-1), 
+                   func=deriv_seir_CoB_ODE, 
+                   parms=list(n_age=n_age, 
+                              d_age=d_age,
+                              foi_init=foi_init, sigma_F=sigma_F,
+                              sigma_S=sigma_S,p_F=p_F,
+                              k_recov=k_recov,
+                              k_TB_death=k_TB_death,
+                              m_death_rates=rbind( 
+                                matrix(rep(death_rate_1950,n_switch_yr),ncol=n_age,byrow=T), 
+                                m_CoB_deaths_by_age),
+                              birth_rate=c(birth_rate_pre1950,ann_births),
+                              C_M=contact_matr) )
+    # order of variables: 1) S_vect, 2) Ls_vect, 3) Lf_vect, I_vect, R_vect
+    inds_yr_dom <- (data_start_year-sim_start_yr):nrow(ode_sol)
+    m_cob_pop_age_struct <- matrix(unlist(lapply(1:n_age, function(x) 
+      rowSums(ode_sol[,1+x+(0:4)*n_age]))),nrow=nrow(ode_sol))[inds_yr_dom,]
+    # prevalence matrices
+    Ls_preval = ode_sol[inds_yr_dom,1+n_age+(1:n_age)]/m_cob_pop_age_struct
+    Lf_preval = ode_sol[inds_yr_dom,1+2*n_age+(1:n_age)]/m_cob_pop_age_struct
+    
+    # output
+    # return(list(Ls_preval,Lf_preval))
+    df_dom = matrix(0,ncol=2*n_dim, nrow=length(seq.default(data_start_year,sim_end_yr,by=t_step)))
+    # message(dim(df_dom))
+    
+    for (t_k in 2:nrow(df_dom) ) {
+      t_val <- floor(t_k/(1/t_step))
+      # print(t_val)
+      # domestic model: country of arrival
+      Lsdom_vect <- df_dom[t_k-1,(1:n_dim)]
+      Lfdom_vect <- df_dom[t_k-1,(1:n_dim)+n_dim]
+      # volume inflows: L_s, L_f
+      total_inflow_t <- t_step*c(m_inflow_total_volumes[t_k,])
+      inflow_Ls_volume <- c(total_inflow_t*Ls_preval[t_k,],rep(0,n_dim-n_age))
+      inflow_Lf_volume <- c(total_inflow_t*Lf_preval[t_k,],rep(0,n_dim-n_age))
+      dLsdom_dt <- inflow_Ls_volume + c((K_progr_slow+K_age+K_emigr+K_death) %*% Lsdom_vect)
+      dLfdom_dt <- inflow_Lf_volume + c((K_progr_fast+K_age+K_emigr+K_death) %*% Lfdom_vect) 
+      
+      # increment
+      df_dom[t_k,] <- df_dom[t_k-1,] + t_step*c(dLsdom_dt,dLfdom_dt)
+    }
+    
+    list("ode_sol"=ode_sol,"df_dom"=df_dom)
+  })
+}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # joint model of country of origin AND immigration
