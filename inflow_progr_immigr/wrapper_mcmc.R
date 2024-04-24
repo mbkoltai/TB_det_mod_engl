@@ -173,7 +173,7 @@ fcn_plot_incid_model_ETS_tsince_age(df_incid=incid_age_tfrom_imm,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN MCMC
 # MCMC chain length
-niter=1e3
+niter=4e3
 # dataframe for results
 df_mcmc_params=data.frame(matrix(NA,nrow=niter,
   ncol=length(c(fit_params,"LLH","post_LLH","ACCEPT")))) 
@@ -225,7 +225,7 @@ write_csv(df_mcmc_params,
 plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH") 
 #  %>% filter(row_number()<100)
 # select burn-in threshold
-n_burn_in=round(0.2*sum(df_mcmc_params$ACCEPT,na.rm=T)); abline(v=n_burn_in,col="red")
+n_burn_in=round(0.19*sum(df_mcmc_params$ACCEPT,na.rm=T)); abline(v=n_burn_in,col="red")
 
 # mean of accepted params
 acc_params_signif = signif(colMeans(
@@ -268,12 +268,12 @@ if (F) {
 # rerun with parameters from posterior
 df_mcmc_params %>% rownames_to_column() %>% filter(ACCEPT)
 # fill in parameters
-sample_type=c("all","n_random")[2]; n_size=25
+sample_type=c("all","n_random")[2]; n_size=40
 source("inflow_progr_immigr/functions/run_sample_from_posterior.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by time-since-entry (only)
-log_flag=T
+log_flag=F
 source("inflow_progr_immigr/functions/plot_post_sample_t_since_imm.R",print.eval=T)
 if (F) {
 ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,

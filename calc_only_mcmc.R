@@ -52,6 +52,9 @@ source("inflow_progr_immigr/functions/ets_data_ons_denoms.R")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # mortality calculation
 source("inflow_progr_immigr/functions/mortality_calc.R")
+death_rate_per_yr <- fcn_load_mort_rates(sel_eth = sel_eth_group,
+               file_path_age_sex_pyramid="data/mortality/custom-filtered-2024-02-09T18 50 54Z.csv",
+               folder_path_surv_rates="data/mortality/")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # load immigration data
 source("inflow_progr_immigr/functions/load_immigr_data.R")
@@ -77,9 +80,10 @@ cntr_orig_params <- list(n_age=max_agelim/age_resol,d_age=age_resol,t_max=2020-1
                          vect_foi=ARI_dodd2016/ARI_dodd2016[1],foi_init=1/10, # 1/50
                          k_recov=1/3,k_TB_death=1/4)
 source("inflow_progr_immigr/functions/construc_param_list.R")
-source("inflow_progr_immigr/functions/params_forcing_functions.R")
 # load contact matrix for country of orig
 source("inflow_progr_immigr/functions/contact_matrix.R")
+flag_imm_scaling=T; scale_start_yr=2004
+source("inflow_progr_immigr/functions/params_forcing_functions.R")
 
 # COUNTRY of ORIGIN POPUL model
 source("inflow_progr_immigr/functions/cntr_of_orig_pop_model.R")
@@ -107,8 +111,7 @@ source("inflow_progr_immigr/functions/corr_init_val.R")
 # JOINT MODEL: cntr of origin + immigration + progression in UK
 
 # create matrix for results
-joint_CoB_UK_params$time_step=1/2; n_init_inf=1e3
-source("inflow_progr_immigr/functions/set_init_cond_joint_dde_sol.R")
+joint_CoB_UK_params$time_step=1; n_init_inf=1e3
 
 # create dataframe of incident cases
 # source("inflow_progr_immigr/functions/create_incid_df.R")
@@ -116,7 +119,11 @@ incid_age_tfrom_imm = fcn_incid_age_tfrom_imm(model_output=joint_dde_sol,
                                               joint_params=joint_CoB_UK_params,
                                               CoB_params=cntr_orig_params)
 # shape ETS data
-source("inflow_progr_immigr/functions/shape_ets_data.R")
+l_ets_plot = fcn_df_ETS_plot(ETS_tsince_aggr = ETS_time_since_entry_aggr,
+                             sel_eth = sel_eth_group,
+                             age_levels = levels(incid_age_tfrom_imm$age),
+                             cob_params = cntr_orig_params,
+                             joint_params = joint_CoB_UK_params)
 
 # plot single model run vs ETS
 fit_params <- c("p_F","sigma_F","sigma_S_baseval","slow_progr_expdep",
