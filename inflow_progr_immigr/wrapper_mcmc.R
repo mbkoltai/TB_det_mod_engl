@@ -51,6 +51,7 @@ cntr_orig_params <- list(n_age=max_agelim/age_resol,d_age=age_resol,t_max=2020-1
                          m_CoB_deaths_by_age=matr_CoB_deaths_by_age, # 
                          vect_foi=ARI_dodd2016/ARI_dodd2016[1],foi_init=1/10, # 1/50
                          k_recov=1/3,k_TB_death=1/4)
+print("create joint CoB-domestic parameter list")
 source("inflow_progr_immigr/functions/construc_param_list.R")
 # load contact matrix for country of orig
 source("inflow_progr_immigr/functions/contact_matrix.R")
@@ -100,7 +101,7 @@ source("inflow_progr_immigr/functions/plot_dom_pop_dyn.R",print.eval=T)
 # JOINT MODEL: cntr of origin + immigration + progression in UK
 
 # create matrix for results
-joint_CoB_UK_params$time_step=1/2; n_init_inf=1e3
+joint_CoB_UK_params$time_step=1; n_init_inf=1e3
 
 # RUN single SIMULATION
 tic()

@@ -9,7 +9,6 @@ if (slow_prograte_age_dep) {
   } else { 
   cntr_orig_params$sigma_S <- sigma_S_baseval 
 }
-# plot(cntr_orig_params$sigma_S,type = "b",ylim=c(0,max(cntr_orig_params$sigma_S)*1.1))
 
 # extra params
 # before 1950 we have no death rates, 
@@ -26,13 +25,17 @@ cntr_orig_params$sim_end_yr <- 2020
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # define list of parameters
+l_age_grads = with(cntr_orig_params,unlist(lapply(1:(n_age/2), function(x) 
+  list(c(((d_age*2)*(x-1)):(x*d_age*2))[1:ceiling(d_age)],
+       c((d_age*2*(x-1)):(x*d_age*2))[ceiling(d_age):(d_age*2)]) ),recursive=F))
+
 joint_CoB_UK_params <- fcn_params_list_create(
   max_age=max_agelim,
   max_t_fromimmigr=50,
   age_bracket_size=age_resol,
   tot_imm=sum(
-    unique((read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>% 
-              filter(grepl(sel_eth_group,Country) & EntryYear==2019))$I0)),
+    unique( (read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>% 
+              filter(grepl(sel_eth_group,Country) & EntryYear==2019))$I0) ),
   sigma_S_vect=cntr_orig_params$sigma_S,
   sigma_F=cntr_orig_params$sigma_F,
   # emigr/yr/person (fast emigr rate forces % of immigrants leave in first 5 OR 10 yrs, 
@@ -45,10 +48,15 @@ joint_CoB_UK_params <- fcn_params_list_create(
     fast=unlist(lapply(1:length(immigr_agedistrib_aggr$lt_prop), function(x)
       rep( 1-immigr_agedistrib_aggr$lt_prop[x]^(1/fast_emigr_dur),age_rep_struct[x]))) ),
   # deaths/yr/person
-  death_rates=(death_rate_per_yr %>% 
-                 filter(year==cntr_orig_params$sim_end_yr & age<max_agelim) %>% 
-                 ungroup() %>% select(year,age_group,rate_per_yr_aggr) %>% 
-                 unique())$rate_per_yr_aggr,
+  death_rates=(left_join(
+    death_rate_per_yr %>% 
+        filter(year %in% cntr_orig_params$sim_end_yr & age<max_agelim),
+    bind_rows(lapply(1:length(l_age_grads), 
+                     function(x) data.frame(n_age=x,age=l_age_grads[[x]]))) ) %>%
+                 group_by(n_age) %>% mutate(prop=n/sum(n)) %>%
+                 group_by(n_age) %>%
+                 summarise(rate_per_yr=sum(prop*rate_per_yr)))$rate_per_yr,
+  #  %>% ungroup() %>% select(year,age,rate_per_yr)
   last_yr=cntr_orig_params$sim_end_yr-1,
   emigr_data_startyear=min(migrant_journey_totals$EntryYear),
   imm_data_start_year=1975)
@@ -139,3 +147,6 @@ cntr_orig_params$death_rate_1950 <- c(
 # read_csv() %>% rename(year=time,pop_n=Population) %>% filter(name %in% sel_eth_group)
 # plot(unlist(c(round((pop %>% filter(name %in% "Pakistan"))[,-(1:2)]/1e3,1))),type="b")
 # lines(round(xx$pop_n[xx$year %in% c(1950+(0:14)*5)]/1e6,1),type = "b",col="blue")
+
+# plot(cntr_orig_params$sigma_S,type = "b",ylim=c(0,max(cntr_orig_params$sigma_S)*1.1))
+

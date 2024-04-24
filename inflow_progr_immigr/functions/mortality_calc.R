@@ -35,10 +35,11 @@ fcn_load_mort_rates <- function(file_path_age_sex_pyramid,folder_path_surv_rates
   return(  left_join(
     survival_rates %>% filter(year>=1980 & !is.na(perc_change)) %>% select(!value), 
     age_sex_pyramid %>% group_by(age) %>% 
-      mutate(prop=value/sum(value),n=value) %>% select(!value) ) %>%
+          mutate(prop=value/sum(value),n=value) %>% select(!value) ) %>%
     group_by(year,age) %>%
     summarise(rate_per_yr=sum(perc_change*prop),n=sum(n)) %>%
-    filter(!is.na(rate_per_yr)))
+    filter(!is.na(rate_per_yr)) 
+    )
   
   
 }
