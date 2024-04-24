@@ -82,7 +82,7 @@ cntr_orig_params <- list(n_age=max_agelim/age_resol,d_age=age_resol,t_max=2020-1
 source("inflow_progr_immigr/functions/construc_param_list.R")
 # load contact matrix for country of orig
 source("inflow_progr_immigr/functions/contact_matrix.R")
-flag_imm_scaling=T; scale_start_yr=2004
+# flag_imm_scaling=T; scale_start_yr=2004
 source("inflow_progr_immigr/functions/params_forcing_functions.R")
 
 # COUNTRY of ORIGIN POPUL model
