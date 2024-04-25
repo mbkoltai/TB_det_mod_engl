@@ -475,7 +475,8 @@ fnc_reshape_modeloutput_matrix <- function(model_output,param_list,row_inds) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### convert output matrix (domestic prevalence of Ls/Lf) to dataframe ----
 
-fcn_incid_age_tfrom_imm <- function(model_output,joint_params,CoB_params)  {
+fcn_incid_age_tfrom_imm <- function(model_output,joint_params,
+                                    CoB_params,age_res,age_upp_lim)  {
   model_output %>% # [,-(1:(4*joint_params$n_age))]
     data.frame() %>% 
     mutate(time=row_number(), # *joint_params$time_step,
@@ -484,10 +485,10 @@ fcn_incid_age_tfrom_imm <- function(model_output,joint_params,CoB_params)  {
     pivot_longer(!c(time,year)) %>% # 
     mutate(var_num=as.numeric(gsub("X","",name)) - 
              ifelse(as.numeric(gsub("X","",name)) <= joint_params$n_dim,0,1)*joint_params$n_dim,
-           n_t_imm=ceiling(var_num/(joint_params$n_age))*age_resol,
-           agegroup=var_num %% (max_agelim/age_resol),
-           agegroup=ifelse(agegroup==0,max_agelim/age_resol,agegroup),
-           age_val=agegroup*age_resol,
+           n_t_imm=ceiling(var_num/(joint_params$n_age))*age_res,
+           agegroup=var_num %% (age_upp_lim/age_res),
+           agegroup=ifelse(agegroup==0,age_upp_lim/age_res,agegroup),
+           age_val=agegroup*age_res,
            n_t_5yr=ceiling(n_t_imm/5)*5,
            age_5yr=ceiling(age_val/5),
            L_type=ifelse(as.numeric(
@@ -500,8 +501,8 @@ fcn_incid_age_tfrom_imm <- function(model_output,joint_params,CoB_params)  {
     group_by(time,year,n_t_5yr,age_5yr,L_type) %>%
     summarise(value=sum(value)) %>%
     mutate(age=paste0("[",(age_5yr-1)*5,",",age_5yr*5,")"),
-           age_5yr=ifelse(age_5yr>(max_agelim/5-1),max_agelim/5,age_5yr),
-           age=ifelse(age_5yr>=max_agelim/5,"85+",age),
+           age_5yr=ifelse(age_5yr>(age_upp_lim/5-1),age_upp_lim/5,age_5yr),
+           age=ifelse(age_5yr>=age_upp_lim/5,"85+",age),
            age=factor(age,levels=unique(age))) %>%
     relocate(age,.after=age_5yr) %>% relocate(year,.after=time)
 }

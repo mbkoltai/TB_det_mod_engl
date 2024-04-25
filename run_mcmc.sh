@@ -1,6 +1,7 @@
 #!/usr/bin/bash 
 module load R/3.6.3
 Rscript --vanilla calc_only_mcmc.R 1 1 2004 0 10000 1 0.02 1
+# > output.log 2>&1 &
 
 # (1) select ethnic group
 # sel_eth_group=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[command_arg_vals[1]]

@@ -15,6 +15,10 @@ for (k_sel_row in n_samples[[sample_type]]) {
                                             slow_progr_expdep=all_params_mcmc$slow_progr_expdep,
                                             n_age=all_params_mcmc$n_age,
                                             slow_progr_age=all_params_mcmc$slow_progr_age)
+  # scaling down last years
+  all_params_mcmc$vect_foi[with(all_params_mcmc,(length(vect_foi)-5):length(vect_foi))]=
+    tail(all_params_mcmc$vect_foi,6)*all_params_mcmc$foi_exp_last_yrs^(1:6)
+  
   ### ### ### ### ### ### ### 
   # scale down if sigma_S too big
   if (max(all_params_mcmc$sigma_S)>1/2) {
@@ -30,12 +34,6 @@ for (k_sel_row in n_samples[[sample_type]]) {
                                                joint_CoB_UK_params$n_dim))
   ### ### ### ### ### ### ### 
   tic()
-  # joint_dde_sol <- run_joint_model(t_min=1+(1/joint_CoB_UK_params$time_step),
-  #                                         t_max_val=t_max,
-  #                                         joint_params=joint_CoB_UK_params,
-  #                                         orig_cntr_params=all_params_mcmc,
-  #                                         df_sol=joint_dde_sol, cntr_orig_pop_dyn=CoB_pop_dyn,
-  #                                         contact_matr=cont_matr)
   m_joint_sol <- run_joint_ode_dde_model(l_pop_params=list(
     t_step=1, # joint_CoB_UK_params$time_step
     n_dim=joint_CoB_UK_params$n_dim,
@@ -70,7 +68,17 @@ for (k_sel_row in n_samples[[sample_type]]) {
   all(!is.nan(m_joint_sol))
   # create dataframe of incident cases from `joint_dde_sol`
   incid_age_tfrom_imm = fcn_incid_age_tfrom_imm(model_output = m_joint_sol,
-                          joint_params = joint_CoB_UK_params,CoB_params=all_params_mcmc  )
+                          joint_params = joint_CoB_UK_params,
+                          CoB_params=all_params_mcmc,
+                          age_res = age_resol,age_upp_lim = max_agelim )
   message(paste0("#### ",k_cntr,"/",length(n_samples[[sample_type]]),"th iter ####"))
   list_incid_age_tfrom_imm[[k_cntr]] = incid_age_tfrom_imm
 }
+
+
+# joint_dde_sol <- run_joint_model(t_min=1+(1/joint_CoB_UK_params$time_step),
+#                                         t_max_val=t_max,
+#                                         joint_params=joint_CoB_UK_params,
+#                                         orig_cntr_params=all_params_mcmc,
+#                                         df_sol=joint_dde_sol, cntr_orig_pop_dyn=CoB_pop_dyn,
+#                                         contact_matr=cont_matr)
