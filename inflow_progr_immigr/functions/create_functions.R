@@ -415,8 +415,8 @@ fcn_CoB_prevalence_plot <- function(joint_sol,plot_type,cob_matr_pop_dyn,
   l_dyn_preval[[var_name]] %>%
   ggplot(aes(x=year,y=value*100,color=factor(dec_ind),group=dec_ind)) + 
       facet_wrap(~age_dec_char) + geom_line() + 
-      xlab("") + ylab("% popul") + labs(color="index of 2.5 yr \nagegroup within decade") +
-      ggtitle(paste0(var_name," prevalence in ",sel_eth, " popul")) +
+      xlab("") + ylab("% popul") + labs(color="2.5 yr agegroup \n within decade") +
+      ggtitle(paste0(var_name," prevalence in ",sel_eth, " (% popul)")) +
       theme_bw() + plot_theme
   }
  # return(l_dyn_preval)

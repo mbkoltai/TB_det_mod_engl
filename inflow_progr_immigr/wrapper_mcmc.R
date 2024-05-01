@@ -9,7 +9,7 @@
 
 folder_path <- paste0("output/inflow_progr_immigr/mcmc/")
 # select ethnic group
-sel_eth_group=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[1]
+sel_eth_group=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[4]
 
 # load functions
 source("fcns/main_fcns.R")
@@ -84,8 +84,8 @@ for (n_t in 2:nrow(m_pop_dyn_dom)) {
 toc()
 
 # adjust init values
-if (F) {
-flag_initcond_adj=T
+flag_initcond_adj=F
+if (flag_initcond_adj) {
 source("inflow_progr_immigr/functions/corr_init_val.R")
 # init conditions: round(m_pop_dyn_dom[1,1:joint_CoB_UK_params$n_age],1)
 }
@@ -111,6 +111,7 @@ source("inflow_progr_immigr/functions/plot_dom_pop_dyn.R",print.eval=T)
 joint_CoB_UK_params$time_step=1; n_init_inf=1e3
 
 # RUN single SIMULATION
+all_params_mcmc=cntr_orig_params
 all_params_mcmc$sigma_S = fcn_sigmaS_vals(
   baseval=all_params_mcmc$sigma_S_baseval,
   slow_progr_expdep=all_params_mcmc$slow_progr_expdep,
@@ -119,7 +120,6 @@ all_params_mcmc$sigma_S = fcn_sigmaS_vals(
 diag(joint_CoB_UK_params$K_progr_slow) = (-rep(cntr_orig_params$sigma_S,
                                                joint_CoB_UK_params$max_t/cntr_orig_params$d_age))
 diag(joint_CoB_UK_params$K_progr_fast) = (-rep(cntr_orig_params$sigma_F,joint_CoB_UK_params$n_dim))
-#
 tic()
 list_joint_sol <- run_joint_ode_dde_model(l_pop_params=list(
   t_step=1, # joint_CoB_UK_params$time_step
@@ -155,12 +155,17 @@ toc()
 
 # prevalence (in CoB) in 1975 or its dynamics
 if (F) {
+  k_plot_type=2; k_var=1
 fcn_CoB_prevalence_plot(joint_sol=list_joint_sol$ode_sol[,-1],
-                        plot_type=c("stat","dyn")[2],
+                        plot_type=c("stat","dyn")[k_plot_type],
                         joint_params=joint_CoB_UK_params, cob_params=cntr_orig_params,
                         cob_matr_pop_dyn = CoB_pop_dyn,
-                        val_abline=20, var_name=c("Ls","Lf","I")[3],
+                        val_abline=20, var_name=c("Ls","Lf","I")[k_var],
                         sel_eth=sel_eth_group,plot_theme=standard_theme)
+  # save
+  paste0(folder_path,sel_eth_group,"/prevalence_",c("stat","dyn")[k_plot_type],"_",
+         c("Ls","Lf","I")[k_var],".png") %>% 
+    ggsave(width=44,height=22,units="cm")
 }
 
 # create dataframe of incident cases
@@ -242,11 +247,14 @@ write_csv(df_mcmc_params,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # EVALUATE results
 
+df_mcmc_params <- read_csv(paste0("output/inflow_progr_immigr/mcmc/",sel_eth_group,
+         "/df_mcmc_params_nrow20000_sd0.02_priors0.3_0.5_0.001_0.2_0.1_1.csv"))
+
 # trace LLH of accepted parsets
 plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH") 
 #  %>% filter(row_number()<100)
 # select burn-in threshold
-n_burn_in=round(0.2*sum(df_mcmc_params$ACCEPT,na.rm=T)); abline(v=n_burn_in,col="red")
+n_burn_in=round(0.15*sum(df_mcmc_params$ACCEPT,na.rm=T)); abline(v=n_burn_in,col="red")
 
 # mean of accepted params
 acc_params_signif = signif(colMeans(
@@ -259,7 +267,7 @@ param_caption = paste0(paste0(fit_params,"=",acc_params_signif),collapse=",")
 source("inflow_progr_immigr/functions/plot_mcmc_posterior_histogr.R",print.eval=T)
 if (F) {
   ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,"/param_histograms.png"),
-         width=33,height=16,units="cm") 
+         width=33,height=16,units="cm")
   }
 
 # caterpillar plot
@@ -272,15 +280,15 @@ if (F) {
 
 # correlations? scatter plots
 library(psych)
+png(paste0(folder_path,sel_eth_group,"/",param_subfolder,"/corr_plots.png"),
+    width=33,height=22,units="cm",res=150) 
 pairs.panels( (df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),fit_params], 
              method="pearson", # correlation method
              hist.col="lightgrey",cex.labels=1.5, # 
              density=TRUE,  # show density plots
              ellipses=TRUE,cex.cor=18,cex=1/2,alpha=1/3)
-if (F) {
-  ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,"/corr_plots.png"),
-         width=33,height=16,units="cm") 
-}
+dev.off()
+# if (F) {} 
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###

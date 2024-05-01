@@ -1,5 +1,7 @@
 # plot age distrib in 2011&2021 - simuls vs ONS censuses
 
+
+
 left_join( pop_age_tfrom_imm %>%
                 select(!c(age_5yr)) %>% group_by(age,time) %>%
                 summarise(value=sum(value)) %>%
@@ -27,15 +29,19 @@ ggplot(aes(x=age,y=value/1e3,color=name,group=name)) + # ,fill=name
   scale_alpha_manual(values=c(1/2,1)) +
   scale_size_manual(values=c("ONS"=5,"simul"=3)) + 
   scale_shape_manual(values=c("ONS"=19,"simul"=21)) +
-  labs(fill="",shape="",color="",size="",alpha="") + 
+  labs(fill="",shape="",color="",size="",alpha="",
+       caption = paste0(ifelse(flag_imm_scaling,paste0("scale_inflow: ",scale_start_yr),"noscale"),", ",
+                        ifelse(flag_initcond_adj,"","NO "),"init.cond.adj." )) +
+  ggtitle(sel_eth_group) +
   theme_bw() + standard_theme +
-  theme(legend.position="top",legend.text=element_text(size=19),
-        strip.text.x=element_text(size=20),
+  theme(legend.position="top",legend.text=element_text(size=16),
+        strip.text.x=element_text(size=20),plot.title=element_text(size=20),
         axis.text.x=element_text(size=18), # angle=0,
         axis.text.y=element_text(size=18))
 
 if (F) {
-  paste0(folder_path,sel_eth_group,"/dom_pop_distr_",
-         ifelse(flag_imm_scaling,paste0("scale_inflow",scale_start_yr),"noscale"),".png") %>% 
+  paste0(folder_path,sel_eth_group,"/pop_distrib_simul_ONS_2011_2021",
+         ifelse(flag_initcond_adj,"_initcondCORR",""),
+         ifelse(flag_imm_scaling,paste0("_inflowscale",scale_start_yr),""),".png") %>% 
   ggsave(width=44,height=22,units="cm")
 }
