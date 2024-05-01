@@ -73,6 +73,7 @@ if (flag_initcond_adj) {
   barplot(names=(1:joint_CoB_UK_params$n_age)*joint_CoB_UK_params$age_resol, 
           m_pop_dyn_dom[1,1:joint_CoB_UK_params$n_age],
           xlab="age",ylab="value in 1975",
-          ylim=c(0,ceiling(max(m_pop_dyn_dom[1,corr_age_inds])/1e4)*1e4) ) 
+          ylim=c(0,ceiling(max(m_pop_dyn_dom[1,corr_age_inds])/1e4)*1e4),
+          main=paste0(sel_eth_group," population in 1975")) 
   # axis(side=1,at=1:joint_CoB_UK_params$n_age,labels=1:joint_CoB_UK_params$n_age)
 }

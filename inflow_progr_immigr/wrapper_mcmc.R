@@ -9,7 +9,7 @@
 
 folder_path <- paste0("output/inflow_progr_immigr/mcmc/")
 # select ethnic group
-sel_eth_group=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[4]
+sel_eth_group=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[3]
 
 # load functions
 source("fcns/main_fcns.R")
@@ -29,6 +29,7 @@ death_rate_per_yr <- fcn_load_mort_rates(sel_eth = sel_eth_group,
 source("inflow_progr_immigr/functions/load_immigr_data.R")
 # plot
 if (F) {
+flag_imm_plot="data"
 source("inflow_progr_immigr/functions/plot_immigr_sources.R",print.eval=T)
   }
 # ggsave(paste0(folder_path,sel_eth_group,"/all_immigr.png"), width=44,height=22,units="cm")
@@ -59,14 +60,20 @@ source("inflow_progr_immigr/functions/construc_param_list.R")
 source("inflow_progr_immigr/functions/contact_matrix.R")
 # INCLUDE forcing functions in `params` list
 # scale up to account for immigr from other countries?
-flag_imm_scaling=T; scale_start_yr=2004
+flag_imm_scaling=T; scale_start_yr=1995
 source("inflow_progr_immigr/functions/params_forcing_functions.R")
-
+### PLOT total immigr trend
+if (F) {
+flag_imm_plot="sim"
+source("inflow_progr_immigr/functions/plot_immigr_sources.R",print.eval=T)
+# save
+paste0(folder_path,sel_eth_group,"/tot_immigr_trend_data_sim.png")  %>%
+ggsave(width=44,height=22,units="cm")
+}
 # COUNTRY of ORIGIN POPUL model
 source("inflow_progr_immigr/functions/cntr_of_orig_pop_model.R")
 if (F) { log_flag=T
-  source("inflow_progr_immigr/functions/plot_CoB_pop_dyn.R",print.eval=T) 
-  }
+source("inflow_progr_immigr/functions/plot_CoB_pop_dyn.R",print.eval=T)  }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # SOLVE EQUATIONS for population dynamics IN THE UK
@@ -94,11 +101,18 @@ source("inflow_progr_immigr/functions/corr_init_val.R")
 pop_age_tfrom_imm <- fcn_wrangle_popdyn_to_df(pop_dyn_matr=m_pop_dyn_dom,
                             pop_dom_pars=joint_CoB_UK_params,
                             age_max=max_agelim)
+# source("inflow_progr_immigr/functions/plot_dom_pop_distr_2011_2021.R",print.eval=T)
+
 # PLOT (aggregate ONLY by age, not time since immigr)
 # age distrib in 2011 and 2021
 if (F){
 source("inflow_progr_immigr/functions/plot_dom_pop_distr_2011_2021.R",print.eval=T)
-} #
+# save
+  paste0(folder_path,sel_eth_group,"/pop_distrib_simul_ONS_2011_2021",
+         ifelse(flag_initcond_adj,"_initcondCORR",""),
+         ifelse(flag_imm_scaling,paste0("_inflowscale",scale_start_yr),""),".png") %>% 
+    ggsave(width=44,height=22,units="cm")
+}
 # plot of dynamics (from 1975)
 if (F){
 source("inflow_progr_immigr/functions/plot_dom_pop_dyn.R",print.eval=T)
@@ -155,7 +169,7 @@ toc()
 
 # prevalence (in CoB) in 1975 or its dynamics
 if (F) {
-  k_plot_type=2; k_var=1
+  k_plot_type=2; k_var=2
 fcn_CoB_prevalence_plot(joint_sol=list_joint_sol$ode_sol[,-1],
                         plot_type=c("stat","dyn")[k_plot_type],
                         joint_params=joint_CoB_UK_params, cob_params=cntr_orig_params,
@@ -199,7 +213,7 @@ fcn_plot_incid_model_ETS_tsince_age(df_incid=incid_age_tfrom_imm,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN MCMC
 # MCMC chain length
-niter=4e3
+niter=100
 # dataframe for results
 df_mcmc_params=data.frame(matrix(NA,nrow=niter,
   ncol=length(c(fit_params,"LLH","post_LLH","ACCEPT")))) 
@@ -247,8 +261,10 @@ write_csv(df_mcmc_params,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # EVALUATE results
 
+if (F) {
 df_mcmc_params <- read_csv(paste0("output/inflow_progr_immigr/mcmc/",sel_eth_group,
          "/df_mcmc_params_nrow20000_sd0.02_priors0.3_0.5_0.001_0.2_0.1_1.csv"))
+}
 
 # trace LLH of accepted parsets
 plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH") 
@@ -279,7 +295,7 @@ if (F) {
   }
 
 # correlations? scatter plots
-library(psych)
+# library(psych)
 png(paste0(folder_path,sel_eth_group,"/",param_subfolder,"/corr_plots.png"),
     width=33,height=22,units="cm",res=150) 
 pairs.panels( (df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),fit_params], 
@@ -302,7 +318,7 @@ source("inflow_progr_immigr/functions/run_sample_from_posterior.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by time-since-entry (only)
-log_flag=T
+log_flag=F
 source("inflow_progr_immigr/functions/plot_post_sample_t_since_imm.R",print.eval=T)
 if (F) {
 ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,
@@ -311,11 +327,12 @@ ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,
   }
 
 # PLOT BY AGE
-log_flag=F
+log_flag=T
 source("inflow_progr_immigr/functions/plot_post_sample_age.R",print.eval=T)
 # p_post_sample_age
 if (F) {
-  ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,"/annualcases_by_age.png"),
+  ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,
+                "/annualcases_by_age",ifelse(log_flag,"_log",""),".png"),
          width=44,height=22,units="cm")
 }
 
