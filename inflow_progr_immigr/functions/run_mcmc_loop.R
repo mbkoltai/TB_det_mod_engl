@@ -33,8 +33,8 @@ for (k_val in 1:niter){
   all_params_mcmc$sigma_S = fcn_sigmaS_vals(
                 baseval=all_params_mcmc$sigma_S_baseval,
                 slow_progr_expdep=all_params_mcmc$slow_progr_expdep,
-                n_age=all_params_mcmc$n_age,
-                slow_progr_age=all_params_mcmc$slow_progr_age)
+                n_age=all_params_mcmc$n_age)
+  # ,  slow_progr_age=all_params_mcmc$slow_progr_age
   # rescale foi in last 6 years
   all_params_mcmc$vect_foi=cntr_orig_params$vect_foi
   all_params_mcmc$vect_foi[with(all_params_mcmc,(length(vect_foi)-5):length(vect_foi))]=
@@ -48,8 +48,8 @@ for (k_val in 1:niter){
     all_params_mcmc$sigma_S = fcn_sigmaS_vals(
       baseval=all_params_mcmc$sigma_S_baseval,
       slow_progr_expdep=all_params_mcmc$slow_progr_expdep,
-      n_age=all_params_mcmc$n_age,
-      slow_progr_age=all_params_mcmc$slow_progr_age)
+      n_age=all_params_mcmc$n_age)
+    # ,slow_progr_age=all_params_mcmc$slow_progr_age
     proposedx[fit_params %in% "sigma_S_baseval"]=all_params_mcmc$sigma_S_baseval
   }
   # re-build progression matrices

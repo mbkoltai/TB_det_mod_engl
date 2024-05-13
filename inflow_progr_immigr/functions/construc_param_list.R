@@ -1,11 +1,17 @@
 # age-dependent slow progression
 slow_prograte_age_dep=T
 if (slow_prograte_age_dep) {
-  cntr_orig_params$sigma_S <- rep(cntr_orig_params$sigma_S_baseval,
-                                  cntr_orig_params$n_age)
-  cntr_orig_params$sigma_S[with(cntr_orig_params,slow_progr_age:n_age)] <- with(
-    cntr_orig_params,
-    sigma_S_baseval*exp(slow_progr_expdep*((slow_progr_age:n_age)-slow_progr_age)) ) 
+  
+  # simple exponential
+  cntr_orig_params$sigma_S <- with(cntr_orig_params,
+                                   sigma_S_baseval*exp(slow_progr_expdep*(0:(n_age-1))))
+  
+  # exponential starting at a given age, until then flat sigmaS
+  # cntr_orig_params$sigma_S <- rep(cntr_orig_params$sigma_S_baseval, cntr_orig_params$n_age)
+  # cntr_orig_params$sigma_S[with(cntr_orig_params,slow_progr_age:n_age)] <- with(
+  #   cntr_orig_params,
+  #   sigma_S_baseval*exp(slow_progr_expdep*((slow_progr_age:n_age)-slow_progr_age)) )
+  
   } else { 
   cntr_orig_params$sigma_S <- sigma_S_baseval 
 }

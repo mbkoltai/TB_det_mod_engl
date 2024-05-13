@@ -11,10 +11,12 @@ for (k_sel_row in n_samples[[sample_type]]) {
   all_params_mcmc[fit_params] <- unlist( (
     (df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),])[k_sel_row,fit_params])
   # regenerate slow progr rates
-  all_params_mcmc$sigma_S = fcn_sigmaS_vals(baseval=all_params_mcmc$sigma_S_baseval,
-                                            slow_progr_expdep=all_params_mcmc$slow_progr_expdep,
-                                            n_age=all_params_mcmc$n_age,
-                                            slow_progr_age=all_params_mcmc$slow_progr_age)
+  all_params_mcmc$sigma_S = fcn_sigmaS_vals(
+            baseval=all_params_mcmc$sigma_S_baseval,
+            slow_progr_expdep=all_params_mcmc$slow_progr_expdep,
+            n_age=all_params_mcmc$n_age)
+  
+  # ,  slow_progr_age=all_params_mcmc$slow_progr_age
   # scaling down last years
   all_params_mcmc$vect_foi[with(all_params_mcmc,(length(vect_foi)-5):length(vect_foi))]=
     tail(all_params_mcmc$vect_foi,6)*all_params_mcmc$foi_exp_last_yrs^(1:6)

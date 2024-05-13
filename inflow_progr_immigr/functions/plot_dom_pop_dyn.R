@@ -18,7 +18,7 @@ ggplot(aes(x=year,y=value/1e3)) +
                filter(grepl(sel_eth_group,Ethnicity) & grepl("foreign",ROB)) %>%
                mutate(age=unique(pop_age_tfrom_imm$age)[as.numeric(agegroup)]),
              color="red",size=3,alpha=2/3) +
-  scale_size_continuous(limits=c(0,3)) + ggtitle(paste0("foreign-born", sel_eth_group)) +
+  scale_size_continuous(limits=c(0,3)) + ggtitle(paste0("foreign-born: ", sel_eth_group)) +
   scale_y_continuous(limits = c(0,NA)) +
   xlab("") + ylab("thousands") + theme_bw() + standard_theme
 

@@ -9,7 +9,7 @@
 
 folder_path <- paste0("output/inflow_progr_immigr/mcmc/")
 # select ethnic group
-sel_eth_group=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[4]
+sel_eth_group=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[1]
 
 # load functions
 source("fcns/main_fcns.R")
@@ -49,7 +49,7 @@ source("inflow_progr_immigr/functions/cntr_orig_age_struct_params.R")
 cntr_orig_params <- list(n_age=max_agelim/age_resol,d_age=age_resol,t_max=2020-1950,
                          p_F=1/6, sigma_F=1/3, sigma_S_baseval=1/100,
                          # age dependency of slow progression: start and steepness
-                         slow_progr_age=60/2.5,slow_progr_expdep=3/10,
+                         slow_progr_age=60/2.5,slow_progr_expdep=0.08,
                          m_CoB_agestruct=matr_CoB_agestruct,
                          m_CoB_deaths_by_age=matr_CoB_deaths_by_age, # 
                          vect_foi=ARI_dodd2016/ARI_dodd2016[1],foi_init=1/10, # 1/50
@@ -71,8 +71,8 @@ paste0(folder_path,sel_eth_group,"/tot_immigr_trend_data_sim_scalingfrom",
 }
 # COUNTRY of ORIGIN POPUL model
 source("inflow_progr_immigr/functions/cntr_of_orig_pop_model.R")
-if (F) { log_flag=T
-source("inflow_progr_immigr/functions/plot_CoB_pop_dyn.R",print.eval=T)
+if (F) { 
+log_flag=T; source("inflow_progr_immigr/functions/plot_CoB_pop_dyn.R",print.eval=T)
 paste0(folder_path,sel_eth_group,"/CoB_pop_dyn.png")  %>%
   ggsave(width=44,height=22,units="cm") }
 
@@ -111,7 +111,7 @@ pop_age_tfrom_imm <- fcn_wrangle_popdyn_to_df(pop_dyn_matr=m_pop_dyn_dom,
 if (F){
 source("inflow_progr_immigr/functions/plot_dom_pop_distr_2011_2021.R",print.eval=T)
 # save
-  paste0(folder_path,sel_eth_group,"/pop_distrib_simul_ONS_2011_2021",
+paste0(folder_path,sel_eth_group,"/pop_distrib_simul_ONS_2011_2021",
          ifelse(flag_initcond_adj,"_initcondCORR","_NOinitcond"),
          ifelse(flag_imm_scaling,paste0("_inflowscale",scale_start_yr),""),".png") %>% 
     ggsave(width=44,height=22,units="cm")
@@ -132,8 +132,8 @@ all_params_mcmc=cntr_orig_params
 all_params_mcmc$sigma_S = fcn_sigmaS_vals(
   baseval=all_params_mcmc$sigma_S_baseval,
   slow_progr_expdep=all_params_mcmc$slow_progr_expdep,
-  n_age=all_params_mcmc$n_age,
-  slow_progr_age=all_params_mcmc$slow_progr_age)
+  n_age=all_params_mcmc$n_age)
+
 diag(joint_CoB_UK_params$K_progr_slow) = (-rep(cntr_orig_params$sigma_S,
                                                joint_CoB_UK_params$max_t/cntr_orig_params$d_age))
 diag(joint_CoB_UK_params$K_progr_fast) = (-rep(cntr_orig_params$sigma_F,joint_CoB_UK_params$n_dim))
@@ -216,17 +216,17 @@ fcn_plot_incid_model_ETS_tsince_age(df_incid=incid_age_tfrom_imm,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN MCMC
 # MCMC chain length
-niter=1000
+niter=2e4
 # dataframe for results
 df_mcmc_params=data.frame(matrix(NA,nrow=niter,
   ncol=length(c(fit_params,"LLH","post_LLH","ACCEPT")))) 
 colnames(df_mcmc_params) <- c(fit_params,"LLH","post_LLH","ACCEPT")
 # initial condition for parameters
-df_mcmc_params[1,] <- c(p_F=0.3, # cntr_orig_params$p_F
-  sigma_F=1/2, # cntr_orig_params$sigma_F
-  sigma_S_baseval=1/300, # cntr_orig_params$sigma_S_baseval
-  slow_progr_expdep=cntr_orig_params$slow_progr_expdep,
-  foi_init=cntr_orig_params$foi_init,
+df_mcmc_params[1,] <- c(p_F=0.28, # cntr_orig_params$p_F
+  sigma_F=1/3, # cntr_orig_params$sigma_F
+  sigma_S_baseval=1/120, # cntr_orig_params$sigma_S_baseval
+  slow_progr_expdep=0.08, # cntr_orig_params$slow_progr_expdep
+  foi_init=0.1, # 
   foi_exp_last_yrs=cntr_orig_params$foi_exp_last_yrs,
   LLH=NA,post_LLH=NA,ACCEPT=NA)
 class(df_mcmc_params$ACCEPT)="logical"; df_mcmc_params$ACCEPT[1]=T
@@ -245,7 +245,7 @@ param_upper_lims["p_F"]=1; param_upper_lims["foi_init"]=1
 param_upper_lims["slow_progr_expdep"]=1 
 source("inflow_progr_immigr/functions/calc_prior_prob.R")
 # standard deviations of the proposal distribution
-prop_dist_sd_val=75
+prop_dist_sd_val=30
 prop_dist_SD_vector = (cntr_orig_params[fit_params] %>% unlist %>% log %>% abs)/prop_dist_sd_val
 # SD of exponent to scale FoI in 2015:1019 
 prop_dist_SD_vector["foi_exp_last_yrs"]=log(1.5)/10
@@ -316,12 +316,12 @@ dev.off()
 # rerun with parameters from posterior
 df_mcmc_params %>% rownames_to_column() %>% filter(ACCEPT)
 # fill in parameters
-sample_type=c("all","n_random")[2]; n_size=40
+sample_type=c("all","n_random")[2]; n_size=min(c(40,sum(df_mcmc_params$ACCEPT)-n_burn_in))
 source("inflow_progr_immigr/functions/run_sample_from_posterior.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by time-since-entry (only)
-log_flag=F
+log_flag=T
 source("inflow_progr_immigr/functions/plot_post_sample_t_since_imm.R",print.eval=T)
 if (F) {
 ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,
@@ -329,7 +329,7 @@ ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,
     width=44,height=22,units="cm")   }
 
 # PLOT BY AGE
-log_flag=T
+log_flag=F
 source("inflow_progr_immigr/functions/plot_post_sample_age.R",print.eval=T)
 # p_post_sample_age
 if (F) {

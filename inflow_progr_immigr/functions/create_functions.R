@@ -2,7 +2,7 @@
 lapply(c("tidyverse","deSolve","zoo","nleqslv","matlib",
          "lhs","socialmixr","httr","tictoc","wpp2019"), library, character.only=T)
 
-# multiple assignment
+### multiple assignment ----------------------------------------
 # use as: g(a,b,c) %=% c(1,2,3)
 '%=%' = function(l, r, ...) UseMethod('%=%')
 # Binary Operator
@@ -38,6 +38,8 @@ g = function(...) {
   return(List)
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+
 ### for plots with factors as x-axis, show every nth tick --------------
 show_every_nth <- function(n) { return(function(x) {x[c(TRUE, rep(FALSE, n - 1))]}) }
 # for graphs with factors x-axis
@@ -55,6 +57,7 @@ standard_theme <- theme(plot.title=element_text(hjust=0.5,size=16),
 # panel.grid=element_line(linetype="dashed",colour="black",size=0.1),
 # every_nth = function(n) { return(function(x) {x[c(TRUE, rep(FALSE, n - 1))]}) }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ###  download file from private github repo  --------------
 # gh_account <- 'your_account_here'
 
@@ -99,6 +102,7 @@ fetchGHdata <- function(repo, path,gh_account) {
   return(d)
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### aggregate ONS data --------------
 
 fcn_ons_census_agegr_ethn <- function(ons_custom_data,extra_cols,sel_ethn_grps_ins_code) {
@@ -143,6 +147,7 @@ fcn_ons_census_agegr_ethn <- function(ons_custom_data,extra_cols,sel_ethn_grps_i
   
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### get size of objects larger than X Mb (memory) --------------
 fcn_objs_mem_use <- function(min_size){
   mem_use_df=round(data.frame(unlist(sapply(ls(envir=.GlobalEnv), 
@@ -154,7 +159,7 @@ fcn_objs_mem_use <- function(min_size){
   mem_use_df[mem_use_df$size>min_size,c(2,1)]
 }
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # functions to create params and ODE system
 
 # create matrices for ageing and disease progression
@@ -510,10 +515,11 @@ fcn_incid_age_tfrom_imm <- function(model_output,joint_params,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 
 fcn_sigmaS_vals <- function(baseval,slow_progr_expdep,n_age,slow_progr_age) {
-  sigma_S_vals = rep(baseval,n_age)
-  sigma_S_vals[slow_progr_age:n_age] = baseval*exp(slow_progr_expdep*(0:(n_age-slow_progr_age)))
-  sigma_S_vals
+  baseval*exp((0:(n_age-1))*slow_progr_expdep)
 }
+
+# sigma_S_vals = rep(baseval,n_age)
+# sigma_S_vals[slow_progr_age:n_age] = baseval*exp(slow_progr_expdep*(0:(n_age-slow_progr_age)))
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
