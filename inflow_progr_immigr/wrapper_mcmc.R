@@ -9,7 +9,7 @@
 
 folder_path <- paste0("output/inflow_progr_immigr/mcmc/")
 # select ethnic group
-sel_eth_group=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[1]
+sel_eth_group=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[2]
 
 # load functions
 source("fcns/main_fcns.R")
@@ -49,17 +49,19 @@ source("inflow_progr_immigr/functions/cntr_orig_age_struct_params.R")
 cntr_orig_params <- list(n_age=max_agelim/age_resol,d_age=age_resol,t_max=2020-1950,
                          p_F=1/6, sigma_F=1/3, sigma_S_baseval=1/100,
                          # age dependency of slow progression: start and steepness
-                         slow_progr_age=60/2.5,slow_progr_expdep=0.08,
+                         slow_progr_age=NA,
+                         slow_progr_expdep=0.08,
                          m_CoB_agestruct=matr_CoB_agestruct,
                          m_CoB_deaths_by_age=matr_CoB_deaths_by_age, # 
-                         vect_foi=ARI_dodd2016/ARI_dodd2016[1],foi_init=1/10, # 1/50
+                         vect_foi=ARI_dodd2016/ARI_dodd2016[1],
+                         foi_init=1/15, # 1/50
                          k_recov=1/3,k_TB_death=1/4)
 source("inflow_progr_immigr/functions/construc_param_list.R")
 # load contact matrix for country of orig
 source("inflow_progr_immigr/functions/contact_matrix.R")
 # INCLUDE forcing functions in `params` list
 # scale up to account for immigr from other countries?
-flag_imm_scaling=T; scale_start_yr=2008
+flag_imm_scaling=T; scale_start_yr=2000
 source("inflow_progr_immigr/functions/params_forcing_functions.R")
 ### PLOT total immigr trend
 if (F) {
@@ -67,12 +69,12 @@ flag_imm_plot="sim"
 source("inflow_progr_immigr/functions/plot_immigr_sources.R",print.eval=T)
 # save
 paste0(folder_path,sel_eth_group,"/tot_immigr_trend_data_sim_scalingfrom",
-       scale_start_yr,".png")  %>% ggsave(width=44,height=22,units="cm")
+       scale_start_yr,".png") %>% ggsave(width=44,height=22,units="cm")
 }
 # COUNTRY of ORIGIN POPUL model
 source("inflow_progr_immigr/functions/cntr_of_orig_pop_model.R")
 if (F) { 
-log_flag=T; source("inflow_progr_immigr/functions/plot_CoB_pop_dyn.R",print.eval=T)
+log_flag=F; source("inflow_progr_immigr/functions/plot_CoB_pop_dyn.R",print.eval=T)
 paste0(folder_path,sel_eth_group,"/CoB_pop_dyn.png")  %>%
   ggsave(width=44,height=22,units="cm") }
 
@@ -116,7 +118,7 @@ paste0(folder_path,sel_eth_group,"/pop_distrib_simul_ONS_2011_2021",
          ifelse(flag_imm_scaling,paste0("_inflowscale",scale_start_yr),""),".png") %>% 
     ggsave(width=44,height=22,units="cm")
 }
-# plot of dynamics (from 1975)
+# plot of popul dynamics in UK (from 1975)
 if (F){
 source("inflow_progr_immigr/functions/plot_dom_pop_dyn.R",print.eval=T)
 } 
@@ -128,12 +130,6 @@ source("inflow_progr_immigr/functions/plot_dom_pop_dyn.R",print.eval=T)
 joint_CoB_UK_params$time_step=1; n_init_inf=1e3
 
 # RUN single SIMULATION
-all_params_mcmc=cntr_orig_params
-all_params_mcmc$sigma_S = fcn_sigmaS_vals(
-  baseval=all_params_mcmc$sigma_S_baseval,
-  slow_progr_expdep=all_params_mcmc$slow_progr_expdep,
-  n_age=all_params_mcmc$n_age)
-
 diag(joint_CoB_UK_params$K_progr_slow) = (-rep(cntr_orig_params$sigma_S,
                                                joint_CoB_UK_params$max_t/cntr_orig_params$d_age))
 diag(joint_CoB_UK_params$K_progr_fast) = (-rep(cntr_orig_params$sigma_F,joint_CoB_UK_params$n_dim))
@@ -196,8 +192,7 @@ l_ets_plot = fcn_df_ETS_plot(ETS_tsince_aggr = ETS_time_since_entry_aggr,
                               sel_eth = sel_eth_group,
                               age_levels = levels(incid_age_tfrom_imm$age),
                               cob_params = cntr_orig_params,
-                              joint_params = joint_CoB_UK_params )
-
+                              joint_params = joint_CoB_UK_params)
 
 # plot single model run vs ETS
 fit_params <- c("p_F","sigma_F","sigma_S_baseval","slow_progr_expdep",
@@ -206,8 +201,7 @@ cntr_orig_params$foi_exp_last_yrs=1
 if (F) {
 fcn_plot_incid_model_ETS_tsince_age(df_incid=incid_age_tfrom_imm,
                                     df_ets=l_ets_plot$df_ets_plot,
-                                    log_flag_val=F,
-                                    var_plot=c("t_since","age")[1],
+                                    log_flag_val=F, var_plot=c("t_since","age")[1],
                                     cob_params=cntr_orig_params,
                                     fit_param_names=fit_params,
                                     stand_theme=standard_theme)
@@ -216,23 +210,32 @@ fcn_plot_incid_model_ETS_tsince_age(df_incid=incid_age_tfrom_imm,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN MCMC
 # MCMC chain length
-niter=2e4
+niter=2e3
 # dataframe for results
+all_params_mcmc <- cntr_orig_params
 df_mcmc_params=data.frame(matrix(NA,nrow=niter,
   ncol=length(c(fit_params,"LLH","post_LLH","ACCEPT")))) 
 colnames(df_mcmc_params) <- c(fit_params,"LLH","post_LLH","ACCEPT")
 # initial condition for parameters
-df_mcmc_params[1,] <- c(p_F=0.28, # cntr_orig_params$p_F
-  sigma_F=1/3, # cntr_orig_params$sigma_F
-  sigma_S_baseval=1/120, # cntr_orig_params$sigma_S_baseval
-  slow_progr_expdep=0.08, # cntr_orig_params$slow_progr_expdep
-  foi_init=0.1, # 
-  foi_exp_last_yrs=cntr_orig_params$foi_exp_last_yrs,
+df_mcmc_params[1,] <-   c( list(
+  # NEW MANUAL
+  c(p_F=0.28, # cntr_orig_params$p_F
+    sigma_F=1/3, # cntr_orig_params$sigma_F
+    sigma_S_baseval=1/120, # cntr_orig_params$sigma_S_baseval
+    slow_progr_expdep=0.08, # cntr_orig_params$slow_progr_expdep
+    foi_init=0.1, # 
+    foi_exp_last_yrs=cntr_orig_params$foi_exp_last_yrs), 
+  # PREVIOUS values
+  unlist(all_params_mcmc[fit_params]))[[2]],
   LLH=NA,post_LLH=NA,ACCEPT=NA)
 class(df_mcmc_params$ACCEPT)="logical"; df_mcmc_params$ACCEPT[1]=T
 
 # create new parameter vector as don't want to change default ones
-all_params_mcmc <- cntr_orig_params
+# all_params_mcmc$sigma_S = fcn_sigmaS_vals(
+#   baseval=all_params_mcmc$sigma_S_baseval,
+#   slow_progr_expdep=all_params_mcmc$slow_progr_expdep,
+#   n_age=all_params_mcmc$n_age)
+
 # upper limits of parameters
 prior_vals=list()
 # mean values for priors
@@ -245,7 +248,7 @@ param_upper_lims["p_F"]=1; param_upper_lims["foi_init"]=1
 param_upper_lims["slow_progr_expdep"]=1 
 source("inflow_progr_immigr/functions/calc_prior_prob.R")
 # standard deviations of the proposal distribution
-prop_dist_sd_val=100
+prop_dist_sd_val=50
 prop_dist_SD_vector = (cntr_orig_params[fit_params] %>% unlist %>% log %>% abs)/prop_dist_sd_val
 # SD of exponent to scale FoI in 2015:1019 
 prop_dist_SD_vector["foi_exp_last_yrs"]=log(1.5)/10
@@ -257,7 +260,8 @@ if (T) {
 write_csv(df_mcmc_params,
           file=paste0(folder_path,sel_eth_group,"/df_mcmc_params_",
             paste0("nrow",nrow(df_mcmc_params),"_sd",prop_dist_sd_val,"_priors",
-            paste0(signif(prior_vals$means,digits=2),collapse="_")),".csv") )
+            paste0(signif(prior_vals$means,digits=2),collapse="_")),
+            "inflowscale",scale_start_yr,".csv") )
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -273,14 +277,14 @@ df_mcmc_params <- read_csv(paste0("output/inflow_progr_immigr/mcmc/",sel_eth_gro
 plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH") 
 #  %>% filter(row_number()<100)
 # select burn-in threshold
-n_burn_in=round(0.22*sum(df_mcmc_params$ACCEPT,na.rm=T)); abline(v=n_burn_in,col="red")
+n_burn_in=round(0.55*sum(df_mcmc_params$ACCEPT,na.rm=T)); abline(v=n_burn_in,col="red")
 
 # mean of accepted params
 acc_params_signif = signif(colMeans(
   ((df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),])[,fit_params]),digits=2)
 #  & post_LLH > 1.1*max(df_mcmc_params$post_LLH[df_mcmc_params$ACCEPT])
-param_subfolder = paste0(paste0(fit_params,"",acc_params_signif),collapse=",")
-param_caption = paste0(paste0(fit_params,"=",acc_params_signif),collapse=",")
+param_subfolder = paste0(paste0(paste0(fit_params,"",acc_params_signif),collapse=","),"_inflowscale",scale_start_yr)
+param_caption = paste0(paste0(paste0(fit_params,"=",acc_params_signif),collapse=","),",inflowscale",scale_start_yr)
 
 # histograms of parameters (what logLLH cutoff?)
 source("inflow_progr_immigr/functions/plot_mcmc_posterior_histogr.R",print.eval=T)
@@ -299,15 +303,16 @@ if (F) {
 
 # correlations? scatter plots
 # library(psych)
+if (F) {
 png(paste0(folder_path,sel_eth_group,"/",param_subfolder,"/corr_plots.png"),
     width=33,height=22,units="cm",res=150) 
 pairs.panels( (df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),fit_params], 
              method="pearson", # correlation method
              hist.col="lightgrey",cex.labels=1.5, # 
              density=TRUE,  # show density plots
-             ellipses=TRUE,cex.cor=18,cex=1/2,alpha=1/3)
+             ellipses=TRUE,cex.cor=6,cex=1/2,alpha=1/3)
 dev.off()
-# if (F) {} 
+}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -326,7 +331,8 @@ source("inflow_progr_immigr/functions/plot_post_sample_t_since_imm.R",print.eval
 if (F) {
 ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,
   "/annualcases_by_tsinceimm",ifelse(log_flag,"_log",""),".png"),
-    width=44,height=22,units="cm")   }
+    width=44,height=22,units="cm")
+  }
 
 # PLOT BY AGE
 log_flag=T

@@ -16,7 +16,7 @@ for (k_val in 1:niter){
   # CAP some params to avoid nonsensical values
   # p_F (cannot be <0 or >1)
   if (proposedx[names(currentx) %in% "p_F"]>1) {
-    proposedx[names(currentx) %in% "p_F"]=param_upper_lims["p_F"] } 
+    proposedx[names(currentx) %in% "p_F"]=param_upper_lims["p_F"] }
   # slow_progr_expdep
   if (proposedx[names(currentx) %in% "slow_progr_expdep"] >
       param_upper_lims["slow_progr_expdep"] ) {
@@ -33,8 +33,7 @@ for (k_val in 1:niter){
   all_params_mcmc$sigma_S = fcn_sigmaS_vals(
                 baseval=all_params_mcmc$sigma_S_baseval,
                 slow_progr_expdep=all_params_mcmc$slow_progr_expdep,
-                n_age=all_params_mcmc$n_age)
-  # ,  slow_progr_age=all_params_mcmc$slow_progr_age
+                n_age=all_params_mcmc$n_age)   # slow_progr_age=all_params_mcmc$slow_progr_age
   # rescale foi in last 6 years
   all_params_mcmc$vect_foi=cntr_orig_params$vect_foi
   all_params_mcmc$vect_foi[with(all_params_mcmc,(length(vect_foi)-5):length(vect_foi))]=
@@ -49,7 +48,6 @@ for (k_val in 1:niter){
       baseval=all_params_mcmc$sigma_S_baseval,
       slow_progr_expdep=all_params_mcmc$slow_progr_expdep,
       n_age=all_params_mcmc$n_age)
-    # ,slow_progr_age=all_params_mcmc$slow_progr_age
     proposedx[fit_params %in% "sigma_S_baseval"]=all_params_mcmc$sigma_S_baseval
   }
   # re-build progression matrices
@@ -141,13 +139,3 @@ for (k_val in 1:niter){
   } # if output has NaNs
 }
 
-# joint_CoB_UK_params$time_step=1/2; n_init_inf=1e3
-# joint_dde_sol <- run_joint_model(
-#   t_min=1+(1/joint_CoB_UK_params$time_step),
-#   t_max_val=with(cntr_orig_params,
-#                  length(sim_end_yr:sim_start_yr))/joint_CoB_UK_params$time_step,
-#                                  joint_params=joint_CoB_UK_params,
-#                                  orig_cntr_params=all_params_mcmc,
-#                                  cntr_orig_pop_dyn=CoB_pop_dyn,
-#                                  contact_matr=cont_matr,
-#                                  n_init_infect=1e3)

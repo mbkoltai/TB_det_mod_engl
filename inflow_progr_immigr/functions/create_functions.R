@@ -289,10 +289,13 @@ run_joint_model <- function(t_min,t_max_val,joint_params,orig_cntr_params,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 
 fcn_plot_incid_model_ETS_tsince_age <- function(df_incid,df_ets,log_flag_val,var_plot,
-                                                cob_params,fit_param_names,stand_theme) {
+                                                cob_params,fit_param_names,scale_year,
+                                                stand_theme) {
   
-  par_caption=gsub("sigma","σ",paste0(paste0(fit_param_names,"=",
-      signif(unlist(cob_params[fit_param_names]),digits=2)),collapse=","))
+  par_caption=gsub("sigma","σ",
+                   paste0(paste0(paste0(fit_param_names,"=",
+      signif(unlist(cob_params[fit_param_names]),digits=2)),collapse=","),
+      ",scalefrom",scale_year) )
   
   
   if (grepl("t|t_since",var_plot)) {
@@ -302,10 +305,10 @@ fcn_plot_incid_model_ETS_tsince_age <- function(df_incid,df_ets,log_flag_val,var
         group_by(n_t_5yr,year) %>%
         summarise(value=sum(value),type="model"),
       # data
-      df_ets %>% group_by(n_t_5yr,year) %>%
+df_ets %>% group_by(n_t_5yr,year) %>%
         summarise(value=sum(value),type="ETS") ) %>%
       filter(year %in% unique(df_ets$year)) %>%
-      ggplot(aes(x=n_t_5yr,y=value,color=type)) +
+ggplot(aes(x=n_t_5yr,y=value,color=type)) +
       facet_wrap(~year,scales = "free_y") + # 
       geom_line(aes(linewidth=type)) + 
       geom_point(aes(size=type),alpha=1/2) + 
