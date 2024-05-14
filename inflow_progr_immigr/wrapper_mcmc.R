@@ -245,7 +245,7 @@ param_upper_lims["p_F"]=1; param_upper_lims["foi_init"]=1
 param_upper_lims["slow_progr_expdep"]=1 
 source("inflow_progr_immigr/functions/calc_prior_prob.R")
 # standard deviations of the proposal distribution
-prop_dist_sd_val=30
+prop_dist_sd_val=100
 prop_dist_SD_vector = (cntr_orig_params[fit_params] %>% unlist %>% log %>% abs)/prop_dist_sd_val
 # SD of exponent to scale FoI in 2015:1019 
 prop_dist_SD_vector["foi_exp_last_yrs"]=log(1.5)/10
@@ -273,7 +273,7 @@ df_mcmc_params <- read_csv(paste0("output/inflow_progr_immigr/mcmc/",sel_eth_gro
 plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH") 
 #  %>% filter(row_number()<100)
 # select burn-in threshold
-n_burn_in=round(0.05*sum(df_mcmc_params$ACCEPT,na.rm=T)); abline(v=n_burn_in,col="red")
+n_burn_in=round(0.22*sum(df_mcmc_params$ACCEPT,na.rm=T)); abline(v=n_burn_in,col="red")
 
 # mean of accepted params
 acc_params_signif = signif(colMeans(
@@ -329,7 +329,7 @@ ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,
     width=44,height=22,units="cm")   }
 
 # PLOT BY AGE
-log_flag=F
+log_flag=T
 source("inflow_progr_immigr/functions/plot_post_sample_age.R",print.eval=T)
 # p_post_sample_age
 if (F) {
