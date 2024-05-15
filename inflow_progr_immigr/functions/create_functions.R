@@ -289,13 +289,15 @@ run_joint_model <- function(t_min,t_max_val,joint_params,orig_cntr_params,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 
 fcn_plot_incid_model_ETS_tsince_age <- function(df_incid,df_ets,log_flag_val,var_plot,
-                                                cob_params,fit_param_names,scale_year,
+                                                cob_params,fit_param_names,
+                                                flag_imm_scale,scale_year,
                                                 stand_theme) {
   
   par_caption=gsub("sigma","σ",
-                   paste0(paste0(paste0(fit_param_names,"=",
-      signif(unlist(cob_params[fit_param_names]),digits=2)),collapse=","),
-      ",scalefrom",scale_year) )
+                   paste0(c(fit_param_names,ifelse(flag_imm_scale,"scalefrom","scaleinflow")),"=", 
+                          c(signif(unlist(cob_params[fit_param_names]),digits=2),
+                            ifelse(flag_imm_scale,scale_year,NA)),
+                          collapse=",") )
   
   
   if (grepl("t|t_since",var_plot)) {

@@ -1,25 +1,20 @@
 # single run, plot fit
+# flag_imm_scaling=F; scale_start_yr=2004
 cntr_orig_params <- list(n_age=max_agelim/age_resol,d_age=age_resol,t_max=2020-1950,
-                         p_F=0.55, sigma_F=1/5, sigma_S_baseval=5e-4,
+                         p_F=0.3, sigma_F=1/5, 
                          # age dependency of slow progression: start and steepness
-                         slow_progr_age=NA, slow_progr_expdep=0.08,
+                         sigma_S_baseval=5/1e4,slow_progr_expdep=0.08,
+                         foi_init=0.1, # 1/50
                          m_CoB_agestruct=matr_CoB_agestruct,
                          m_CoB_deaths_by_age=matr_CoB_deaths_by_age, # 
                          vect_foi=ARI_dodd2016/ARI_dodd2016[1],
-                         foi_init=1/10, # 1/50
                          k_recov=1/3,k_TB_death=1/4)
 source("inflow_progr_immigr/functions/construc_param_list.R")
 # load contact matrix for country of orig
-source("inflow_progr_immigr/functions/contact_matrix.R")
+# source("inflow_progr_immigr/functions/contact_matrix.R")
 # INCLUDE forcing functions in `params` list
 # scale up to account for immigr from other countries?
-flag_imm_scaling=T; scale_start_yr=2010
 source("inflow_progr_immigr/functions/params_forcing_functions.R")
-### PLOT total immigr trend
-if (F) {
-  flag_imm_plot="sim"
-  source("inflow_progr_immigr/functions/plot_immigr_sources.R",print.eval=T)
-}
 # COUNTRY of ORIGIN POPUL model
 source("inflow_progr_immigr/functions/cntr_of_orig_pop_model.R")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -41,7 +36,6 @@ toc()
 pop_age_tfrom_imm <- fcn_wrangle_popdyn_to_df(pop_dyn_matr=m_pop_dyn_dom,
                                               pop_dom_pars=joint_CoB_UK_params,
                                               age_max=max_agelim)
-# source("inflow_progr_immigr/functions/plot_dom_pop_distr_2011_2021.R",print.eval=T)
 
 # PLOT (aggregate ONLY by age, not time since immigr)
 # age distrib in 2011 and 2021
@@ -122,39 +116,41 @@ fcn_plot_incid_model_ETS_tsince_age(df_incid=incid_age_tfrom_imm,
                                     df_ets=l_ets_plot$df_ets_plot,
                                     log_flag_val=F, var_plot=c("t_since","age")[1],
                                     cob_params=cntr_orig_params,
-                                    fit_param_names=fit_params,scale_year = scale_start_yr,
+                                    fit_param_names=fit_params,
+                                    flag_imm_scale=flag_imm_scaling,scale_year=scale_start_yr,
                                     stand_theme=standard_theme)
 
 if (F) {
   paste0(folder_path,sel_eth_group,"/single_run_",
-         paste0(paste0(fit_params,signif(unlist(cntr_orig_params[fit_params]),digits=2)),
-                collapse=","),"_scalefrom",scale_start_yr,".png") %>%
+         paste0(c(fit_params,ifelse(flag_imm_scaling,"scalefrom","noinflowscale")), 
+                c(signif(unlist(cntr_orig_params[fit_params]),digits=2),
+                  ifelse(flag_imm_scaling,scale_start_yr,"")), collapse=","), ".png") %>%
   ggsave(width=33,height=16,units="cm")
-  
-}
-########################## ########################## ##########################
-########################## ########################## ##########################
-
-if (F) {
-xx_joint=joint_CoB_UK_params
-xx_joint$time_step=1/4
-# set matrix size and initial cond for joint model
-t_max_xx <- with(cntr_orig_params,
-                 length(sim_start_yr:sim_end_yr) )*(1/xx_joint$time_step)
-joint_dde_sol <- matrix(0,ncol=xx_joint$n_age*4 + 
-                          xx_joint$n_dim*2,nrow=t_max_xx)
-# init cond (assuming no latents in the UK at t=0 (in 1975) )
-for (k in 1:(1/joint_CoB_UK_params$time_step) ) {
-  # susceptibles
-  joint_dde_sol[k,1:joint_CoB_UK_params$n_age] <- round(CoB_pop_dyn[1,])
-  # infections
-  joint_dde_sol[k,(1:joint_CoB_UK_params$n_age)+3*joint_CoB_UK_params$n_age] <- n_init_inf 
 }
 
-joint_dde_sol <- run_joint_model(t_min=1+(1/xx_joint$time_step),
-                                 t_max_val=t_max_xx,
-                                 joint_params=joint_CoB_UK_params,
-                                 orig_cntr_params=all_params_mcmc,
-                                 df_sol=joint_dde_sol, cntr_orig_pop_dyn=CoB_pop_dyn,
-                                 contact_matr=cont_matr)
-}
+# ########################## ########################## ##########################
+# ########################## ########################## ##########################
+# 
+# if (F) {
+# xx_joint=joint_CoB_UK_params
+# xx_joint$time_step=1/4
+# # set matrix size and initial cond for joint model
+# t_max_xx <- with(cntr_orig_params,
+#                  length(sim_start_yr:sim_end_yr) )*(1/xx_joint$time_step)
+# joint_dde_sol <- matrix(0,ncol=xx_joint$n_age*4 + 
+#                           xx_joint$n_dim*2,nrow=t_max_xx)
+# # init cond (assuming no latents in the UK at t=0 (in 1975) )
+# for (k in 1:(1/joint_CoB_UK_params$time_step) ) {
+#   # susceptibles
+#   joint_dde_sol[k,1:joint_CoB_UK_params$n_age] <- round(CoB_pop_dyn[1,])
+#   # infections
+#   joint_dde_sol[k,(1:joint_CoB_UK_params$n_age)+3*joint_CoB_UK_params$n_age] <- n_init_inf 
+# }
+# 
+# joint_dde_sol <- run_joint_model(t_min=1+(1/xx_joint$time_step),
+#                                  t_max_val=t_max_xx,
+#                                  joint_params=joint_CoB_UK_params,
+#                                  orig_cntr_params=all_params_mcmc,
+#                                  df_sol=joint_dde_sol, cntr_orig_pop_dyn=CoB_pop_dyn,
+#                                  contact_matr=cont_matr)
+# }

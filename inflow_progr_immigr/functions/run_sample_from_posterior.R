@@ -16,8 +16,8 @@ for (k_sel_row in n_samples[[sample_type]]) {
             slow_progr_expdep=all_params_mcmc$slow_progr_expdep,
             n_age=all_params_mcmc$n_age)
   
-  # ,  slow_progr_age=all_params_mcmc$slow_progr_age
-  # scaling down last years
+  all_params_mcmc$vect_foi=cntr_orig_params$vect_foi
+  # scaling of FOI for last years
   all_params_mcmc$vect_foi[with(all_params_mcmc,(length(vect_foi)-5):length(vect_foi))]=
     tail(all_params_mcmc$vect_foi,6)*all_params_mcmc$foi_exp_last_yrs^(1:6)
   

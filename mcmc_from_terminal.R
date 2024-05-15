@@ -184,11 +184,11 @@ df_mcmc_params=data.frame(matrix(NA,nrow=niter,
 colnames(df_mcmc_params) <- c(fit_params,"LLH","post_LLH","ACCEPT")
 # initial condition for parameters
 df_mcmc_params[1,] <- c(p_F=0.3, # cntr_orig_params$p_F
-                        sigma_F=1/2, # cntr_orig_params$sigma_F
-                        sigma_S_baseval=1/1e3, # cntr_orig_params$sigma_S_baseval
-                        slow_progr_expdep=0.2, # cntr_orig_params$slow_progr_expdep
+                        sigma_F=0.2, # cntr_orig_params$sigma_F
+                        sigma_S_baseval=5/1e4, # cntr_orig_params$sigma_S_baseval
+                        slow_progr_expdep=0.08, # cntr_orig_params$slow_progr_expdep
                         foi_init=1/10, # cntr_orig_params$foi_init
-                        foi_exp_last_yrs=cntr_orig_params$foi_exp_last_yrs,
+                        foi_exp_last_yrs=1,
                         LLH=NA,post_LLH=NA,ACCEPT=NA)
 class(df_mcmc_params$ACCEPT)="logical"; df_mcmc_params$ACCEPT[1]=T
 
@@ -207,7 +207,7 @@ param_upper_lims["slow_progr_expdep"]=1
 source("inflow_progr_immigr/functions/calc_prior_prob.R")
 # standard deviations of the proposal distribution
 # prop_dist_sd_val=50
-prop_dist_SD_vector = (cntr_orig_params[fit_params] %>% unlist %>% log %>% abs)*prop_dist_sd_val
+prop_dist_SD_vector = (cntr_orig_params[fit_params] %>% unlist %>% log %>% abs)/prop_dist_sd_val
 # SD of exponent to scale FoI in 2015:1019 
 prop_dist_SD_vector["foi_exp_last_yrs"]=SD_foi_exp_last_yrs # log(1.5)/20
 # !!!!!!!!!!!!!!!!!!!!!
