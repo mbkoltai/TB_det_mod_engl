@@ -12,7 +12,7 @@ for (k_row in 1:nrow(contact_all[[k_iso]])) {
   }
 }
 
-if (nrow(cont_matr)<cntr_orig_params$n_age | ncol(cont_matr)<cntr_orig_params$n_age) {
+if (nrow(cont_matr)<joint_CoB_UK_params$n_age | ncol(cont_matr)<joint_CoB_UK_params$n_age) {
   dupl_col <- cbind(cont_matr, do.call(cbind,
             replicate(2,cont_matr[,(ncol(cont_matr)-1):ncol(cont_matr)],simplify=FALSE)) )
   cont_matr <- rbind(dupl_col,do.call(rbind,
