@@ -3,18 +3,18 @@ slow_prograte_age_dep=T
 if (slow_prograte_age_dep) {
   
   # simple exponential
-  cntr_orig_params$sigma_S <- with(cntr_orig_params,
+  joint_CoB_UK_params$sigma_S <- with(joint_CoB_UK_params,
                                    sigma_S_baseval*exp(slow_progr_expdep*(0:(n_age-1))))
   } else { 
-  cntr_orig_params$sigma_S <- sigma_S_baseval 
+    joint_CoB_UK_params$sigma_S <- sigma_S_baseval 
 }
 
 # extra params
 # before 1950 we have no death rates, 
 # we use the rates to result in 1950 distribution
-cntr_orig_params$sim_start_yr <- 1881
-cntr_orig_params$agestr_data_start_yr <- 1950
-cntr_orig_params$sim_end_yr <- 2020
+joint_CoB_UK_params$sim_start_yr <- 1881
+joint_CoB_UK_params$agestr_data_start_yr <- 1950
+joint_CoB_UK_params$sim_end_yr <- 2020
 
 # popul before cntr_orig_params$agestr_data_start_yr
 # birth rate before cntr_orig_params$agestr_data_start_yr: per 1000 pop rate
@@ -24,21 +24,22 @@ cntr_orig_params$sim_end_yr <- 2020
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # define list of parameters
-l_age_grads = with(cntr_orig_params,unlist(lapply(1:(n_age/2), function(x) 
+l_age_grads = with(joint_CoB_UK_params,unlist(lapply(1:(n_age/2), function(x) 
   list(c(((d_age*2)*(x-1)):(x*d_age*2))[1:ceiling(d_age)],
        c((d_age*2*(x-1)):(x*d_age*2))[ceiling(d_age):(d_age*2)]) ),recursive=F))
 
 message("create joint CoB-domestic parameter list (joint_CoB_UK_params)")
 
-joint_CoB_UK_params <- fcn_params_list_create(
+# cntr_orig_params
+joint_CoB_UK_params <- c(joint_CoB_UK_params,fcn_params_list_create(
   max_age=max_agelim,
   max_t_fromimmigr=50,
   age_bracket_size=age_resol,
   tot_imm=sum(
     unique( (read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>% 
               filter(grepl(sel_eth_group,Country) & EntryYear==2019))$I0) ),
-  sigma_S_vect=cntr_orig_params$sigma_S,
-  sigma_F=cntr_orig_params$sigma_F,
+  sigma_S_vect=joint_CoB_UK_params$sigma_S,
+  sigma_F=joint_CoB_UK_params$sigma_F,
   # emigr/yr/person (fast emigr rate forces % of immigrants leave in first 5 OR 10 yrs, 
   # so that at t=5 the % staying = % long-term immigr in each age group)
   fast_rate_dur=val_fast_emigr_dur,
@@ -51,16 +52,17 @@ joint_CoB_UK_params <- fcn_params_list_create(
   # deaths/yr/person
   death_rates=(left_join(
     death_rate_per_yr %>% 
-        filter(year %in% cntr_orig_params$sim_end_yr & age<max_agelim),
+        filter(year %in% joint_CoB_UK_params$sim_end_yr & age<max_agelim),
     bind_rows(lapply(1:length(l_age_grads), 
                      function(x) data.frame(n_age=x,age=l_age_grads[[x]]))) ) %>%
                  group_by(n_age) %>% mutate(prop=n/sum(n)) %>%
                  group_by(n_age) %>%
                  summarise(rate_per_yr=sum(prop*rate_per_yr)))$rate_per_yr,
   #  %>% ungroup() %>% select(year,age,rate_per_yr)
-  last_yr=cntr_orig_params$sim_end_yr-1,
+  last_yr=joint_CoB_UK_params$sim_end_yr-1,
   emigr_data_startyear=min(migrant_journey_totals$EntryYear),
   imm_data_start_year=1975)
+)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # CoB parameters
@@ -78,7 +80,7 @@ for (k in 1:joint_CoB_UK_params$n_age) {
 #   y=CoB_crude_birth_rate_hist$births_per_1000pop/1e3,
 #   xout=min(CoB_crude_birth_rate_hist$year):max(CoB_crude_birth_rate_hist$year))
 
-cntr_orig_params$n_switch_yr <- with(cntr_orig_params,agestr_data_start_yr-sim_start_yr)
+joint_CoB_UK_params$n_switch_yr <- with(joint_CoB_UK_params,agestr_data_start_yr-sim_start_yr)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -89,18 +91,18 @@ CoB_crude_birth_rate_hist <- read_csv(
   filter(country %in% ifelse(grepl("Africa",sel_eth_group),"Nigeria",sel_eth_group)) %>% 
   pivot_longer(!country,names_to="year") %>%
   mutate(year=as.numeric(year)) %>%
-  filter(year>=cntr_orig_params$sim_start_yr)
+  filter(year>=joint_CoB_UK_params$sim_start_yr)
 
-if (max(CoB_crude_birth_rate_hist$year)<cntr_orig_params$sim_end_yr) {
+if (max(CoB_crude_birth_rate_hist$year)<joint_CoB_UK_params$sim_end_yr) {
   CoB_crude_birth_rate_hist <- bind_rows(CoB_crude_birth_rate_hist,
-  lapply(1:(cntr_orig_params$sim_end_yr-max(CoB_crude_birth_rate_hist$year)), 
+  lapply(1:(joint_CoB_UK_params$sim_end_yr-max(CoB_crude_birth_rate_hist$year)), 
          function(x) tail(CoB_crude_birth_rate_hist,1)) %>% bind_rows() %>%
-    mutate(year=(max(CoB_crude_birth_rate_hist$year)+1):cntr_orig_params$sim_end_yr) )
+    mutate(year=(max(CoB_crude_birth_rate_hist$year)+1):joint_CoB_UK_params$sim_end_yr) )
 }
 
-cntr_orig_params$ann_births <- (CoB_crude_birth_rate_hist$value[CoB_crude_birth_rate_hist$year >= 
-      cntr_orig_params$agestr_data_start_yr]/1e3)*(
-    1e3*rowSums(cntr_orig_params$m_CoB_agestruct))
+joint_CoB_UK_params$ann_births <- (CoB_crude_birth_rate_hist$value[CoB_crude_birth_rate_hist$year >= 
+                                                                     joint_CoB_UK_params$agestr_data_start_yr]/1e3)*(
+    1e3*rowSums(joint_CoB_UK_params$m_CoB_agestruct))
 
 # births_approx <- approx(x=CoB_crude_birth_rate_hist$year,
 #                         y=CoB_crude_birth_rate_hist$value/1e3,
@@ -119,7 +121,7 @@ if (grepl("Africa",sel_eth_group)) {
                               "RWA","SDN","SEN","SLE","SOM","SSD","STP","SWZ","SYC","TCD",
                               "TGO","TZA","UGA","ZAF","ZMB","ZWE")) &
              year >= min(CoB_crude_birth_rate_hist$year) & 
-             year <= cntr_orig_params$sim_end_yr) %>%
+             year <= joint_CoB_UK_params$sim_end_yr) %>%
     select(!geo) %>% group_by(year) %>%
     summarise(name=sel_eth_group,pop_n=sum(pop_n))
     
@@ -128,21 +130,21 @@ CoB_tot_pop_hist <- "data/demogr_migration_data/Population-data-for-countries-et
   read_csv() %>% rename(year=time,pop_n=Population) %>%
   filter(name %in% sel_eth_group &
     year >= min(CoB_crude_birth_rate_hist$year) & 
-    year <= cntr_orig_params$sim_end_yr) %>%
+    year <= joint_CoB_UK_params$sim_end_yr) %>%
   select(!geo)
 }
 
 # number of births (per yr) before 1950
-cntr_orig_params$birth_rate_pre1950 <- CoB_tot_pop_hist$pop_n[
-  CoB_tot_pop_hist$year %in% with(cntr_orig_params,sim_start_yr:(agestr_data_start_yr-1))]*(
+joint_CoB_UK_params$birth_rate_pre1950 <- CoB_tot_pop_hist$pop_n[
+  CoB_tot_pop_hist$year %in% with(joint_CoB_UK_params,sim_start_yr:(agestr_data_start_yr-1))]*(
     CoB_crude_birth_rate_hist$value/1e3)[
-  CoB_crude_birth_rate_hist$year %in% with(cntr_orig_params,sim_start_yr:(agestr_data_start_yr-1))]
+  CoB_crude_birth_rate_hist$year %in% with(joint_CoB_UK_params,sim_start_yr:(agestr_data_start_yr-1))]
 
 # per capita age-specific death rates to get 1950 age distrib
-cntr_orig_params$death_rate_1950 <- c( 
-  ( c(cntr_orig_params$ann_births[1],rep(0,cntr_orig_params$n_age-1)) + 
-    K_age_CoB %*% (cntr_orig_params$m_CoB_agestruct[1,]*1e3) )/(
-      cntr_orig_params$m_CoB_agestruct[1,]*1e3) )
+joint_CoB_UK_params$death_rate_1950 <- c( 
+  ( c(joint_CoB_UK_params$ann_births[1],rep(0,joint_CoB_UK_params$n_age-1)) + 
+    K_age_CoB %*% (joint_CoB_UK_params$m_CoB_agestruct[1,]*1e3) )/(
+      joint_CoB_UK_params$m_CoB_agestruct[1,]*1e3) )
 
 # xx = "data/demogr_migration_data/Population-data-for-countries-etc-by-year.csv" %>% 
 # read_csv() %>% rename(year=time,pop_n=Population) %>% filter(name %in% sel_eth_group)

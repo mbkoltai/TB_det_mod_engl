@@ -1,10 +1,6 @@
 # library(wpp2019); 
 data(pop)
 
-
-# same as
-# (migrant_journey_totals %>% filter(Country %in% sel_eth_group & EntryYear==2019))$value
-
 # load CoB data
 CoB_pop_age_struct <- left_join(
   popF %>% 
