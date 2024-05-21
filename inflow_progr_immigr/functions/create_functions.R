@@ -290,6 +290,7 @@ run_joint_model <- function(t_min,t_max_val,joint_params,orig_cntr_params,
 
 fcn_plot_incid_model_ETS_tsince_age <- function(df_incid,df_ets,log_flag_val,var_plot,
                                                 cob_params,fit_param_names,
+                                                LLH_flag,
                                                 flag_imm_scale,scale_year,
                                                 stand_theme) {
   
@@ -319,7 +320,7 @@ ggplot(aes(x=n_t_5yr,y=value,color=type)) +
       scale_color_manual(values=c("red","black"))  +
       xlab("yrs since entry") + ylab("n cases") + 
       labs(color="",linewidth="",size="",caption=par_caption) +
-      ggtitle(label=sel_eth_group) +
+      ggtitle(label=sel_eth_group,subtitle=ifelse(!is.na(LLH_flag),paste0("logLLH=",round(LLH_flag)),"")) +
       theme_bw() + stand_theme + theme(axis.text.y=element_text(size=9))
     
     if (log_flag_val) { p_model_data <- p_model_data + scale_y_log10() }

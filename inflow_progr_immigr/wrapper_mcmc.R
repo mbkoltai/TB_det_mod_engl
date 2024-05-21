@@ -9,7 +9,7 @@
 
 folder_path <- paste0("output/inflow_progr_immigr/mcmc/")
 # select ethnic group
-sel_eth_group=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[4]
+sel_eth_group=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[2]
 
 # load functions
 source("fcns/main_fcns.R")
@@ -43,6 +43,7 @@ age_rep_struct <- c(6,rep(4,6),6)
 # sigma_F_val <- 1/5
 # years after immigration during which there is fast emigration
 val_fast_emigr_dur <- 5
+
 LT_emigr <- 1 # if set to 2 -> no LT emigration
 # params in country of origin
 source("inflow_progr_immigr/functions/cntr_orig_age_struct_params.R")
@@ -208,11 +209,14 @@ fcn_plot_incid_model_ETS_tsince_age(df_incid=incid_age_tfrom_imm,
                                     stand_theme=standard_theme)
 }
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+
 # RUN MCMC
 # MCMC chain length
-niter=3e3
+niter=4e4
 # dataframe for results
 all_params_mcmc <- cntr_orig_params
 df_mcmc_params=data.frame(matrix(NA,nrow=niter,
@@ -239,12 +243,13 @@ prior_vals$means = unlist(c(tail(df_mcmc_params %>% filter(ACCEPT),1)[fit_params
 # SDs for priors (sampling on log scale)
 prior_vals$SD=c("sigma_F"=1/2,"sigma_S_baseval"=1)
 # upper limits for some parameters
-param_upper_lims = prior_vals$means[c("p_F","slow_progr_expdep","foi_init")]
-param_upper_lims["p_F"]=1; param_upper_lims["foi_init"]=1
-param_upper_lims["slow_progr_expdep"]=1 
+param_upper_lims = prior_vals$means[c("p_F","slow_progr_expdep","foi_init","foi_exp_last_yrs")]
+param_upper_lims["p_F"]=1; param_upper_lims["foi_init"]=1/2
+param_upper_lims["slow_progr_expdep"]=1/5
+param_upper_lims["foi_exp_last_yrs"]=1.2
 source("inflow_progr_immigr/functions/calc_prior_prob.R")
 # standard deviations of the proposal distribution
-prop_dist_sd_val=50
+prop_dist_sd_val=35
 prop_dist_SD_vector = (cntr_orig_params[fit_params] %>% unlist %>% log %>% abs)/prop_dist_sd_val
 # SD of exponent to scale FoI in 2015:1019 
 prop_dist_SD_vector["foi_exp_last_yrs"]=log(1.5)/10
@@ -257,8 +262,8 @@ if (T) {
             file=paste0(folder_path,sel_eth_group,"/df_mcmc_params_",
                         paste0("nrow",nrow(df_mcmc_params),"_sd",prop_dist_sd_val,"_priors",
                                paste0(signif(prior_vals$means,digits=2),collapse="_")),
-                        ifelse(flag_imm_scaling,paste0("inflowscale",scale_start_yr),"noscaleinflow"),
-                        ".csv") )
+                        ifelse(flag_imm_scaling,paste0("inflowscale",scale_start_yr),
+                               "noscaleinflow"),".csv") )
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -274,7 +279,7 @@ df_mcmc_params <- read_csv(paste0("output/inflow_progr_immigr/mcmc/",sel_eth_gro
 plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH") 
 #  %>% filter(row_number()<100)
 # select burn-in threshold
-n_burn_in=round(0.31*sum(df_mcmc_params$ACCEPT,na.rm=T)); abline(v=n_burn_in,col="red")
+n_burn_in=round(0.18*sum(df_mcmc_params$ACCEPT,na.rm=T)); abline(v=n_burn_in,col="red")
 
 # mean of accepted params
 acc_params_signif = signif(colMeans(
@@ -294,7 +299,6 @@ if (F) {
 
 # caterpillar plot
 source("inflow_progr_immigr/functions/plot_mcmc_trace_caterpillar.R",print.eval=T)
-# scale_y_log10() + 
 if (F) {
   ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,"/param_traces.png"),
          width=33,height=16,units="cm")
@@ -309,7 +313,7 @@ pairs.panels( (df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),fit_params],
              method="pearson", # correlation method
              hist.col="lightgrey",cex.labels=1.5, # 
              density=TRUE,  # show density plots
-             ellipses=TRUE,cex.cor=6,cex=1/2,alpha=1/3)
+             ellipses=TRUE,cex.cor=33,cex=1/2,alpha=1/3)
 dev.off()
 }
 
@@ -325,7 +329,7 @@ source("inflow_progr_immigr/functions/run_sample_from_posterior.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by time-since-entry (only)
-log_flag=F
+log_flag=T
 source("inflow_progr_immigr/functions/plot_post_sample_t_since_imm.R",print.eval=T)
 if (F) {
 ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,
@@ -334,7 +338,7 @@ ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,
   }
 
 # PLOT BY AGE
-log_flag=F
+log_flag=T
 source("inflow_progr_immigr/functions/plot_post_sample_age.R",print.eval=T)
 # p_post_sample_age
 if (F) {

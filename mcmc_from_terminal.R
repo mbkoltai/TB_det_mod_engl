@@ -65,6 +65,7 @@ death_rate_per_yr <- fcn_load_mort_rates(sel_eth = sel_eth_group,
                folder_path_surv_rates="data/mortality/")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # load immigration data
+message("load immigration data")
 source("inflow_progr_immigr/functions/load_immigr_data.R")
 
 # system dimensions
@@ -75,7 +76,7 @@ age_rep_struct <- c(6,rep(4,6),6)
 # fast latent -> disease progression rate coeff (per year)
 # sigma_F_val <- 1/5
 # years after immigration during which there is fast emigration
-fast_emigr_dur <- 5
+val_fast_emigr_dur <- 5
 LT_emigr <- 1 # if set to 2 -> no LT emigration
 # params in country of origin
 print("create parameter list for country of origin")
@@ -83,7 +84,7 @@ source("inflow_progr_immigr/functions/cntr_orig_age_struct_params.R")
 cntr_orig_params <- list(n_age=max_agelim/age_resol,d_age=age_resol,t_max=2020-1950,
                          p_F=1/6, sigma_F=1/3, sigma_S_baseval=1/100,
                          # age dependency of slow progression: start and steepness
-                         slow_progr_age=60/2.5,slow_progr_expdep=3/10,
+                         slow_progr_expdep=3/10, # slow_progr_age=60/2.5,
                          m_CoB_agestruct=matr_CoB_agestruct,
                          m_CoB_deaths_by_age=matr_CoB_deaths_by_age, # 
                          vect_foi=ARI_dodd2016/ARI_dodd2016[1],foi_init=1/10, # 1/50
@@ -123,9 +124,8 @@ source("inflow_progr_immigr/functions/corr_init_val.R")
 # create matrix for results
 joint_CoB_UK_params$time_step=1; n_init_inf=1e3
 
+message("RUN single SIMULATION")
 # RUN single SIMULATION
-# tic()
-# source("inflow_progr_immigr/functions/run_joint_CoB_immigr_progr_model.R")
 list_joint_sol <- run_joint_ode_dde_model(l_pop_params=list(
   t_step=joint_CoB_UK_params$time_step,
   n_dim=joint_CoB_UK_params$n_dim,
@@ -158,13 +158,19 @@ list_joint_sol <- run_joint_ode_dde_model(l_pop_params=list(
 m_joint_sol <- list_joint_sol[["df_dom"]]
 # toc()
 
+message("create dataframe of incident cases")
 # create dataframe of incident cases
 incid_age_tfrom_imm = fcn_incid_age_tfrom_imm(model_output=m_joint_sol,
                                               joint_params=joint_CoB_UK_params,
-                                              CoB_params=cntr_orig_params)
+                                              CoB_params=cntr_orig_params,
+                                              age_res=age_resol, age_upp_lim=max_agelim)
+# model_output=m_joint_sol,
+# joint_params=joint_CoB_UK_params,
+# CoB_params=cntr_orig_params,
+# age_res=age_resol, age_upp_lim=max_agelim
 
 # shape ETS data
-# shape ETS data
+message("shape ETS data")
 l_ets_plot = fcn_df_ETS_plot(ETS_tsince_aggr = ETS_time_since_entry_aggr,
                              sel_eth = sel_eth_group,
                              age_levels = levels(incid_age_tfrom_imm$age),
@@ -179,6 +185,7 @@ cntr_orig_params$foi_exp_last_yrs=1
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN MCMC
 # dataframe for results
+message("create dataframe for MCMC results")
 df_mcmc_params=data.frame(matrix(NA,nrow=niter,
                                  ncol=length(c(fit_params,"LLH","post_LLH","ACCEPT")))) 
 colnames(df_mcmc_params) <- c(fit_params,"LLH","post_LLH","ACCEPT")
@@ -212,6 +219,7 @@ prop_dist_SD_vector = (cntr_orig_params[fit_params] %>% unlist %>% log %>% abs)/
 prop_dist_SD_vector["foi_exp_last_yrs"]=SD_foi_exp_last_yrs # log(1.5)/20
 # !!!!!!!!!!!!!!!!!!!!!
 # RUN MCMC
+message("launch MCMC")
 tic(); source("inflow_progr_immigr/functions/run_mcmc_loop.R"); toc()
 
 if (df_mcmc_save) {
