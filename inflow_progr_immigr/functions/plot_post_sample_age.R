@@ -12,7 +12,9 @@ ggplot(aes(x=age,y=value,color=type,group=interaction(type,iter))) + facet_wrap(
   geom_point(aes(size=type),alpha=1/2) + 
   scale_linewidth_manual(values=c(1/10,1/5)) + scale_size_manual(values=c(2,0)) +  
   scale_color_manual(values=c("red","black")) +
-  xlab("") + ylab("n cases") + ggtitle(label=sel_eth_group) +
+  xlab("") + ylab("n cases") + 
+  ggtitle(label=sel_eth_group,subtitle=paste0("LLH=",
+      round(mean(unlist((df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),][n_samples$n_random,"post_LLH"])))) ) +
   labs(color="",linewidth="",size="",caption=param_caption) + 
   theme_bw() + standard_theme + # scale_y_log10() +
   theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=10))

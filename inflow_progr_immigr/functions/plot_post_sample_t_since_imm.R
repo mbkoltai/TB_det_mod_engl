@@ -18,7 +18,8 @@ ggplot(aes(x=n_t_5yr,y=value,color=type,group=iter)) +
   scale_color_manual(values=c("red","black")) +
   xlab("yrs since entry") + ylab("n cases") + 
   scale_x_continuous(breaks = (0:6)*10) +
-  ggtitle(label=sel_eth_group) + 
+  ggtitle(label=sel_eth_group,subtitle=paste0("LLH=",
+          round(mean(unlist((df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),][n_samples$n_random,"post_LLH"]))))) + 
   labs(color="",linewidth="",size="",caption=param_caption) +
   theme_bw() + standard_theme + theme(axis.text.y=element_text(size=9))
 # show plot

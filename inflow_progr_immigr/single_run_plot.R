@@ -2,17 +2,17 @@
 
 # flag_imm_scaling=F; scale_start_yr=2004
 cntr_orig_params <- list(n_age=max_agelim/age_resol,d_age=age_resol,t_max=2020-1950,
-                         p_F=0.65, sigma_F=1/3, 
+                         p_F=0.42, sigma_F=1/3, 
                          # age dependency of slow progression: start and steepness
-                         sigma_S_baseval=2/1e4,slow_progr_expdep=0.14,
-                         foi_init=0.09,
+                         sigma_S_baseval=0.003,slow_progr_expdep=0.12,
+                         foi_init=0.03,
                          m_CoB_agestruct=matr_CoB_agestruct,
                          m_CoB_deaths_by_age=matr_CoB_deaths_by_age, # 
                          vect_foi=ARI_dodd2016/ARI_dodd2016[1],
                          k_recov=1/3,k_TB_death=1/4)
 source("inflow_progr_immigr/functions/construc_param_list.R")
 # INCLUDE forcing functions in `params` list
-flag_imm_scaling=F; scale_start_yr=ifelse(flag_imm_scaling,2000,NA)
+# flag_imm_scaling=F; scale_start_yr=ifelse(flag_imm_scaling,2000,NA)
 source("inflow_progr_immigr/functions/params_forcing_functions.R")
 #
 # COUNTRY of ORIGIN POPUL model (DON'T NEED TO RERUN THIS)
@@ -93,7 +93,7 @@ sum(log_llh[!is.infinite(log_llh)],na.rm=T)
 
 ########################## ########################## ##########################
 # PLOT
-log_flag=T
+log_flag=F
 fcn_plot_incid_model_ETS_tsince_age(df_incid=incid_age_tfrom_imm,
                                     df_ets=l_ets_plot$df_ets_plot,
                                     log_flag_val=log_flag, var_plot=c("t_since","age")[1],
