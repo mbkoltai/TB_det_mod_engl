@@ -289,14 +289,14 @@ run_joint_model <- function(t_min,t_max_val,joint_params,orig_cntr_params,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 
 fcn_plot_incid_model_ETS_tsince_age <- function(df_incid,df_ets,log_flag_val,var_plot,
-                                                cob_params,fit_param_names,
+                                                joint_params,fit_param_names,
                                                 LLH_flag,
                                                 flag_imm_scale,scale_year,
                                                 stand_theme) {
   
   par_caption=gsub("sigma","σ",
                    paste0(c(fit_param_names,ifelse(flag_imm_scale,"scalefrom","scaleinflow")),"=", 
-                          c(signif(unlist(cob_params[fit_param_names]),digits=2),
+                          c(signif(unlist(joint_params[fit_param_names]),digits=2),
                             ifelse(flag_imm_scale,scale_year,NA)),
                           collapse=",") )
   
@@ -308,10 +308,10 @@ fcn_plot_incid_model_ETS_tsince_age <- function(df_incid,df_ets,log_flag_val,var
         group_by(n_t_5yr,year) %>%
         summarise(value=sum(value),type="model"),
       # data
-df_ets %>% group_by(n_t_5yr,year) %>%
+      df_ets %>% group_by(n_t_5yr,year) %>%
         summarise(value=sum(value),type="ETS") ) %>%
       filter(year %in% unique(df_ets$year)) %>%
-ggplot(aes(x=n_t_5yr,y=value,color=type)) +
+      ggplot(aes(x=n_t_5yr,y=value,color=type)) +
       facet_wrap(~year,scales = "free_y") + # 
       geom_line(aes(linewidth=type)) + 
       geom_point(aes(size=type),alpha=1/2) + 
@@ -353,6 +353,7 @@ ggplot(aes(x=n_t_5yr,y=value,color=type)) +
   p_model_data
 }
 
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # shape ETS data
 # ETS_time_since_entry_aggr,,levels(incid_age_tfrom_imm$age)
@@ -390,19 +391,19 @@ fcn_df_ETS_plot <- function(ETS_tsince_aggr,sel_eth,
 # plot country of origin prevalence
 
 fcn_CoB_prevalence_plot <- function(joint_sol,plot_type,cob_matr_pop_dyn,
-                                    cob_params,joint_params,var_name,sel_eth,
+                                    joint_params,var_name,sel_eth,
                                     val_abline, plot_theme) {
   
   if (grepl("last|stat|end",plot_type)) {
     l_preval_t_end <- lapply(1:3, function(x) 
       100*joint_sol[nrow(joint_sol), (1:joint_params$n_age) + x*joint_params$n_age]/cob_matr_pop_dyn[
-                        nrow(joint_sol)*joint_params$time_step,] ) # 
+        nrow(joint_sol)*joint_params$time_step,] ) # 
     y_max <- lapply(l_preval_t_end, max)
     par(mfrow=c(1,2))
-    plot( (1:joint_params$n_age)*cob_params$d_age, l_preval_t_end[[1]],
+    plot( (1:joint_params$n_age)*joint_params$d_age, l_preval_t_end[[1]],
           xlab="Age",ylab="% L_s",type="b",
           ylim=c(0,lapply(l_preval_t_end,max)[[1]]*1.05))
-    plot( (1:joint_params$n_age)*cob_params$d_age,l_preval_t_end[[2]],
+    plot( (1:joint_params$n_age)*joint_params$d_age,l_preval_t_end[[2]],
           col="blue",type="b",ylab="% L_f (blue), I",
           ylim=c(0,lapply(l_preval_t_end, max)[[2]]*1.05),xlab="age"); abline(v=val_abline)
     
@@ -414,17 +415,17 @@ fcn_CoB_prevalence_plot <- function(joint_sol,plot_type,cob_matr_pop_dyn,
       (joint_sol[,(1:joint_params$n_age)+x*joint_params$n_age]/cob_matr_pop_dyn[
         -nrow(cob_matr_pop_dyn),]) %>%
         as.data.frame() %>% 
-        mutate(year=with(cob_params,sim_start_yr:(sim_end_yr-1))) %>%
+        mutate(year=with(joint_params,sim_start_yr:(sim_end_yr-1))) %>%
         pivot_longer(!year) %>% 
         mutate(varname=c("Ls","Lf","I")[x],
-               age=(as.numeric(gsub("V","",name))-x*joint_params$n_age)*cob_params$d_age,
+               age=(as.numeric(gsub("V","",name))-x*joint_params$n_age)*joint_params$d_age,
                age_dec=ceiling(age/10),
-               dec_ind=1+((age-cob_params$d_age) %% 10)/cob_params$d_age ) %>%
+               dec_ind=1+((age-joint_params$d_age) %% 10)/joint_params$d_age ) %>%
         rowwise() %>% mutate(age_dec_char=paste0((age_dec-1)*10,"-",age_dec*10)) )
     names(l_dyn_preval)=c("Ls","Lf","I")
     # plot
-  l_dyn_preval[[var_name]] %>%
-  ggplot(aes(x=year,y=value*100,color=factor(dec_ind),group=dec_ind)) + 
+    l_dyn_preval[[var_name]] %>%
+      ggplot(aes(x=year,y=value*100,color=factor(dec_ind),group=dec_ind)) + 
       facet_wrap(~age_dec_char) + geom_line() + 
       xlab("") + ylab("% popul") + labs(color="2.5 yr agegroup \n within decade") +
       ggtitle(paste0(var_name," prevalence in ",sel_eth, " (% popul)")) +
@@ -487,7 +488,7 @@ fnc_reshape_modeloutput_matrix <- function(model_output,param_list,row_inds) {
 ### convert output matrix (domestic prevalence of Ls/Lf) to dataframe ----
 
 fcn_incid_age_tfrom_imm <- function(model_output,joint_params,
-                                    CoB_params,age_res,age_upp_lim)  {
+                                    age_res,age_upp_lim)  {
   model_output %>% # [,-(1:(4*joint_params$n_age))]
     data.frame() %>% 
     mutate(time=row_number(), # *joint_params$time_step,
@@ -506,8 +507,8 @@ fcn_incid_age_tfrom_imm <- function(model_output,joint_params,
              gsub("X","",name))<=joint_params$n_dim,"L_s","L_f"),
            # convert prevalence to incidence - consider time steps too!!
            value=ifelse(as.numeric(gsub("X","",name))<=joint_params$n_dim,
-                        value*CoB_params$sigma_S[agegroup],
-                        value*CoB_params$sigma_F)) %>%
+                        value*joint_params$sigma_S[agegroup],
+                        value*joint_params$sigma_F)) %>%
     relocate(value,.after=last_col() ) %>%
     group_by(time,year,n_t_5yr,age_5yr,L_type) %>%
     summarise(value=sum(value)) %>%

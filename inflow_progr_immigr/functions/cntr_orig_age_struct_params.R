@@ -91,7 +91,7 @@ if (grepl("Africa",sel_eth_group)) {
     select(!c(Code)) %>% pivot_longer(!c(Entity,Year),names_to="agegroup") %>%
     group_by(Year,agegroup) %>% 
     summarise(value_other_Afr=sum(value)) ) %>%
-    mutate(Entity=sel_eth_group,value=value-value_other_Afr) %>% 
+    mutate(Entity=sel_eth_group,value=value-value_other_Afr) %>%
     select(!value_other_Afr) 
   } else {
     annual_deaths_by_age <- read_csv("data/mortality/annual-deaths-by-age.csv") %>%

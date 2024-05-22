@@ -1,11 +1,11 @@
 # MCMC
 
 # fitting parameters:
-# cntr_orig_params$p_F
-# cntr_orig_params$sigma_F
-# cntr_orig_params$sigma_S_baseval
-# cntr_orig_params$slow_progr_expdep
-# cntr_orig_params$foi_init
+# joint_CoB_UK_params$p_F
+# joint_CoB_UK_params$sigma_F
+# joint_CoB_UK_params$sigma_S_baseval
+# joint_CoB_UK_params$slow_progr_expdep
+# joint_CoB_UK_params$foi_init
 
 folder_path <- paste0("output/inflow_progr_immigr/mcmc/")
 # select ethnic group
@@ -70,7 +70,8 @@ flag_imm_plot="sim"
 source("inflow_progr_immigr/functions/plot_immigr_sources.R",print.eval=T)
 # save
 paste0(folder_path,sel_eth_group,"/tot_immigr_trend_data_sim",
-       ifelse(flag_imm_scaling,paste0("_scalingfrom",scale_start_yr),"_noinflowscale"),".png") %>% 
+       ifelse(flag_imm_scaling,paste0("_scalingfrom",scale_start_yr),
+              "_noinflowscale"),".png") %>% 
   ggsave(width=44,height=22,units="cm")
 }
 # COUNTRY of ORIGIN POPUL model
@@ -106,8 +107,7 @@ png(paste0(folder_path,sel_eth_group,"/init_cond_corr.png"),
 
 # dataframe for whole pop dynamics
 pop_age_tfrom_imm <- fcn_wrangle_popdyn_to_df(pop_dyn_matr=m_pop_dyn_dom,
-                            pop_dom_pars=joint_CoB_UK_params,
-                            age_max=max_agelim)
+                            pop_dom_pars=joint_CoB_UK_params,age_max=max_agelim)
 # source("inflow_progr_immigr/functions/plot_dom_pop_distr_2011_2021.R",print.eval=T)
 
 # PLOT (aggregate ONLY by age, not time since immigr)
@@ -132,30 +132,30 @@ source("inflow_progr_immigr/functions/plot_dom_pop_dyn.R",print.eval=T)
 joint_CoB_UK_params$time_step=1; n_init_inf=1e3
 
 # RUN single SIMULATION
-diag(joint_CoB_UK_params$K_progr_slow) = (-rep(cntr_orig_params$sigma_S,
-                                               joint_CoB_UK_params$max_t/cntr_orig_params$d_age))
-diag(joint_CoB_UK_params$K_progr_fast) = (-rep(cntr_orig_params$sigma_F,joint_CoB_UK_params$n_dim))
+diag(joint_CoB_UK_params$K_progr_slow) = (-rep(joint_CoB_UK_params$sigma_S,
+                                     joint_CoB_UK_params$max_t/joint_CoB_UK_params$d_age))
+diag(joint_CoB_UK_params$K_progr_fast) = (-rep(joint_CoB_UK_params$sigma_F,joint_CoB_UK_params$n_dim))
 tic()
 list_joint_sol <- run_joint_ode_dde_model(l_pop_params=list(
   t_step=1, # joint_CoB_UK_params$time_step
   n_dim=joint_CoB_UK_params$n_dim,
-  d_age=cntr_orig_params$d_age,
-  n_age=cntr_orig_params$n_age,
-  p_F=cntr_orig_params$p_F,
-  sigma_S=cntr_orig_params$sigma_S,
-  sigma_F=cntr_orig_params$sigma_F,
-  k_recov=cntr_orig_params$k_recov,
-  k_TB_death=cntr_orig_params$k_TB_death,
-  sim_start_yr=cntr_orig_params$sim_start_yr,
-  sim_end_yr=cntr_orig_params$sim_end_yr,
-  m_CoB_deaths_by_age=cntr_orig_params$m_CoB_deaths_by_age,
+  d_age=joint_CoB_UK_params$d_age,
+  n_age=joint_CoB_UK_params$n_age,
+  p_F=joint_CoB_UK_params$p_F,
+  sigma_S=joint_CoB_UK_params$sigma_S,
+  sigma_F=joint_CoB_UK_params$sigma_F,
+  k_recov=joint_CoB_UK_params$k_recov,
+  k_TB_death=joint_CoB_UK_params$k_TB_death,
+  sim_start_yr=joint_CoB_UK_params$sim_start_yr,
+  sim_end_yr=joint_CoB_UK_params$sim_end_yr,
+  m_CoB_deaths_by_age=joint_CoB_UK_params$m_CoB_deaths_by_age,
   data_start_year=joint_CoB_UK_params$data_start_year,
-  n_switch_yr=cntr_orig_params$n_switch_yr,
-  foi_init=cntr_orig_params$foi_init,
-  vect_foi=cntr_orig_params$vect_foi,
-  death_rate_1950=cntr_orig_params$death_rate_1950,
-  birth_rate_pre1950=cntr_orig_params$birth_rate_pre1950,
-  ann_births=cntr_orig_params$ann_births,
+  n_switch_yr=joint_CoB_UK_params$n_switch_yr,
+  foi_init=joint_CoB_UK_params$foi_init,
+  vect_foi=joint_CoB_UK_params$vect_foi,
+  death_rate_1950=joint_CoB_UK_params$death_rate_1950,
+  birth_rate_pre1950=joint_CoB_UK_params$birth_rate_pre1950,
+  ann_births=joint_CoB_UK_params$ann_births,
   K_progr_slow=joint_CoB_UK_params$K_progr_slow,
   K_progr_fast=joint_CoB_UK_params$K_progr_fast,
   K_age=joint_CoB_UK_params$K_age,
@@ -163,7 +163,7 @@ list_joint_sol <- run_joint_ode_dde_model(l_pop_params=list(
   K_death=joint_CoB_UK_params$K_death,
   m_inflow_total_volumes=joint_CoB_UK_params$m_inflow_total_volumes,
   CoB_init_cond=CoB_pop_dyn[nrow(CoB_pop_dyn)-
-                      with(cntr_orig_params,sim_end_yr-sim_start_yr),], 
+                      with(joint_CoB_UK_params,sim_end_yr-sim_start_yr),], 
   contact_matr = cont_matr, n_init_infect=1e3) )
 m_joint_sol <- list_joint_sol[["df_dom"]]
 toc()
@@ -173,7 +173,7 @@ if (F) {
   k_plot_type=2; k_var=2
 fcn_CoB_prevalence_plot(joint_sol=list_joint_sol$ode_sol[,-1],
                         plot_type=c("stat","dyn")[k_plot_type],
-                        joint_params=joint_CoB_UK_params, cob_params=cntr_orig_params,
+                        joint_params=joint_CoB_UK_params, 
                         cob_matr_pop_dyn = CoB_pop_dyn,
                         val_abline=20, var_name=c("Ls","Lf","I")[k_var],
                         sel_eth=sel_eth_group,plot_theme=standard_theme)
@@ -187,26 +187,26 @@ fcn_CoB_prevalence_plot(joint_sol=list_joint_sol$ode_sol[,-1],
 # source("inflow_progr_immigr/functions/create_incid_df.R")
 incid_age_tfrom_imm = fcn_incid_age_tfrom_imm(model_output=m_joint_sol,
                               joint_params=joint_CoB_UK_params,
-                              CoB_params=cntr_orig_params,
                               age_res=age_resol, age_upp_lim=max_agelim)
 # shape ETS data
 l_ets_plot = fcn_df_ETS_plot(ETS_tsince_aggr = ETS_time_since_entry_aggr,
                               sel_eth = sel_eth_group,
                               age_levels = levels(incid_age_tfrom_imm$age),
-                              cob_params = cntr_orig_params,
                               joint_params = joint_CoB_UK_params)
 
 # plot single model run vs ETS
 fit_params <- c("p_F","sigma_F","sigma_S_baseval","slow_progr_expdep",
                 "foi_init","foi_exp_last_yrs")
-cntr_orig_params$foi_exp_last_yrs=1
+joint_CoB_UK_params$foi_exp_last_yrs=1
 
 # PLOT
 if (F) {
 fcn_plot_incid_model_ETS_tsince_age(df_incid=incid_age_tfrom_imm,
                                     df_ets=l_ets_plot$df_ets_plot,
                                     log_flag_val=F, var_plot=c("t_since","age")[1],
-                                    cob_params=cntr_orig_params,
+                                    flag_imm_scale = flag_imm_scaling,
+                                    LLH_flag=NA,
+                                    joint_params=joint_CoB_UK_params,
                                     fit_param_names=fit_params,
                                     stand_theme=standard_theme)
 }
@@ -218,21 +218,21 @@ fcn_plot_incid_model_ETS_tsince_age(df_incid=incid_age_tfrom_imm,
 
 # RUN MCMC
 # MCMC chain length
-niter=4e4
+niter=20
 # dataframe for results
-all_params_mcmc <- cntr_orig_params
+all_params_mcmc <- joint_CoB_UK_params
 df_mcmc_params=data.frame(matrix(NA,nrow=niter,
   ncol=length(c(fit_params,"LLH","post_LLH","ACCEPT")))) 
 colnames(df_mcmc_params) <- c(fit_params,"LLH","post_LLH","ACCEPT")
 # initial condition for parameters
 df_mcmc_params[1,] <-   c( list(
   # NEW MANUAL
-  c(p_F=0.28, # cntr_orig_params$p_F
-    sigma_F=1/3, # cntr_orig_params$sigma_F
-    sigma_S_baseval=1/120, # cntr_orig_params$sigma_S_baseval
-    slow_progr_expdep=0.08, # cntr_orig_params$slow_progr_expdep
+  c(p_F=0.28, # joint_CoB_UK_params$p_F
+    sigma_F=1/3, # joint_CoB_UK_params$sigma_F
+    sigma_S_baseval=1/120, # joint_CoB_UK_params$sigma_S_baseval
+    slow_progr_expdep=0.08, # joint_CoB_UK_params$slow_progr_expdep
     foi_init=0.1, # 
-    foi_exp_last_yrs=cntr_orig_params$foi_exp_last_yrs), 
+    foi_exp_last_yrs=joint_CoB_UK_params$foi_exp_last_yrs), 
   # PREVIOUS values
   unlist(all_params_mcmc[fit_params]))[[2]],
   LLH=NA,post_LLH=NA,ACCEPT=NA)
@@ -252,7 +252,7 @@ param_upper_lims["foi_exp_last_yrs"]=1.2
 source("inflow_progr_immigr/functions/calc_prior_prob.R")
 # standard deviations of the proposal distribution
 prop_dist_sd_val=35
-prop_dist_SD_vector = (cntr_orig_params[fit_params] %>% unlist %>% log %>% abs)/prop_dist_sd_val
+prop_dist_SD_vector = (joint_CoB_UK_params[fit_params] %>% unlist %>% log %>% abs)/prop_dist_sd_val
 # SD of exponent to scale FoI in 2015:1019 
 prop_dist_SD_vector["foi_exp_last_yrs"]=log(1.5)/10
 # !!!!!!!!!!!!!!!!!!!!!
@@ -331,7 +331,7 @@ source("inflow_progr_immigr/functions/run_sample_from_posterior.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by time-since-entry (only)
-log_flag=T
+log_flag=F
 source("inflow_progr_immigr/functions/plot_post_sample_t_since_imm.R",print.eval=T)
 if (F) {
 ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,
@@ -340,7 +340,7 @@ ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,
   }
 
 # PLOT BY AGE
-log_flag=T
+log_flag=F
 source("inflow_progr_immigr/functions/plot_post_sample_age.R",print.eval=T)
 # p_post_sample_age
 if (F) {
@@ -355,8 +355,8 @@ if (F) {
 xx = t(lapply(1:140, function(x) colMeans(m_joint_sol[(x-1)*2+(1:2),1:144]) ) %>% 
          bind_cols()); rownames(xx)=c()
 # plot prevalence % pop
-data.frame(time=cntr_orig_params$sim_start_yr+(1:nrow(m_joint_sol))/2,
-           (xx[,(1:36)+1*cntr_orig_params$n_age])/CoB_pop_dyn) %>% # 
+data.frame(time=joint_CoB_UK_params$sim_start_yr+(1:nrow(m_joint_sol))/2,
+           (xx[,(1:36)+1*joint_CoB_UK_params$n_age])/CoB_pop_dyn) %>% # 
   pivot_longer(!time) %>% 
   mutate(age=as.numeric(gsub("X","",name))*2.5) %>%
   filter(time>1975) %>%
@@ -365,42 +365,3 @@ ggplot() + geom_line(aes(x=time,y=value*100)) +
   ylab("% pop") + theme_bw() + standard_theme
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-#
-# joint_dde_sol <- run_joint_model(
-#   t_min=1+(1/joint_CoB_UK_params$time_step),
-#   t_max_val=with(cntr_orig_params,length(sim_end_yr:sim_start_yr))/joint_CoB_UK_params$time_step,
-#   joint_params=joint_CoB_UK_params,
-#   orig_cntr_params=cntr_orig_params,
-#   cntr_orig_pop_dyn=CoB_pop_dyn,
-#   contact_matr=cont_matr,
-#   n_init_infect=1e3)
-#
-# sigma S is defined by 
-# cntr_orig_params$sigma_S <- rep(cntr_orig_params$sigma_S_baseval,cntr_orig_params$n_age)
-# cntr_orig_params$sigma_S[with(cntr_orig_params,slow_progr_age:n_age)] <- with(
-#   cntr_orig_params, sigma_S_baseval*exp(slow_progr_expdep*(0:(n_age-slow_progr_age))) )
-#
-# RUN SIMULATION
-# tic()
-# source("inflow_progr_immigr/functions/run_joint_CoB_immigr_progr_model.R")
-# toc()
-
-# extract datapoints -> matrix of domestic latents
-# row_inds <- seq.default(
-#     (min(xx_ets$year)-cntr_orig_params$sim_start_yr)/joint_CoB_UK_params$time_step,
-#     (max(xx_ets$year)-cntr_orig_params$sim_start_yr+1/2)/joint_CoB_UK_params$time_step,by=1)
-
-# mean of half years
-# tic()
-# matr_model <- fnc_reshape_modeloutput_matrix(
-#                 model_output=joint_dde_sol,
-#                 param_list=list(n_dim=joint_CoB_UK_params$n_dim,
-#                                 n_age=joint_CoB_UK_params$n_age,
-#                                 sigma_S=cntr_orig_params$sigma_S,
-#                                 sigma_F=cntr_orig_params$sigma_F))
-# toc()
-# structure of matrix is: 
-# rows 1->10: 1st year (2006), time since entry groups 1->10, 
-# next ten rows: 2nd year, rows: time since entry
-#

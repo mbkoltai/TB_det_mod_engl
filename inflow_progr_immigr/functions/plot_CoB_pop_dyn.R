@@ -1,9 +1,9 @@
 # plot model VS DATA
 p <- bind_rows(data.frame(
-  cntr_orig_params$m_CoB_agestruct/1e3,
-  year=(cntr_orig_params$agestr_data_start_yr-1)+
-    (1:nrow(cntr_orig_params$m_CoB_agestruct)),type="data"),
-  data.frame(CoB_pop_dyn/1e6,year=(cntr_orig_params$sim_start_yr-1)+
+  joint_CoB_UK_params$m_CoB_agestruct/1e3,
+  year=(joint_CoB_UK_params$agestr_data_start_yr-1)+
+    (1:nrow(joint_CoB_UK_params$m_CoB_agestruct)),type="data"),
+  data.frame(CoB_pop_dyn/1e6,year=(joint_CoB_UK_params$sim_start_yr-1)+
                (1:nrow(CoB_pop_dyn)),type="model")) %>%
   pivot_longer(!c(year,type),names_to = "agegroup") %>%
   mutate(agegroup=2.5*as.numeric(gsub("X","",agegroup))) %>%
@@ -27,7 +27,7 @@ if (F) {
 if (F) {
   # check pop dyn
   CoB_pop_dyn %>% as.data.frame() %>%
-    mutate(t=cntr_orig_params$sim_start_yr:cntr_orig_params$sim_end_yr) %>% 
+    mutate(t=joint_CoB_UK_params$sim_start_yr:joint_CoB_UK_params$sim_end_yr) %>% 
     # ,total_pop=rowSums(CoB_pop_dyn)
     pivot_longer(!t) %>%
     mutate(agegr=as.numeric(gsub("V","",name))) %>%
@@ -40,7 +40,7 @@ if (F) {
 
 # PLOT age structure DATA
 if (F) {
-  # popul structure cntr_orig_params$agestr_data_start_yr-2020
+  # popul structure joint_CoB_UK_params$agestr_data_start_yr-2020
   # in India, Pakistan, Bangladesh, Sub-Sah Afr
   bind_rows(
     popF %>% select(!country_code) %>% 
@@ -72,32 +72,32 @@ if (F) {
 # lets try having the same age struct as %s but starting from 1980 absolute value
 if (F) {
   back_calc_pop = matrix(0,
-                         nrow=with(cntr_orig_params, length(sim_start_yr:agestr_data_start_yr)), 
+                         nrow=with(joint_CoB_UK_params, length(sim_start_yr:agestr_data_start_yr)), 
                          ncol=joint_CoB_UK_params$n_age)
   
-  back_calc_pop[1,] = CoB_hist_pop$pop_n[1]*(cntr_orig_params$m_CoB_agestruct[1,]/
-                                               sum(cntr_orig_params$m_CoB_agestruct[1,]))
-  t_span_pop_backcalc <- c(with(cntr_orig_params, (sim_start_yr:agestr_data_start_yr)-sim_start_yr)+1)[-1]
+  back_calc_pop[1,] = CoB_hist_pop$pop_n[1]*(joint_CoB_UK_params$m_CoB_agestruct[1,]/
+                                               sum(joint_CoB_UK_params$m_CoB_agestruct[1,]))
+  t_span_pop_backcalc <- c(with(joint_CoB_UK_params, (sim_start_yr:agestr_data_start_yr)-sim_start_yr)+1)[-1]
   
   for (k_yr in t_span_pop_backcalc) {
     birth_scale <- 1# ifelse(k_yr<50,1.1,ifelse(k_yr<63,1.2,1.33))
-    dx_dt <- (K_age_CoB-diag(cntr_orig_params$death_rate_1950)) %*% back_calc_pop[k_yr-1,]  + 
-      c(cntr_orig_params$birth_rate_pre1950[k_yr]*birth_scale,
+    dx_dt <- (K_age_CoB-diag(joint_CoB_UK_params$death_rate_1950)) %*% back_calc_pop[k_yr-1,]  + 
+      c(joint_CoB_UK_params$birth_rate_pre1950[k_yr]*birth_scale,
         rep(0,joint_CoB_UK_params$n_age-1) )
     back_calc_pop[k_yr,] = back_calc_pop[k_yr-1,] + dx_dt
   }
   
   # plot
-  data.frame(time=with(cntr_orig_params,sim_start_yr:agestr_data_start_yr)-1,
+  data.frame(time=with(joint_CoB_UK_params,sim_start_yr:agestr_data_start_yr)-1,
              back_calc_pop/1e6) %>% # /rowSums(back_calc_pop)
     pivot_longer(!time) %>% 
     mutate(name=as.numeric(gsub("X","",name))*2.5) %>%
     ggplot(aes(x=time,y=value)) + facet_wrap(~name,scales="free_y") +
     geom_line() + 
-    geom_point(data=data.frame(time=cntr_orig_params$agestr_data_start_yr,
-                               name=cntr_orig_params$d_age*(1:cntr_orig_params$n_age),
-                               value=cntr_orig_params$m_CoB_agestruct[1,]/1e3)) + 
-    geom_point(data=data.frame(time=cntr_orig_params$agestr_data_start_yr,
-                               name=cntr_orig_params$d_age*(1:cntr_orig_params$n_age),value=1),color=NA) +
+    geom_point(data=data.frame(time=joint_CoB_UK_params$agestr_data_start_yr,
+                               name=joint_CoB_UK_params$d_age*(1:joint_CoB_UK_params$n_age),
+                               value=joint_CoB_UK_params$m_CoB_agestruct[1,]/1e3)) + 
+    geom_point(data=data.frame(time=joint_CoB_UK_params$agestr_data_start_yr,
+                               name=joint_CoB_UK_params$d_age*(1:joint_CoB_UK_params$n_age),value=1),color=NA) +
     ylab("million ppl") + scale_y_continuous(limits=c(0,NA)) + theme_bw()  
 }

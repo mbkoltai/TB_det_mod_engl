@@ -1,3 +1,43 @@
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+#
+# joint_dde_sol <- run_joint_model(
+#   t_min=1+(1/joint_CoB_UK_params$time_step),
+#   t_max_val=with(cntr_orig_params,length(sim_end_yr:sim_start_yr))/joint_CoB_UK_params$time_step,
+#   joint_params=joint_CoB_UK_params,
+#   orig_cntr_params=cntr_orig_params,
+#   cntr_orig_pop_dyn=CoB_pop_dyn,
+#   contact_matr=cont_matr,
+#   n_init_infect=1e3)
+#
+# sigma S is defined by 
+# cntr_orig_params$sigma_S <- rep(cntr_orig_params$sigma_S_baseval,cntr_orig_params$n_age)
+# cntr_orig_params$sigma_S[with(cntr_orig_params,slow_progr_age:n_age)] <- with(
+#   cntr_orig_params, sigma_S_baseval*exp(slow_progr_expdep*(0:(n_age-slow_progr_age))) )
+#
+# RUN SIMULATION
+# tic()
+# source("inflow_progr_immigr/functions/run_joint_CoB_immigr_progr_model.R")
+# toc()
+
+# extract datapoints -> matrix of domestic latents
+# row_inds <- seq.default(
+#     (min(xx_ets$year)-cntr_orig_params$sim_start_yr)/joint_CoB_UK_params$time_step,
+#     (max(xx_ets$year)-cntr_orig_params$sim_start_yr+1/2)/joint_CoB_UK_params$time_step,by=1)
+
+# mean of half years
+# tic()
+# matr_model <- fnc_reshape_modeloutput_matrix(
+#                 model_output=joint_dde_sol,
+#                 param_list=list(n_dim=joint_CoB_UK_params$n_dim,
+#                                 n_age=joint_CoB_UK_params$n_age,
+#                                 sigma_S=cntr_orig_params$sigma_S,
+#                                 sigma_F=cntr_orig_params$sigma_F))
+# toc()
+# structure of matrix is: 
+# rows 1->10: 1st year (2006), time since entry groups 1->10, 
+# next ten rows: 2nd year, rows: time since entry
+#
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # # source params

@@ -35,7 +35,7 @@ for (k_val in 1:niter){
                 slow_progr_expdep=all_params_mcmc$slow_progr_expdep,
                 n_age=all_params_mcmc$n_age)   # slow_progr_age=all_params_mcmc$slow_progr_age
   # rescale foi in last 6 years
-  all_params_mcmc$vect_foi=cntr_orig_params$vect_foi
+  all_params_mcmc$vect_foi=joint_CoB_UK_params$vect_foi
   all_params_mcmc$vect_foi[with(all_params_mcmc,(length(vect_foi)-5):length(vect_foi))]=
     tail(all_params_mcmc$vect_foi,6)*all_params_mcmc$foi_exp_last_yrs^(1:6)
   # max of slow progression should not be larger than ...

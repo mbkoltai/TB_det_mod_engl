@@ -1,7 +1,4 @@
 # plot age distrib in 2011&2021 - simuls vs ONS censuses
-
-
-
 left_join( pop_age_tfrom_imm %>%
                 select(!c(age_5yr)) %>% group_by(age,time) %>%
                 summarise(value=sum(value)) %>%
