@@ -38,6 +38,7 @@ for (k_val in 1:niter){
   all_params_mcmc$vect_foi=joint_CoB_UK_params$vect_foi
   all_params_mcmc$vect_foi[with(all_params_mcmc,(length(vect_foi)-5):length(vect_foi))]=
     tail(all_params_mcmc$vect_foi,6)*all_params_mcmc$foi_exp_last_yrs^(1:6)
+  
   # max of slow progression should not be larger than ...
   if (max(all_params_mcmc$sigma_S)>1/2) {
     message(paste0("scale down baseline sigma_S (",k_val,")"))
@@ -82,8 +83,8 @@ for (k_val in 1:niter){
     K_emigr=joint_CoB_UK_params$K_emigr,
     K_death=joint_CoB_UK_params$K_death,
     m_inflow_total_volumes=joint_CoB_UK_params$m_inflow_total_volumes,
-    CoB_init_cond=CoB_pop_dyn[nrow(CoB_pop_dyn)-
-                                with(all_params_mcmc,sim_end_yr-sim_start_yr),], 
+    CoB_init_cond=with(joint_CoB_UK_params,
+                       CoB_pop_dyn[nrow(CoB_pop_dyn)-(sim_end_yr-sim_start_yr),]), 
     contact_matr = cont_matr, n_init_infect=1e3) )[["df_dom"]]
   
   if (any(m_joint_sol<0)) { "Negative values in output" }

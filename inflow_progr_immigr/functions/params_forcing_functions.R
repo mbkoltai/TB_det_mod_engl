@@ -18,7 +18,7 @@ if (!exists("dyn_age_distrib") & flag_dyn_agestruct) {
                             group_by(EntryYear) %>% 
                             mutate(age_share=value/sum(value)) %>%
                             filter(EntryYear %in% yy) )$age_share[n_age],
-                          age_rep_struct[n_age])/age_rep_struct[n_age] )) ) ) %>% 
+            joint_CoB_UK_params$age_rep_struct[n_age])/joint_CoB_UK_params$age_rep_struct[n_age] )) ) ) %>%
     bind_rows()
 }
 
@@ -43,7 +43,7 @@ joint_CoB_UK_params$dyn_age_dist <- T
 joint_CoB_UK_params$prop_LT_tspan <- LT_prop$EntryYear[LT_prop$n_agegroup %in% 1] - 
   joint_CoB_UK_params$data_start_year
 joint_CoB_UK_params$forcing_LT_prop <- lapply(unlist(lapply(unique(LT_prop$n_agegroup), 
-                    function(x) rep(x, age_rep_struct[x] ))), function(n_age)
+                    function(x) rep(x, joint_CoB_UK_params$age_rep_struct[x] ))), function(n_age)
                         approxfun( x=joint_CoB_UK_params$prop_LT_tspan,
                         y=LT_prop$prop_LT[LT_prop$n_agegroup %in% n_age], rule=2) )
 # smoothing

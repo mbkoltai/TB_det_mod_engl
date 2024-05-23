@@ -31,10 +31,11 @@ l_age_grads = with(joint_CoB_UK_params,unlist(lapply(1:(n_age/2), function(x)
 message("create joint CoB-domestic parameter list (joint_CoB_UK_params)")
 
 # cntr_orig_params
-joint_CoB_UK_params <- c(joint_CoB_UK_params,fcn_params_list_create(
-  max_age=max_agelim,
+joint_CoB_UK_params <- c(joint_CoB_UK_params,
+                         fcn_params_list_create(
+  max_age=joint_CoB_UK_params$max_agelim,
   max_t_fromimmigr=50,
-  age_bracket_size=age_resol,
+  age_bracket_size=joint_CoB_UK_params$age_resol,
   tot_imm=sum(
     unique( (read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>% 
               filter(grepl(sel_eth_group,Country) & EntryYear==2019))$I0) ),
@@ -45,14 +46,15 @@ joint_CoB_UK_params <- c(joint_CoB_UK_params,fcn_params_list_create(
   fast_rate_dur=val_fast_emigr_dur,
   emigr_rate=list(
     slow=list( unlist(lapply(1:length(baseline_emigr_aggr), function(x)
-      rep(baseline_emigr_aggr[x],age_rep_struct[x]))),
-      rep(0,max_agelim/age_resol) )[[LT_emigr]],
+      rep(baseline_emigr_aggr[x],joint_CoB_UK_params$age_rep_struct[x]))),
+      rep(0,joint_CoB_UK_params$max_agelim/joint_CoB_UK_params$age_resol) )[[joint_CoB_UK_params$LT_emigr]],
     fast=unlist(lapply(1:length(immigr_agedistrib_aggr$lt_prop), function(x)
-      rep( 1-immigr_agedistrib_aggr$lt_prop[x]^(1/val_fast_emigr_dur),age_rep_struct[x]))) ),
+      rep( 1-immigr_agedistrib_aggr$lt_prop[x]^(1/val_fast_emigr_dur),
+           joint_CoB_UK_params$age_rep_struct[x]))) ),
   # deaths/yr/person
   death_rates=(left_join(
     death_rate_per_yr %>% 
-        filter(year %in% joint_CoB_UK_params$sim_end_yr & age<max_agelim),
+        filter(year %in% joint_CoB_UK_params$sim_end_yr & age<joint_CoB_UK_params$max_agelim),
     bind_rows(lapply(1:length(l_age_grads), 
                      function(x) data.frame(n_age=x,age=l_age_grads[[x]]))) ) %>%
                  group_by(n_age) %>% mutate(prop=n/sum(n)) %>%
@@ -145,6 +147,8 @@ joint_CoB_UK_params$death_rate_1950 <- c(
   ( c(joint_CoB_UK_params$ann_births[1],rep(0,joint_CoB_UK_params$n_age-1)) + 
     K_age_CoB %*% (joint_CoB_UK_params$m_CoB_agestruct[1,]*1e3) )/(
       joint_CoB_UK_params$m_CoB_agestruct[1,]*1e3) )
+
+rm(immigr_agedistrib_aggr)
 
 # xx = "data/demogr_migration_data/Population-data-for-countries-etc-by-year.csv" %>% 
 # read_csv() %>% rename(year=time,pop_n=Population) %>% filter(name %in% sel_eth_group)

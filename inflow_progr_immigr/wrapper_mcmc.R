@@ -29,29 +29,30 @@ death_rate_per_yr <- fcn_load_mort_rates(sel_eth = sel_eth_group,
 source("inflow_progr_immigr/functions/load_immigr_data.R")
 # plot
 if (F) {
-flag_imm_plot="data"
-source("inflow_progr_immigr/functions/plot_immigr_sources.R",print.eval=T)
-  }
+flag_imm_plot="data"; source("inflow_progr_immigr/functions/plot_immigr_sources.R",print.eval=T)
 # ggsave(paste0(folder_path,sel_eth_group,"/all_immigr.png"), width=44,height=22,units="cm")
+}
+
 
 # system dimensions
-max_agelim <- 90; age_resol <- 2.5
+joint_CoB_UK_params <- list()
+joint_CoB_UK_params$max_agelim <- 90
+joint_CoB_UK_params$age_resol <- 2.5
 # immigr/emigr data (`immigr_agedistrib_aggr`) are in coarser age brackets
 # than our model age resol, we need to repeat these input values
-age_rep_struct <- c(6,rep(4,6),6)
-# fast latent -> disease progression rate coeff (per year)
-# sigma_F_val <- 1/5
+joint_CoB_UK_params$age_rep_struct <- c(6,rep(4,6),6)
 # years after immigration during which there is fast emigration
-val_fast_emigr_dur <- 5
+joint_CoB_UK_params$val_fast_emigr_dur <- 5
 
-LT_emigr <- 1 # if set to 2 -> no LT emigration
+joint_CoB_UK_params$LT_emigr <- 1 # if set to 2 -> no LT emigration
 # params in country of origin
 source("inflow_progr_immigr/functions/cntr_orig_age_struct_params.R")
 joint_CoB_UK_params <- c(joint_CoB_UK_params,
-                         list(n_age=max_agelim/age_resol,d_age=age_resol,t_max=2020-1950,
+                         list(n_age=joint_CoB_UK_params$max_agelim/joint_CoB_UK_params$age_resol,
+                              d_age=joint_CoB_UK_params$age_resol,
+                              t_max=2020-1950,
                          p_F=1/6, sigma_F=1/3, sigma_S_baseval=1/100,
-                         # age dependency of slow progression: start and steepness
-                         slow_progr_age=NA,
+                         # age dependency of slow progression: slow_progr_age=NA,
                          slow_progr_expdep=0.08,
                          vect_foi=joint_CoB_UK_params$ARI_dodd2016/joint_CoB_UK_params$ARI_dodd2016[1],
                          foi_init=1/15, # 1/50

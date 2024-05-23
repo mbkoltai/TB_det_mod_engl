@@ -171,6 +171,7 @@ fcn_params_list_create <- function(max_age,max_t_fromimmigr,age_bracket_size,
   n_age_compartm <- length(seq.default(from=0,to=max_age,by=age_bracket_size))-1
   n_timefromimmigr_compartm <- length(seq.default(from=0,
                                                   to=max_t_fromimmigr,by=age_bracket_size))-1
+  message(n_timefromimmigr_compartm)
   n_dim <- n_age_compartm*n_timefromimmigr_compartm
   delta_vect <- rep( c(rep(1/age_bracket_size,n_age_compartm-1),0),
                      n_timefromimmigr_compartm)
@@ -193,7 +194,7 @@ fcn_params_list_create <- function(max_age,max_t_fromimmigr,age_bracket_size,
   # FAST rate applying for ppl <5 OR 10 yrs in the country
   inds_fast_emigr <- 1:(n_age_compartm*(fast_rate_dur/age_bracket_size) )
   # diag(K_emigr)[inds_fast_emigr] = -rep(emigr_rate$fast, fast_rate_dur/age_bracket_size )
-  message(n_timefromimmigr_compartm)
+  # message(n_timefromimmigr_compartm)
   message(paste0("Kdeath dim: ",dim(K_death)))
   diag(K_death) = -rep(death_rates,n_timefromimmigr_compartm)
   # inflow_vect=matrix(0,nrow = n_dim,ncol=1),

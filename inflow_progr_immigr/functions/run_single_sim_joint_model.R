@@ -31,7 +31,7 @@ list_joint_sol <- run_joint_ode_dde_model(l_pop_params=list(
   K_death=joint_CoB_UK_params$K_death,
   m_inflow_total_volumes=joint_CoB_UK_params$m_inflow_total_volumes,
   CoB_init_cond=with(joint_CoB_UK_params,
-                     CoB_pop_dyn[nrow(CoB_pop_dyn)-(sim_end_yr-sim_start_yr),]), 
+                     CoB_pop_dyn[nrow(CoB_pop_dyn)-(sim_end_yr-sim_start_yr),]),
   contact_matr = cont_matr, n_init_infect=1e3) )
 m_joint_sol <- list_joint_sol[["df_dom"]]
 toc()

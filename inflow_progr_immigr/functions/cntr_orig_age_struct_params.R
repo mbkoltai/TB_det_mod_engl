@@ -1,7 +1,6 @@
 # library(wpp2019); 
 data(pop)
 
-joint_CoB_UK_params <- list()
 # load CoB data
 CoB_pop_age_struct <- left_join(
   popF %>% 
@@ -31,20 +30,25 @@ fcn_CoB_agedistrib <- lapply(unique(CoB_pop_age_struct$age_num),
 if (F) {
   plot(seq.default(2.5,87.5,5),unlist(lapply(1:length(fcn_CoB_agedistrib),
                 function(x) fcn_CoB_agedistrib[[x]](0) ) ),type="b",xlab="age",ylab="# ppl")
-  ss <- smooth.spline(seq.default(age_resol,87.5,by=5),
+  ss <- smooth.spline(seq.default(joint_CoB_UK_params$age_resol,87.5,by=5),
                 unlist(lapply(1:length(fcn_CoB_agedistrib),
                 function(x) fcn_CoB_agedistrib[[x]](0))) )
-  points(seq.default(1.25,88.75,age_resol),
-         predict(object=ss,x=seq.default(1.25,88.75,age_resol))$y,type="b",col="blue")
+  points(seq.default(1.25,88.75,joint_CoB_UK_params$age_resol),
+         predict(object=ss,x=seq.default(1.25,88.75,joint_CoB_UK_params$age_resol))$y,
+         type="b",col="blue")
 }
 
-finer_age_resol <- seq.default(1.25,max_agelim-1.25,age_resol)
+finer_age_resol <- seq.default(1.25,joint_CoB_UK_params$max_agelim-1.25,
+                               joint_CoB_UK_params$age_resol)
 split_pop_props <- lapply(0:70, 
-        function(t) ( (predict(object=smooth.spline(seq.default(age_resol,max_agelim-age_resol,by=5), 
+        function(t) ( (predict(object=smooth.spline(seq.default(joint_CoB_UK_params$age_resol,
+                          joint_CoB_UK_params$max_agelim - joint_CoB_UK_params$age_resol,by=5), 
                 unlist(lapply(1:length(fcn_CoB_agedistrib), 
         function(x) fcn_CoB_agedistrib[[x]](t))) ),
                     x=finer_age_resol)$y)/(rep(sapply(seq(1,length(finer_age_resol),by=2), 
-        function(x) sum(predict(object=smooth.spline(seq.default(age_resol,max_agelim-age_resol,by=5), 
+        function(x) sum(predict(object=smooth.spline(
+          seq.default(joint_CoB_UK_params$age_resol,joint_CoB_UK_params$max_agelim - 
+                        joint_CoB_UK_params$age_resol,by=5), 
                     unlist(lapply(1:length(fcn_CoB_agedistrib), 
         function(x) fcn_CoB_agedistrib[[x]](t))) ),
                     x=finer_age_resol)$y[x:(x+1)])),each=2)) ) )
