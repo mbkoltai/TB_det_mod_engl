@@ -20,7 +20,7 @@ ggplot(aes(x=year,y=exp(value),color=name,group=name)) +
 }
 
 # convert to actual values
-ARI_dodd2016 <- (lari_dodd_bycntr %>%
+joint_CoB_UK_params$ARI_dodd2016 <- (lari_dodd_bycntr %>%
     filter(iso3 %in% c("India"="IND","Pakistan"="PAK",
     "Bangladesh"="BGD","Sub_Saharan_Africa"="NGA")[names(c("India"="IND","Pakistan"="PAK",
     "Bangladesh"="BGD","Sub_Saharan_Africa"="NGA")) %in% sel_eth_group] & 
@@ -31,24 +31,25 @@ ARI_dodd2016 <- (lari_dodd_bycntr %>%
 
 rm(lari_dodd_bycntr)
 
-if (length(1950:2020)>length(ARI_dodd2016)) {
-  ARI_dodd2016 <- c(ARI_dodd2016,
-                    rep(tail(ARI_dodd2016,1),length(1950:2020)-length(ARI_dodd2016)))
+if (length(1950:2020)>length(joint_CoB_UK_params$ARI_dodd2016)) {
+  joint_CoB_UK_params$ARI_dodd2016 <- c(joint_CoB_UK_params$ARI_dodd2016,
+                    rep(tail(joint_CoB_UK_params$ARI_dodd2016,1),
+                        length(1950:2020)-length(joint_CoB_UK_params$ARI_dodd2016)))
 }
 
 # plot ARI
 if (F) {
-plot(1950:2020,ARI_dodd2016,type="b",xlab="",ylab="ARI",
-     ylim=c(0,1.05*max(ARI_dodd2016,na.rm=T)),cex=2/3)
+plot(1950:2020,joint_CoB_UK_params$ARI_dodd2016,type="b",xlab="",ylab="ARI",
+     ylim=c(0,1.05*max(joint_CoB_UK_params$ARI_dodd2016,na.rm=T)),cex=2/3)
 }
 
 # fill in incid values from WHO? this is not correct bc these are indicdence numbers, 
 # not equal to FoI
-if (F) {
-  # from https://ourworldindata.org/grapher/incidence-of-tuberculosis-sdgs
-  ARI_dodd2016[is.na(ARI_dodd2016)] <- tail(
-    ARI_dodd2016[!is.na(ARI_dodd2016)],1)*c(217,208,202,197)/225
-}
+# if (F) {
+#   # from https://ourworldindata.org/grapher/incidence-of-tuberculosis-sdgs
+#   joint_CoB_UK_params$ARI_dodd2016[is.na(joint_CoB_UK_params$ARI_dodd2016)] <- tail(
+#     joint_CoB_UK_params$ARI_dodd2016[!is.na(joint_CoB_UK_params$ARI_dodd2016)],1)*c(217,208,202,197)/225
+# }
 
 if (F) {
   # ARI estimates

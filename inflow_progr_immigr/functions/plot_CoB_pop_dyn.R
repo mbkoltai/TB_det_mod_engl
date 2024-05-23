@@ -3,8 +3,8 @@ p <- bind_rows(data.frame(
   joint_CoB_UK_params$m_CoB_agestruct/1e3,
   year=(joint_CoB_UK_params$agestr_data_start_yr-1)+
     (1:nrow(joint_CoB_UK_params$m_CoB_agestruct)),type="data"),
-  data.frame(CoB_pop_dyn/1e6,year=(joint_CoB_UK_params$sim_start_yr-1)+
-               (1:nrow(CoB_pop_dyn)),type="model")) %>%
+  data.frame(joint_CoB_UK_params$CoB_pop_dyn/1e6,year=(joint_CoB_UK_params$sim_start_yr-1)+
+               (1:nrow(joint_CoB_UK_params$CoB_pop_dyn)),type="model")) %>%
   pivot_longer(!c(year,type),names_to = "agegroup") %>%
   mutate(agegroup=2.5*as.numeric(gsub("X","",agegroup))) %>%
 ggplot(aes(x=year,y=value,color=type,group=type)) +
@@ -21,14 +21,15 @@ if (log_flag) { p <- p+scale_y_log10() }; p
 if (F) {
   # ggsave(paste0("output/ODEs/time_since_immigr/CoB_domestic/",sel_eth_group,
   #       "_age_struct_model_data.png"),width=33,height=16,units="cm")
-  ggsave(paste0(folder_path,sel_eth_group,"/CoB_pop_dyn_hist.png"), width=44,height=22,units="cm")
+  ggsave(paste0(folder_path,sel_eth_group,"/joint_CoB_UK_params$CoB_pop_dyn_hist.png"), 
+         width=44,height=22,units="cm")
 }
 
 if (F) {
   # check pop dyn
-  CoB_pop_dyn %>% as.data.frame() %>%
+  joint_CoB_UK_params$CoB_pop_dyn %>% as.data.frame() %>%
     mutate(t=joint_CoB_UK_params$sim_start_yr:joint_CoB_UK_params$sim_end_yr) %>% 
-    # ,total_pop=rowSums(CoB_pop_dyn)
+    # ,total_pop=rowSums(joint_CoB_UK_params$CoB_pop_dyn)
     pivot_longer(!t) %>%
     mutate(agegr=as.numeric(gsub("V","",name))) %>%
     ggplot(aes(x=t,y=value/1e6)) + 
@@ -77,7 +78,8 @@ if (F) {
   
   back_calc_pop[1,] = CoB_hist_pop$pop_n[1]*(joint_CoB_UK_params$m_CoB_agestruct[1,]/
                                                sum(joint_CoB_UK_params$m_CoB_agestruct[1,]))
-  t_span_pop_backcalc <- c(with(joint_CoB_UK_params, (sim_start_yr:agestr_data_start_yr)-sim_start_yr)+1)[-1]
+  t_span_pop_backcalc <- c(with(joint_CoB_UK_params,
+                                (sim_start_yr:agestr_data_start_yr)-sim_start_yr)+1)[-1]
   
   for (k_yr in t_span_pop_backcalc) {
     birth_scale <- 1# ifelse(k_yr<50,1.1,ifelse(k_yr<63,1.2,1.33))
@@ -97,7 +99,8 @@ if (F) {
     geom_point(data=data.frame(time=joint_CoB_UK_params$agestr_data_start_yr,
                                name=joint_CoB_UK_params$d_age*(1:joint_CoB_UK_params$n_age),
                                value=joint_CoB_UK_params$m_CoB_agestruct[1,]/1e3)) + 
-    geom_point(data=data.frame(time=joint_CoB_UK_params$agestr_data_start_yr,
-                               name=joint_CoB_UK_params$d_age*(1:joint_CoB_UK_params$n_age),value=1),color=NA) +
+    geom_point(data=data.frame(
+                  time=joint_CoB_UK_params$agestr_data_start_yr,
+                  name=joint_CoB_UK_params$d_age*(1:joint_CoB_UK_params$n_age),value=1),color=NA) +
     ylab("million ppl") + scale_y_continuous(limits=c(0,NA)) + theme_bw()  
 }

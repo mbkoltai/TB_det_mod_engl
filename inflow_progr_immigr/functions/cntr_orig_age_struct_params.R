@@ -1,6 +1,7 @@
 # library(wpp2019); 
 data(pop)
 
+joint_CoB_UK_params <- list()
 # load CoB data
 CoB_pop_age_struct <- left_join(
   popF %>% 
@@ -55,13 +56,13 @@ to_split_pop_sizes <- lapply(0:70, function(t_x) unlist(lapply(1:length(fcn_CoB_
 
 # we need to break the 5-yr brackets into 2.5-yr
 # matrix of pop size values
-matr_CoB_agestruct <- t(bind_cols(lapply((0:70)+1, function(x) 
+joint_CoB_UK_params$m_CoB_agestruct <- t(bind_cols(lapply((0:70)+1, function(x) 
   to_split_pop_sizes[[x]]*split_pop_props[[x]] ) )) %>% as.matrix()
-rownames(matr_CoB_agestruct) <- c()
+rownames(joint_CoB_UK_params$m_CoB_agestruct) <- c()
 
 # plot
 if (F) {
-data.frame(year=1950:2020,matr_CoB_agestruct) %>%
+data.frame(year=1950:2020,joint_CoB_UK_params$m_CoB_agestruct) %>%
     filter(year %% 3==0) %>%
     pivot_longer(!year) %>% 
     mutate(age=as.numeric(gsub("X","",name))*2.5,
@@ -128,14 +129,20 @@ fcn_CoB_death_rate_by_year <- lapply(unique(CoB_annual_deaths_by_age$Year),
                 y=unlist(lapply(unique(CoB_annual_deaths_by_age$age_num), function(x_age)
                           fcn_CoB_death_rate_byage[[x_age]](x-1950))),rule=1) )
 # values in matrix
-matr_CoB_deaths_by_age <- t(bind_cols(
+joint_CoB_UK_params$m_CoB_deaths_by_age <- t(bind_cols(
   lapply(1:length(unique(CoB_annual_deaths_by_age$Year)),
          function(x_yr) smooth.spline(
            x=1:(2*(max(CoB_annual_deaths_by_age$age_num))),
            y=rep(fcn_CoB_death_rate_by_year[[x_yr]](
              1:max(CoB_annual_deaths_by_age$age_num)),each=2),
            nknots=2*max(CoB_annual_deaths_by_age$age_num))$y) )) %>% as.matrix()
-colnames(matr_CoB_deaths_by_age) <- c(); rownames(matr_CoB_deaths_by_age) <- c()
+colnames(joint_CoB_UK_params$m_CoB_deaths_by_age) <- c()
+rownames(joint_CoB_UK_params$m_CoB_deaths_by_age) <- c()
+
+# delete unused
+rm(fcn_CoB_death_rate_by_year)
+rm(CoB_annual_deaths_by_age)
+# matr_CoB_agestruct m_CoB_deaths_by_age
 
 # FORCE OF INFECTION
 source("inflow_progr_immigr/functions/foi_estimates.R")

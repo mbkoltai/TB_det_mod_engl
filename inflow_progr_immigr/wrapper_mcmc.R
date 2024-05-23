@@ -9,7 +9,7 @@
 
 folder_path <- paste0("output/inflow_progr_immigr/mcmc/")
 # select ethnic group
-sel_eth_group=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[3]
+sel_eth_group=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[4]
 
 # load functions
 source("fcns/main_fcns.R")
@@ -47,16 +47,15 @@ val_fast_emigr_dur <- 5
 LT_emigr <- 1 # if set to 2 -> no LT emigration
 # params in country of origin
 source("inflow_progr_immigr/functions/cntr_orig_age_struct_params.R")
-joint_CoB_UK_params <- list(n_age=max_agelim/age_resol,d_age=age_resol,t_max=2020-1950,
+joint_CoB_UK_params <- c(joint_CoB_UK_params,
+                         list(n_age=max_agelim/age_resol,d_age=age_resol,t_max=2020-1950,
                          p_F=1/6, sigma_F=1/3, sigma_S_baseval=1/100,
                          # age dependency of slow progression: start and steepness
                          slow_progr_age=NA,
                          slow_progr_expdep=0.08,
-                         m_CoB_agestruct=matr_CoB_agestruct,
-                         m_CoB_deaths_by_age=matr_CoB_deaths_by_age, # 
-                         vect_foi=ARI_dodd2016/ARI_dodd2016[1],
+                         vect_foi=joint_CoB_UK_params$ARI_dodd2016/joint_CoB_UK_params$ARI_dodd2016[1],
                          foi_init=1/15, # 1/50
-                         k_recov=1/3,k_TB_death=1/4)
+                         k_recov=1/3,k_TB_death=1/4))
 source("inflow_progr_immigr/functions/construc_param_list.R")
 # load contact matrix for country of orig
 source("inflow_progr_immigr/functions/contact_matrix.R")
@@ -65,126 +64,28 @@ source("inflow_progr_immigr/functions/contact_matrix.R")
 flag_imm_scaling=F; scale_start_yr=ifelse(flag_imm_scaling,2000,NA)
 source("inflow_progr_immigr/functions/params_forcing_functions.R")
 ### PLOT total immigr trend
-if (F) {
-flag_imm_plot="sim"
-source("inflow_progr_immigr/functions/plot_immigr_sources.R",print.eval=T)
-# save
-paste0(folder_path,sel_eth_group,"/tot_immigr_trend_data_sim",
-       ifelse(flag_imm_scaling,paste0("_scalingfrom",scale_start_yr),
-              "_noinflowscale"),".png") %>% 
-  ggsave(width=44,height=22,units="cm")
-}
+source("inflow_progr_immigr/functions/plot_immigr_trend.R")
+
 # COUNTRY of ORIGIN POPUL model
+flag_CoB_plot=F
 source("inflow_progr_immigr/functions/cntr_of_orig_pop_model.R")
-if (F) { 
-log_flag=F; source("inflow_progr_immigr/functions/plot_CoB_pop_dyn.R",print.eval=T)
-paste0(folder_path,sel_eth_group,"/CoB_pop_dyn.png")  %>%
-  ggsave(width=44,height=22,units="cm") }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# SOLVE EQUATIONS for population dynamics IN THE UK
-
-# create matrix
-m_pop_dyn_dom <- matrix(0,ncol=joint_CoB_UK_params$n_dim,
-                        nrow=joint_CoB_UK_params$max_t+1)
-# RUN (~0.2s)
-tic()
-for (n_t in 2:nrow(m_pop_dyn_dom)) {
-  m_pop_dyn_dom[n_t,] <- m_pop_dyn_dom[n_t-1,] +
-    deriv_pop_linear_age_timefromimmigr(time=n_t,
-                                        state_vars=m_pop_dyn_dom[n_t-1,],
-                                        parms=joint_CoB_UK_params) }
-toc()
-
-# adjust init values
-flag_initcond_adj=F
-if (flag_initcond_adj) {
-source("inflow_progr_immigr/functions/corr_init_val.R")
-# init conditions: round(m_pop_dyn_dom[1,1:joint_CoB_UK_params$n_age],1)
-png(paste0(folder_path,sel_eth_group,"/init_cond_corr.png"), 
-    width=33,height=22,units="cm",res=150)
+# SOLVE EQUATIONS for population dynamics IN THE UK (not needed to run transmission model)
+if (F) {
+source("inflow_progr_immigr/functions/run_uk_pop_dyn.R")
 }
-
-# dataframe for whole pop dynamics
-pop_age_tfrom_imm <- fcn_wrangle_popdyn_to_df(pop_dyn_matr=m_pop_dyn_dom,
-                            pop_dom_pars=joint_CoB_UK_params,age_max=max_agelim)
-# source("inflow_progr_immigr/functions/plot_dom_pop_distr_2011_2021.R",print.eval=T)
-
-# PLOT (aggregate ONLY by age, not time since immigr)
-# age distrib in 2011 and 2021
-if (F){
-source("inflow_progr_immigr/functions/plot_dom_pop_distr_2011_2021.R",print.eval=T)
-# save
-paste0(folder_path,sel_eth_group,"/pop_distrib_simul_ONS_2011_2021",
-         ifelse(flag_initcond_adj,"_initcondCORR","_NOinitcond"),
-         ifelse(flag_imm_scaling,paste0("_inflowscale",scale_start_yr),""),".png") %>% 
-    ggsave(width=44,height=22,units="cm")
-}
-# plot of popul dynamics in UK (from 1975)
-if (F){
-source("inflow_progr_immigr/functions/plot_dom_pop_dyn.R",print.eval=T)
-} 
-
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # JOINT MODEL: cntr of origin + immigration + progression in UK
 
 # create matrix for results
-joint_CoB_UK_params$time_step=1; n_init_inf=1e3
+joint_CoB_UK_params$time_step=1
+source("inflow_progr_immigr/functions/run_single_sim_joint_model.R")
 
-# RUN single SIMULATION
-diag(joint_CoB_UK_params$K_progr_slow) = (-rep(joint_CoB_UK_params$sigma_S,
-                                     joint_CoB_UK_params$max_t/joint_CoB_UK_params$d_age))
-diag(joint_CoB_UK_params$K_progr_fast) = (-rep(joint_CoB_UK_params$sigma_F,joint_CoB_UK_params$n_dim))
-tic()
-list_joint_sol <- run_joint_ode_dde_model(l_pop_params=list(
-  t_step=1, # joint_CoB_UK_params$time_step
-  n_dim=joint_CoB_UK_params$n_dim,
-  d_age=joint_CoB_UK_params$d_age,
-  n_age=joint_CoB_UK_params$n_age,
-  p_F=joint_CoB_UK_params$p_F,
-  sigma_S=joint_CoB_UK_params$sigma_S,
-  sigma_F=joint_CoB_UK_params$sigma_F,
-  k_recov=joint_CoB_UK_params$k_recov,
-  k_TB_death=joint_CoB_UK_params$k_TB_death,
-  sim_start_yr=joint_CoB_UK_params$sim_start_yr,
-  sim_end_yr=joint_CoB_UK_params$sim_end_yr,
-  m_CoB_deaths_by_age=joint_CoB_UK_params$m_CoB_deaths_by_age,
-  data_start_year=joint_CoB_UK_params$data_start_year,
-  n_switch_yr=joint_CoB_UK_params$n_switch_yr,
-  foi_init=joint_CoB_UK_params$foi_init,
-  vect_foi=joint_CoB_UK_params$vect_foi,
-  death_rate_1950=joint_CoB_UK_params$death_rate_1950,
-  birth_rate_pre1950=joint_CoB_UK_params$birth_rate_pre1950,
-  ann_births=joint_CoB_UK_params$ann_births,
-  K_progr_slow=joint_CoB_UK_params$K_progr_slow,
-  K_progr_fast=joint_CoB_UK_params$K_progr_fast,
-  K_age=joint_CoB_UK_params$K_age,
-  K_emigr=joint_CoB_UK_params$K_emigr,
-  K_death=joint_CoB_UK_params$K_death,
-  m_inflow_total_volumes=joint_CoB_UK_params$m_inflow_total_volumes,
-  CoB_init_cond=CoB_pop_dyn[nrow(CoB_pop_dyn)-
-                      with(joint_CoB_UK_params,sim_end_yr-sim_start_yr),], 
-  contact_matr = cont_matr, n_init_infect=1e3) )
-m_joint_sol <- list_joint_sol[["df_dom"]]
-toc()
-
-# prevalence (in CoB) in 1975 or its dynamics
-if (F) {
-  k_plot_type=2; k_var=2
-fcn_CoB_prevalence_plot(joint_sol=list_joint_sol$ode_sol[,-1],
-                        plot_type=c("stat","dyn")[k_plot_type],
-                        joint_params=joint_CoB_UK_params, 
-                        cob_matr_pop_dyn = CoB_pop_dyn,
-                        val_abline=20, var_name=c("Ls","Lf","I")[k_var],
-                        sel_eth=sel_eth_group,plot_theme=standard_theme)
-  # save
-  paste0(folder_path,sel_eth_group,"/prevalence_",c("stat","dyn")[k_plot_type],"_",
-         c("Ls","Lf","I")[k_var],".png") %>% 
-    ggsave(width=44,height=22,units="cm")
-}
+# plot CoB prevalence
+if (F) {   source("inflow_progr_immigr/functions/plot_CoB_preval_dyn.R") }
 
 # create dataframe of incident cases
-# source("inflow_progr_immigr/functions/create_incid_df.R")
 incid_age_tfrom_imm = fcn_incid_age_tfrom_imm(model_output=m_joint_sol,
                               joint_params=joint_CoB_UK_params,
                               age_res=age_resol, age_upp_lim=max_agelim)
@@ -197,7 +98,7 @@ l_ets_plot = fcn_df_ETS_plot(ETS_tsince_aggr = ETS_time_since_entry_aggr,
 # plot single model run vs ETS
 fit_params <- c("p_F","sigma_F","sigma_S_baseval","slow_progr_expdep",
                 "foi_init","foi_exp_last_yrs")
-joint_CoB_UK_params$foi_exp_last_yrs=1
+# joint_CoB_UK_params$foi_exp_last_yrs=1
 
 # PLOT
 if (F) {
@@ -205,8 +106,7 @@ fcn_plot_incid_model_ETS_tsince_age(df_incid=incid_age_tfrom_imm,
                                     df_ets=l_ets_plot$df_ets_plot,
                                     log_flag_val=F, var_plot=c("t_since","age")[1],
                                     flag_imm_scale = flag_imm_scaling,
-                                    LLH_flag=NA,
-                                    joint_params=joint_CoB_UK_params,
+                                    LLH_flag=NA, joint_params=joint_CoB_UK_params,
                                     fit_param_names=fit_params,
                                     stand_theme=standard_theme)
 }
@@ -274,14 +174,14 @@ if (T) {
 
 if (F) {
 df_mcmc_params <- read_csv(paste0("output/inflow_progr_immigr/mcmc/",sel_eth_group,
-         "/df_mcmc_params_nrow20000_sd0.02_priors0.3_0.5_0.001_0.2_0.1_1.csv"))
+         "/df_mcmc_params_nrow3000_sd50_priors0.4_0.33_4e-04_0.14_0.07_1noscaleinflow.csv"))
 }
 
 # trace LLH of accepted parsets
 plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH") 
 #  %>% filter(row_number()<100)
 # select burn-in threshold
-n_burn_in=round(0.55*sum(df_mcmc_params$ACCEPT,na.rm=T)); abline(v=n_burn_in,col="red")
+n_burn_in=round(0.4*sum(df_mcmc_params$ACCEPT,na.rm=T)); abline(v=n_burn_in,col="red")
 
 # mean of accepted params
 acc_params_signif = signif(colMeans(

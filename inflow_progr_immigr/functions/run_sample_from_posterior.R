@@ -8,6 +8,7 @@ n_samples <- list(
 k_cntr=0
 for (k_sel_row in n_samples[[sample_type]]) {
   k_cntr=k_cntr+1
+  if (!exists("all_params_mcmc")) {all_params_mcmc <- joint_CoB_UK_params}
   all_params_mcmc[fit_params] <- unlist( (
     (df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),])[k_sel_row,fit_params])
   # regenerate slow progr rates

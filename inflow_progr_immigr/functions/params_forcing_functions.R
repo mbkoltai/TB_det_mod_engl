@@ -1,3 +1,5 @@
+# joint_CoB_UK_params$m_CoB_agestruct m_inflow_total_volumes
+
 # add forcing functions to params
 # forcing fcn for age distrib of immigr flows
 flag_dyn_agestruct <- T
@@ -127,6 +129,17 @@ joint_CoB_UK_params$m_inflow_total_volumes <- lapply(
     joint_CoB_UK_params$fcn_inflow_total_volumes[[x]](
       0:joint_CoB_UK_params$max_t)) %>% bind_cols() %>% as.matrix()
 colnames(joint_CoB_UK_params$m_inflow_total_volumes) <- c()
+
+# clean out unused functions
+joint_CoB_UK_params$fcn_dyn_agedistrib <- NULL
+joint_CoB_UK_params$forcing_LT_prop <- NULL
+joint_CoB_UK_params$forcing_prop_LT_smooth <- NULL
+joint_CoB_UK_params$forcing_immigr_tot_prop_lastval <- NULL
+joint_CoB_UK_params$fcn_inflow_total_volumes <- NULL
+#
+# rm(customfiltered20240117_T15_55_27Z)
+# joint_CoB_UK_params$matr_CoB_agestruct <- matr_CoB_agestruct; rm(matr_CoB_agestruct)
+# joint_CoB_UK_params$matr_CoB_deaths_by_age <- matr_CoB_deaths_by_age; rm(matr_CoB_deaths_by_age)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
