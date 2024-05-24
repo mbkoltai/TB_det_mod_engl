@@ -105,19 +105,18 @@ if (F) {
 fcn_plot_incid_model_ETS_tsince_age(df_incid=incid_age_tfrom_imm,
                                     df_ets=l_ets_plot$df_ets_plot,
                                     log_flag_val=F, var_plot=c("t_since","age")[1],
-                                    flag_imm_scale = flag_imm_scaling,scale_year = scale_start_yr,
+                                    flag_imm_scale=flag_imm_scaling,scale_year=scale_start_yr,
                                     LLH_flag=fcn_calc_log_llh(list_sol=list_joint_sol,
-                                      list_ets = l_ets_plot,
-                                      joint_params = joint_CoB_UK_params), 
+                                      list_ets=l_ets_plot,joint_params=joint_CoB_UK_params), 
                                     joint_params=joint_CoB_UK_params,
                                     fit_param_names=fit_params,
                                     stand_theme=standard_theme)
   # SAVE
   if (F) {
-    paste0(folder_path,sel_eth_group,"/single_run_",
-           paste0(c(fit_params,ifelse(flag_imm_scaling,"scalefrom","noinflowscale")), 
-                  c(signif(unlist(joint_CoB_UK_params[fit_params]),digits=2),
-                    ifelse(flag_imm_scaling,scale_start_yr,"")), collapse=","),
+    paste0(folder_path,sel_eth_group,"/single_run_", paste0(c(fit_params,
+           ifelse(flag_imm_scaling,"scalefrom","noinflowscale")),
+             c(signif(unlist(joint_CoB_UK_params[fit_params]),digits=2),
+              ifelse(flag_imm_scaling,scale_start_yr,"")), collapse=","),
            ifelse(log_flag,"_LOG",""),".png") %>%
       ggsave(width=33,height=16,units="cm")   }
   
