@@ -60,7 +60,6 @@ joint_CoB_UK_params <- c(joint_CoB_UK_params,
                  group_by(n_age) %>% mutate(prop=n/sum(n)) %>%
                  group_by(n_age) %>%
                  summarise(rate_per_yr=sum(prop*rate_per_yr)))$rate_per_yr,
-  #  %>% ungroup() %>% select(year,age,rate_per_yr)
   last_yr=joint_CoB_UK_params$sim_end_yr-1,
   emigr_data_startyear=min(migrant_journey_totals$EntryYear),
   imm_data_start_year=1975)
@@ -148,7 +147,7 @@ joint_CoB_UK_params$death_rate_1950 <- c(
     K_age_CoB %*% (joint_CoB_UK_params$m_CoB_agestruct[1,]*1e3) )/(
       joint_CoB_UK_params$m_CoB_agestruct[1,]*1e3) )
 
-rm(immigr_agedistrib_aggr)
+# rm(immigr_agedistrib_aggr)
 
 # xx = "data/demogr_migration_data/Population-data-for-countries-etc-by-year.csv" %>% 
 # read_csv() %>% rename(year=time,pop_n=Population) %>% filter(name %in% sel_eth_group)

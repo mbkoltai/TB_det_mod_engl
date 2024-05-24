@@ -488,8 +488,10 @@ fnc_reshape_modeloutput_matrix <- function(model_output,param_list,row_inds) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### convert output matrix (domestic prevalence of Ls/Lf) to dataframe ----
 
-fcn_incid_age_tfrom_imm <- function(model_output,joint_params,
-                                    age_res,age_upp_lim)  {
+fcn_incid_age_tfrom_imm <- function(model_output,joint_params)  {
+  
+  age_upp_lim <- joint_params$max_agelim
+  age_res <- joint_params$age_resol
   model_output %>% # [,-(1:(4*joint_params$n_age))]
     data.frame() %>% 
     mutate(time=row_number(), # *joint_params$time_step,

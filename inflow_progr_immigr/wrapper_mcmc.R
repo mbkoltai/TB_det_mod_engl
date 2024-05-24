@@ -47,16 +47,15 @@ joint_CoB_UK_params$val_fast_emigr_dur <- 5
 joint_CoB_UK_params$LT_emigr <- 1 # if set to 2 -> no LT emigration
 # params in country of origin
 source("inflow_progr_immigr/functions/cntr_orig_age_struct_params.R")
+if (!any(grepl("sigma",names(joint_CoB_UK_params)))) {
 joint_CoB_UK_params <- c(joint_CoB_UK_params,
-                         list(n_age=joint_CoB_UK_params$max_agelim/joint_CoB_UK_params$age_resol,
-                              d_age=joint_CoB_UK_params$age_resol,
-                              t_max=2020-1950,
-                         p_F=1/6, sigma_F=1/3, sigma_S_baseval=1/100,
-                         # age dependency of slow progression: slow_progr_age=NA,
+                    list(n_age=joint_CoB_UK_params$max_agelim/joint_CoB_UK_params$age_resol,
+                         d_age=joint_CoB_UK_params$age_resol,
+                         p_F=1/3, sigma_F=1/5, sigma_S_baseval=1/1e4,
                          slow_progr_expdep=0.08,
                          vect_foi=joint_CoB_UK_params$ARI_dodd2016/joint_CoB_UK_params$ARI_dodd2016[1],
-                         foi_init=1/15, # 1/50
-                         k_recov=1/3,k_TB_death=1/4))
+                         foi_init=1/10,
+                         k_recov=1/3,k_TB_death=1/4))} 
 source("inflow_progr_immigr/functions/construc_param_list.R")
 # load contact matrix for country of orig
 source("inflow_progr_immigr/functions/contact_matrix.R")
@@ -84,12 +83,12 @@ joint_CoB_UK_params$time_step=1
 source("inflow_progr_immigr/functions/run_single_sim_joint_model.R")
 
 # plot CoB prevalence
-if (F) {   source("inflow_progr_immigr/functions/plot_CoB_preval_dyn.R") }
+if (F) {save_flag=F; source("inflow_progr_immigr/functions/plot_CoB_preval_dyn.R",print.eval=T) }
 
 # create dataframe of incident cases
 incid_age_tfrom_imm = fcn_incid_age_tfrom_imm(model_output=m_joint_sol,
-                              joint_params=joint_CoB_UK_params,
-                              age_res=age_resol, age_upp_lim=max_agelim)
+                              joint_params=joint_CoB_UK_params) # age_res=age_resol, age_upp_lim=max_agelim
+
 # shape ETS data
 l_ets_plot = fcn_df_ETS_plot(ETS_tsince_aggr = ETS_time_since_entry_aggr,
                               sel_eth = sel_eth_group,
