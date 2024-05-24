@@ -78,18 +78,7 @@ fit_params <- c("p_F","sigma_F","sigma_S_baseval","slow_progr_expdep",
 joint_CoB_UK_params$foi_exp_last_yrs=1
 
 # LIKELIHOOD CALC
-matr_model <- fnc_reshape_modeloutput_matrix(
-  model_output=list_joint_sol[["df_dom"]], 
-  param_list=list( n_dim=joint_CoB_UK_params$n_dim, n_age=joint_CoB_UK_params$n_age,
-    sigma_S=joint_CoB_UK_params$sigma_S,
-    sigma_F=joint_CoB_UK_params$sigma_F),
-  row_inds=l_ets_plot$ets_row_inds)
-
-# LIKELIHOOD CALCULATION
-log_llh = dpois(x=c( as.matrix(
-  (l_ets_plot$matr_ets %>% filter(n_t_since_imm<=joint_CoB_UK_params$max_t/5))[,-(1:2)] ) ),
-  lambda=c(matr_model),log=T)
-sum(log_llh[!is.infinite(log_llh)],na.rm=T)
+# fcn_calc_log_llh(list_sol = list_joint_sol,list_ets = l_ets_plot,joint_params = joint_CoB_UK_params)
 
 ########################## ########################## ##########################
 # PLOT
@@ -99,7 +88,9 @@ fcn_plot_incid_model_ETS_tsince_age(df_incid=incid_age_tfrom_imm,
                                     log_flag_val=log_flag, var_plot=c("t_since","age")[1],
                                     joint_params = joint_CoB_UK_params,
                                     fit_param_names=fit_params,
-                                    LLH_flag=sum(log_llh[!is.infinite(log_llh)],na.rm=T),
+                                    LLH_flag=fcn_calc_log_llh(list_sol = list_joint_sol,
+                                                              list_ets = l_ets_plot,
+                                                              joint_params = joint_CoB_UK_params),
                                     flag_imm_scale=flag_imm_scaling,scale_year=scale_start_yr,
                                     stand_theme=standard_theme)
 

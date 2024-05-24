@@ -55,6 +55,7 @@ joint_CoB_UK_params <- c(joint_CoB_UK_params,
                          slow_progr_expdep=0.08,
                          vect_foi=joint_CoB_UK_params$ARI_dodd2016/joint_CoB_UK_params$ARI_dodd2016[1],
                          foi_init=1/10,
+                         foi_exp_last_yrs=1,
                          k_recov=1/3,k_TB_death=1/4))} 
 source("inflow_progr_immigr/functions/construc_param_list.R")
 # load contact matrix for country of orig
@@ -98,17 +99,28 @@ l_ets_plot = fcn_df_ETS_plot(ETS_tsince_aggr = ETS_time_since_entry_aggr,
 # plot single model run vs ETS
 fit_params <- c("p_F","sigma_F","sigma_S_baseval","slow_progr_expdep",
                 "foi_init","foi_exp_last_yrs")
-# joint_CoB_UK_params$foi_exp_last_yrs=1
 
 # PLOT
 if (F) {
 fcn_plot_incid_model_ETS_tsince_age(df_incid=incid_age_tfrom_imm,
                                     df_ets=l_ets_plot$df_ets_plot,
                                     log_flag_val=F, var_plot=c("t_since","age")[1],
-                                    flag_imm_scale = flag_imm_scaling,
-                                    LLH_flag=NA, joint_params=joint_CoB_UK_params,
+                                    flag_imm_scale = flag_imm_scaling,scale_year = scale_start_yr,
+                                    LLH_flag=fcn_calc_log_llh(list_sol=list_joint_sol,
+                                      list_ets = l_ets_plot,
+                                      joint_params = joint_CoB_UK_params), 
+                                    joint_params=joint_CoB_UK_params,
                                     fit_param_names=fit_params,
                                     stand_theme=standard_theme)
+  # SAVE
+  if (F) {
+    paste0(folder_path,sel_eth_group,"/single_run_",
+           paste0(c(fit_params,ifelse(flag_imm_scaling,"scalefrom","noinflowscale")), 
+                  c(signif(unlist(joint_CoB_UK_params[fit_params]),digits=2),
+                    ifelse(flag_imm_scaling,scale_start_yr,"")), collapse=","),
+           ifelse(log_flag,"_LOG",""),".png") %>%
+      ggsave(width=33,height=16,units="cm")   }
+  
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###

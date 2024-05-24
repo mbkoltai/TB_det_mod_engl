@@ -286,6 +286,28 @@ run_joint_model <- function(t_min,t_max_val,joint_params,orig_cntr_params,
   
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# list_sol=list_joint_sol, list_ets=l_ets_plot
+
+fcn_calc_log_llh <- function(list_sol,list_ets,joint_params) {
+  
+  matrix_model <- fnc_reshape_modeloutput_matrix(
+    model_output=list_sol[["df_dom"]], 
+    param_list=list( n_dim=joint_params$n_dim, 
+                     n_age=joint_params$n_age,
+                     sigma_S=joint_params$sigma_S,
+                     sigma_F=joint_params$sigma_F),
+    row_inds=list_ets$ets_row_inds)
+  
+  # LIKELIHOOD CALCULATION
+  LOG_LLH_VAL = dpois(x=c( as.matrix(
+    (list_ets$matr_ets %>% filter(n_t_since_imm<=joint_params$max_t/5))[,-(1:2)] ) ),
+    lambda=c(matrix_model),log=T)
+  
+  sum(LOG_LLH_VAL[!is.infinite(LOG_LLH_VAL)],na.rm=T)
+  
+}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 
