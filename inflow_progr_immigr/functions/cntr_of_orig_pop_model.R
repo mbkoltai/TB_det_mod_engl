@@ -18,7 +18,7 @@ joint_CoB_UK_params$CoB_pop_dyn <- CoB_pop_dyn; rm(CoB_pop_dyn)
 # plot
 if (flag_CoB_plot) { 
   log_flag=F; source("inflow_progr_immigr/functions/plot_CoB_pop_dyn.R",print.eval=T)
-  if (F) {
-  paste0(folder_path,sel_eth_group,"/CoB_pop_dyn.png")  %>%
+  # SAVE
+  if (F) { paste0(folder_path,sel_eth_group,"/CoB_pop_dyn.png")  %>%
     ggsave(width=44,height=22,units="cm") }
-  }
+}

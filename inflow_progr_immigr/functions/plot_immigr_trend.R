@@ -1,7 +1,6 @@
 # plot immigr trend
-flag_imm_plot=T
-if (flag_imm_plot) {
-  flag_imm_plot="sim"
+# if (flag_imm_plot) {
+  # flag_imm_plot="sim"
   # plot immigr sources
   if (grepl("data",flag_imm_plot)) {
     all_immigr_sources %>%
@@ -16,10 +15,10 @@ if (flag_imm_plot) {
     # compare to simul
     # bind_rows() 
     
-    all_immigr_sources %>% 
+all_immigr_sources %>% 
       filter(grepl(ifelse(grepl("Sah",sel_eth_group),"Sahara",sel_eth_group),region)) %>%
       select(year,value,name)  %>%
-      ggplot(aes(x=year,y=value/1e3,color=name,linetype=ifelse(grepl("simul",name),"simul","data"))) + 
+ggplot(aes(x=year,y=value/1e3,color=name,linetype=ifelse(grepl("simul",name),"simul","data"))) + 
       geom_line(linewidth=1) + 
       geom_point(aes(size=ifelse(grepl("Migrant",name),1/3,NA)),shape=21,show.legend = F) +
       geom_line(data=data.frame(
@@ -42,4 +41,4 @@ if (flag_imm_plot) {
   paste0(folder_path,sel_eth_group,"/tot_immigr_trend_data_sim",
          ifelse(flag_imm_scaling,paste0("_scalingfrom",scale_start_yr),
                 "_noinflowscale"),".png") %>% ggsave(width=44,height=22,units="cm")}
-}
+# }

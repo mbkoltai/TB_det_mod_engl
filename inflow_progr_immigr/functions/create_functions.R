@@ -343,7 +343,8 @@ fcn_plot_incid_model_ETS_tsince_age <- function(df_incid,df_ets,log_flag_val,var
       scale_color_manual(values=c("red","black"))  +
       xlab("yrs since entry") + ylab("n cases") + 
       labs(color="",linewidth="",size="",caption=par_caption) +
-      ggtitle(label=sel_eth_group,subtitle=ifelse(!is.na(LLH_flag),paste0("logLLH=",round(LLH_flag)),"")) +
+      ggtitle(label=sel_eth_group,
+              subtitle=ifelse(!is.na(LLH_flag),paste0("logLLH=",round(LLH_flag)),"")) +
       theme_bw() + stand_theme + theme(axis.text.y=element_text(size=9))
     
     if (log_flag_val) { p_model_data <- p_model_data + scale_y_log10() }
@@ -367,7 +368,9 @@ fcn_plot_incid_model_ETS_tsince_age <- function(df_incid,df_ets,log_flag_val,var
       scale_color_manual(values=c("red","black")) +
       xlab("") + ylab("n cases") + 
       labs(color="",linewidth="",size="",caption=par_caption ) +
-      ggtitle(label=sel_eth_group) + theme_bw() + stand_theme + # scale_y_log10() +
+      ggtitle(label=sel_eth_group,
+              subtitle=ifelse(!is.na(LLH_flag),paste0("logLLH=",round(LLH_flag)),"")) + 
+      theme_bw() + stand_theme + # scale_y_log10() +
       theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=10))
     
     if (log_flag_val) { p_model_data <- p_model_data + scale_y_log10() }
@@ -514,11 +517,9 @@ fcn_incid_age_tfrom_imm <- function(model_output,joint_params)  {
   
   age_upp_lim <- joint_params$max_agelim
   age_res <- joint_params$age_resol
-  model_output %>% # [,-(1:(4*joint_params$n_age))]
-    data.frame() %>% 
+  model_output %>% data.frame() %>% 
     mutate(time=row_number(), # *joint_params$time_step,
            year=time+joint_params$data_start_year-1) %>%
-    # filter(year>=joint_params$data_start_year & time %% 1 == 0) %>%
     pivot_longer(!c(time,year)) %>% # 
     mutate(var_num=as.numeric(gsub("X","",name)) - 
              ifelse(as.numeric(gsub("X","",name)) <= joint_params$n_dim,0,1)*joint_params$n_dim,
@@ -542,6 +543,8 @@ fcn_incid_age_tfrom_imm <- function(model_output,joint_params)  {
            age=ifelse(age_5yr>=age_upp_lim/5,"85+",age),
            age=factor(age,levels=unique(age))) %>%
     relocate(age,.after=age_5yr) %>% relocate(year,.after=time)
+  
+  # filter(year>=joint_params$data_start_year & time %% 1 == 0) %>%
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
