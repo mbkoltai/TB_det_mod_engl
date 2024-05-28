@@ -7,7 +7,7 @@ if (!exists("dyn_age_distrib") & flag_dyn_agestruct) {
   
   dyn_age_distrib <- lapply(
     unique(read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv")$EntryYear), 
-          function(yy) data.frame(year=yy,age_group=1:(max_agelim/age_resol),
+          function(yy) data.frame(year=yy,age_group=1:(joint_CoB_UK_params$max_agelim/joint_CoB_UK_params$age_resol),
                 age_share=unlist(lapply(1:length(unique(immigr_agedistrib_aggr$agegroup)), 
                     function(n_age) rep(
                        ( read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>% 

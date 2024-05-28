@@ -1,6 +1,5 @@
 # prevalence (in CoB) in 1975 or its dynamics
 
-  k_plot_type=2; k_var=2
   fcn_CoB_prevalence_plot(joint_sol=list_joint_sol$ode_sol[,-1],
                           plot_type=c("stat","dyn")[k_plot_type],
                           joint_params=joint_CoB_UK_params, 
