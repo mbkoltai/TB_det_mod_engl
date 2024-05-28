@@ -38,6 +38,11 @@ l_incid_age_tfrom_imm <- list(); l_ets_plot_multi_cntr <- list()
 
 for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
   joint_CoB_UK_params$sel_eth_group=x
+  
+  # foi can be country specific
+  joint_CoB_UK_params$foi_init = 
+  joint_CoB_UK_params$foi_exp_last_yrs = 
+    
 # load data
 l_ets_plot_multi_cntr[[joint_CoB_UK_params$sel_eth_group]] = fcn_df_ETS_plot(
                                ETS_tsince_aggr = ETS_time_since_entry_aggr,
@@ -111,3 +116,23 @@ fcn_plot_incid_model_ETS_tsince_age(df_incid=l_incid_age_tfrom_imm[[joint_CoB_UK
                                     flag_imm_scale=flag_imm_scaling,scale_year=scale_start_yr,
                                     stand_theme=standard_theme)
 
+# all likelihoods
+unlist(lapply(c("India","Pakistan","Bangladesh","Sub_Saharan_Africa"), 
+              function(xx) l_incid_age_tfrom_imm[[xx]]$LLH)) %>% sum()
+
+lapply(c("India","Pakistan","Bangladesh","Sub_Saharan_Africa"), 
+       function(xx) data.frame(l_incid_age_tfrom_imm[[xx]]$result,ethn=xx)) %>% 
+  bind_rows() %>%
+  filter(year %in% 2006:2018) %>%
+  group_by(ethn,year,n_t_5yr) %>%
+  summarise(value=sum(value)) %>%
+ggplot(aes(x=n_t_5yr,y=value)) + facet_grid(ethn~year,scales = "free_y") +
+  geom_line() + 
+  geom_point(data=lapply(c("India","Pakistan","Bangladesh","Sub_Saharan_Africa"), 
+                 function(xx) data.frame(l_ets_plot_multi_cntr[[xx]]$df_ets_plot,ethn=xx)) %>% 
+               bind_rows() %>% group_by(ethn,year,n_t_5yr) %>%
+               summarise(value=sum(value)), color="red",alpha=1/3) +
+  xlab("time since entry") + ylab("# cases") +
+  theme_bw() + standard_theme
+
+  
