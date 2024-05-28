@@ -14,7 +14,8 @@ source("fcns/main_fcns.R")
 source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 
 # select ethnic group
-sel_eth_group=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[4]
+joint_CoB_UK_params <- list()
+joint_CoB_UK_params$sel_eth_group=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[4]
 
 # source ETS/ONS data
 source("inflow_progr_immigr/functions/ets_data_ons_denoms.R") 
@@ -31,7 +32,6 @@ death_rate_per_yr <- fcn_load_mort_rates(sel_eth = sel_eth_group,
 source("inflow_progr_immigr/functions/load_immigr_data.R")
 
 # PARAMETER LIST
-joint_CoB_UK_params <- list()
 joint_CoB_UK_params$max_agelim <- 90
 joint_CoB_UK_params$age_resol <- 2.5
 # immigration data (`immigr_agedistrib_aggr`) has coarser age brackets

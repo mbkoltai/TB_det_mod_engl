@@ -13,7 +13,8 @@ joint_CoB_UK_params$sigma_S <- with(joint_CoB_UK_params, sigma_S_baseval*exp(slo
 diag(joint_CoB_UK_params$K_progr_slow) = with(joint_CoB_UK_params,-rep(sigma_S,max_t/d_age))
 diag(joint_CoB_UK_params$K_progr_fast) = with(joint_CoB_UK_params,-rep(sigma_F,n_dim))
 # reassign force of infection scaling
-joint_CoB_UK_params$vect_foi = l_foi_estimates[[sel_eth_group]]/l_foi_estimates[[sel_eth_group]][1]
+joint_CoB_UK_params$vect_foi = l_foi_estimates[[joint_CoB_UK_params$sel_eth_group]]/
+                                  l_foi_estimates[[joint_CoB_UK_params$sel_eth_group]][1]
 joint_CoB_UK_params$vect_foi[with(joint_CoB_UK_params,(length(vect_foi)-5):length(vect_foi))]=
   with(joint_CoB_UK_params, tail(vect_foi,6)*(foi_exp_last_yrs^(1:6)))
 toc()
@@ -77,7 +78,7 @@ fcn_plot_incid_model_ETS_tsince_age(df_incid=incid_age_tfrom_imm,
                                     stand_theme=standard_theme)
 
 if (F) {
-  paste0(folder_path,sel_eth_group,"/single_run_",
+  paste0(folder_path,joint_CoB_UK_params$sel_eth_group,"/single_run_",
          paste0(c(fit_params,ifelse(flag_imm_scaling,"scalefrom","noinflowscale")), 
                 c(signif(unlist(joint_CoB_UK_params[fit_params]),digits=2),
                   ifelse(flag_imm_scaling,scale_start_yr,"")), collapse=","),
@@ -89,7 +90,7 @@ if (F) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # ETS data
 # l_ets_plot = fcn_df_ETS_plot(ETS_tsince_aggr = ETS_time_since_entry_aggr,
-#                              sel_eth = sel_eth_group,
+#                              sel_eth = joint_CoB_UK_params$sel_eth_group,
 #                              age_levels = levels(incid_age_tfrom_imm$age),
 #                              # cob_params = joint_CoB_UK_params,
 #                              joint_params = joint_CoB_UK_params)

@@ -14,15 +14,15 @@ names_cntr_spec_params <- c("cont_matr",
                             "K_emigr")
 
 # select ethnic group
-for (sel_eth_group in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
-  
+for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
+  joint_CoB_UK_params$sel_eth_group=x
   # source ETS/ONS data
   source("inflow_progr_immigr/functions/ets_data_ons_denoms.R") 
   # ets_input
   ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
   # mortality calculation
   source("inflow_progr_immigr/functions/mortality_calc.R")
-  death_rate_per_yr <- fcn_load_mort_rates(sel_eth = sel_eth_group,
+  death_rate_per_yr <- fcn_load_mort_rates(sel_eth = joint_CoB_UK_params$sel_eth_group,
                       file_path_age_sex_pyramid="data/mortality/custom-filtered-2024-02-09T18 50 54Z.csv",
                       folder_path_surv_rates="data/mortality/")
   
@@ -53,7 +53,7 @@ for (sel_eth_group in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
       p_F=0.37,
       sigma_F=2/5, sigma_S_baseval=11/1e4, slow_progr_expdep=0.12,
       foi_init=7/100, foi_exp_last_yrs=1,
-      vect_foi=l_foi_estimates[[sel_eth_group]]/l_foi_estimates[[sel_eth_group]][1],
+      vect_foi=l_foi_estimates[[joint_CoB_UK_params$sel_eth_group]]/l_foi_estimates[[joint_CoB_UK_params$sel_eth_group]][1],
       k_recov=1/3,k_TB_death=1/4)
     joint_CoB_UK_params[[assign_pars[k_par]]] <- ll[[ assign_pars[k_par] ]]
   }
@@ -72,7 +72,7 @@ for (sel_eth_group in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
   joint_CoB_UK_params$time_step=1
   
   for (k_multicntr_par in names_cntr_spec_params) {
-    l_cntr_spec_params[[sel_eth_group]] = joint_CoB_UK_params[names_cntr_spec_params]
+    l_cntr_spec_params[[joint_CoB_UK_params$sel_eth_group]] = joint_CoB_UK_params[names_cntr_spec_params]
   }
   
 }

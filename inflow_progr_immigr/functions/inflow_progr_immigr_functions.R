@@ -334,7 +334,7 @@ fcn_plot_incid_model_ETS_tsince_age <- function(df_incid,df_ets,log_flag_val,var
       df_ets %>% group_by(n_t_5yr,year) %>%
         summarise(value=sum(value),type="ETS") ) %>%
       filter(year %in% unique(df_ets$year)) %>%
-      ggplot(aes(x=n_t_5yr,y=value,color=type)) +
+ggplot(aes(x=n_t_5yr,y=value,color=type)) +
       facet_wrap(~year,scales = "free_y") + # 
       geom_line(aes(linewidth=type)) + 
       geom_point(aes(size=type),alpha=1/2) + 
@@ -343,7 +343,7 @@ fcn_plot_incid_model_ETS_tsince_age <- function(df_incid,df_ets,log_flag_val,var
       scale_color_manual(values=c("red","black"))  +
       xlab("yrs since entry") + ylab("n cases") + 
       labs(color="",linewidth="",size="",caption=par_caption) +
-      ggtitle(label=sel_eth_group,
+      ggtitle(label=joint_params$sel_eth_group,
               subtitle=ifelse(!is.na(LLH_flag),paste0("logLLH=",round(LLH_flag)),"")) +
       theme_bw() + stand_theme + theme(axis.text.y=element_text(size=9))
     
