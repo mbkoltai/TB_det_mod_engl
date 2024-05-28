@@ -9,11 +9,9 @@ for (k_par_name in fit_params) {
 }
 
 # reassign progr matrices
-joint_CoB_UK_params$sigma_S <- with(joint_CoB_UK_params,
-                                    sigma_S_baseval*exp(slow_progr_expdep*(0:(n_age-1))))
-diag(joint_CoB_UK_params$K_progr_slow) = (-rep(joint_CoB_UK_params$sigma_S,
-                                               joint_CoB_UK_params$max_t/joint_CoB_UK_params$d_age))
-diag(joint_CoB_UK_params$K_progr_fast) = (-rep(joint_CoB_UK_params$sigma_F,joint_CoB_UK_params$n_dim))
+joint_CoB_UK_params$sigma_S <- with(joint_CoB_UK_params, sigma_S_baseval*exp(slow_progr_expdep*(0:(n_age-1))))
+diag(joint_CoB_UK_params$K_progr_slow) = with(joint_CoB_UK_params,-rep(sigma_S,max_t/d_age))
+diag(joint_CoB_UK_params$K_progr_fast) = with(joint_CoB_UK_params,-rep(sigma_F,n_dim))
 # reassign force of infection scaling
 joint_CoB_UK_params$vect_foi = l_foi_estimates[[sel_eth_group]]/l_foi_estimates[[sel_eth_group]][1]
 joint_CoB_UK_params$vect_foi[with(joint_CoB_UK_params,(length(vect_foi)-5):length(vect_foi))]=
@@ -44,7 +42,7 @@ list_joint_sol <- run_joint_ode_dde_model(l_pop_params=list(
   foi_init=joint_CoB_UK_params$foi_init,
   # country-specific demogr/FOI params
   vect_foi=joint_CoB_UK_params$vect_foi,
-  contact_matr=cont_matr, 
+  contact_matr=joint_CoB_UK_params$cont_matr, 
   death_rate_1950=joint_CoB_UK_params$death_rate_1950,
   K_death=joint_CoB_UK_params$K_death,
   m_CoB_deaths_by_age=joint_CoB_UK_params$m_CoB_deaths_by_age,

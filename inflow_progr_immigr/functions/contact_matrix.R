@@ -18,3 +18,6 @@ if (nrow(cont_matr)<joint_CoB_UK_params$n_age | ncol(cont_matr)<joint_CoB_UK_par
   cont_matr <- rbind(dupl_col,do.call(rbind,
             replicate(2,dupl_col[(nrow(cont_matr)-1):nrow(cont_matr),],simplify=F)) )
 }
+
+joint_CoB_UK_params$cont_matr <- cont_matr
+rm(cont_matr)

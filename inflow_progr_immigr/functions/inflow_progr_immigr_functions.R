@@ -321,8 +321,7 @@ fcn_plot_incid_model_ETS_tsince_age <- function(df_incid,df_ets,log_flag_val,var
   par_caption=gsub("sigma","σ",
                    paste0(c(fit_param_names,ifelse(flag_imm_scale,"scalefrom","scaleinflow")),"=", 
                           c(signif(unlist(joint_params[fit_param_names]),digits=2),
-                            ifelse(flag_imm_scale,scale_year,NA)),
-                          collapse=",") )
+                            ifelse(flag_imm_scale,scale_year,NA)), collapse=",") )
   
   
   if (grepl("t|t_since",var_plot)) {
