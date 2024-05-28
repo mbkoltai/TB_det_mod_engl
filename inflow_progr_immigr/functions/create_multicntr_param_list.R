@@ -1,0 +1,78 @@
+folder_path <- paste0("output/inflow_progr_immigr/mcmc/")
+
+# load functions
+source("fcns/main_fcns.R")
+source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
+source("inflow_progr_immigr/functions/load_foi_estims.R")
+
+l_cntr_spec_params <- list()
+names_cntr_spec_params <- c("cont_matr",
+                            "death_rate_1950","K_death","m_CoB_deaths_by_age",
+                            "birth_rate_pre1950","ann_births",
+                            "m_inflow_total_volumes",
+                            "CoB_init_cond",
+                            "K_emigr")
+
+# select ethnic group
+for (sel_eth_group in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
+  
+  # source ETS/ONS data
+  source("inflow_progr_immigr/functions/ets_data_ons_denoms.R") 
+  # ets_input
+  ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+  # mortality calculation
+  source("inflow_progr_immigr/functions/mortality_calc.R")
+  death_rate_per_yr <- fcn_load_mort_rates(sel_eth = sel_eth_group,
+                      file_path_age_sex_pyramid="data/mortality/custom-filtered-2024-02-09T18 50 54Z.csv",
+                      folder_path_surv_rates="data/mortality/")
+  
+  ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+  # load immigration data
+  source("inflow_progr_immigr/functions/load_immigr_data.R")
+  
+  # PARAMETER LIST
+  joint_CoB_UK_params <- list()
+  joint_CoB_UK_params$max_agelim <- 90
+  joint_CoB_UK_params$age_resol <- 2.5
+  # immigration data (`immigr_agedistrib_aggr`) has coarser age brackets
+  # than model -> need to repeat these input values
+  joint_CoB_UK_params$age_rep_struct <- c(6,rep(4,6),6)
+  # years after immigration during which there is fast emigration
+  joint_CoB_UK_params$val_fast_emigr_dur <- 5
+  
+  joint_CoB_UK_params$LT_emigr <- 1 # if set to 2 -> no LT emigration
+  # params in country of origin
+  source("inflow_progr_immigr/functions/cntr_orig_age_struct_params.R")
+  # further parameters to assign
+  assign_pars <- c("n_age","d_age","p_F","sigma_F","sigma_S_baseval","slow_progr_expdep",
+                   "vect_foi","foi_init","foi_exp_last_yrs","k_recov","k_TB_death")
+  for (k_par in 1:length(assign_pars)) {
+    ll <- list(
+      n_age=joint_CoB_UK_params$max_agelim/joint_CoB_UK_params$age_resol,
+      d_age=joint_CoB_UK_params$age_resol,
+      p_F=0.37,
+      sigma_F=2/5, sigma_S_baseval=11/1e4, slow_progr_expdep=0.12,
+      foi_init=7/100, foi_exp_last_yrs=1,
+      vect_foi=l_foi_estimates[[sel_eth_group]]/l_foi_estimates[[sel_eth_group]][1],
+      k_recov=1/3,k_TB_death=1/4)
+    joint_CoB_UK_params[[assign_pars[k_par]]] <- ll[[ assign_pars[k_par] ]]
+  }
+  # build the list
+  source("inflow_progr_immigr/functions/construc_param_list.R")
+  # load contact matrix for country of orig
+  source("inflow_progr_immigr/functions/contact_matrix.R")
+  # INCLUDE forcing functions in `params` list
+  # scale up to account for immigr from other countries?
+  flag_imm_scaling=F; scale_start_yr=ifelse(flag_imm_scaling,2000,NA)
+  source("inflow_progr_immigr/functions/params_forcing_functions.R")
+  # CoB population dynam
+  source("inflow_progr_immigr/functions/cntr_of_orig_pop_model.R")
+  joint_CoB_UK_params[["CoB_init_cond"]]=with(joint_CoB_UK_params,CoB_pop_dyn[nrow(CoB_pop_dyn)-(sim_end_yr-sim_start_yr),])
+  # time_step
+  joint_CoB_UK_params$time_step=1
+  
+  for (k_multicntr_par in names_cntr_spec_params) {
+    l_cntr_spec_params[[sel_eth_group]] = joint_CoB_UK_params[names_cntr_spec_params]
+  }
+  
+}

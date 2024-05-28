@@ -18,3 +18,5 @@ if (length(1950:2020)>length(l_foi_estimates[[sel_eth_group]])) {
                                             length(1950:2020)-length(l_foi_estimates[[sel_eth_group]])))
 }
 }
+
+rm(lari_dodd_bycntr)

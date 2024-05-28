@@ -8,12 +8,14 @@
 # joint_CoB_UK_params$foi_init
 
 folder_path <- paste0("output/inflow_progr_immigr/mcmc/")
-# select ethnic group
-sel_eth_group=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[4]
 
 # load functions
 source("fcns/main_fcns.R")
 source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
+
+# select ethnic group
+sel_eth_group=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[4]
+
 # source ETS/ONS data
 source("inflow_progr_immigr/functions/ets_data_ons_denoms.R") 
 # ets_input
