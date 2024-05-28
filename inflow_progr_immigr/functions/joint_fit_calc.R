@@ -130,9 +130,15 @@ ggplot(aes(x=n_t_5yr,y=value)) + facet_grid(ethn~year,scales = "free_y") +
   geom_line() + 
   geom_point(data=lapply(c("India","Pakistan","Bangladesh","Sub_Saharan_Africa"), 
                  function(xx) data.frame(l_ets_plot_multi_cntr[[xx]]$df_ets_plot,ethn=xx)) %>% 
-               bind_rows() %>% group_by(ethn,year,n_t_5yr) %>%
-               summarise(value=sum(value)), color="red",alpha=1/3) +
+               bind_rows() %>% filter(n_t_5yr<55) %>% group_by(ethn,year,n_t_5yr) %>%
+               summarise(value=sum(value)), color="red",alpha=2/3) +
   xlab("time since entry") + ylab("# cases") +
   theme_bw() + standard_theme
+# SAVE
+paste0(folder_path,"joint_fits/",
+       paste0(c(fit_params,ifelse(flag_imm_scaling,"scalefrom","noinflowscale")), 
+              c(signif(unlist(joint_CoB_UK_params[fit_params]),digits=2),
+                ifelse(flag_imm_scaling,scale_start_yr,"")), collapse=","),
+       ifelse(log_flag,"_LOG",""),".png") %>%
+  ggsave(width=44,height=22,units="cm")
 
-  
