@@ -53,7 +53,8 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
       p_F=0.37,
       sigma_F=2/5, sigma_S_baseval=11/1e4, slow_progr_expdep=0.12,
       foi_init=7/100, foi_exp_last_yrs=1,
-      vect_foi=l_foi_estimates[[joint_CoB_UK_params$sel_eth_group]]/l_foi_estimates[[joint_CoB_UK_params$sel_eth_group]][1],
+      vect_foi=l_foi_estimates[[joint_CoB_UK_params$sel_eth_group]]/
+                    l_foi_estimates[[joint_CoB_UK_params$sel_eth_group]][1],
       k_recov=1/3,k_TB_death=1/4)
     joint_CoB_UK_params[[assign_pars[k_par]]] <- ll[[ assign_pars[k_par] ]]
   }
@@ -67,7 +68,8 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
   source("inflow_progr_immigr/functions/params_forcing_functions.R")
   # CoB population dynam
   source("inflow_progr_immigr/functions/cntr_of_orig_pop_model.R")
-  joint_CoB_UK_params[["CoB_init_cond"]]=with(joint_CoB_UK_params,CoB_pop_dyn[nrow(CoB_pop_dyn)-(sim_end_yr-sim_start_yr),])
+  joint_CoB_UK_params[["CoB_init_cond"]]=with(joint_CoB_UK_params,
+                            CoB_pop_dyn[nrow(CoB_pop_dyn)-(sim_end_yr-sim_start_yr),])
   # time_step
   joint_CoB_UK_params$time_step=1
   
