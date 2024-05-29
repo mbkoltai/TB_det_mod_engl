@@ -7,11 +7,12 @@ if (!exists("dyn_age_distrib") & flag_dyn_agestruct) {
   
   dyn_age_distrib <- lapply(
     unique(read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv")$EntryYear), 
-          function(yy) data.frame(year=yy,age_group=1:(joint_CoB_UK_params$max_agelim/joint_CoB_UK_params$age_resol),
+          function(yy) data.frame(year=yy,
+                                  age_group=1:(joint_CoB_UK_params$max_agelim/joint_CoB_UK_params$age_resol),
                 age_share=unlist(lapply(1:length(unique(immigr_agedistrib_aggr$agegroup)), 
                     function(n_age) rep(
                        ( read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>% 
-                              filter(Country %in% sel_eth_group) %>%
+                              filter(Country %in% joint_CoB_UK_params$sel_eth_group) %>%
                           mutate(value=I0*age_share) %>%
                             group_by(EntryYear,agegroup) %>% 
                             summarise(value=sum(value)) %>%
@@ -24,7 +25,7 @@ if (!exists("dyn_age_distrib") & flag_dyn_agestruct) {
 
 # proprtional longterm immigrants
 LT_prop <- read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>%
-  filter(Country %in% sel_eth_group) %>%
+  filter(Country %in% joint_CoB_UK_params$sel_eth_group) %>%
   group_by(EntryYear,agegroup) %>%
   summarise(prop_LT=sum(longterm_imm)/sum(longterm_imm+shortterm_imm)) %>%
   mutate(n_agegroup=as.numeric(factor(unique(agegroup)))) %>%
@@ -88,7 +89,7 @@ joint_CoB_UK_params$forcing_immigr_tot_prop_lastval <- approxfun(
 # there is immigration from countries other than the main one, scaling factors for that
 immigr_scaling <- read_csv(
   file="data/demogr_migration_data/immigr_other_cntrs_scaling.csv") %>%
-  filter(grepl(gsub("_","-",sel_eth_group), Ethnicity)) %>%
+  filter(grepl(gsub("_","-",joint_CoB_UK_params$sel_eth_group), Ethnicity)) %>%
   mutate(Ethnicity=gsub("-","_",Ethnicity),
          age_num=as.numeric(factor(agegroup)),
          age_low_lim=c(0,seq.default(15,75,by=10))[age_num],
@@ -103,13 +104,13 @@ immigr_scaling_reps <- unlist(lapply( immigr_scaling$age_num,
                     function(x) rep(immigr_scaling$scaling_fact[x],rep_immigr_scale[x])))
 # scaling?
 exp_series <- rep(0,length(0:joint_CoB_UK_params$max_t))
-# flag_imm_scaling=T
-if (flag_imm_scaling) {
-  # scale_start_yr <- 1990
-  exp_series <- c(rep(0,length(0:(scale_start_yr-joint_CoB_UK_params$data_start_year))),
-                  rep(1,length((
-                    scale_start_yr-joint_CoB_UK_params$data_start_year+1):joint_CoB_UK_params$max_t)) )
-  message(paste0("scaling up immigration flows from ",scale_start_yr))
+# joint_CoB_UK_params$flag_imm_scaling=T
+if (joint_CoB_UK_params$flag_imm_scaling) {
+  # joint_CoB_UK_params$scale_start_yr <- 1990
+  exp_series <- c(rep(0,length(0:(joint_CoB_UK_params$scale_start_yr-joint_CoB_UK_params$data_start_year))),
+                  rep(1,length( 
+    (joint_CoB_UK_params$scale_start_yr-joint_CoB_UK_params$data_start_year+1):joint_CoB_UK_params$max_t)) )
+  message(paste0("scaling up immigration flows from ",joint_CoB_UK_params$scale_start_yr))
 }
 
 # aggreate forcing functions into as few as poss
@@ -188,7 +189,7 @@ ggplot(aes(x=EntryYear,y=value,color=Country,group=Country)) +
 if (F) {
   # shortterm/longterm proportion in time
 read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>% 
-    filter(Country %in% sel_eth_group) %>%
+    filter(Country %in% joint_CoB_UK_params$sel_eth_group) %>%
     group_by(EntryYear,agegroup) %>%
     mutate(prop_LT=sum(longterm_imm)/sum(longterm_imm+shortterm_imm),
            prop_LT=ifelse(grepl("Study",Visa),prop_LT,NA)) %>%
@@ -198,12 +199,12 @@ ggplot(aes(x=EntryYear,y=p,color=Visa)) +
     geom_line(aes(x=EntryYear,y=prop_LT,group=Visa),color="grey") +
     geom_point(aes(x=EntryYear,y=prop_LT,group=Visa),color="black") +
     scale_y_continuous(limits=c(0,NA)) + # scale_x_continuous(limits = c(2004,2018)) + 
-    ggtitle(sel_eth_group) +
+    ggtitle(joint_CoB_UK_params$sel_eth_group) +
     xlab("") + ylab("proportion long-term (1=100%)") + theme_bw() + standard_theme + 
     theme(axis.text.x=element_text(angle=0))
   # save
   ggsave(paste0("output/ODEs/time_since_immigr/model_inputs/",
-                sel_eth_group,"_prop_LT_dynamics_byvisatype.png"), 
+                joint_CoB_UK_params$sel_eth_group,"_prop_LT_dynamics_byvisatype.png"), 
          width=44,height=22,units="cm")
 }
 
@@ -221,7 +222,7 @@ ggplot(aes(x=year,y=value,color=factor(n_age %% 2),linetype=factor(n_age %% 2)))
     ylab("proportion long-term") + theme_bw() + standard_theme
   # save
   ggsave(paste0("output/inflow_progr_immigr/model_inputs/",
-                sel_eth_group,"_prop_LT_dynamics_smooth.png"),
+                joint_CoB_UK_params$sel_eth_group,"_prop_LT_dynamics_smooth.png"),
          width=44,height=22,units="cm")
   
   # approx_dir=forcing_prop_LT[[n_age]]((2000:2019)-

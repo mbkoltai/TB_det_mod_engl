@@ -314,14 +314,14 @@ fcn_calc_log_llh <- function(list_sol,list_ets,joint_params) {
 
 fcn_plot_incid_model_ETS_tsince_age <- function(df_incid,df_ets,log_flag_val,var_plot,
                                                 joint_params,fit_param_names,
-                                                LLH_flag,
-                                                flag_imm_scale,scale_year,
+                                                LLH_flag, # flag_imm_scale,scale_year,
                                                 stand_theme) {
   
   par_caption=gsub("sigma","σ",
-                   paste0(c(fit_param_names,ifelse(flag_imm_scale,"scalefrom","scaleinflow")),"=", 
+                   paste0(c(fit_param_names,ifelse(joint_params$flag_imm_scale,"scalefrom","scaleinflow")),"=", 
                           c(signif(unlist(joint_params[fit_param_names]),digits=2),
-                            ifelse(flag_imm_scale,scale_year,NA)), collapse=",") )
+                            ifelse(joint_params$flag_imm_scale,
+                                   joint_params$scale_year,NA)), collapse=",") )
   
   
   if (grepl("t|t_since",var_plot)) {
@@ -517,6 +517,7 @@ fcn_incid_age_tfrom_imm <- function(model_output,joint_params)  {
   
   age_upp_lim <- joint_params$max_agelim
   age_res <- joint_params$age_resol
+  
   model_output %>% data.frame() %>% 
     mutate(time=row_number(), # *joint_params$time_step,
            year=time+joint_params$data_start_year-1) %>%

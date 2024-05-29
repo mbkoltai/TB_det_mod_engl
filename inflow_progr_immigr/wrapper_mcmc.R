@@ -64,7 +64,8 @@ source("inflow_progr_immigr/functions/construc_param_list.R")
 source("inflow_progr_immigr/functions/contact_matrix.R")
 # INCLUDE forcing functions in `params` list
 # scale up to account for immigr from other countries?
-flag_imm_scaling=F; scale_start_yr=ifelse(flag_imm_scaling,2000,NA)
+joint_CoB_UK_params$flag_imm_scaling=F
+joint_CoB_UK_params$scale_start_yr=ifelse(joint_CoB_UK_params$flag_imm_scaling,2000,NA)
 source("inflow_progr_immigr/functions/params_forcing_functions.R")
 ### PLOT total immigr trend
 flag_imm_plot=c("data","sim")[2]; source("inflow_progr_immigr/functions/plot_immigr_trend.R",print.eval=T)
@@ -109,7 +110,8 @@ var_plot_val=c("t_since","age")[2]; log_flag=F
 fcn_plot_incid_model_ETS_tsince_age(df_incid=incid_age_tfrom_imm,
                                     df_ets=l_ets_plot$df_ets_plot,
                                     log_flag_val=log_flag, var_plot=var_plot_val,
-                                    flag_imm_scale=flag_imm_scaling,scale_year=scale_start_yr,
+                                    flag_imm_scale=joint_CoB_UK_params$flag_imm_scaling,
+                                    scale_year=joint_CoB_UK_params$scale_start_yr,
                                     LLH_flag=fcn_calc_log_llh(list_sol=list_joint_sol,
                                                 list_ets=l_ets_plot,
                                                 joint_params=joint_CoB_UK_params), 
@@ -120,9 +122,11 @@ fcn_plot_incid_model_ETS_tsince_age(df_incid=incid_age_tfrom_imm,
   if (F) {
     paste0(folder_path,sel_eth_group,"/single_run_BY_", 
            ifelse(grepl("age",var_plot_val),"AGE_","T_SINCE_IMM_"),
-           paste0(c(fit_params, ifelse(flag_imm_scaling,"scalefrom","noinflowscale")),
+           paste0(c(fit_params, ifelse(joint_CoB_UK_params$flag_imm_scaling,
+                                        "scalefrom","noinflowscale") ),
              c(signif(unlist(joint_CoB_UK_params[fit_params]),digits=2),
-              ifelse(flag_imm_scaling,scale_start_yr,"")), collapse=","),
+              ifelse(joint_CoB_UK_params$flag_imm_scaling,
+                     joint_CoB_UK_params$scale_start_yr,"")), collapse=","),
            ifelse(log_flag,"_LOG",""),".png") %>%
       ggsave(width=44,height=22,units="cm")   }
   

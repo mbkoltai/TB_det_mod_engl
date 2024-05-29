@@ -3,7 +3,7 @@ load("data/contact_all.rdata")
 
 k_iso <-  c("India"="IND","Pakistan"="PAK",
           "Bangladesh"="BGD","Sub_Saharan_Africa"="NGA")[names(c("India"="IND","Pakistan"="PAK",
-          "Bangladesh"="BGD","Sub_Saharan_Africa"="NGA")) %in% sel_eth_group]
+          "Bangladesh"="BGD","Sub_Saharan_Africa"="NGA")) %in% joint_CoB_UK_params$sel_eth_group]
 
 cont_matr <- matrix(0,nrow = 2*nrow(contact_all[[k_iso]]),ncol = 2*nrow(contact_all[[k_iso]]))
 for (k_row in 1:nrow(contact_all[[k_iso]])) {

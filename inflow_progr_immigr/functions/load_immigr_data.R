@@ -3,7 +3,7 @@
 # joint_estimates_cntr_visacat <- read_csv(
 #   "output/demogr_migration_data_plots/migrant_journey/fits/joint_estimates_cntr_visacat.csv",
 #   show_col_types=FALSE) %>% 
-#   filter(nationality %in% sel_eth_group & name %in% "sep_yr") %>%
+#   filter(nationality %in% joint_CoB_UK_params$sel_eth_group & name %in% "sep_yr") %>%
 #   mutate(weight=(tot_visa_iss/n_yr)/sum((tot_visa_iss/n_yr))) %>%
 #   summarise(emigr_coeff_per_yr=sum(param_estim*weight))
 
@@ -44,37 +44,25 @@ IPS_1975_2015 <- read_csv(
   fill(`Year of Interview`) %>% mutate(mean_thousand=as.numeric(mean_thousand)*1e3) 
 
 
-if (F) {
-IPS_1975_2015 %>%
-    rename(year=`Year of Interview`,region=Citizenship,value=mean_thousand) %>%
-    filter(grepl(
-      ifelse(grepl("Africa",sel_eth_group),"sub-saharan",sel_eth_group),
-      tolower(region))) %>%
-    mutate(region=sel_eth_group) %>%
-ggplot(aes(x=year,y=value)) + geom_line() + 
-    scale_y_continuous(limits = c(0,NA)) + standard_theme + theme_bw()
-}
-
-
 # all immigr sources
 all_immigr_sources <- bind_rows(
     south_asian_immigr_1975_2015 %>% select(year,mean) %>% 
       rename(value=mean) %>% 
       mutate(name="IPS_LTIM",region="South Asia") %>%
-      filter(region %in% ifelse(grepl("Bangl|Pakis|India",sel_eth_group),
+      filter(region %in% ifelse(grepl("Bangl|Pakis|India",joint_CoB_UK_params$sel_eth_group),
                     "South Asia","Sub_Saharan_Africa")),
     # country only
     migrant_journey_totals %>%
-      filter(Country %in% sel_eth_group) %>% select(!Country) %>%
-      rename(year=EntryYear) %>% mutate(region=sel_eth_group,name="MigrantJ"),
+      filter(Country %in% joint_CoB_UK_params$sel_eth_group) %>% select(!Country) %>%
+      rename(year=EntryYear) %>% mutate(region=joint_CoB_UK_params$sel_eth_group,name="MigrantJ"),
     # whole region
     # migrant_journey_totals %>%
-    #   filter(grepl( ifelse(grepl("Bangl|Pakis|India",sel_eth_group),
+    #   filter(grepl( ifelse(grepl("Bangl|Pakis|India",joint_CoB_UK_params$sel_eth_group),
     #               "Bangl|Pakis|India","Africa"),Country)) %>%
     #   group_by(EntryYear) %>% 
     #   summarise(value=sum(value)) %>%
     #   rename(year=EntryYear) %>% 
-    #   mutate(region=ifelse(grepl("Bangl|Pakis|India",sel_eth_group),
+    #   mutate(region=ifelse(grepl("Bangl|Pakis|India",joint_CoB_UK_params$sel_eth_group),
     #             "South Asia","Sub_Saharan_Africa(cont)"), name="MigrantJ"),
     # EU/Non-EU categs
     read_csv(
@@ -84,68 +72,71 @@ all_immigr_sources <- bind_rows(
       mutate(region="Non-EU",name="IPS_combined"),
     # specific data for South Asian cntrs
     bangl_india_pak_1975_2000_total_migr %>%
-      filter(grepl(sel_eth_group,region)) %>% 
-      mutate(value=value*1e3,name="IPS",region=sel_eth_group) %>%
+      filter(grepl(joint_CoB_UK_params$sel_eth_group,region)) %>% 
+      mutate(value=value*1e3,name="IPS",region=joint_CoB_UK_params$sel_eth_group) %>%
       select(!CI),
     IPS_LTIM_2000_2019 %>% rename(value=mean) %>%
-      filter(grepl(sel_eth_group,region)) %>%
+      filter(grepl(joint_CoB_UK_params$sel_eth_group,region)) %>%
       select(!c(CI)),
     IPS_1975_2015 %>% 
       rename(year=`Year of Interview`,region=Citizenship,value=mean_thousand) %>%
-      filter(grepl(ifelse(grepl("Africa",sel_eth_group),"sub-saharan",sel_eth_group),
+      filter(grepl(ifelse(grepl("Africa",joint_CoB_UK_params$sel_eth_group),"sub-saharan",
+                          joint_CoB_UK_params$sel_eth_group),
                    tolower(region))) %>%
-      mutate(region=sel_eth_group,name="IPS_1975_2015")
+      mutate(region=joint_CoB_UK_params$sel_eth_group,name="IPS_1975_2015")
     ) %>% filter(!is.na(value)) %>%
       group_by(name) %>%
       mutate(norm_val=value/value[year==max(year)])
 
 # normalised values
-ratio_MigrJ_IPS <- ( all_immigr_sources %>% filter(region %in% sel_eth_group) %>% 
+ratio_MigrJ_IPS <- ( all_immigr_sources %>% filter(region %in% joint_CoB_UK_params$sel_eth_group) %>% 
                            select(!c(norm_val,region)) %>% pivot_wider() %>% 
                            filter(!is.na(MigrantJ)) %>% # select(!contains()) %>%
                            mutate(ratio=MigrantJ/IPS_LTIM) )$ratio %>% median()
 
 # total immigr level as proportion of 2019 value
-if (grepl("Africa",sel_eth_group)) {
+if (grepl("Africa",joint_CoB_UK_params$sel_eth_group)) {
 
   norm_total_immigr_array <- c(
     # <2004
     (all_immigr_sources %>% filter(name %in% "IPS_1975_2015" & 
         year<min(migrant_journey_totals$EntryYear)))$value, # *ratio_MigrJ_IPS
     # from 2004 we have migrant journey
-    (migrant_journey_totals %>% filter(Country %in% sel_eth_group))$value )/
-    (migrant_journey_totals %>% filter(Country %in% sel_eth_group & EntryYear==2019))$value  
+    (migrant_journey_totals %>% filter(Country %in% joint_CoB_UK_params$sel_eth_group))$value )/
+    (migrant_journey_totals %>% filter(Country %in% joint_CoB_UK_params$sel_eth_group & 
+                                         EntryYear==2019))$value  
   names(norm_total_immigr_array) <- c(
-    # (bangl_india_pak_1975_2000_total_migr %>% filter(region %in% sel_eth_group))$year,
+    # (bangl_india_pak_1975_2000_total_migr %>% filter(region %in% joint_CoB_UK_params$sel_eth_group))$year,
     # <2004 IPS
     (all_immigr_sources %>% filter(name %in% "IPS_1975_2015" & 
                 year<min(migrant_journey_totals$EntryYear)))$year,
     # from 2004 we have migrant journey
-    (migrant_journey_totals %>% filter(Country %in% sel_eth_group))$EntryYear )
+    (migrant_journey_totals %>% filter(Country %in% joint_CoB_UK_params$sel_eth_group))$EntryYear )
   
 } else {
   
 norm_total_immigr_array <- c(
   (bangl_india_pak_1975_2000_total_migr %>%
-     filter(region %in% sel_eth_group))$value*1e3, # *ratio_MigrJ_IPS
+     filter(region %in% joint_CoB_UK_params$sel_eth_group))$value*1e3, # *ratio_MigrJ_IPS
   # 2001,2002,2003
   (IPS_LTIM_2000_2019 %>% 
-     filter(region %in% sel_eth_group & 
+     filter(region %in% joint_CoB_UK_params$sel_eth_group & 
             year %in% (max(bangl_india_pak_1975_2000_total_migr$year)+1):(
               min(migrant_journey_totals$EntryYear)-1) ) )$mean, # *ratio_MigrJ_IPS
   # from 2004 we have migrant journey
-  (migrant_journey_totals %>% filter(Country %in% sel_eth_group))$value )/
-  (migrant_journey_totals %>% filter(Country %in% sel_eth_group & EntryYear==2019))$value
+  (migrant_journey_totals %>% filter(Country %in% joint_CoB_UK_params$sel_eth_group))$value )/
+  (migrant_journey_totals %>% filter(Country %in% joint_CoB_UK_params$sel_eth_group & 
+                                       EntryYear==2019))$value
 # which years?
 names(norm_total_immigr_array) <- c(
   (bangl_india_pak_1975_2000_total_migr %>%
-     filter(region %in% sel_eth_group))$year,
+     filter(region %in% joint_CoB_UK_params$sel_eth_group))$year,
   # 2001,2002,2003
-  (IPS_LTIM_2000_2019 %>% filter(region %in% sel_eth_group & 
+  (IPS_LTIM_2000_2019 %>% filter(region %in% joint_CoB_UK_params$sel_eth_group & 
       year %in% (max(bangl_india_pak_1975_2000_total_migr$year)+1):(
                  min(migrant_journey_totals$EntryYear)-1) ))$year,
   # from 2004 we have migrant journey
-  (migrant_journey_totals %>% filter(Country %in% sel_eth_group))$EntryYear )
+  (migrant_journey_totals %>% filter(Country %in% joint_CoB_UK_params$sel_eth_group))$EntryYear )
 }
 
 
@@ -163,10 +154,10 @@ norm_total_immigr_array[is.na(norm_total_immigr_array)] <- approx(
 # immigr age distrib
 # immigr_flows_agedistrib <- read_csv(
 #   "data/demogr_migration_data/immigr_flows_agedistrib.csv") %>%
-#   filter(grepl(sel_eth_group,Country) & EntryYear<2020)
+#   filter(grepl(joint_CoB_UK_params$sel_eth_group,Country) & EntryYear<2020)
 immigr_agedistrib_aggr <- read_csv(
   "data/demogr_migration_data/immigr_flows_agedistrib.csv") %>%
-  filter(grepl(sel_eth_group,Country) & EntryYear<2020) %>%
+  filter(grepl(joint_CoB_UK_params$sel_eth_group,Country) & EntryYear<2020) %>%
   group_by(agegroup) %>% 
   summarise(lt=sum(longterm_imm,na.rm=T),
             st=sum(shortterm_imm,na.rm=T),
@@ -213,6 +204,19 @@ if (F) {
   foreignborn_nationality %>% select(geography,contains("Sex: All")) %>% 
     unique() %>% pivot_longer(!geography) %>% 
     group_by(name) %>% summarise(sum(value,na.rm=T))
+}
+
+
+if (F) {
+  IPS_1975_2015 %>%
+    rename(year=`Year of Interview`,region=Citizenship,value=mean_thousand) %>%
+    filter(grepl(
+      ifelse(grepl("Africa",joint_CoB_UK_params$sel_eth_group),"sub-saharan",
+             joint_CoB_UK_params$sel_eth_group),
+      tolower(region))) %>%
+    mutate(region=joint_CoB_UK_params$sel_eth_group) %>%
+    ggplot(aes(x=year,y=value)) + geom_line() + 
+    scale_y_continuous(limits = c(0,NA)) + standard_theme + theme_bw()
 }
 
 

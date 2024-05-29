@@ -16,6 +16,7 @@ for (t_k in 2:nrow(CoB_pop_dyn)) {
 joint_CoB_UK_params$CoB_pop_dyn <- CoB_pop_dyn; rm(CoB_pop_dyn)
 
 # plot
+if (!exists("flag_CoB_plot")) {flag_CoB_plot <- F}
 if (flag_CoB_plot) { 
   log_flag=F; source("inflow_progr_immigr/functions/plot_CoB_pop_dyn.R",print.eval=T)
   # SAVE

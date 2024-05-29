@@ -38,7 +38,7 @@ joint_CoB_UK_params <- c(joint_CoB_UK_params,
   age_bracket_size=joint_CoB_UK_params$age_resol,
   tot_imm=sum(
     unique( (read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>% 
-              filter(grepl(sel_eth_group,Country) & EntryYear==2019))$I0) ),
+              filter(grepl(joint_CoB_UK_params$sel_eth_group,Country) & EntryYear==2019))$I0) ),
   sigma_S_vect=joint_CoB_UK_params$sigma_S,
   sigma_F=joint_CoB_UK_params$sigma_F,
   # emigr/yr/person (fast emigr rate forces % of immigrants leave in first 5 OR 10 yrs, 
@@ -47,7 +47,7 @@ joint_CoB_UK_params <- c(joint_CoB_UK_params,
   emigr_rate=list(
     slow=list( unlist(lapply(1:length(baseline_emigr_aggr), function(x)
       rep(baseline_emigr_aggr[x],joint_CoB_UK_params$age_rep_struct[x]))),
-      rep(0,joint_CoB_UK_params$max_agelim/joint_CoB_UK_params$age_resol) )[[joint_CoB_UK_params$LT_emigr]],
+      with(joint_CoB_UK_params,rep(0,max_agelim/age_resol)) )[[joint_CoB_UK_params$LT_emigr]],
     fast=unlist(lapply(1:length(immigr_agedistrib_aggr$lt_prop), function(x)
       rep( 1-immigr_agedistrib_aggr$lt_prop[x]^(1/joint_CoB_UK_params$val_fast_emigr_dur),
            joint_CoB_UK_params$age_rep_struct[x]))) ),
@@ -89,7 +89,8 @@ joint_CoB_UK_params$n_switch_yr <- with(joint_CoB_UK_params,agestr_data_start_yr
 # historical birth rate
 CoB_crude_birth_rate_hist <- read_csv(
   "data/demogr_migration_data/crude_birth_rate_births_per_1000_population.csv") %>%
-  filter(country %in% ifelse(grepl("Africa",sel_eth_group),"Nigeria",sel_eth_group)) %>% 
+  filter(country %in% ifelse(grepl("Africa",joint_CoB_UK_params$sel_eth_group),"Nigeria",
+                             joint_CoB_UK_params$sel_eth_group)) %>% 
   pivot_longer(!country,names_to="year") %>%
   mutate(year=as.numeric(year)) %>%
   filter(year>=joint_CoB_UK_params$sim_start_yr)
@@ -102,7 +103,7 @@ if (max(CoB_crude_birth_rate_hist$year)<joint_CoB_UK_params$sim_end_yr) {
 }
 
 joint_CoB_UK_params$ann_births <- (CoB_crude_birth_rate_hist$value[CoB_crude_birth_rate_hist$year >= 
-                                                                     joint_CoB_UK_params$agestr_data_start_yr]/1e3)*(
+                                         joint_CoB_UK_params$agestr_data_start_yr]/1e3)*(
     1e3*rowSums(joint_CoB_UK_params$m_CoB_agestruct))
 
 # births_approx <- approx(x=CoB_crude_birth_rate_hist$year,
@@ -112,7 +113,7 @@ joint_CoB_UK_params$ann_births <- (CoB_crude_birth_rate_hist$value[CoB_crude_bir
 # SubSah Africa countries
 # worldbank_country_regions$`Country Code`[grepl("Sahara",worldbank_country_regions$Region)]
 
-if (grepl("Africa",sel_eth_group)) {
+if (grepl("Africa",joint_CoB_UK_params$sel_eth_group)) {
 
   CoB_tot_pop_hist <- "data/demogr_migration_data/Population-data-for-countries-etc-by-year.csv" %>% 
     read_csv() %>% rename(year=time,pop_n=Population) %>%
@@ -124,12 +125,12 @@ if (grepl("Africa",sel_eth_group)) {
              year >= min(CoB_crude_birth_rate_hist$year) & 
              year <= joint_CoB_UK_params$sim_end_yr) %>%
     select(!geo) %>% group_by(year) %>%
-    summarise(name=sel_eth_group,pop_n=sum(pop_n))
+    summarise(name=joint_CoB_UK_params$sel_eth_group,pop_n=sum(pop_n))
     
 } else {
 CoB_tot_pop_hist <- "data/demogr_migration_data/Population-data-for-countries-etc-by-year.csv" %>% 
   read_csv() %>% rename(year=time,pop_n=Population) %>%
-  filter(name %in% sel_eth_group &
+  filter(name %in% joint_CoB_UK_params$sel_eth_group &
     year >= min(CoB_crude_birth_rate_hist$year) & 
     year <= joint_CoB_UK_params$sim_end_yr) %>%
   select(!geo)
@@ -139,7 +140,8 @@ CoB_tot_pop_hist <- "data/demogr_migration_data/Population-data-for-countries-et
 joint_CoB_UK_params$birth_rate_pre1950 <- CoB_tot_pop_hist$pop_n[
   CoB_tot_pop_hist$year %in% with(joint_CoB_UK_params,sim_start_yr:(agestr_data_start_yr-1))]*(
     CoB_crude_birth_rate_hist$value/1e3)[
-  CoB_crude_birth_rate_hist$year %in% with(joint_CoB_UK_params,sim_start_yr:(agestr_data_start_yr-1))]
+  CoB_crude_birth_rate_hist$year %in% 
+    with(joint_CoB_UK_params,sim_start_yr:(agestr_data_start_yr-1))]
 
 # per capita age-specific death rates to get 1950 age distrib
 joint_CoB_UK_params$death_rate_1950 <- c( 
@@ -150,7 +152,7 @@ joint_CoB_UK_params$death_rate_1950 <- c(
 # rm(immigr_agedistrib_aggr)
 
 # xx = "data/demogr_migration_data/Population-data-for-countries-etc-by-year.csv" %>% 
-# read_csv() %>% rename(year=time,pop_n=Population) %>% filter(name %in% sel_eth_group)
+# read_csv() %>% rename(year=time,pop_n=Population) %>% filter(name %in% joint_CoB_UK_params$sel_eth_group)
 # plot(unlist(c(round((pop %>% filter(name %in% "Pakistan"))[,-(1:2)]/1e3,1))),type="b")
 # lines(round(xx$pop_n[xx$year %in% c(1950+(0:14)*5)]/1e6,1),type = "b",col="blue")
 

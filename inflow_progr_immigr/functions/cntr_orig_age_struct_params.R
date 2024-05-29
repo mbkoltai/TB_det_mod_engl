@@ -4,12 +4,12 @@ data(pop)
 # load CoB data
 CoB_pop_age_struct <- left_join(
   popF %>% 
-    filter(grepl(ifelse(grepl("Africa",sel_eth_group),
-                    "Sub-Saharan Africa",sel_eth_group),name)) %>% 
+    filter(grepl(ifelse(grepl("Africa",joint_CoB_UK_params$sel_eth_group),
+                    "Sub-Saharan Africa",joint_CoB_UK_params$sel_eth_group),name)) %>% 
     select(!country_code) %>%
     pivot_longer(!c(age,name),names_to="year") %>% rename(value_F=value),
-  popM %>% filter(grepl(ifelse(grepl("Africa",sel_eth_group),
-                    "Sub-Saharan Africa",sel_eth_group),name)) %>% 
+  popM %>% filter(grepl(ifelse(grepl("Africa",joint_CoB_UK_params$sel_eth_group),
+                    "Sub-Saharan Africa",joint_CoB_UK_params$sel_eth_group),name)) %>% 
     select(!country_code) %>%
     pivot_longer(!c(age,name),names_to="year") %>% rename(value_M=value)) %>%
   mutate(value=value_M+value_F,
@@ -81,7 +81,7 @@ ggplot(aes(x=age,y=value/1e3,group=year,color=factor(year-decade))) +
 ### ###
 # death data doesnt have SSA Africa, need to build this
 
-if (grepl("Africa",sel_eth_group)) {
+if (grepl("Africa",joint_CoB_UK_params$sel_eth_group)) {
   # no death data separately for SS Africa, 
   # but we can subtract non-SSA country numbers from Africa total
   annual_deaths_by_age <- left_join(
@@ -96,11 +96,11 @@ if (grepl("Africa",sel_eth_group)) {
     select(!c(Code)) %>% pivot_longer(!c(Entity,Year),names_to="agegroup") %>%
     group_by(Year,agegroup) %>% 
     summarise(value_other_Afr=sum(value)) ) %>%
-    mutate(Entity=sel_eth_group,value=value-value_other_Afr) %>%
+    mutate(Entity=joint_CoB_UK_params$sel_eth_group,value=value-value_other_Afr) %>%
     select(!value_other_Afr) 
   } else {
     annual_deaths_by_age <- read_csv("data/mortality/annual-deaths-by-age.csv") %>%
-      filter(grepl(sel_eth_group,Entity)) %>% select(!c(Code)) %>%
+      filter(grepl(joint_CoB_UK_params$sel_eth_group,Entity)) %>% select(!c(Code)) %>%
       pivot_longer(!c(Entity,Year),names_to="agegroup") 
   }
 

@@ -1,12 +1,11 @@
 # RUN single SIMULATION
 # reassign fitting params
 tic()
-for (k_par_name in fit_params) {
-  # assign
-  joint_CoB_UK_params[[k_par_name]] <- list(
+
+# assign
+joint_CoB_UK_params[fit_params] <- list(
     p_F=0.33, sigma_F=1/5, sigma_S_baseval=5/1e4, slow_progr_expdep=0.08,
-    foi_init=0.09, foi_exp_last_yrs=1)[[k_par_name]]
-}
+    foi_init=0.09, foi_exp_last_yrs=1)
 
 # reassign progr matrices
 joint_CoB_UK_params$sigma_S <- with(joint_CoB_UK_params, sigma_S_baseval*exp(slow_progr_expdep*(0:(n_age-1))))

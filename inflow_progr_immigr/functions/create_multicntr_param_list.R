@@ -13,9 +13,12 @@ names_cntr_spec_params <- c("cont_matr",
                             "CoB_init_cond",
                             "K_emigr")
 
+
 # select ethnic group
 for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
+  joint_CoB_UK_params <- list()  
   joint_CoB_UK_params$sel_eth_group=x
+  message(joint_CoB_UK_params$sel_eth_group)
   # source ETS/ONS data
   source("inflow_progr_immigr/functions/ets_data_ons_denoms.R") 
   # ets_input
@@ -31,7 +34,6 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
   source("inflow_progr_immigr/functions/load_immigr_data.R")
   
   # PARAMETER LIST
-  joint_CoB_UK_params <- list()
   joint_CoB_UK_params$max_agelim <- 90
   joint_CoB_UK_params$age_resol <- 2.5
   # immigration data (`immigr_agedistrib_aggr`) has coarser age brackets
@@ -64,7 +66,8 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
   source("inflow_progr_immigr/functions/contact_matrix.R")
   # INCLUDE forcing functions in `params` list
   # scale up to account for immigr from other countries?
-  flag_imm_scaling=F; scale_start_yr=ifelse(flag_imm_scaling,2000,NA)
+  joint_CoB_UK_params$flag_imm_scaling=F
+  joint_CoB_UK_params$scale_start_yr=ifelse(joint_CoB_UK_params$flag_imm_scaling,2000,NA)
   source("inflow_progr_immigr/functions/params_forcing_functions.R")
   # CoB population dynam
   source("inflow_progr_immigr/functions/cntr_of_orig_pop_model.R")

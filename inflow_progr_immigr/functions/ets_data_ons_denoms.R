@@ -135,9 +135,9 @@ ETS_time_since_entry_aggr$yrs_since_arr_bracket <- factor(
 ets_input <- bind_rows(
   ETS_rates_per_pop %>%
     filter(  year %in% c(2010:2012,2017:2018) & 
-             grepl(ifelse(grepl("Afric",sel_eth_group),
+             grepl(ifelse(grepl("Afric",joint_CoB_UK_params$sel_eth_group),
       unique(ETS_rates_per_pop$ethgrp)[grepl("Afric",unique(ETS_rates_per_pop$ethgrp))],
-                  sel_eth_group),ethgrp) & 
+                  joint_CoB_UK_params$sel_eth_group),ethgrp) & 
              grepl("non",ukborn)) %>%
     mutate(source="ETS",pop_data=ifelse(year<=2012,"ONS2011","ONS2021")) %>% 
     rename(age=age_grp5,`number of cases`=n,`rate/100k`=rate_per_pop) %>% 
@@ -147,9 +147,9 @@ ets_input <- bind_rows(
     pivot_longer(c(`rate/100k`,`number of cases`),names_to="vartype"),
   ETS_rates_per_pop %>%
     filter(year %in% c(2010:2012,2017:2018) & 
-             grepl(ifelse(grepl("Afric",sel_eth_group),
+             grepl(ifelse(grepl("Afric",joint_CoB_UK_params$sel_eth_group),
         unique(ETS_rates_per_pop$ethgrp)[grepl("Afric",unique(ETS_rates_per_pop$ethgrp))],
-            sel_eth_group),ethgrp) & grepl("non",ukborn)) %>%
+            joint_CoB_UK_params$sel_eth_group),ethgrp) & grepl("non",ukborn)) %>%
     mutate(source="ETS",pop_data=ifelse(year<=2012,"ONS2011","ONS2021")) %>% 
     rename(age=age_grp5,`number of cases`=n,`rate/100k`=rate_per_pop) %>% 
     filter(year %in% c(2011,2018)) %>% # age_grp5_num>=2 & 
@@ -165,7 +165,7 @@ ets_input <- bind_rows(
 # long-term emigration rates
 baseline_emigr_aggr <- ( read_csv(
   "output/demogr_migration_data_plots/IBM/baseline_emigr_aggr.csv") %>% 
-    filter(grepl(sel_eth_group,Ethnicity) & grepl("Non",ROB) & Year<2020) %>%
+    filter(grepl(joint_CoB_UK_params$sel_eth_group,Ethnicity) & grepl("Non",ROB) & Year<2020) %>%
     group_by(age_grp) %>% summarise(value=mean(value_trunc)))$value
 
 
@@ -462,7 +462,7 @@ plot_flag=F
 if (plot_flag) {
   
   read_csv("data/ETS files/ETS_total_TB_cases.csv") %>%
-    filter(sel_eth_group & ukborn %in% "non_uk_born") %>%
+    filter(joint_CoB_UK_params$sel_eth_group & ukborn %in% "non_uk_born") %>%
     group_by(age_grp5) %>%
     summarise(value=sum(n)) %>%
     mutate(age_max=as.numeric(gsub(".*,","",gsub(")","",age_grp5))),
