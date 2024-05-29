@@ -21,14 +21,11 @@ fit_params <- c("p_F","sigma_F","sigma_S_baseval","slow_progr_expdep",
                 "foi_init","foi_exp_last_yrs")
 
 # assign
-joint_CoB_UK_params[fit_params] <- list(p_F=0.4,
-                                        sigma_F=0.33,
-                                        sigma_S_baseval=4/1e4,
-                                        slow_progr_expdep=0.14,
-                                        foi_init=0.07, foi_exp_last_yrs=1)
-  # list(
-  #   p_F=0.3, sigma_F=1/5, sigma_S_baseval=1/1e4, slow_progr_expdep=0.08,
-  #   foi_init=0.1, foi_exp_last_yrs=1)
+joint_CoB_UK_params[fit_params] <- list(p_F=1/3,
+                                        sigma_F=1/5,
+                                        sigma_S_baseval=1/1e4,
+                                        slow_progr_expdep=0.08,
+                                        foi_init=0.1, foi_exp_last_yrs=1)
 
 # reassign progr matrices
 joint_CoB_UK_params$sigma_S <- with(joint_CoB_UK_params, sigma_S_baseval*exp(slow_progr_expdep*(0:(n_age-1))))
@@ -112,7 +109,7 @@ l_incid_age_tfrom_imm[[joint_CoB_UK_params$sel_eth_group]][["LLH"]] = fcn_calc_l
 ########################## ########################## ##########################
 # PLOT for ONE GROUP
 
-x_sel=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[1]
+x_sel=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[3]
 fcn_plot_incid_model_ETS_tsince_age(
   df_incid=l_incid_age_tfrom_imm[[x_sel]]$result,
   df_ets=l_ets_plot_multi_cntr[[x_sel]]$df_ets_plot,
@@ -149,9 +146,12 @@ ggplot(aes(x=n_t_5yr,y=value)) + facet_grid(ethn~year,scales="free_y") + #
                group_by(ethn,year,n_t_5yr) %>%
                summarise(value=sum(value)) %>%
                mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn))), color="red",alpha=1/2) +
+  geom_text(data=data.frame(year=2006,n_t_5yr=35,
+                            ethn=gsub("-Afr","\nAfr",gsub("_","-",names(l_cntr_spec_params))),
+              LLH=round(unlist(lapply(names(l_cntr_spec_params),
+                function(xx) l_incid_age_tfrom_imm[[xx]]$LLH))),value=200),aes(label=LLH)) +
   xlab("time since entry") + ylab("# cases") +
-  labs(caption = caption_str) +
-  theme_bw() + standard_theme + 
+  labs(caption = caption_str) + theme_bw() + standard_theme + 
   theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=10),
                                       strip.text=element_text(size=13))
 # SAVE
