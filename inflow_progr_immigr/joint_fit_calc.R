@@ -127,13 +127,13 @@ unlist(lapply(c("India","Pakistan","Bangladesh","Sub_Saharan_Africa"),
               function(xx) l_incid_age_tfrom_imm[[xx]]$LLH)) # %>% sum()
 
 # plot
-caption_str=paste0(c(fit_params),"=",
-                   c(signif(unlist(joint_CoB_UK_params[fit_params]),digits=2)),
-         ifelse(joint_CoB_UK_params$flag_imm_scaling,
-                          "scalefrom","noinflowscale"),
-         ifelse(joint_CoB_UK_params$flag_imm_scaling,
-                joint_CoB_UK_params$scale_start_yr,""), collapse=",")
+caption_str=paste0( paste0(fit_params,"=",
+                           signif(unlist(joint_CoB_UK_params[fit_params]),digits=2),collapse=","),
+      ",",ifelse(joint_CoB_UK_params$flag_imm_scaling, "scalefrom","noinflowscale"),
+         ifelse(joint_CoB_UK_params$flag_imm_scaling, joint_CoB_UK_params$scale_start_yr,""), 
+         collapse=",")
 # create plot
+log_flag=F
 lapply(names(l_incid_age_tfrom_imm),
        function(xx) data.frame(l_incid_age_tfrom_imm[[xx]]$result,ethn=xx)) %>% 
   bind_rows() %>%
@@ -148,18 +148,13 @@ ggplot(aes(x=n_t_5yr,y=value)) + facet_grid(ethn~year,scales="free_y") + #
                bind_rows() %>% filter(n_t_5yr<55) %>% 
                group_by(ethn,year,n_t_5yr) %>%
                summarise(value=sum(value)) %>%
-               mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn))), color="red",alpha=2/3) +
+               mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn))), color="red",alpha=1/2) +
   xlab("time since entry") + ylab("# cases") +
   labs(caption = caption_str) +
   theme_bw() + standard_theme + 
   theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=10),
                                       strip.text=element_text(size=13))
 # SAVE
-paste0(folder_path,"joint_fits/",
-       paste0(c(fit_params,ifelse(joint_CoB_UK_params$flag_imm_scaling,"scalefrom","noinflowscale")), 
-              c(signif(unlist(joint_CoB_UK_params[fit_params]),digits=2),
-                ifelse(joint_CoB_UK_params$flag_imm_scaling,
-                       joint_CoB_UK_params$scale_start_yr,"")), collapse=","),
-       ifelse(log_flag,"_LOG",""),".png") %>%
-  ggsave(width=44,height=22,units="cm")
+paste0(folder_path,"joint_fits/", gsub("=","",caption_str),
+       ifelse(log_flag,"_LOG",""),".png") %>% ggsave(width=44,height=22,units="cm")
 
