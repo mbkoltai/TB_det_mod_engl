@@ -19,22 +19,23 @@ joint_CoB_UK_params$sel_eth_group=c("India","Pakistan","Bangladesh","Sub_Saharan
 
 # source ETS/ONS data
 source("inflow_progr_immigr/functions/ets_data_ons_denoms.R") 
-# ets_input
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# mortality calculation
-source("inflow_progr_immigr/functions/mortality_calc.R")
-death_rate_per_yr <- fcn_load_mort_rates(sel_eth = sel_eth_group,
-  file_path_age_sex_pyramid="data/mortality/custom-filtered-2024-02-09T18 50 54Z.csv",
-  folder_path_surv_rates="data/mortality/")
-
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # load immigration data
 source("inflow_progr_immigr/functions/load_immigr_data.R")
 
 # PARAMETER LIST
+joint_CoB_UK_params$fit_params <- c("p_F","sigma_F","sigma_S_baseval","slow_progr_expdep",
+                                    "foi_init","foi_exp_last_yrs")
+# mortality calculation
+joint_CoB_UK_params$death_rate_per_yr <- fcn_load_mort_rates(sel_eth = joint_CoB_UK_params$sel_eth_group,
+                  file_path_age_sex_pyramid="data/mortality/custom-filtered-2024-02-09T18 50 54Z.csv",
+                  folder_path_surv_rates="data/mortality/")
 joint_CoB_UK_params$max_agelim <- 90
 joint_CoB_UK_params$age_resol <- 2.5
-# immigration data (`immigr_agedistrib_aggr`) has coarser age brackets
+# scale up to account for immigr from other countries?
+joint_CoB_UK_params$flag_imm_scaling=F
+joint_CoB_UK_params$scale_start_yr=ifelse(joint_CoB_UK_params$flag_imm_scaling,2000,NA)
+# immigr_agedistrib_aggr has coarser age brackets
 # than model -> need to repeat these input values
 joint_CoB_UK_params$age_rep_struct <- c(6,rep(4,6),6)
 # years after immigration during which there is fast emigration
@@ -44,7 +45,7 @@ joint_CoB_UK_params$LT_emigr <- 1 # if set to 2 -> no LT emigration
 # params in country of origin
 source("inflow_progr_immigr/functions/cntr_orig_age_struct_params.R")
 source("inflow_progr_immigr/functions/load_foi_estims.R")
-# further parameters to assign
+# parameters to assign to `joint_CoB_UK_params`
 assign_pars <- c("n_age","d_age","p_F","sigma_F","sigma_S_baseval","slow_progr_expdep",
   "vect_foi","foi_init","foi_exp_last_yrs","k_recov","k_TB_death")
 for (k_par in 1:length(assign_pars)) {
@@ -54,18 +55,20 @@ for (k_par in 1:length(assign_pars)) {
     p_F=0.37,
     sigma_F=2/5, sigma_S_baseval=11/1e4, slow_progr_expdep=0.12,
     foi_init=7/100, foi_exp_last_yrs=1,
-    vect_foi=l_foi_estimates[[sel_eth_group]]/l_foi_estimates[[sel_eth_group]][1],
+    vect_foi=l_foi_estimates[[joint_CoB_UK_params$sel_eth_group
+                              ]]/l_foi_estimates[[joint_CoB_UK_params$sel_eth_group]][1],
     k_recov=1/3,k_TB_death=1/4)
-  joint_CoB_UK_params[[assign_pars[k_par]]] <- ll[[ assign_pars[k_par] ]]
+  joint_CoB_UK_params[[assign_pars[k_par]]] <- ll[[assign_pars[k_par] ]]
+  if (k_par==length(assign_pars)) {rm(assign_pars); rm(ll)}
 }
+
+
 # build the list
 source("inflow_progr_immigr/functions/construc_param_list.R")
 # load contact matrix for country of orig
 source("inflow_progr_immigr/functions/contact_matrix.R")
 # INCLUDE forcing functions in `params` list
-# scale up to account for immigr from other countries?
-joint_CoB_UK_params$flag_imm_scaling=F
-joint_CoB_UK_params$scale_start_yr=ifelse(joint_CoB_UK_params$flag_imm_scaling,2000,NA)
+# dynamic age struct: joint_CoB_UK_params$flag_dyn_agestruct <- T
 source("inflow_progr_immigr/functions/params_forcing_functions.R")
 ### PLOT total immigr trend
 flag_imm_plot=c("data","sim")[2]; source("inflow_progr_immigr/functions/plot_immigr_trend.R",print.eval=T)
@@ -87,7 +90,7 @@ joint_CoB_UK_params$time_step=1
 source("inflow_progr_immigr/functions/run_single_sim_joint_model.R")
 
 # plot CoB prevalence
-if (F) { save_flag=T; k_plot_type=2; k_var=1 # 1=Lf,2=Ls
+if (F) { save_flag=F; k_plot_type=2; k_var=1 # 1=Lf,2=Ls
   source("inflow_progr_immigr/functions/plot_CoB_preval_dyn.R",print.eval=T)    }
 
 # create dataframe of incident cases
@@ -95,36 +98,29 @@ incid_age_tfrom_imm = fcn_incid_age_tfrom_imm(model_output=m_joint_sol,
                               joint_params=joint_CoB_UK_params) 
 
 # shape ETS data
-l_ets_plot = fcn_df_ETS_plot(ETS_tsince_aggr = ETS_time_since_entry_aggr,
-                              sel_eth = sel_eth_group,
+l_ets_plot = fcn_df_ETS_plot(ETS_tsince_aggr = joint_CoB_UK_params$ETS_time_since_entry_aggr,
+                              sel_eth = joint_CoB_UK_params$sel_eth_group,
                               age_levels = levels(incid_age_tfrom_imm$age),
                               joint_params = joint_CoB_UK_params)
 
 # plot single model run vs ETS
-fit_params <- c("p_F","sigma_F","sigma_S_baseval","slow_progr_expdep",
-                "foi_init","foi_exp_last_yrs")
-
-# PLOT
 if (F) {
-var_plot_val=c("t_since","age")[2]; log_flag=F
 fcn_plot_incid_model_ETS_tsince_age(df_incid=incid_age_tfrom_imm,
                                     df_ets=l_ets_plot$df_ets_plot,
-                                    log_flag_val=log_flag, var_plot=var_plot_val,
-                                    flag_imm_scale=joint_CoB_UK_params$flag_imm_scaling,
-                                    scale_year=joint_CoB_UK_params$scale_start_yr,
+                                    log_flag_val=F, var_plot=c("t_since","age")[2],
                                     LLH_flag=fcn_calc_log_llh(list_sol=list_joint_sol,
                                                 list_ets=l_ets_plot,
                                                 joint_params=joint_CoB_UK_params), 
                                     joint_params=joint_CoB_UK_params,
-                                    fit_param_names=fit_params,
+                                    fit_param_names=joint_CoB_UK_params$fit_params,
                                     stand_theme=standard_theme)
   # SAVE
   if (F) {
     paste0(folder_path,sel_eth_group,"/single_run_BY_", 
            ifelse(grepl("age",var_plot_val),"AGE_","T_SINCE_IMM_"),
-           paste0(c(fit_params, ifelse(joint_CoB_UK_params$flag_imm_scaling,
+           paste0(c(joint_CoB_UK_params$fit_params, ifelse(joint_CoB_UK_params$flag_imm_scaling,
                                         "scalefrom","noinflowscale") ),
-             c(signif(unlist(joint_CoB_UK_params[fit_params]),digits=2),
+             c(signif(unlist(joint_CoB_UK_params[joint_CoB_UK_params$fit_params]),digits=2),
               ifelse(joint_CoB_UK_params$flag_imm_scaling,
                      joint_CoB_UK_params$scale_start_yr,"")), collapse=","),
            ifelse(log_flag,"_LOG",""),".png") %>%
@@ -143,8 +139,8 @@ niter=20
 # dataframe for results
 all_params_mcmc <- joint_CoB_UK_params
 df_mcmc_params=data.frame(matrix(NA,nrow=niter,
-  ncol=length(c(fit_params,"LLH","post_LLH","ACCEPT")))) 
-colnames(df_mcmc_params) <- c(fit_params,"LLH","post_LLH","ACCEPT")
+  ncol=length(c(joint_CoB_UK_params$fit_params,"LLH","post_LLH","ACCEPT")))) 
+colnames(df_mcmc_params) <- c(joint_CoB_UK_params$fit_params,"LLH","post_LLH","ACCEPT")
 # initial condition for parameters
 df_mcmc_params[1,] <-   c( list(
   # NEW MANUAL
@@ -155,14 +151,14 @@ df_mcmc_params[1,] <-   c( list(
     foi_init=0.1, # 
     foi_exp_last_yrs=joint_CoB_UK_params$foi_exp_last_yrs), 
   # PREVIOUS values
-  unlist(all_params_mcmc[fit_params]))[[2]],
+  unlist(all_params_mcmc[joint_CoB_UK_params$fit_params]))[[2]],
   LLH=NA,post_LLH=NA,ACCEPT=NA)
 class(df_mcmc_params$ACCEPT)="logical"; df_mcmc_params$ACCEPT[1]=T
 
 # upper limits of parameters
 prior_vals=list()
 # mean values for priors
-prior_vals$means = unlist(c(tail(df_mcmc_params %>% filter(ACCEPT),1)[fit_params])) 
+prior_vals$means = unlist(c(tail(df_mcmc_params %>% filter(ACCEPT),1)[joint_CoB_UK_params$fit_params])) 
 # SDs for priors (sampling on log scale)
 prior_vals$SD=c("sigma_F"=1/2,"sigma_S_baseval"=1)
 # upper limits for some parameters
@@ -173,7 +169,8 @@ param_upper_lims["foi_exp_last_yrs"]=1.2
 source("inflow_progr_immigr/functions/calc_prior_prob.R")
 # standard deviations of the proposal distribution
 prop_dist_sd_val=35
-prop_dist_SD_vector = (joint_CoB_UK_params[fit_params] %>% unlist %>% log %>% abs)/prop_dist_sd_val
+prop_dist_SD_vector = (joint_CoB_UK_params[joint_CoB_UK_params$fit_params] %>% 
+                         unlist %>% log %>% abs)/prop_dist_sd_val
 # SD of exponent to scale FoI in 2015:1019 
 prop_dist_SD_vector["foi_exp_last_yrs"]=log(1.5)/10
 # !!!!!!!!!!!!!!!!!!!!!
@@ -206,11 +203,11 @@ n_burn_in=round(0.4*sum(df_mcmc_params$ACCEPT,na.rm=T)); abline(v=n_burn_in,col=
 
 # mean of accepted params
 acc_params_signif = signif(colMeans(
-  ((df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),])[,fit_params]),digits=2)
-param_subfolder = paste(c(fit_params,ifelse(flag_imm_scaling,"inflowscale","noinflowscale")),
+  ((df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),])[,joint_CoB_UK_params$fit_params]),digits=2)
+param_subfolder = paste(c(joint_CoB_UK_params$fit_params,ifelse(flag_imm_scaling,"inflowscale","noinflowscale")),
                         c(acc_params_signif,ifelse(flag_imm_scaling,scale_start_yr,"")),
                         sep="",collapse=",")
-param_caption = paste(c(fit_params,"inflowscale"),"=",
+param_caption = paste(c(joint_CoB_UK_params$fit_params,"inflowscale"),"=",
                       c(acc_params_signif,scale_start_yr),sep="",collapse=",")
 
 # histograms of parameters (what logLLH cutoff?)
@@ -232,7 +229,7 @@ if (F) {
 if (F) {
 png(paste0(folder_path,sel_eth_group,"/",param_subfolder,"/corr_plots.png"),
     width=33,height=22,units="cm",res=150) 
-pairs.panels( (df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),fit_params], 
+pairs.panels( (df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),joint_CoB_UK_params$fit_params], 
              method="pearson", # correlation method
              hist.col="lightgrey",cex.labels=1.5, # 
              density=TRUE,  # show density plots

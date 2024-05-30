@@ -17,7 +17,8 @@ south_asian_immigr_1975_2015 <- read_csv(
 #   south_asian_immigr_1975_2015$mean,type="b")
 
 # Migrant Journey data
-migrant_journey_totals <- read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>%
+joint_CoB_UK_params$migrant_journey_totals <- read_csv(
+  "data/demogr_migration_data/immigr_flows_agedistrib.csv") %>%
   filter(grepl("India|Pakis|Bangl|Africa",Country) & EntryYear<2020) %>%
   group_by(EntryYear,Visa,Country) %>%
   summarise(value=unique(I0)) %>%
@@ -45,18 +46,18 @@ IPS_1975_2015 <- read_csv(
 
 
 # all immigr sources
-all_immigr_sources <- bind_rows(
+joint_CoB_UK_params$all_immigr_sources <- bind_rows(
     south_asian_immigr_1975_2015 %>% select(year,mean) %>% 
       rename(value=mean) %>% 
       mutate(name="IPS_LTIM",region="South Asia") %>%
       filter(region %in% ifelse(grepl("Bangl|Pakis|India",joint_CoB_UK_params$sel_eth_group),
                     "South Asia","Sub_Saharan_Africa")),
     # country only
-    migrant_journey_totals %>%
+    joint_CoB_UK_params$migrant_journey_totals %>%
       filter(Country %in% joint_CoB_UK_params$sel_eth_group) %>% select(!Country) %>%
       rename(year=EntryYear) %>% mutate(region=joint_CoB_UK_params$sel_eth_group,name="MigrantJ"),
     # whole region
-    # migrant_journey_totals %>%
+    # joint_CoB_UK_params$migrant_journey_totals %>%
     #   filter(grepl( ifelse(grepl("Bangl|Pakis|India",joint_CoB_UK_params$sel_eth_group),
     #               "Bangl|Pakis|India","Africa"),Country)) %>%
     #   group_by(EntryYear) %>% 
@@ -89,7 +90,8 @@ all_immigr_sources <- bind_rows(
       mutate(norm_val=value/value[year==max(year)])
 
 # normalised values
-ratio_MigrJ_IPS <- ( all_immigr_sources %>% filter(region %in% joint_CoB_UK_params$sel_eth_group) %>% 
+joint_CoB_UK_params$ratio_MigrJ_IPS <- ( joint_CoB_UK_params$all_immigr_sources %>% 
+                           filter(region %in% joint_CoB_UK_params$sel_eth_group) %>% 
                            select(!c(norm_val,region)) %>% pivot_wider() %>% 
                            filter(!is.na(MigrantJ)) %>% # select(!contains()) %>%
                            mutate(ratio=MigrantJ/IPS_LTIM) )$ratio %>% median()
@@ -97,56 +99,62 @@ ratio_MigrJ_IPS <- ( all_immigr_sources %>% filter(region %in% joint_CoB_UK_para
 # total immigr level as proportion of 2019 value
 if (grepl("Africa",joint_CoB_UK_params$sel_eth_group)) {
 
-  norm_total_immigr_array <- c(
+  joint_CoB_UK_params$norm_total_immigr_array <- c(
     # <2004
-    (all_immigr_sources %>% filter(name %in% "IPS_1975_2015" & 
-        year<min(migrant_journey_totals$EntryYear)))$value, # *ratio_MigrJ_IPS
+    (joint_CoB_UK_params$all_immigr_sources %>% filter(name %in% "IPS_1975_2015" & 
+        year<min(joint_CoB_UK_params$migrant_journey_totals$EntryYear)))$value,
     # from 2004 we have migrant journey
-    (migrant_journey_totals %>% filter(Country %in% joint_CoB_UK_params$sel_eth_group))$value )/
-    (migrant_journey_totals %>% filter(Country %in% joint_CoB_UK_params$sel_eth_group & 
+    (joint_CoB_UK_params$migrant_journey_totals %>% 
+       filter(Country %in% joint_CoB_UK_params$sel_eth_group))$value )/
+    (joint_CoB_UK_params$migrant_journey_totals %>% 
+       filter(Country %in% joint_CoB_UK_params$sel_eth_group & 
                                          EntryYear==2019))$value  
-  names(norm_total_immigr_array) <- c(
+  names(joint_CoB_UK_params$norm_total_immigr_array) <- c(
     # (bangl_india_pak_1975_2000_total_migr %>% filter(region %in% joint_CoB_UK_params$sel_eth_group))$year,
     # <2004 IPS
-    (all_immigr_sources %>% filter(name %in% "IPS_1975_2015" & 
-                year<min(migrant_journey_totals$EntryYear)))$year,
+    (joint_CoB_UK_params$all_immigr_sources %>% filter(name %in% "IPS_1975_2015" & 
+                year<min(joint_CoB_UK_params$migrant_journey_totals$EntryYear)))$year,
     # from 2004 we have migrant journey
-    (migrant_journey_totals %>% filter(Country %in% joint_CoB_UK_params$sel_eth_group))$EntryYear )
+    (joint_CoB_UK_params$migrant_journey_totals %>% 
+       filter(Country %in% joint_CoB_UK_params$sel_eth_group))$EntryYear )
   
 } else {
   
-norm_total_immigr_array <- c(
+joint_CoB_UK_params$norm_total_immigr_array <- c(
   (bangl_india_pak_1975_2000_total_migr %>%
-     filter(region %in% joint_CoB_UK_params$sel_eth_group))$value*1e3, # *ratio_MigrJ_IPS
+     filter(region %in% joint_CoB_UK_params$sel_eth_group))$value*1e3, # *joint_CoB_UK_params$ratio_MigrJ_IPS
   # 2001,2002,2003
   (IPS_LTIM_2000_2019 %>% 
      filter(region %in% joint_CoB_UK_params$sel_eth_group & 
             year %in% (max(bangl_india_pak_1975_2000_total_migr$year)+1):(
-              min(migrant_journey_totals$EntryYear)-1) ) )$mean, # *ratio_MigrJ_IPS
+              min(joint_CoB_UK_params$migrant_journey_totals$EntryYear)-1) ) )$mean, 
   # from 2004 we have migrant journey
-  (migrant_journey_totals %>% filter(Country %in% joint_CoB_UK_params$sel_eth_group))$value )/
-  (migrant_journey_totals %>% filter(Country %in% joint_CoB_UK_params$sel_eth_group & 
-                                       EntryYear==2019))$value
+  (joint_CoB_UK_params$migrant_journey_totals %>% 
+     filter(Country %in% joint_CoB_UK_params$sel_eth_group))$value )/
+  (joint_CoB_UK_params$migrant_journey_totals %>% 
+     filter(Country %in% joint_CoB_UK_params$sel_eth_group & EntryYear==2019))$value
 # which years?
-names(norm_total_immigr_array) <- c(
+names(joint_CoB_UK_params$norm_total_immigr_array) <- c(
   (bangl_india_pak_1975_2000_total_migr %>%
      filter(region %in% joint_CoB_UK_params$sel_eth_group))$year,
   # 2001,2002,2003
   (IPS_LTIM_2000_2019 %>% filter(region %in% joint_CoB_UK_params$sel_eth_group & 
       year %in% (max(bangl_india_pak_1975_2000_total_migr$year)+1):(
-                 min(migrant_journey_totals$EntryYear)-1) ))$year,
+                 min(joint_CoB_UK_params$migrant_journey_totals$EntryYear)-1) ))$year,
   # from 2004 we have migrant journey
-  (migrant_journey_totals %>% filter(Country %in% joint_CoB_UK_params$sel_eth_group))$EntryYear )
+  (joint_CoB_UK_params$migrant_journey_totals %>% 
+     filter(Country %in% joint_CoB_UK_params$sel_eth_group))$EntryYear )
 }
 
 
 
 # fill (we don't need this bc we have `IPS_LTIM_2000_2019` for the years 2001 to 2003)
 if (F) {
-norm_total_immigr_array[is.na(norm_total_immigr_array)] <- approx(
-  x=which(!is.na(norm_total_immigr_array)), 
-  y=norm_total_immigr_array[!is.na(norm_total_immigr_array)],
-  xout=seq_along(norm_total_immigr_array))$y[is.na(norm_total_immigr_array)]
+joint_CoB_UK_params$norm_total_immigr_array[is.na(joint_CoB_UK_params$norm_total_immigr_array)] <- approx(
+  x=which(!is.na(joint_CoB_UK_params$norm_total_immigr_array)), 
+  y=joint_CoB_UK_params$norm_total_immigr_array[!is.na(joint_CoB_UK_params$norm_total_immigr_array)],
+  xout=seq_along(joint_CoB_UK_params$norm_total_immigr_array))$y[
+    is.na(joint_CoB_UK_params$norm_total_immigr_array)]
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -155,7 +163,7 @@ norm_total_immigr_array[is.na(norm_total_immigr_array)] <- approx(
 # immigr_flows_agedistrib <- read_csv(
 #   "data/demogr_migration_data/immigr_flows_agedistrib.csv") %>%
 #   filter(grepl(joint_CoB_UK_params$sel_eth_group,Country) & EntryYear<2020)
-immigr_agedistrib_aggr <- read_csv(
+joint_CoB_UK_params$immigr_agedistrib_aggr <- read_csv(
   "data/demogr_migration_data/immigr_flows_agedistrib.csv") %>%
   filter(grepl(joint_CoB_UK_params$sel_eth_group,Country) & EntryYear<2020) %>%
   group_by(agegroup) %>% 
@@ -169,7 +177,7 @@ immigr_agedistrib_aggr <- read_csv(
 if (F) {
 
 sel_var <- c("value","norm_val")[1]
-all_immigr_sources %>%
+joint_CoB_UK_params$all_immigr_sources %>%
     filter(!grepl("Non",region)) %>%
 ggplot(aes(x=year,y=get(sel_var)/ifelse(grepl("norm",sel_var),1,1e3),color=name)) + 
     geom_line() + geom_point() + facet_wrap(~region,scales="free") +
@@ -206,7 +214,6 @@ if (F) {
     group_by(name) %>% summarise(sum(value,na.rm=T))
 }
 
-
 if (F) {
   IPS_1975_2015 %>%
     rename(year=`Year of Interview`,region=Citizenship,value=mean_thousand) %>%
@@ -219,16 +226,8 @@ if (F) {
     scale_y_continuous(limits = c(0,NA)) + standard_theme + theme_bw()
 }
 
+rm(IPS_1975_2015)
+rm(south_asian_immigr_1975_2015)
+rm(bangl_india_pak_1975_2000_total_migr)
+rm(IPS_LTIM_2000_2019)
 
-# immigr_assump_pre2000 <-T
-# if (immigr_assump_pre2000) {
-#   ssa_imm_start <- 1990
-#   message("assuming gradual increase of immigr from SS Africa from 1975")
-#   norm_total_immigr_array = c(
-#     rep(0,length(1975:ssa_imm_start)),
-#   seq.default(0,norm_total_immigr_array[1],
-#       length.out=length(ssa_imm_start:(min(as.numeric(names(norm_total_immigr_array)))-1) )),
-#   norm_total_immigr_array)
-#   names(norm_total_immigr_array) = 1975:max(
-#                 as.numeric(names(norm_total_immigr_array)),na.rm=T)
-# }

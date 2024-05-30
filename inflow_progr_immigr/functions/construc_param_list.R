@@ -1,6 +1,6 @@
 # age-dependent slow progression
-slow_prograte_age_dep=T
-if (slow_prograte_age_dep) {
+# slow_prograte_age_dep=T
+if (T) {
   
   # simple exponential
   joint_CoB_UK_params$sigma_S <- with(joint_CoB_UK_params,
@@ -45,15 +45,15 @@ joint_CoB_UK_params <- c(joint_CoB_UK_params,
   # so that at t=5 the % staying = % long-term immigr in each age group)
   fast_rate_dur=joint_CoB_UK_params$val_fast_emigr_dur,
   emigr_rate=list(
-    slow=list( unlist(lapply(1:length(baseline_emigr_aggr), function(x)
-      rep(baseline_emigr_aggr[x],joint_CoB_UK_params$age_rep_struct[x]))),
+    slow=list( unlist(lapply(1:length(joint_CoB_UK_params$baseline_emigr_aggr), function(x)
+      rep(joint_CoB_UK_params$baseline_emigr_aggr[x],joint_CoB_UK_params$age_rep_struct[x]))),
       with(joint_CoB_UK_params,rep(0,max_agelim/age_resol)) )[[joint_CoB_UK_params$LT_emigr]],
-    fast=unlist(lapply(1:length(immigr_agedistrib_aggr$lt_prop), function(x)
-      rep( 1-immigr_agedistrib_aggr$lt_prop[x]^(1/joint_CoB_UK_params$val_fast_emigr_dur),
+    fast=unlist(lapply(1:length(joint_CoB_UK_params$immigr_agedistrib_aggr$lt_prop), function(x)
+      rep( 1-joint_CoB_UK_params$immigr_agedistrib_aggr$lt_prop[x]^(1/joint_CoB_UK_params$val_fast_emigr_dur),
            joint_CoB_UK_params$age_rep_struct[x]))) ),
   # deaths/yr/person
   death_rates=(left_join(
-    death_rate_per_yr %>% 
+    joint_CoB_UK_params$death_rate_per_yr %>% 
         filter(year %in% joint_CoB_UK_params$sim_end_yr & age<joint_CoB_UK_params$max_agelim),
     bind_rows(lapply(1:length(l_age_grads), 
                      function(x) data.frame(n_age=x,age=l_age_grads[[x]]))) ) %>%
@@ -61,19 +61,21 @@ joint_CoB_UK_params <- c(joint_CoB_UK_params,
                  group_by(n_age) %>%
                  summarise(rate_per_yr=sum(prop*rate_per_yr)))$rate_per_yr,
   last_yr=joint_CoB_UK_params$sim_end_yr-1,
-  emigr_data_startyear=min(migrant_journey_totals$EntryYear),
+  emigr_data_startyear=min(joint_CoB_UK_params$migrant_journey_totals$EntryYear),
   imm_data_start_year=1975)
 )
+
+joint_CoB_UK_params$death_rate_per_yr=NULL
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # CoB parameters
 # what would be stationary distrib at cntr_orig_params$agestr_data_start_yr birth+death rate?
 # ageing matrix
-K_age_CoB <- matrix(0,joint_CoB_UK_params$n_age,joint_CoB_UK_params$n_age)
-diag(K_age_CoB) <- (-1/joint_CoB_UK_params$age_resol)
-diag(K_age_CoB)[joint_CoB_UK_params$n_age] <- 0
+joint_CoB_UK_params$K_age_CoB <- matrix(0,joint_CoB_UK_params$n_age,joint_CoB_UK_params$n_age)
+diag(joint_CoB_UK_params$K_age_CoB) <- (-1/joint_CoB_UK_params$age_resol)
+diag(joint_CoB_UK_params$K_age_CoB)[joint_CoB_UK_params$n_age] <- 0
 for (k in 1:joint_CoB_UK_params$n_age) {
-  K_age_CoB[k,k-1] <- 1/joint_CoB_UK_params$age_resol 
+  joint_CoB_UK_params$K_age_CoB[k,k-1] <- 1/joint_CoB_UK_params$age_resol 
 }
 
 # birth vector (from cntr_orig_params$agestr_data_start_yr)
@@ -146,10 +148,15 @@ joint_CoB_UK_params$birth_rate_pre1950 <- CoB_tot_pop_hist$pop_n[
 # per capita age-specific death rates to get 1950 age distrib
 joint_CoB_UK_params$death_rate_1950 <- c( 
   ( c(joint_CoB_UK_params$ann_births[1],rep(0,joint_CoB_UK_params$n_age-1)) + 
-    K_age_CoB %*% (joint_CoB_UK_params$m_CoB_agestruct[1,]*1e3) )/(
+    joint_CoB_UK_params$K_age_CoB %*% (joint_CoB_UK_params$m_CoB_agestruct[1,]*1e3) )/(
       joint_CoB_UK_params$m_CoB_agestruct[1,]*1e3) )
 
-# rm(immigr_agedistrib_aggr)
+rm(l_age_grads)
+rm(CoB_crude_birth_rate_hist)
+joint_CoB_UK_params$CoB_tot_pop_hist <- CoB_tot_pop_hist; rm(CoB_tot_pop_hist)
+# rm(url_list)
+
+# rm(joint_CoB_UK_params$immigr_agedistrib_aggr)
 
 # xx = "data/demogr_migration_data/Population-data-for-countries-etc-by-year.csv" %>% 
 # read_csv() %>% rename(year=time,pop_n=Population) %>% filter(name %in% joint_CoB_UK_params$sel_eth_group)

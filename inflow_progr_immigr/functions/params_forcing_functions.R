@@ -2,14 +2,14 @@
 
 # add forcing functions to params
 # forcing fcn for age distrib of immigr flows
-flag_dyn_agestruct <- T
-if (!exists("dyn_age_distrib") & flag_dyn_agestruct) {
+
+# if (!exists("dyn_age_distrib") & joint_CoB_UK_params$flag_dyn_agestruct) {
   
-  dyn_age_distrib <- lapply(
+joint_CoB_UK_params$dyn_age_distrib <- lapply(
     unique(read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv")$EntryYear), 
           function(yy) data.frame(year=yy,
-                                  age_group=1:(joint_CoB_UK_params$max_agelim/joint_CoB_UK_params$age_resol),
-                age_share=unlist(lapply(1:length(unique(immigr_agedistrib_aggr$agegroup)), 
+                                  age_group=1:with(joint_CoB_UK_params,max_agelim/age_resol),
+                age_share=unlist(lapply(1:length(unique(joint_CoB_UK_params$immigr_agedistrib_aggr$agegroup)), 
                     function(n_age) rep(
                        ( read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>% 
                               filter(Country %in% joint_CoB_UK_params$sel_eth_group) %>%
@@ -21,10 +21,10 @@ if (!exists("dyn_age_distrib") & flag_dyn_agestruct) {
                             filter(EntryYear %in% yy) )$age_share[n_age],
             joint_CoB_UK_params$age_rep_struct[n_age])/joint_CoB_UK_params$age_rep_struct[n_age] )) ) ) %>%
     bind_rows()
-}
+# }
 
 # proprtional longterm immigrants
-LT_prop <- read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>%
+joint_CoB_UK_params$LT_prop <- read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>%
   filter(Country %in% joint_CoB_UK_params$sel_eth_group) %>%
   group_by(EntryYear,agegroup) %>%
   summarise(prop_LT=sum(longterm_imm)/sum(longterm_imm+shortterm_imm)) %>%
@@ -32,21 +32,25 @@ LT_prop <- read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>
   filter(EntryYear<=2016)
 
 # forcing function for age distribution (values are proportions of total inflows)
-joint_CoB_UK_params$fcn_dyn_agedistrib <- lapply(unique(dyn_age_distrib$age_group), 
+joint_CoB_UK_params$fcn_dyn_agedistrib <- lapply(unique(joint_CoB_UK_params$dyn_age_distrib$age_group), 
             function(x) approxfun(
-              x=dyn_age_distrib$year[dyn_age_distrib$age_group %in% x]-(
+              x=joint_CoB_UK_params$dyn_age_distrib$year[
+                joint_CoB_UK_params$dyn_age_distrib$age_group %in% x]-(
                   joint_CoB_UK_params$last_yr-joint_CoB_UK_params$max_t),
-              y=dyn_age_distrib$age_share[dyn_age_distrib$age_group %in% x], rule=2) )
-joint_CoB_UK_params$dyn_age_dist <- T
+              y=joint_CoB_UK_params$dyn_age_distrib$age_share[
+                joint_CoB_UK_params$dyn_age_distrib$age_group %in% x], rule=2) )
+# joint_CoB_UK_params$dyn_age_dist <- T
 
 # trend of proportion long-term
 # forcing function for proportion of longterm immigrants
-joint_CoB_UK_params$prop_LT_tspan <- LT_prop$EntryYear[LT_prop$n_agegroup %in% 1] - 
-  joint_CoB_UK_params$data_start_year
-joint_CoB_UK_params$forcing_LT_prop <- lapply(unlist(lapply(unique(LT_prop$n_agegroup), 
+joint_CoB_UK_params$prop_LT_tspan <- joint_CoB_UK_params$LT_prop$EntryYear[
+  joint_CoB_UK_params$LT_prop$n_agegroup %in% 1] - joint_CoB_UK_params$data_start_year
+# LT proportion
+joint_CoB_UK_params$forcing_LT_prop <- lapply(unlist(lapply(unique(joint_CoB_UK_params$LT_prop$n_agegroup), 
                     function(x) rep(x, joint_CoB_UK_params$age_rep_struct[x] ))), function(n_age)
                         approxfun( x=joint_CoB_UK_params$prop_LT_tspan,
-                        y=LT_prop$prop_LT[LT_prop$n_agegroup %in% n_age], rule=2) )
+                        y=joint_CoB_UK_params$LT_prop$prop_LT[
+                          joint_CoB_UK_params$LT_prop$n_agegroup %in% n_age], rule=2) )
 # smoothing
 joint_CoB_UK_params$forcing_prop_LT_smooth <- lapply(
   1:length(joint_CoB_UK_params$forcing_LT_prop), 
@@ -56,7 +60,7 @@ joint_CoB_UK_params$forcing_prop_LT_smooth <- lapply(
     rule=2) )
 
 # joint_CoB_UK_params$forcing_LT_prop <- forcing_prop_LT_smooth
-joint_CoB_UK_params$dyn_prop_LT <- T
+# joint_CoB_UK_params$dyn_prop_LT <- T
 # matrix of values
 # plot(1975:2020,joint_CoB_UK_params$forcing_LT_prop[[1]](0:45),
 #      type="b",ylim=c(0,1))
@@ -79,15 +83,15 @@ for (k_t in (joint_CoB_UK_params$t_emigr_data_start):(joint_CoB_UK_params$max_t+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # trend of total immigration (forcing)
 joint_CoB_UK_params$forcing_immigr_tot_prop_lastval <- approxfun(
-  x=0:(length(norm_total_immigr_array)-1), 
-  y=norm_total_immigr_array, rule=2)
+  x=0:(length(joint_CoB_UK_params$norm_total_immigr_array)-1), 
+  y=joint_CoB_UK_params$norm_total_immigr_array, rule=2)
 
 # rep( ifelse(T,india_total_immigr[1],0),  # before 1975: 0 or last value?
 # length.out=length(
 # (joint_CoB_UK_params$last_yr-joint_CoB_UK_params$max_t):(joint_CoB_UK_params$data_start_year-1)) )
 
 # there is immigration from countries other than the main one, scaling factors for that
-immigr_scaling <- read_csv(
+joint_CoB_UK_params$immigr_scaling <- read_csv(
   file="data/demogr_migration_data/immigr_other_cntrs_scaling.csv") %>%
   filter(grepl(gsub("_","-",joint_CoB_UK_params$sel_eth_group), Ethnicity)) %>%
   mutate(Ethnicity=gsub("-","_",Ethnicity),
@@ -96,18 +100,20 @@ immigr_scaling <- read_csv(
          age_up_lim=c(seq.default(15,75,by=10),90)[age_num])
 
 # how many times to repeat?
-rep_immigr_scale <- unlist(lapply(immigr_scaling$age_num, function(x) 
-  length(seq.default(immigr_scaling$age_low_lim[x],
-                     immigr_scaling$age_up_lim[x],by=2.5))-1 ))
+# rep_immigr_scale <- unlist(lapply(joint_CoB_UK_params$immigr_scaling$age_num, function(x) 
+#   length(seq.default(joint_CoB_UK_params$immigr_scaling$age_low_lim[x],
+#                      joint_CoB_UK_params$immigr_scaling$age_up_lim[x],by=2.5))-1 ))
 # with repetitions
-immigr_scaling_reps <- unlist(lapply( immigr_scaling$age_num, 
-                    function(x) rep(immigr_scaling$scaling_fact[x],rep_immigr_scale[x])))
+joint_CoB_UK_params$immigr_scaling_reps <- unlist(lapply( joint_CoB_UK_params$immigr_scaling$age_num, 
+                    function(x) rep(joint_CoB_UK_params$immigr_scaling$scaling_fact[x],
+                                    joint_CoB_UK_params$age_rep_struct[x])))
 # scaling?
-exp_series <- rep(0,length(0:joint_CoB_UK_params$max_t))
+joint_CoB_UK_params$exp_series <- rep(0,length(0:joint_CoB_UK_params$max_t))
 # joint_CoB_UK_params$flag_imm_scaling=T
 if (joint_CoB_UK_params$flag_imm_scaling) {
   # joint_CoB_UK_params$scale_start_yr <- 1990
-  exp_series <- c(rep(0,length(0:(joint_CoB_UK_params$scale_start_yr-joint_CoB_UK_params$data_start_year))),
+  joint_CoB_UK_params$exp_series <- c(rep(0,
+      length(0:(joint_CoB_UK_params$scale_start_yr-joint_CoB_UK_params$data_start_year))),
                   rep(1,length( 
     (joint_CoB_UK_params$scale_start_yr-joint_CoB_UK_params$data_start_year+1):joint_CoB_UK_params$max_t)) )
   message(paste0("scaling up immigration flows from ",joint_CoB_UK_params$scale_start_yr))
@@ -122,7 +128,8 @@ joint_CoB_UK_params$fcn_inflow_total_volumes <- lapply(
             y=joint_CoB_UK_params$tot_imm*joint_CoB_UK_params$forcing_immigr_tot_prop_lastval(
               0:joint_CoB_UK_params$max_t)*joint_CoB_UK_params$fcn_dyn_agedistrib[[x]](
                 0:joint_CoB_UK_params$max_t)*(
-                  immigr_scaling_reps[[x]]^exp_series), rule=2 ) )
+                  joint_CoB_UK_params$immigr_scaling_reps[[x]]^joint_CoB_UK_params$exp_series), 
+            rule=2 ) )
 
 # generate matrix
 joint_CoB_UK_params$m_inflow_total_volumes <- lapply(
@@ -137,6 +144,7 @@ joint_CoB_UK_params$forcing_LT_prop <- NULL
 joint_CoB_UK_params$forcing_prop_LT_smooth <- NULL
 joint_CoB_UK_params$forcing_immigr_tot_prop_lastval <- NULL
 joint_CoB_UK_params$fcn_inflow_total_volumes <- NULL
+
 #
 # rm(customfiltered20240117_T15_55_27Z)
 # joint_CoB_UK_params$matr_CoB_agestruct <- matr_CoB_agestruct; rm(matr_CoB_agestruct)
@@ -148,7 +156,7 @@ joint_CoB_UK_params$fcn_inflow_total_volumes <- NULL
 
 # plot
 if (F) {
-dyn_age_distrib %>% rowwise() %>%
+  joint_CoB_UK_params$dyn_age_distrib %>% rowwise() %>%
     mutate(age_dec=paste0(10*(floor((age_group-1)/4)+c(0,1)),collapse="-"),
            agegr_ind=((age_group-1) %% 4)+1,
            age=age_group*2.5) %>%
@@ -165,7 +173,8 @@ if (F) {
 read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>% 
     filter(!grepl("Chin",Country)) %>%
     group_by(EntryYear,agegroup,Country) %>% 
-    summarise(longterm_imm=sum(longterm_imm),shortterm_imm=sum(shortterm_imm)) %>%
+    summarise(longterm_imm=sum(longterm_imm),
+              shortterm_imm=sum(shortterm_imm)) %>%
     mutate(tot=longterm_imm+shortterm_imm) %>%
     group_by(EntryYear,Country) %>% mutate(age_share=tot/sum(tot)) %>%
     pivot_longer(!c(agegroup,EntryYear,Country)) %>%
@@ -173,7 +182,7 @@ read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>%
     mutate(value=ifelse(grepl("age",name),100,1)*value) %>%
 ggplot(aes(x=EntryYear,y=value,color=Country,group=Country)) +
     geom_line() + geom_point() + facet_wrap(~agegroup,scales="free_y") + 
-    # geom_hline(data=immigr_agedistrib_aggr %>% mutate(prop=100*total/sum(total)),
+    # geom_hline(data=joint_CoB_UK_params$immigr_agedistrib_aggr %>% mutate(prop=100*total/sum(total)),
     #            aes(yintercept=prop)) +
     scale_y_continuous(limits=c(0,NA)) +
     xlab("") + ylab("% of total") + theme_bw() + standard_theme
@@ -238,8 +247,9 @@ ggplot(aes(x=year,y=value,color=factor(n_age %% 2),linetype=factor(n_age %% 2)))
 # age distrib of immigrants
 # stat_age_distr=F
 # if (stat_age_distr) {
-# age_distr <- unlist(lapply(1:nrow(immigr_agedistrib_aggr), function(x)
-#    rep( immigr_agedistrib_aggr$total[x]/(sum(immigr_agedistrib_aggr$total)),
+# age_distr <- unlist(lapply(1:nrow(joint_CoB_UK_params$immigr_agedistrib_aggr), function(x)
+#    rep( joint_CoB_UK_params$immigr_agedistrib_aggr$total[x]/(
+#           sum(joint_CoB_UK_params$immigr_agedistrib_aggr$total)),
 #        c(3,rep(2,6),3)[x])/c(3,rep(2,6),3)[x] ) )
 # }
 

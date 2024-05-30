@@ -2,45 +2,6 @@
 # file_path_age_sex_pyramid <- "data/mortality/custom-filtered-2024-02-09T18 50 54Z.csv"
 # folder_path_surv_rates="data/mortality/"
 
-fcn_load_mort_rates <- function(file_path_age_sex_pyramid,folder_path_surv_rates,sel_eth) {
-  
-  # age-sex structure
-  age_sex_pyramid <- read_csv(file_path_age_sex_pyramid) %>% 
-    select(!contains("Code")) %>%
-    filter(grepl(
-      ifelse(grepl("Afric",sel_eth),"African: African",sel_eth),
-      `Ethnic group (20 categories)`) & 
-        grepl("outside",`Country of birth (UK) (3 categories)`)) %>%
-    mutate(age=as.numeric(str_extract(`Age (91 categories)`, "\\d+"))+
-             ifelse(grepl("under",`Age (91 categories)`),-1,0),
-           sex=`Sex (2 categories)`) %>%
-    group_by(age,sex) %>%
-    summarise(value=unique(Observation))
-  
-  # survival rates (annual per capita deaths) (this is data for EW)
-  survival_rates <- bind_rows(
-    read_csv(paste0(folder_path_surv_rates,
-                    list.files(folder_path_surv_rates,pattern="_male")), skip=6) %>%
-      pivot_longer(!`Exact age (years)`) %>% mutate(sex="Male"),
-    read_csv(paste0(folder_path_surv_rates,
-                    list.files(folder_path_surv_rates,pattern="_female")),skip=6) %>%
-      pivot_longer(!`Exact age (years)`) %>% mutate(sex="Female")) %>%
-    rename(age=`Exact age (years)`,year=name) %>% 
-    mutate(year=as.numeric(year)) %>%
-    group_by(sex,year) %>%
-    mutate(perc_change=(value-lead(value,n=1))/value) # 
-  
-  return(  left_join(
-    survival_rates %>% filter(year>=1980 & !is.na(perc_change)) %>% select(!value), 
-    age_sex_pyramid %>% group_by(age) %>% 
-          mutate(prop=value/sum(value),n=value) %>% select(!value) ) %>%
-    group_by(year,age) %>%
-    summarise(rate_per_yr=sum(perc_change*prop),n=sum(n)) %>%
-    filter(!is.na(rate_per_yr)) 
-    )
-  
-  
-}
 
 # plot
 if (F) {

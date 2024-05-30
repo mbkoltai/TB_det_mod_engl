@@ -10,21 +10,19 @@
 # m_inflow_total_volumes=joint_CoB_UK_params$m_inflow_total_volumes,
 # CoB_init_cond=with(joint_CoB_UK_params,CoB_pop_dyn[nrow(CoB_pop_dyn)-(sim_end_yr-sim_start_yr),]),
 # K_emigr=joint_CoB_UK_params$K_emigr
-source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 
-# this loads the country spec params into the list `l_cntr_spec_params`
+# load country-specific params into the list `l_cntr_spec_params`
+source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # reassign the fitting params
-fit_params <- c("p_F","sigma_F","sigma_S_baseval","slow_progr_expdep",
-                "foi_init","foi_exp_last_yrs")
 
 # assign
-joint_CoB_UK_params[fit_params] <- list(p_F=1/3,
-                                        sigma_F=1/5,
-                                        sigma_S_baseval=1/1e4,
-                                        slow_progr_expdep=0.08,
+joint_CoB_UK_params[joint_CoB_UK_params$fit_params] <- list(p_F=0.4,
+                                        sigma_F=1/3,
+                                        sigma_S_baseval=5/1e4,
+                                        slow_progr_expdep=0.12,
                                         foi_init=0.1, foi_exp_last_yrs=1)
 
 # reassign progr matrices
@@ -85,19 +83,19 @@ list_joint_sol <- run_joint_ode_dde_model(l_pop_params=list(
 )
 toc()
 
-########################## ########################## ##########################
+##########################
 # create dataframe of incident cases
 incid_age_tfrom_imm = fcn_incid_age_tfrom_imm(model_output=list_joint_sol$df_dom,
                                                joint_params=joint_CoB_UK_params)
 l_incid_age_tfrom_imm[[joint_CoB_UK_params$sel_eth_group]][["result"]]=incid_age_tfrom_imm
 # load data
 l_ets_plot_multi_cntr[[joint_CoB_UK_params$sel_eth_group]] = fcn_df_ETS_plot(
-  ETS_tsince_aggr = ETS_time_since_entry_aggr,
+  ETS_tsince_aggr = joint_CoB_UK_params$ETS_time_since_entry_aggr,
   sel_eth = joint_CoB_UK_params$sel_eth_group,
   age_levels = levels(incid_age_tfrom_imm$age),
   joint_params = joint_CoB_UK_params)
 
-########################## ########################## ##########################
+########################## 
 
 l_incid_age_tfrom_imm[[joint_CoB_UK_params$sel_eth_group]][["LLH"]] = fcn_calc_log_llh(
                  list_sol = list_joint_sol,
@@ -105,7 +103,10 @@ l_incid_age_tfrom_imm[[joint_CoB_UK_params$sel_eth_group]][["LLH"]] = fcn_calc_l
                  joint_params = joint_CoB_UK_params)
 
 }
+# END of LOOP
 
+########################## ########################## ##########################
+########################## ########################## ##########################
 ########################## ########################## ##########################
 # PLOT for ONE GROUP
 
@@ -114,18 +115,17 @@ fcn_plot_incid_model_ETS_tsince_age(
   df_incid=l_incid_age_tfrom_imm[[x_sel]]$result,
   df_ets=l_ets_plot_multi_cntr[[x_sel]]$df_ets_plot,
   log_flag_val=F, var_plot=c("t_since","age")[1],
-  joint_params = c(joint_CoB_UK_params[fit_params],sel_eth_group=x_sel), # l_cntr_spec_params$India
-  fit_param_names=fit_params,
+  joint_params = c(joint_CoB_UK_params[joint_CoB_UK_params$fit_params],sel_eth_group=x_sel),
+  fit_param_names=joint_CoB_UK_params$fit_params,
   LLH_flag=l_incid_age_tfrom_imm[[x_sel]]$LLH,
   stand_theme=standard_theme)
 
 # all likelihoods
-unlist(lapply(c("India","Pakistan","Bangladesh","Sub_Saharan_Africa"), 
-              function(xx) l_incid_age_tfrom_imm[[xx]]$LLH)) # %>% sum()
+unlist(lapply(names(l_cntr_spec_params), function(xx) l_incid_age_tfrom_imm[[xx]]$LLH)) # %>% sum()
 
 # plot
-caption_str=paste0( paste0(fit_params,"=",
-                           signif(unlist(joint_CoB_UK_params[fit_params]),digits=2),collapse=","),
+caption_str=paste0( paste0(joint_CoB_UK_params$fit_params,"=",
+         signif(unlist(joint_CoB_UK_params[joint_CoB_UK_params$fit_params]),digits=2),collapse=","),
       ",",ifelse(joint_CoB_UK_params$flag_imm_scaling, "scalefrom","noinflowscale"),
          ifelse(joint_CoB_UK_params$flag_imm_scaling, joint_CoB_UK_params$scale_start_yr,""), 
          collapse=",")
@@ -150,11 +150,14 @@ ggplot(aes(x=n_t_5yr,y=value)) + facet_grid(ethn~year,scales="free_y") + #
                             ethn=gsub("-Afr","\nAfr",gsub("_","-",names(l_cntr_spec_params))),
               LLH=round(unlist(lapply(names(l_cntr_spec_params),
                 function(xx) l_incid_age_tfrom_imm[[xx]]$LLH))),value=200),aes(label=LLH)) +
-  xlab("time since entry") + ylab("# cases") +
+  xlab("time since entry") + ylab("# cases") + 
+  ggtitle(label=paste0("LLH=",
+    round(sum(unlist(lapply(names(l_cntr_spec_params), function(xx) l_incid_age_tfrom_imm[[xx]]$LLH))))) ) +
   labs(caption = caption_str) + theme_bw() + standard_theme + 
   theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=10),
                                       strip.text=element_text(size=13))
 # SAVE
+if (F) {
 paste0(folder_path,"joint_fits/", gsub("=","",caption_str),
        ifelse(log_flag,"_LOG",""),".png") %>% ggsave(width=44,height=22,units="cm")
-
+}

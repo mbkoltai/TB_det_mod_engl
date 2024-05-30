@@ -3,8 +3,8 @@
   # flag_imm_plot="sim"
   # plot immigr sources
   if (grepl("data",flag_imm_plot)) {
-    all_immigr_sources %>%
-      filter(!grepl("Non|cont",region) & grepl(sel_eth_group,region)) %>%
+    joint_CoB_UK_params$all_immigr_sources %>%
+      filter(!grepl("Non|cont",region) & grepl(joint_CoB_UK_params$sel_eth_group,region)) %>%
       ggplot(aes(x=year,y=value/1e3,color=name)) + 
       geom_line() + geom_point() + facet_wrap(~region,scales="free") +
       xlab("") + ylab("thousand ppl") + # ifelse(grepl("norm",sel_var),"normalised value",)
@@ -15,8 +15,9 @@
     # compare to simul
     # bind_rows() 
     
-all_immigr_sources %>% 
-      filter(grepl(ifelse(grepl("Sah",sel_eth_group),"Sahara",sel_eth_group),region)) %>%
+joint_CoB_UK_params$all_immigr_sources %>% 
+      filter(grepl(ifelse(grepl("Sah",joint_CoB_UK_params$sel_eth_group),"Sahara",
+                          joint_CoB_UK_params$sel_eth_group),region)) %>%
       select(year,value,name)  %>%
 ggplot(aes(x=year,y=value/1e3,color=name,linetype=ifelse(grepl("simul",name),"simul","data"))) + 
       geom_line(linewidth=1) + 
@@ -28,17 +29,18 @@ ggplot(aes(x=year,y=value/1e3,color=name,linetype=ifelse(grepl("simul",name),"si
       # scale_linetype_manual(values = c("data"="solid","simul"="dotted")) + 
       scale_x_continuous(breaks=seq.default(joint_CoB_UK_params$data_start_year,2020,by=5),
                          expand=expansion(mult=0.01,add=0)) + 
-      scale_y_continuous(limits=c(0,NA)) + ggtitle(sel_eth_group) +
+      scale_y_continuous(limits=c(0,NA)) + ggtitle(joint_CoB_UK_params$sel_eth_group) +
       xlab("") + ylab("thousand ppl") + 
-      labs(linetype="",color="",size="",caption=ifelse(flag_imm_scaling,
-                                       paste0("inflow scaling from ",scale_start_yr),"no scaling") ) +
+      labs(linetype="",color="",size="",
+           caption=ifelse(joint_CoB_UK_params$flag_imm_scaling,
+                paste0("inflow scaling from ",scale_start_yr),"no scaling") ) +
       theme_bw() + standard_theme
   }
   
   
   if (F) {
   # save
-  paste0(folder_path,sel_eth_group,"/tot_immigr_trend_data_sim",
-         ifelse(flag_imm_scaling,paste0("_scalingfrom",scale_start_yr),
+  paste0(folder_path,joint_CoB_UK_params$sel_eth_group,"/tot_immigr_trend_data_sim",
+         ifelse(joint_CoB_UK_params$flag_imm_scaling,paste0("_scalingfrom",scale_start_yr),
                 "_noinflowscale"),".png") %>% ggsave(width=44,height=22,units="cm")}
 # }
