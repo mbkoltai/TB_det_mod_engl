@@ -43,7 +43,7 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
   # years after immigration during which there is fast emigration
   joint_CoB_UK_params$val_fast_emigr_dur <- 5
   joint_CoB_UK_params$LT_emigr <- 1 # if set to 2 -> no LT emigration
-  joint_CoB_UK_params$fit_params <- c("p_F","sigma_F","sigma_S_baseval","slow_progr_expdep",
+  joint_CoB_UK_params$fit_param_names <- c("p_F","sigma_F","sigma_S_baseval","slow_progr_expdep",
                                       "foi_init","foi_exp_last_yrs")
   # params in country of origin
   source("inflow_progr_immigr/functions/cntr_orig_age_struct_params.R")

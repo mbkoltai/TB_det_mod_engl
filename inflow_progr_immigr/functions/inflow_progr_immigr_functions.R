@@ -109,13 +109,13 @@ fetchGHdata <- function(repo, path,gh_account) {
 fcn_ons_census_agegr_ethn <- function(ons_custom_data,extra_cols,sel_ethn_grps_ins_code) {
   
   eth_name_col <- colnames(ons_custom_data)[grepl("Ethnic",colnames(ons_custom_data)) & 
-                     !grepl("Code",colnames(ons_custom_data))] # `Ethnic group (20 categories)`
+                                              !grepl("Code",colnames(ons_custom_data))] # `Ethnic group (20 categories)`
   cob_colname <- colnames(ons_custom_data)[grepl("of birth",colnames(ons_custom_data)) & 
-                     !grepl("Code",colnames(ons_custom_data))]
+                                             !grepl("Code",colnames(ons_custom_data))]
   agegrps_colname <- colnames(ons_custom_data)[grepl("Age",colnames(ons_custom_data)) & 
-                     !grepl("Code",colnames(ons_custom_data))]
+                                                 !grepl("Code",colnames(ons_custom_data))]
   agegrps_code_colname <- colnames(ons_custom_data)[grepl("Age",colnames(ons_custom_data)) & 
-                     grepl("Code",colnames(ons_custom_data))]
+                                                      grepl("Code",colnames(ons_custom_data))]
   
   orig_age_grps <- unlist(array(unique(ons_custom_data %>% select(!!sym(agegrps_colname)))))
   ons2021_age_groups <- gsub( paste0(gsub(
@@ -265,13 +265,13 @@ run_joint_model <- function(t_min,t_max_val,joint_params,orig_cntr_params,
                     K_death=joint_params$K_death,
                     m_inflow_total_volumes=joint_params$m_inflow_total_volumes,
                     m_pop_dyn=cntr_orig_pop_dyn)
-
-    # create matrix that will store solution
-    df_sol=fcn_init_cond_joint_sol(cob_params=orig_cntr_params,
-                                   joint_params=joint_params,
-                                   m_cob_pop=cntr_orig_pop_dyn,
-                                   num_init_infect=n_init_infect)
-      
+  
+  # create matrix that will store solution
+  df_sol=fcn_init_cond_joint_sol(cob_params=orig_cntr_params,
+                                 joint_params=joint_params,
+                                 m_cob_pop=cntr_orig_pop_dyn,
+                                 num_init_infect=n_init_infect)
+  
   for (t_k in t_min:t_max_val ) {
     t_val <- floor(t_k/(1/joint_params$time_step))
     # print(t_k)
@@ -284,6 +284,96 @@ run_joint_model <- function(t_min,t_max_val,joint_params,orig_cntr_params,
   }
   
   df_sol
+  
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+
+fcn_calc_joint_params_all_groups <- function(joint_params,
+                                             fit_param_vals,
+                                             ethn_names,
+                                             list_foi_estimates,
+                                             list_cntr_spec_params,
+                                             list_ets_all_cntrs) {
+  
+  # assign
+  fit_params <- joint_params
+  fit_params[joint_params$fit_param_names] <- fit_param_vals
+  
+  # reassign progr matrices
+  fit_params$sigma_S <- with(fit_params, sigma_S_baseval*exp(slow_progr_expdep*(0:(n_age-1))))
+  diag(fit_params$K_progr_slow) = with(fit_params,-rep(sigma_S,max_t/d_age))
+  diag(fit_params$K_progr_fast) = with(fit_params,-rep(sigma_F,n_dim))
+  
+  # RUN
+  list_incid_age_tfrom_imm <- list()
+  
+  for (x in ethn_names) {
+    fit_params$sel_eth_group=x
+    message(x)
+    
+    # reassign force of infection scaling
+    fit_params$vect_foi = list_foi_estimates[[fit_params$sel_eth_group]]/
+      list_foi_estimates[[fit_params$sel_eth_group]][1]
+    fit_params$vect_foi[with(fit_params,(length(vect_foi)-5):length(vect_foi))]=
+      with(fit_params, tail(vect_foi,6)*(foi_exp_last_yrs[[x]]^(1:6)))
+    
+    tic()
+    list_sols <- run_joint_ode_dde_model( l_pop_params=list(
+      # universal params
+      t_step=1,
+      n_dim=joint_params$n_dim,
+      d_age=joint_params$d_age,
+      n_age=joint_params$n_age,
+      k_recov=joint_params$k_recov,
+      k_TB_death=joint_params$k_TB_death,
+      sim_start_yr=joint_params$sim_start_yr,
+      sim_end_yr=joint_params$sim_end_yr,
+      data_start_year=joint_params$data_start_year,
+      n_switch_yr=joint_params$n_switch_yr,
+      n_init_infect=1e3,
+      K_age=joint_params$K_age,
+      # country-INDEPENDENT fitting params
+      p_F=fit_params$p_F,
+      sigma_S=fit_params$sigma_S,
+      sigma_F=fit_params$sigma_F,
+      # country-SPECIFIC fitting (FOI) params
+      foi_init=fit_params$foi_init[[fit_params$sel_eth_group]],
+      vect_foi=fit_params$vect_foi,
+      # country-specific demogr/FOI params
+      contact_matr=list_cntr_spec_params[[joint_params$sel_eth_group]]$cont_matr, 
+      death_rate_1950=list_cntr_spec_params[[joint_params$sel_eth_group]]$death_rate_1950,
+      K_death=list_cntr_spec_params[[joint_params$sel_eth_group]]$K_death,
+      m_CoB_deaths_by_age=list_cntr_spec_params[[joint_params$sel_eth_group]]$m_CoB_deaths_by_age,
+      birth_rate_pre1950=list_cntr_spec_params[[joint_params$sel_eth_group]]$birth_rate_pre1950,
+      ann_births=list_cntr_spec_params[[joint_params$sel_eth_group]]$ann_births,
+      m_inflow_total_volumes=list_cntr_spec_params[[joint_params$sel_eth_group]]$m_inflow_total_volumes,
+      CoB_init_cond=list_cntr_spec_params[[joint_params$sel_eth_group]]$CoB_init_cond,
+      K_emigr=list_cntr_spec_params[[joint_params$sel_eth_group]]$K_emigr,
+      # functions of fitting params
+      K_progr_slow=fit_params$K_progr_slow, 
+      K_progr_fast=fit_params$K_progr_fast)
+    )
+    toc()
+    
+    ##########################
+    # create dataframe of incident cases
+    df_incid_age_tfrom_imm = fcn_incid_age_tfrom_imm(model_output=list_sols$df_dom,
+                                                     joint_params=fit_params)
+    list_incid_age_tfrom_imm[[fit_params$sel_eth_group]][["result"]]=df_incid_age_tfrom_imm
+    
+    ########################## 
+    
+    list_incid_age_tfrom_imm[[fit_params$sel_eth_group]][["LLH"]] = fcn_calc_log_llh(
+      list_sol = list_sols,
+      list_ets = list_ets_all_cntrs[[fit_params$sel_eth_group]],
+      joint_params = fit_params)
+    
+  }
+  # END of LOOP
+  
+  list_incid_age_tfrom_imm
   
 }
 
@@ -383,8 +473,12 @@ ggplot(aes(x=n_t_5yr,y=value,color=type)) +
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # shape ETS data
 # ETS_time_since_entry_aggr,,levels(incid_age_tfrom_imm$age)
-fcn_df_ETS_plot <- function(ETS_tsince_aggr,sel_eth,
-                            age_levels,cob_params,joint_params) {
+fcn_df_ETS_plot <- function(ETS_tsince_aggr,sel_eth,cob_params,joint_params) {
+  
+  # age_levels
+  age_levels = with(joint_params,c(paste0("[",(0:(n_age/2-2))*age_resol*2,",",
+                                                  (1:(n_age/2-1))*age_resol*2,")"),
+                                   paste0(max_agelim-age_resol*2,"+")))
   
   df_ets <- ETS_tsince_aggr %>% select(!age) %>%
     filter(grepl(ifelse(grepl("Africa",sel_eth),"Africa",sel_eth),ethgrp)) %>% 
