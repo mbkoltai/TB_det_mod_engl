@@ -60,8 +60,10 @@ l_prior_vals$SD[grepl("foi_exp",names(l_prior_vals$SD))]=0
 ###
 
 l_mcmc_loop <- list()
-l_mcmc_loop$fit_col_names <- with(joint_CoB_UK_params,c(fit_param_names[1:4],
-                                                        paste0(fit_param_names[5],".",names(l_ets_plot_multi_cntr))))
+l_mcmc_loop$fit_col_names <- with(joint_CoB_UK_params,
+                                  c(fit_param_names[1:4],
+                                    paste0(fit_param_names[5],".",
+                                           names(l_ets_plot_multi_cntr))))
 # LOOP
 for (k_val in 1:niter){
   
@@ -131,19 +133,20 @@ for (k_val in 1:niter){
     k_nan=k_nan+1
     df_mcmc_params[k_val,l_mcmc_loop$fit_col_names]=proposedx
     message( paste0("*** NaN in output! *** ",
-                    " (",k_nan,"/",k_val,")", paste0(" (params: ",
-                                                     paste0(signif(df_mcmc_params[k_val,l_mcmc_loop$fit_col_names],digits=3),
-                                                            collapse=","),")") ) )
+                    " (",k_nan,"/",k_val,")", 
+                    paste0(" (params: ",
+                           paste0(signif(df_mcmc_params[k_val,l_mcmc_loop$fit_col_names],digits=3),
+                                  collapse=","),")") ) )
   } else {
     
     # assign likelihoods by ethnicity
     df_mcmc_params[k_val,paste0("LLH.",names(l_ets_plot_multi_cntr))] = unlist(
       lapply(names(l_ets_plot_multi_cntr), function(x) l_incid_age_tfrom_imm[[x]]$LLH))
     # probability wrt priors
-    df_mcmc_params$prior_LLH[k_val] = sum(log( calc_prior_prob(proposedx,
-                                                               prior_means=l_prior_vals$means, 
-                                                               prior_SD=l_prior_vals$SD,
-                                                               param_up_lims=l_prior_vals$param_upper_lims) ))
+    df_mcmc_params$prior_LLH[k_val] = sum(
+      log( calc_prior_prob(proposedx, prior_means=l_prior_vals$means, 
+                           prior_SD=l_prior_vals$SD,
+                           param_up_lims=l_prior_vals$param_upper_lims) ))
     # sum of likelihoods
     df_mcmc_params$LLH_sum[k_val] = sum(unlist(lapply(names(l_ets_plot_multi_cntr), 
                                                       function(x) l_incid_age_tfrom_imm[[x]]$LLH)))
@@ -179,10 +182,12 @@ if (T) {
   write_csv(df_mcmc_params,
             file=paste0(folder_path,"joint_fits/df_mcmc_params_",
                         paste0("_priors",
-                               paste0(signif(with(l_prior_vals,means[!grepl("LLH|foi_exp",names(means))]),
+                               paste0(signif(with(l_prior_vals,
+                                                  means[!grepl("LLH|foi_exp",names(means))]),
                                              digits=2),collapse="_")), 
-                        ifelse(joint_CoB_UK_params$flag_imm_scaling,paste0("inflowscale",joint_CoB_UK_params$scale_start_yr),
-                               "noscaleinflow"),".csv") )
+                        ifelse(joint_CoB_UK_params$flag_imm_scaling,
+                               paste0("inflowscale",
+                                      joint_CoB_UK_params$scale_start_yr),"noscaleinflow"),".csv") )
   # "nrow",nrow(df_mcmc_params),"_sd",
   # array(with(l_prior_vals,SD[!grepl("LLH|foi_exp",names(means))])),
   
@@ -201,13 +206,16 @@ n_burn_in=round(0.6*sum(df_mcmc_params$ACCEPT,na.rm=T)); abline(v=n_burn_in,col=
 # mean of accepted params
 l_mcmc_loop$acc_params_signif = signif(colMeans(
   ((df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),])[,l_mcmc_loop$fit_col_names]),digits=2)
-l_mcmc_loop$param_subfolder = with(joint_CoB_UK_params,paste(c(l_mcmc_loop$fit_col_names,
-            ifelse(flag_imm_scaling,"inflowscale","noinflowscale")),
-            c(l_mcmc_loop$acc_params_signif,ifelse(flag_imm_scaling,scale_start_yr,"")),
-            sep="",collapse=","))
+l_mcmc_loop$param_subfolder = with(joint_CoB_UK_params,
+                                   paste(c(l_mcmc_loop$fit_col_names,
+                                           ifelse(flag_imm_scaling,"inflowscale","noinflowscale")),
+                                         c(l_mcmc_loop$acc_params_signif,
+                                           ifelse(flag_imm_scaling,scale_start_yr,"")),
+                                         sep="",collapse=","))
 l_mcmc_loop$param_caption = with(joint_CoB_UK_params,
-                         paste(c(l_mcmc_loop$fit_col_names,"inflowscale"),"=",
-                           c(l_mcmc_loop$acc_params_signif,scale_start_yr),sep="",collapse=",") )
+                                 paste(c(l_mcmc_loop$fit_col_names,"inflowscale"),"=",
+                                       c(l_mcmc_loop$acc_params_signif,scale_start_yr),
+                                       sep="",collapse=",") )
 
 # histograms of parameters (what logLLH cutoff?)
 source("inflow_progr_immigr/functions/plot_mcmc_posterior_histogr.R",print.eval=T)
@@ -219,7 +227,7 @@ if (F) {
 # caterpillar plot
 source("inflow_progr_immigr/functions/plot_mcmc_trace_caterpillar.R",print.eval=T)
 if (F) {
-  ggsave(paste0(folder_path,sel_eth_group,"/",param_subfolder,"/param_traces.png"),
+  ggsave(paste0(folder_path,"joint_fits/",l_mcmc_loop$param_subfolder,"/param_traces.png"),
          width=33,height=16,units="cm")
 }
 
