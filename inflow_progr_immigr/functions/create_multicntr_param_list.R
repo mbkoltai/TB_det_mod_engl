@@ -71,7 +71,7 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
   # CoB population dynam
   source("inflow_progr_immigr/functions/cntr_of_orig_pop_model.R")
   joint_CoB_UK_params[["CoB_init_cond"]]=with(joint_CoB_UK_params,
-                            CoB_pop_dyn[nrow(CoB_pop_dyn)-(sim_end_yr-sim_start_yr),])
+                                              CoB_pop_dyn[nrow(CoB_pop_dyn)-(sim_end_yr-sim_start_yr),])
   # time_step
   joint_CoB_UK_params$time_step=1
   
@@ -80,3 +80,5 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
   }
   
 }
+
+rm(names_cntr_spec_params)

@@ -109,7 +109,7 @@ fetchGHdata <- function(repo, path,gh_account) {
 fcn_ons_census_agegr_ethn <- function(ons_custom_data,extra_cols,sel_ethn_grps_ins_code) {
   
   eth_name_col <- colnames(ons_custom_data)[grepl("Ethnic",colnames(ons_custom_data)) & 
-                                              !grepl("Code",colnames(ons_custom_data))] # `Ethnic group (20 categories)`
+                                              !grepl("Code",colnames(ons_custom_data))] 
   cob_colname <- colnames(ons_custom_data)[grepl("of birth",colnames(ons_custom_data)) & 
                                              !grepl("Code",colnames(ons_custom_data))]
   agegrps_colname <- colnames(ons_custom_data)[grepl("Age",colnames(ons_custom_data)) & 
@@ -311,7 +311,7 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
   
   for (x in ethn_names) {
     fit_params$sel_eth_group=x
-    message(x)
+    # message(x)
     
     # reassign force of infection scaling
     fit_params$vect_foi = list_foi_estimates[[fit_params$sel_eth_group]]/
@@ -319,7 +319,7 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
     fit_params$vect_foi[with(fit_params,(length(vect_foi)-5):length(vect_foi))]=
       with(fit_params, tail(vect_foi,6)*(foi_exp_last_yrs[[x]]^(1:6)))
     
-    tic()
+    # tic()
     list_sols <- run_joint_ode_dde_model( l_pop_params=list(
       # universal params
       t_step=1,
@@ -353,9 +353,8 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
       K_emigr=list_cntr_spec_params[[joint_params$sel_eth_group]]$K_emigr,
       # functions of fitting params
       K_progr_slow=fit_params$K_progr_slow, 
-      K_progr_fast=fit_params$K_progr_fast)
-    )
-    toc()
+      K_progr_fast=fit_params$K_progr_fast)  )
+    # toc()
     
     ##########################
     # create dataframe of incident cases
@@ -378,6 +377,34 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+
+# probability calc from prior
+calc_prior_prob <- function(prop_par,prior_means,prior_SD,param_up_lims) {
+  alpha_par=2
+  # return probabilities
+  c(
+    # (1) p_F
+    dbeta(x=prop_par["p_F"],shape1=alpha_par,
+          shape2=alpha_par*(1-prior_means["p_F"])/prior_means["p_F"]),
+    # (2) sigma_F ~ exp(log(1/5) + rnorm(1,mean=0,sd=1/3))
+    dnorm(x=log(prop_par["sigma_F"]),mean=log(prior_means["sigma_F"]),
+          sd=abs(log(prior_means["sigma_F"])) ), # prior_SD["sigma_F"])
+    # (3) sigma_S (baseline) ~ exp(-log(300)+rnorm(1,mean=0,sd=1/2))
+    dnorm(x=log(prop_par["sigma_S_baseval"]),
+                          mean=log(prior_means["sigma_S_baseval"]),
+                          sd=abs(log(prior_means["sigma_S_baseval"])) ),
+    # (4) age dependence of slow progression over the age of 60
+    dunif(prop_par["slow_progr_expdep"],
+                            min=0,max=param_up_lims["slow_progr_expdep"]),
+    # (5) initial foi_init
+    dunif(prop_par["foi_init.India"], min=0,max=param_up_lims["foi_init"]),
+    dunif(prop_par["foi_init.Pakistan"], min=0,max=param_up_lims["foi_init"]),
+    dunif(prop_par["foi_init.Bangladesh"], min=0,max=param_up_lims["foi_init"]),
+    dunif(prop_par["foi_init.Sub_Saharan_Africa"],
+                                      min=0,max=param_up_lims["foi_init"]) )
+}
+
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # list_sol=list_joint_sol, list_ets=l_ets_plot
 

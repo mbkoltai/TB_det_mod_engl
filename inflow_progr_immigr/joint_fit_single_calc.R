@@ -32,13 +32,14 @@ l_fit_params = list(p_F=0.4, sigma_F=1/3,
                     foi_exp_last_yrs=list("India"=1,"Pakistan"=1,
                                           "Bangladesh"=1,"Sub_Saharan_Africa"=1))
 
+# this function regenerates the progression matrices from the progression parameters
 l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
-                        joint_params=joint_CoB_UK_params,
-                        fit_param_vals=l_fit_params,
-                                 ethn_names=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa"),
-                                 list_foi_estimates=l_foi_estimates,
-                                 list_cntr_spec_params=l_cntr_spec_params,
-                                 list_ets_all_cntrs=l_ets_plot_multi_cntr)
+  joint_params=joint_CoB_UK_params,
+  fit_param_vals=l_fit_params,
+  ethn_names=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa"),
+  list_foi_estimates=l_foi_estimates,
+  list_cntr_spec_params=l_cntr_spec_params,
+  list_ets_all_cntrs=l_ets_plot_multi_cntr)
 
 ########################## ########################## ##########################
 ########################## ########################## ##########################
@@ -49,14 +50,14 @@ unlist(lapply(names(l_cntr_spec_params), function(xx) l_incid_age_tfrom_imm[[xx]
 
 # plot
 caption_str=paste0( paste0(joint_CoB_UK_params$fit_param_names[1:4],"=",
-         signif(unlist(l_fit_params[joint_CoB_UK_params$fit_param_names[1:4]]),digits=2),collapse=","),
-      ",",ifelse(joint_CoB_UK_params$flag_imm_scaling, "scalefrom","noinflowscale"),
-         ifelse(joint_CoB_UK_params$flag_imm_scaling, joint_CoB_UK_params$scale_start_yr,""), 
-         collapse=",")
+              signif(unlist(l_fit_params[joint_CoB_UK_params$fit_param_names[1:4]]),digits=2),collapse=","),
+                ",",ifelse(joint_CoB_UK_params$flag_imm_scaling, "scalefrom","noinflowscale"),
+                    ifelse(joint_CoB_UK_params$flag_imm_scaling, joint_CoB_UK_params$scale_start_yr,""), 
+                    collapse=",")
 df_llh_plot = data.frame(year=2006,n_t_5yr=35,
                          ethn=gsub("-Afr","\nAfr",gsub("_","-",names(l_cntr_spec_params))),
                          LLH=paste0("LLH=",round(unlist(lapply(names(l_cntr_spec_params),
-                                  function(xx) l_incid_age_tfrom_imm[[xx]]$LLH))),"\n",
+                                           function(xx) l_incid_age_tfrom_imm[[xx]]$LLH))),"\n",
                                     unlist(l_fit_params$foi_init)),
                          value=c(800,300,100,900))
 
@@ -69,10 +70,10 @@ lapply(names(l_incid_age_tfrom_imm),
   group_by(ethn,year,n_t_5yr) %>%
   summarise(value=sum(value)) %>%
   mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn))) %>%
-ggplot(aes(x=n_t_5yr,y=value)) + facet_grid(ethn~year,scales="free_y") + # 
+  ggplot(aes(x=n_t_5yr,y=value)) + facet_grid(ethn~year,scales="free_y") + # 
   geom_line() + 
   geom_point(data=lapply(names(l_ets_plot_multi_cntr),
-                 function(xx) data.frame(l_ets_plot_multi_cntr[[xx]]$df_ets_plot,ethn=xx)) %>%
+                         function(xx) data.frame(l_ets_plot_multi_cntr[[xx]]$df_ets_plot,ethn=xx)) %>%
                bind_rows() %>% filter(n_t_5yr<55) %>% 
                group_by(ethn,year,n_t_5yr) %>%
                summarise(value=sum(value)) %>%

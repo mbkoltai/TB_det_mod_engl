@@ -7,11 +7,11 @@ for (k_val in 1:niter){
     k_acc=0; k_nan=0
     currentx = unlist(c(df_mcmc_params[k_val,fit_params]))
     proposedx=currentx 
-            } else {
-      currentx = last_accepted_pars; names(currentx)=fit_params
-      proposedx = exp( rnorm(n=length(currentx),
-                             mean=log(last_accepted_pars),
-                             sd=prop_dist_SD_vector )) }
+  } else {
+    currentx = last_accepted_pars; names(currentx)=fit_params
+    proposedx = exp( rnorm(n=length(currentx),
+                           mean=log(last_accepted_pars),
+                           sd=prop_dist_SD_vector )) }
   
   # CAP some params to avoid nonsensical values
   # p_F (cannot be <0 or >1)
@@ -21,19 +21,19 @@ for (k_val in 1:niter){
   if (proposedx[names(currentx) %in% "slow_progr_expdep"] >
       param_upper_lims["slow_progr_expdep"] ) {
     proposedx[names(currentx) %in% "slow_progr_expdep"]=param_upper_lims["slow_progr_expdep"]
-    } # if (proposedx[4]==0) {proposedx[4]=0.01}
+  } # if (proposedx[4]==0) {proposedx[4]=0.01}
   # foi_init
   if (proposedx[names(currentx) %in% "foi_init"] > param_upper_lims["foi_init"]) {
     proposedx[names(currentx) %in% "foi_init"]=param_upper_lims["foi_init"]
-    } # if (proposedx[5]==0) {proposedx[5]=0.01}
+  } # if (proposedx[5]==0) {proposedx[5]=0.01}
   
   # assign parameters
   all_params_mcmc[fit_params]=proposedx
   # recreate sigma_S vector
   all_params_mcmc$sigma_S = fcn_sigmaS_vals(
-                baseval=all_params_mcmc$sigma_S_baseval,
-                slow_progr_expdep=all_params_mcmc$slow_progr_expdep,
-                n_age=all_params_mcmc$n_age)   # slow_progr_age=all_params_mcmc$slow_progr_age
+    baseval=all_params_mcmc$sigma_S_baseval,
+    slow_progr_expdep=all_params_mcmc$slow_progr_expdep,
+    n_age=all_params_mcmc$n_age)   # slow_progr_age=all_params_mcmc$slow_progr_age
   # rescale foi in last 6 years
   all_params_mcmc$vect_foi=joint_CoB_UK_params$vect_foi
   all_params_mcmc$vect_foi[with(all_params_mcmc,(length(vect_foi)-5):length(vect_foi))]=
@@ -44,13 +44,15 @@ for (k_val in 1:niter){
     message(paste0("scale down baseline sigma_S (",k_val,")"))
     # r_scale=max(all_params_mcmc$sigma_S)/all_params_mcmc$sigma_F
     all_params_mcmc$sigma_S_baseval = all_params_mcmc$sigma_S_baseval*(
-                              0.5/max(all_params_mcmc$sigma_S))
+      0.5/max(all_params_mcmc$sigma_S))
     all_params_mcmc$sigma_S = fcn_sigmaS_vals(
       baseval=all_params_mcmc$sigma_S_baseval,
       slow_progr_expdep=all_params_mcmc$slow_progr_expdep,
       n_age=all_params_mcmc$n_age)
     proposedx[fit_params %in% "sigma_S_baseval"]=all_params_mcmc$sigma_S_baseval
   }
+  
+  
   # re-build progression matrices
   diag(joint_CoB_UK_params$K_progr_slow) = (-rep(all_params_mcmc$sigma_S,
                                                joint_CoB_UK_params$max_t/all_params_mcmc$d_age))
@@ -131,8 +133,8 @@ for (k_val in 1:niter){
       last_accepted_post_LLH = df_mcmc_params[k_val,"post_LLH"]
       df_mcmc_params$ACCEPT[k_val] = T
       message(paste0("accept (",k_acc,"/",k_val,"). LLH: ",
-              round(df_mcmc_params[k_val,"post_LLH"],1), " (params: ",
-              paste0(signif(df_mcmc_params[k_val,fit_params],digits=3),collapse=","),")") )
+                     round(df_mcmc_params[k_val,"post_LLH"],1), " (params: ",
+                     paste0(signif(df_mcmc_params[k_val,fit_params],digits=3),collapse=","),")") )
     } else {
       df_mcmc_params$ACCEPT[k_val]=F
       message(paste0("reject (",k_val-(k_acc+k_nan),"/",k_val,")"))
