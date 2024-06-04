@@ -179,17 +179,13 @@ for (k_val in 1:niter){
 ########################## ########################## ##########################
 
 if (T) {
-  write_csv(df_mcmc_params,
-            file=paste0(folder_path,"joint_fits/df_mcmc_params_",
-                        paste0("_priors",
-                               paste0(signif(with(l_prior_vals,
-                                                  means[!grepl("LLH|foi_exp",names(means))]),
-                                             digits=2),collapse="_")), 
-                        ifelse(joint_CoB_UK_params$flag_imm_scaling,
-                               paste0("inflowscale",
-                                      joint_CoB_UK_params$scale_start_yr),"noscaleinflow"),".csv") )
-  # "nrow",nrow(df_mcmc_params),"_sd",
-  # array(with(l_prior_vals,SD[!grepl("LLH|foi_exp",names(means))])),
+  write_csv(df_mcmc_params, file=paste0(folder_path,"joint_fits/df_mcmc_params_",
+      paste0("_priors",paste0(signif(with(l_prior_vals,
+          means[!grepl("LLH|foi_exp",names(means))]),
+                digits=2),collapse="_")), 
+                  ifelse(joint_CoB_UK_params$flag_imm_scaling,
+                       paste0("inflowscale",
+                          joint_CoB_UK_params$scale_start_yr),"noscaleinflow"),".csv") )
   
 }
 
@@ -243,4 +239,35 @@ if (F) {
                 density=TRUE,  # show density plots
                 ellipses=TRUE,cex.cor=33,cex=1/2,alpha=1/3)
   dev.off()
+}
+
+# sample from posterior distrib
+
+df_sel = (df_mcmc_params[,c(l_mcmc_loop$fit_col_names,"ACCEPT")] %>% mutate(n_it=row_number()) %>%
+  filter(ACCEPT))[-(1:n_burn_in),]
+
+l_post_sample_results <- list(); k_ct=0
+for (k_par in sample(1:nrow(df_sel),size = 10) ) {
+  k_ct=k_ct+1
+  l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
+    joint_params=joint_CoB_UK_params,
+    fit_param_vals=list(
+      p_F=df_sel$p_F[k_par], 
+      sigma_F=df_sel$sigma_F[k_par], 
+      sigma_S_baseval=df_sel$sigma_S_baseval[k_par], 
+      slow_progr_expdep=df_sel$slow_progr_expdep[k_par],
+      foi_init=list("India"=df_sel$foi_init.India[k_par],
+                    "Pakistan"=df_sel$foi_init.Pakistan[k_par], 
+                    "Bangladesh"=df_sel$foi_init.Bangladesh[k_par],
+                    "Sub_Saharan_Africa"=df_sel$foi_init.Sub_Saharan_Africa[k_par]),
+      foi_exp_last_yrs=list("India"=1, "Pakistan"=1, 
+                            "Bangladesh"=1, "Sub_Saharan_Africa"=1) ),
+    ethn_names=names(l_ets_plot_multi_cntr),
+    list_foi_estimates=l_foi_estimates,
+    list_cntr_spec_params=l_cntr_spec_params,
+    list_ets_all_cntrs=l_ets_plot_multi_cntr)
+  
+  l_post_sample_results[[k_ct]] = bind_rows(lapply(names(l_ets_plot_multi_cntr),function(x) 
+    data.frame(l_incid_age_tfrom_imm[[x]]$result,ethn=x,k_it=k_par)))
+    
 }
