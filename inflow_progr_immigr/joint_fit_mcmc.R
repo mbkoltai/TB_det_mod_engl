@@ -232,11 +232,12 @@ if (F) {
 }
 
 # correlations? scatter plots
-# library(psych)
+
 if (F) {
-  png(paste0(folder_path,sel_eth_group,"/",param_subfolder,"/corr_plots.png"),
-      width=33,height=22,units="cm",res=150) 
-  pairs.panels( (df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),joint_CoB_UK_params$fit_param_names], 
+  ifelse( loadedNamespaces() %in% "psych", "",  library(psych) )
+  png(paste0(folder_path,"joint_fits/",l_mcmc_loop$param_subfolder,"/corr_plots.png"),
+      width=44,height=22,units="cm",res=150) 
+  pairs.panels( (df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),l_mcmc_loop$fit_col_names], 
                 method="pearson", # correlation method
                 hist.col="lightgrey",cex.labels=1.5, # 
                 density=TRUE,  # show density plots
