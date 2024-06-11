@@ -8,8 +8,8 @@
 joint_CoB_UK_params$dyn_age_distrib <- lapply(
     unique(read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv")$EntryYear), 
           function(yy) data.frame(year=yy,
-                                  age_group=1:with(joint_CoB_UK_params,max_agelim/age_resol),
-                age_share=unlist(lapply(1:length(unique(joint_CoB_UK_params$immigr_agedistrib_aggr$agegroup)), 
+                age_group=1:with(joint_CoB_UK_params,max_agelim/age_resol),
+        age_share=unlist(lapply(1:length(unique(joint_CoB_UK_params$immigr_agedistrib_aggr$agegroup)), 
                     function(n_age) rep(
                        ( read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>% 
                               filter(Country %in% joint_CoB_UK_params$sel_eth_group) %>%

@@ -42,7 +42,8 @@ IPS_LTIM_2000_2019 <- read_csv(paste0(
 IPS_1975_2015 <- read_csv(
   paste0("data/demogr_migration_data/ONS_migration_tables/",
          "3.24ipscitizenshipoldandnewcountrygroupings1975to2015_inflow.csv")) %>%
-  fill(`Year of Interview`) %>% mutate(mean_thousand=as.numeric(mean_thousand)*1e3) 
+  fill(`Year of Interview`) %>% 
+  mutate(mean_thousand=as.numeric(mean_thousand)*1e3) 
 
 
 # all immigr sources

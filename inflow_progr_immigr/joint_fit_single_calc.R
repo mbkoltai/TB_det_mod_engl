@@ -70,7 +70,7 @@ lapply(names(l_incid_age_tfrom_imm),
   group_by(ethn,year,n_t_5yr) %>%
   summarise(value=sum(value)) %>%
   mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn))) %>%
-  ggplot(aes(x=n_t_5yr,y=value)) + facet_grid(ethn~year,scales="free_y") + # 
+ggplot(aes(x=n_t_5yr,y=value)) + facet_grid(ethn~year,scales="free_y") + # 
   geom_line() + 
   geom_point(data=lapply(names(l_ets_plot_multi_cntr),
                          function(xx) data.frame(l_ets_plot_multi_cntr[[xx]]$df_ets_plot,ethn=xx)) %>%
@@ -84,11 +84,11 @@ lapply(names(l_incid_age_tfrom_imm),
             function(xx) l_incid_age_tfrom_imm[[xx]]$LLH))))) ) +
   labs(caption = caption_str) + theme_bw() + standard_theme + 
   theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=10),
-                                      strip.text=element_text(size=13))
+        strip.text=element_text(size=13))
 # SAVE
 if (F) {
-paste0(folder_path,"joint_fits/", gsub("=","",caption_str),
-       ifelse(log_flag,"_LOG",""),".png") %>% ggsave(width=44,height=22,units="cm")
+  paste0(folder_path,"joint_fits/", gsub("=","",caption_str),
+         ifelse(log_flag,"_LOG",""),".png") %>% ggsave(width=44,height=22,units="cm")
 }
 
 # PLOT for ONE GROUP

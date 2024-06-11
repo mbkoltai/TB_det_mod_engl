@@ -25,7 +25,8 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
   ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
   # mortality calculation
   # source("inflow_progr_immigr/functions/mortality_calc.R")
-  joint_CoB_UK_params$death_rate_per_yr <- fcn_load_mort_rates(sel_eth = joint_CoB_UK_params$sel_eth_group,
+  joint_CoB_UK_params$death_rate_per_yr <- fcn_load_mort_rates(
+                      sel_eth = joint_CoB_UK_params$sel_eth_group,
                       file_path_age_sex_pyramid="data/mortality/custom-filtered-2024-02-09T18 50 54Z.csv",
                       folder_path_surv_rates="data/mortality/")
   
