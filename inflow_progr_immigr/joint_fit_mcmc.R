@@ -25,21 +25,21 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # assign the fitting params
-l_fit_params = list(p_F=0.4, sigma_F=1/3, 
-                    sigma_S_baseval=5/1e4, slow_progr_expdep=0.12,
-                    foi_init=list("India"=0.08,"Pakistan"=0.09,
-                                  "Bangladesh"=0.06,"Sub_Saharan_Africa"=0.11),
+l_fit_params = list(p_F=0.23, sigma_F=0.26, 
+                    sigma_S_baseval=6/1e4, slow_progr_expdep=0.049,
+                    foi_init=list("India"=0.3,"Pakistan"=0.34,
+                                  "Bangladesh"=0.084,"Sub_Saharan_Africa"=0.25),
                     foi_exp_last_yrs=list("India"=1,"Pakistan"=1,
                                           "Bangladesh"=1,"Sub_Saharan_Africa"=1))
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-niter=50e3
+niter=500
 # dataframe for results
 df_mcmc_params=data.frame(matrix(NA,nrow=niter, 
                                  ncol=length(c(names(unlist(l_fit_params)),
-                                    paste0("LLH.",names(l_ets_plot_multi_cntr)), 
-                                        "prior_LLH","LLH_sum", "post_LLH","ACCEPT")) ) )
+                                               paste0("LLH.",names(l_ets_plot_multi_cntr)), 
+                                               "prior_LLH","LLH_sum", "post_LLH","ACCEPT")) ) )
 colnames(df_mcmc_params) <- c(names(unlist(l_fit_params)),
                               paste0("LLH.",names(l_ets_plot_multi_cntr)), 
                               "prior_LLH","LLH_sum", "post_LLH","ACCEPT")
@@ -121,7 +121,7 @@ for (k_val in 1:niter){
                     "Sub_Saharan_Africa"=proposedx["foi_init.Sub_Saharan_Africa"]),
       foi_exp_last_yrs=list("India"=1, "Pakistan"=1, "Bangladesh"=1, "Sub_Saharan_Africa"=1) ),
     ethn_names=names(l_ets_plot_multi_cntr),
-    list_foi_estimates=l_foi_estimates,
+    list_foi_estimates=l_foi_estimates$exp_fits$arrays,
     list_cntr_spec_params=l_cntr_spec_params,
     list_ets_all_cntrs=l_ets_plot_multi_cntr)
   
@@ -267,7 +267,7 @@ for (k_par in sample(1:nrow(df_sel),size = 40) ) {
       foi_exp_last_yrs=list("India"=1, "Pakistan"=1, 
                             "Bangladesh"=1, "Sub_Saharan_Africa"=1) ),
     ethn_names=names(l_ets_plot_multi_cntr),
-    list_foi_estimates=l_foi_estimates,
+    list_foi_estimates=l_foi_estimates$exp_fits$arrays,
     list_cntr_spec_params=l_cntr_spec_params,
     list_ets_all_cntrs=l_ets_plot_multi_cntr)
   
