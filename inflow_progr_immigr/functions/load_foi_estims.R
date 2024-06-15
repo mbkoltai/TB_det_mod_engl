@@ -27,6 +27,7 @@ l_foi_estimates$exp_fits[["coeffs"]] <- lapply(1:length(l_foi_estimates$estims),
            data = list(x=1:(length(l_foi_estimates$estims[[y_n]])-6), 
                        y=l_foi_estimates$estims[[y_n]][1:(length(l_foi_estimates$estims[[y_n]])-6)]),
            start = list(a = l_foi_estimates$estims[[y_n]][1], b = 0))) )
+names(l_foi_estimates$exp_fits$coeffs) <- names(l_foi_estimates$estims)
 # generate arrays
 l_foi_estimates$exp_fits[["arrays"]] <- lapply(l_foi_estimates$exp_fits$coeffs, function(x) 
   x[["a"]]*exp(x[["b"]]*(1:length(l_foi_estimates$estims$India)) ) )

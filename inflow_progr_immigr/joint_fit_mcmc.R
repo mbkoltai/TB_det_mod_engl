@@ -25,10 +25,10 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # assign the fitting params
-l_fit_params = list(p_F=0.23, sigma_F=0.26, 
-                    sigma_S_baseval=6/1e4, slow_progr_expdep=0.049,
-                    foi_init=list("India"=0.3,"Pakistan"=0.34,
-                                  "Bangladesh"=0.084,"Sub_Saharan_Africa"=0.25),
+l_fit_params = list(p_F=0.2, sigma_F=0.2, 
+                    sigma_S_baseval=6.5/1e4, slow_progr_expdep=0.05,
+                    foi_init=list("India"=0.3,"Pakistan"=0.33,
+                                  "Bangladesh"=0.095,"Sub_Saharan_Africa"=0.27),
                     foi_exp_last_yrs=list("India"=1,"Pakistan"=1,
                                           "Bangladesh"=1,"Sub_Saharan_Africa"=1))
 
@@ -37,22 +37,25 @@ l_fit_params = list(p_F=0.23, sigma_F=0.26,
 niter=500
 # dataframe for results
 df_mcmc_params=data.frame(matrix(NA,nrow=niter, 
-                                 ncol=length(c(names(unlist(l_fit_params)),
-                                               paste0("LLH.",names(l_ets_plot_multi_cntr)), 
-                                               "prior_LLH","LLH_sum", "post_LLH","ACCEPT")) ) )
+             ncol=length(c(names(unlist(l_fit_params)),
+              paste0("LLH.",names(l_ets_plot_multi_cntr)), 
+              "prior_LLH","LLH_sum", "post_LLH","ACCEPT")) ) )
 colnames(df_mcmc_params) <- c(names(unlist(l_fit_params)),
-                              paste0("LLH.",names(l_ets_plot_multi_cntr)), 
-                              "prior_LLH","LLH_sum", "post_LLH","ACCEPT")
+              paste0("LLH.",names(l_ets_plot_multi_cntr)), 
+              "prior_LLH","LLH_sum", "post_LLH","ACCEPT")
 # initial condition for parameters
-df_mcmc_params[1,names(unlist(l_fit_params))] <- c(unlist(l_fit_params)); df_mcmc_params$ACCEPT[1]=T
+df_mcmc_params[1,names(unlist(l_fit_params))] <- c(unlist(l_fit_params))
+df_mcmc_params$ACCEPT[1]=T
 class(df_mcmc_params$ACCEPT)="logical"
 
 # upper limits of parameters
 l_prior_vals=list()
 # mean values for priors
-l_prior_vals$means = unlist(c((df_mcmc_params[1,-((ncol(df_mcmc_params)-2):ncol(df_mcmc_params))]) )) 
+l_prior_vals$means = unlist(c((
+  df_mcmc_params[1,-((ncol(df_mcmc_params)-2):ncol(df_mcmc_params))]) )) 
 # upper limits for some parameters
-l_prior_vals$param_upper_lims = c("p_F"=1,"slow_progr_expdep"=1/5,"foi_init"=0.5,"foi_exp_last_yrs"=1.2)
+l_prior_vals$param_upper_lims = c("p_F"=1,"slow_progr_expdep"=1/5,
+                                  "foi_init"=0.5,"foi_exp_last_yrs"=1.2)
 #
 # standard deviations of the proposal distribution
 l_prior_vals$SD=l_prior_vals$means/30; names(l_prior_vals$SD)=names(l_prior_vals$means)
@@ -121,7 +124,7 @@ for (k_val in 1:niter){
                     "Sub_Saharan_Africa"=proposedx["foi_init.Sub_Saharan_Africa"]),
       foi_exp_last_yrs=list("India"=1, "Pakistan"=1, "Bangladesh"=1, "Sub_Saharan_Africa"=1) ),
     ethn_names=names(l_ets_plot_multi_cntr),
-    list_foi_estimates=l_foi_estimates$exp_fits$arrays,
+    list_foi_estimates=l_foi_estimates$estims,
     list_cntr_spec_params=l_cntr_spec_params,
     list_ets_all_cntrs=l_ets_plot_multi_cntr)
   
@@ -143,7 +146,8 @@ for (k_val in 1:niter){
     
     # assign likelihoods by ethnicity
     df_mcmc_params[k_val,paste0("LLH.",names(l_ets_plot_multi_cntr))] = unlist(
-      lapply(names(l_ets_plot_multi_cntr), function(x) l_incid_age_tfrom_imm[[x]]$LLH))
+      lapply(names(l_ets_plot_multi_cntr), 
+             function(x) l_incid_age_tfrom_imm[[x]]$LLH))
     # probability wrt priors
     df_mcmc_params$prior_LLH[k_val] = sum(
       log( calc_prior_prob(proposedx, prior_means=l_prior_vals$means, 
@@ -182,13 +186,16 @@ for (k_val in 1:niter){
 # SAVE results 
 
 if (T) {
-  write_csv(df_mcmc_params, file=paste0(folder_path,"joint_fits/df_mcmc_params_",
-      paste0("_priors",paste0(signif(with(l_prior_vals,
-          means[!grepl("LLH|foi_exp",names(means))]),
-                digits=2),collapse="_")), 
-                  ifelse(joint_CoB_UK_params$flag_imm_scaling,
-                       paste0("inflowscale",
-                          joint_CoB_UK_params$scale_start_yr),"noscaleinflow"),".csv") )
+  write_csv(df_mcmc_params, 
+            file=paste0(folder_path,"joint_fits/df_mcmc_params_",
+                        paste0("priors",
+                               paste0(signif(with(l_prior_vals,
+                                                  means[!grepl("LLH|foi_exp",names(means))]),
+                                             digits=2),collapse="_")), 
+                        ifelse(joint_CoB_UK_params$flag_imm_scaling,
+                               paste0("inflowscale",
+                                      joint_CoB_UK_params$scale_start_yr),
+                               "noscaleinflow"),".csv") )
   
 }
 
@@ -250,7 +257,7 @@ df_sel = (df_mcmc_params[,c(l_mcmc_loop$fit_col_names,"post_LLH","ACCEPT")] %>%
             mutate(n_it=row_number()) %>% filter(ACCEPT))[-(1:n_burn_in),]
 
 l_post_sample_results <- list(); k_ct=0
-for (k_par in sample(1:nrow(df_sel),size = 40) ) {
+for (k_par in sample(1:nrow(df_sel),size = min(c(40,round(nrow(df_sel)/2))) ) ) {
   k_ct=k_ct+1
   message(k_ct)
   l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
@@ -267,31 +274,32 @@ for (k_par in sample(1:nrow(df_sel),size = 40) ) {
       foi_exp_last_yrs=list("India"=1, "Pakistan"=1, 
                             "Bangladesh"=1, "Sub_Saharan_Africa"=1) ),
     ethn_names=names(l_ets_plot_multi_cntr),
-    list_foi_estimates=l_foi_estimates$exp_fits$arrays,
+    list_foi_estimates=l_foi_estimates$estims,
     list_cntr_spec_params=l_cntr_spec_params,
     list_ets_all_cntrs=l_ets_plot_multi_cntr)
   
   l_post_sample_results[[k_ct]] = bind_rows(
     lapply(names(l_incid_age_tfrom_imm), function(x) 
-    data.frame(l_incid_age_tfrom_imm[[x]]$result,ethn=x,k_it=k_par)))
-    
+      data.frame(l_incid_age_tfrom_imm[[x]]$result,ethn=x,k_it=k_par)))
+  
 }
 
 # PLOT
 log_flag=F
 l_post_sample_results %>% bind_rows() %>%
-  filter(year %in% 2006:2018) %>%
+  filter(year %in% unique(l_ets_plot_multi_cntr$India$df_ets_plot$year)) %>%
   group_by(ethn,year,n_t_5yr,k_it) %>%
   summarise(value=sum(value)) %>%
   mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn))) %>%
-ggplot(aes(x=n_t_5yr,y=value)) + facet_grid(ethn~year,scales="free_y") + # 
+  ggplot(aes(x=n_t_5yr,y=value)) + facet_grid(ethn~year,scales="free_y") + # 
   geom_line(aes(group = k_it),alpha=1/3) + # color="darkgrey",
-  geom_point(data=lapply(names(l_ets_plot_multi_cntr),
-                         function(xx) data.frame(l_ets_plot_multi_cntr[[xx]]$df_ets_plot,ethn=xx)) %>%
+  geom_point(data=lapply(names(l_ets_plot_multi_cntr), function(xx) 
+                         data.frame(l_ets_plot_multi_cntr[[xx]]$df_ets_plot,ethn=xx)) %>%
                bind_rows() %>% filter(n_t_5yr<55) %>% 
                group_by(ethn,year,n_t_5yr) %>%
                summarise(value=sum(value)) %>%
-               mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn))), color="red",alpha=1/2) +
+               mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn))), 
+             color="red",alpha=1/2) +
   # geom_text(data=df_llh_plot,aes(label=LLH),size=3) +
   xlab("time since entry") + ylab("# cases") + 
   ggtitle(label=paste0("LLH=",round(mean(df_sel$post_LLH[
