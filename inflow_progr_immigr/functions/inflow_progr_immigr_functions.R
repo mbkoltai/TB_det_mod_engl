@@ -530,6 +530,25 @@ fcn_calc_log_llh <- function(list_sol,list_ets,joint_params) {
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+
+fcn_ets_reshape_plot <- function(sel_plot_var,list_ets_plot) {
+  ll_ets <- lapply(names(list_ets_plot), function(xx) 
+    data.frame(list_ets_plot[[xx]]$df_ets_plot,ethn=xx)) %>%
+    bind_rows() %>% 
+    group_by(ethn,year,!!sym(sel_plot_var)) %>%
+    summarise(value=sum(value)) %>%
+    mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn)) )
+  
+  if (grepl("n_t_5",sel_plot_var) ) {
+    ll_ets <- ll_ets %>% filter(!!sym(sel_plot_var)<55)
+  }
+  
+  ll_ets
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 
 fcn_plot_incid_model_ETS_tsince_age <- function(df_incid,df_ets,log_flag_val,var_plot,
                                                 joint_params,fit_param_names,

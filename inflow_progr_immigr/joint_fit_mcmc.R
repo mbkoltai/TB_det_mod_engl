@@ -204,13 +204,8 @@ l_post_sample_results %>% bind_rows() %>%
   mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn))) %>%
 ggplot(aes(x=n_t_5yr,y=value)) + facet_grid(ethn~year,scales="free_y") + # 
   geom_line(aes(group = k_it),alpha=1/3) + # color="darkgrey",
-  geom_point(data=lapply(names(l_ets_plot_multi_cntr), function(xx) 
-                         data.frame(l_ets_plot_multi_cntr[[xx]]$df_ets_plot,ethn=xx)) %>%
-               bind_rows() %>% filter(n_t_5yr<55) %>% 
-               group_by(ethn,year,n_t_5yr) %>%
-               summarise(value=sum(value)) %>%
-               mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn))), 
-             color="red",alpha=1/2) +
+  geom_point(data=fcn_ets_reshape_plot(sel_plot_var="n_t_5yr",
+               list_ets_plot = l_ets_plot_multi_cntr), color="red",alpha=1/2) +
   xlab("time since entry") + ylab("# cases") + 
   ggtitle(label=paste0("LLH=",round(mean(df_sel$post_LLH[
     unique((l_post_sample_results %>% bind_rows())$k_it)])) ) ) +
@@ -236,13 +231,8 @@ l_post_sample_results %>% bind_rows() %>%
   mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn))) %>%
 ggplot(aes(x=age,y=value)) + facet_grid(ethn~year,scales="free_y") + # 
   geom_line(aes(group = k_it),alpha=1/3) + # color="darkgrey",
-  geom_point(data=lapply(names(l_ets_plot_multi_cntr), function(xx) 
-    data.frame(l_ets_plot_multi_cntr[[xx]]$df_ets_plot,ethn=xx)) %>%
-      bind_rows() %>% # filter(n_t_5yr<55) %>% 
-      group_by(ethn,year,age) %>%
-      summarise(value=sum(value)) %>%
-      mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn))), 
-    color="red",alpha=1/2) + # geom_text(data=df_llh_plot,aes(label=LLH),size=3) +
+  geom_point(data=fcn_ets_reshape_plot(sel_plot_var="age",
+      list_ets_plot = l_ets_plot_multi_cntr), color="red",alpha=1/2) +
   xlab("age") + ylab("# cases") + 
   ggtitle(label=paste0("LLH=",round(mean(df_sel$post_LLH[
     unique((l_post_sample_results %>% bind_rows())$k_it)])) ) ) +
@@ -272,14 +262,11 @@ l_post_sample_results %>% bind_rows() %>%
 ggplot(aes(x=year,y=value)) + 
   facet_grid(ethn~age,scales="free_y") + # 
   geom_line(aes(group = k_it),alpha=1/3) + # color="darkgrey",
-  geom_point(data=lapply(names(l_ets_plot_multi_cntr), function(xx) 
-    data.frame(l_ets_plot_multi_cntr[[xx]]$df_ets_plot,ethn=xx)) %>%
-      bind_rows() %>% 
+  geom_point(data=fcn_ets_reshape_plot(sel_plot_var="age",
+                list_ets_plot = l_ets_plot_multi_cntr) %>% 
       mutate(age=factor(ifelse(as.numeric(age)>15,"75+",as.character(age)),
-                    levels=c(levels(l_ets_plot_multi_cntr$India$df_ets_plot$age)[1:15],"75+") )) %>%
-      group_by(ethn,year,age) %>%
-      summarise(value=sum(value)) %>%
-      mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn))), 
+              levels=c(levels(l_ets_plot_multi_cntr$India$df_ets_plot$age)[1:15],"75+") )) %>%
+      group_by(ethn,year,age) %>% summarise(value=sum(value)), 
     color="red",alpha=1/2) + # geom_text(data=df_llh_plot,aes(label=LLH),size=3) +
   xlab("") + ylab("# cases") + 
   ggtitle(label=paste0("LLH=",round(mean(df_sel$post_LLH[
@@ -308,13 +295,8 @@ l_post_sample_results %>% bind_rows() %>%
 ggplot(aes(x=year,y=value)) + 
   facet_grid(ethn~n_t_5yr,scales="free_y") + # 
   geom_line(aes(group = k_it),alpha=1/3) + # color="darkgrey",
-  geom_point(data=lapply(names(l_ets_plot_multi_cntr), function(xx) 
-    data.frame(l_ets_plot_multi_cntr[[xx]]$df_ets_plot,ethn=xx)) %>%
-      bind_rows() %>% filter(n_t_5yr<55) %>% 
-      group_by(ethn,year,n_t_5yr) %>%
-      summarise(value=sum(value)) %>%
-      mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn))), 
-    color="red",alpha=1/2) + # geom_text(data=df_llh_plot,aes(label=LLH),size=3) +
+  geom_point(data=fcn_ets_reshape_plot(sel_plot_var="n_t_5yr",
+              list_ets_plot = l_ets_plot_multi_cntr), color="red",alpha=1/2) + 
   xlab("") + ylab("# cases") + 
   ggtitle(label=paste0("LLH=",round(mean(df_sel$post_LLH[
     unique((l_post_sample_results %>% bind_rows())$k_it)])) ) ) +

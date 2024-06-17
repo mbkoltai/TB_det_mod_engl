@@ -30,31 +30,8 @@ l_fit_params = list(p_F=0.22, sigma_F=0.2,
                     foi_init=list("India"=0.31,"Pakistan"=0.33,
                                   "Bangladesh"=0.094,"Sub_Saharan_Africa"=0.28),
                     foi_exp_last_yrs=list("India"=1,"Pakistan"=1,
-                                          "Bangladesh"=1,"Sub_Saharan_Africa"=1))
+                                   "Bangladesh"=1,"Sub_Saharan_Africa"=1))
 
-# exponential fits (last 6 values are repetitions of end-7th value)
-# PLOT
-if (F) {
-bind_rows(l_foi_estimates$exp_fits$arrays) %>% 
-    mutate(year=1950:2020,type="exp_fit") %>%
-    pivot_longer(!c(year,type)) %>%
-ggplot(aes(x=year,y=value,)) + facet_wrap(~name,scales = "free_y") +
-    geom_line() + 
-    geom_point(data=bind_rows(l_foi_estimates$estims) %>% 
-                 mutate(year=1950:2020,type="estim") %>%
-                 pivot_longer(!c(year,type)),
-               aes(x=year,y=value),alpha=1/2) + 
-    geom_line(data=bind_rows(l_foi_estimates$estims) %>% 
-                mutate(year=1950:2020,type="estim") %>%
-                pivot_longer(!c(year,type)),
-              aes(x=year,y=value),alpha=1/2) +
-    xlab("") + ylab("FOI") +
-    theme_bw() + standard_theme
-  if (F) {
-    ggsave(filename="output/inflow_progr_immigr/mcmc/joint_fits/FOI_exp_fits.png",
-           width=44,height=22,units="cm")
-  }
-}
 
 # RUN SIMUL
 # (regenerates internally the progression matrices from progression parameters )
@@ -69,8 +46,6 @@ l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
   list_ets_all_cntrs=l_ets_plot_multi_cntr)
 toc()
 
-########################## ########################## ##########################
-########################## ########################## ##########################
 ########################## ########################## ##########################
 
 # all likelihoods
@@ -94,13 +69,8 @@ lapply(names(l_incid_age_tfrom_imm),
   mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn))) %>%
 ggplot(aes(x=n_t_5yr,y=value)) + facet_grid(ethn~year,scales="free_y") + # 
   geom_line() + 
-  geom_point(data=lapply(names(l_ets_plot_multi_cntr), function(xx) 
-    data.frame(l_ets_plot_multi_cntr[[xx]]$df_ets_plot,ethn=xx)) %>%
-      bind_rows() %>% filter(n_t_5yr<55) %>% 
-      group_by(ethn,year,n_t_5yr) %>%
-      summarise(value=sum(value)) %>%
-      mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn)) ), 
-    color="red",alpha=1/2) +
+  geom_point(data=fcn_ets_reshape_plot(sel_plot_var="n_t_5yr",
+        list_ets_plot = l_ets_plot_multi_cntr), color="red",alpha=1/2) +
   geom_text(data=l_joint_fit_captions$df_llh_plot,aes(label=LLH),size=3) +
   xlab("time since entry") + ylab("# cases") + 
   ggtitle(label=paste0("LLH=",
@@ -128,7 +98,34 @@ fcn_plot_incid_model_ETS_tsince_age(
   LLH_flag=l_incid_age_tfrom_imm[[x_sel]]$LLH,
   stand_theme=standard_theme)
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# PLOT exponential fits for FOI estimates 
+# (last 6 values are repetitions of end-7th value)
+if (F) {
+  bind_rows(l_foi_estimates$exp_fits$arrays) %>% 
+    mutate(year=1950:2020,type="exp_fit") %>%
+    pivot_longer(!c(year,type)) %>%
+    ggplot(aes(x=year,y=value,)) + facet_wrap(~name,scales = "free_y") +
+    geom_line() + 
+    geom_point(data=bind_rows(l_foi_estimates$estims) %>% 
+                 mutate(year=1950:2020,type="estim") %>%
+                 pivot_longer(!c(year,type)),
+               aes(x=year,y=value),alpha=1/2) + 
+    geom_line(data=bind_rows(l_foi_estimates$estims) %>% 
+                mutate(year=1950:2020,type="estim") %>%
+                pivot_longer(!c(year,type)),
+              aes(x=year,y=value),alpha=1/2) +
+    xlab("") + ylab("FOI") +
+    theme_bw() + standard_theme
+  if (F) {
+    ggsave(filename="output/inflow_progr_immigr/mcmc/joint_fits/FOI_exp_fits.png",
+           width=44,height=22,units="cm")
+  }
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # joint_CoB_UK_params[joint_CoB_UK_params$fit_params] <- list(p_F=0.4,
 #                                         sigma_F=1/3,
 #                                         sigma_S_baseval=5/1e4,
