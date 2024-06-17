@@ -47,16 +47,19 @@ l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
 toc()
 
 ########################## ########################## ##########################
+########################## ########################## ##########################
 
 # all likelihoods
-unlist(lapply(names(l_cntr_spec_params), function(xx) l_incid_age_tfrom_imm[[xx]]$LLH)) %>% sum()
+unlist(lapply(names(l_cntr_spec_params), 
+              function(xx) l_incid_age_tfrom_imm[[xx]]$LLH)) %>% sum()
 
 # plot
-l_joint_fit_captions <- fcn_joint_fit_caption_df_llh(list_fit_params = l_fit_params,
-                             list_cntr_spec_params = l_cntr_spec_params,
-                             joint_params = joint_CoB_UK_params,
-                             l_ets_plot = l_ets_plot_multi_cntr,k_sel_fit_pars = 4)
-# caption_str= # df_llh_plot = 
+l_joint_fit_captions <- fcn_joint_fit_caption_df_llh(
+                list_fit_params = l_fit_params,
+                list_cntr_spec_params = l_cntr_spec_params,
+                joint_params = joint_CoB_UK_params,
+                l_ets_plot = l_ets_plot_multi_cntr,
+                k_sel_fit_pars = 4)
 
 # PLOT for ALL ETHNIC GROUPS
 log_flag=F

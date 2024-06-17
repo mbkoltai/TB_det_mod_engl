@@ -405,9 +405,9 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
     
     ##########################
     # create dataframe of incident cases
-    df_incid_age_tfrom_imm = fcn_incid_age_tfrom_imm(model_output=list_sols$df_dom,
-                                                     joint_params=fit_params)
-    list_incid_age_tfrom_imm[[fit_params$sel_eth_group]][["result"]]=df_incid_age_tfrom_imm
+    list_incid_age_tfrom_imm[[fit_params$sel_eth_group]][["result"]]=fcn_incid_age_tfrom_imm(
+                                                    model_output=list_sols$df_dom,
+                                                    joint_params=fit_params)
     
     ########################## 
     
