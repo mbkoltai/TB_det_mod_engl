@@ -152,7 +152,7 @@ fcn_ons_census_agegr_ethn <- function(ons_custom_data,extra_cols,sel_ethn_grps_i
 ### get size of objects larger than X Mb (memory) --------------
 fcn_objs_mem_use <- function(min_size){
   mem_use_df=round(data.frame(unlist(sapply(ls(envir=.GlobalEnv), 
-                                            function(n) object.size(get(n)), simplify = FALSE)))/1e6,1)
+                        function(n) object.size(get(n)), simplify = FALSE)))/1e6,1)
   colnames(mem_use_df)[1]<-"size (Mb)"
   mem_use_df[,"objs"]=rownames(mem_use_df)
   mem_use_df <- mem_use_df[order(mem_use_df$size,decreasing=T),]
@@ -171,7 +171,7 @@ fcn_params_list_create <- function(max_age,max_t_fromimmigr,age_bracket_size,
   # dimensions
   n_age_compartm <- length(seq.default(from=0,to=max_age,by=age_bracket_size))-1
   n_timefromimmigr_compartm <- length(seq.default(from=0,
-                                                  to=max_t_fromimmigr,by=age_bracket_size))-1
+                                    to=max_t_fromimmigr,by=age_bracket_size))-1
   message(n_timefromimmigr_compartm)
   n_dim <- n_age_compartm*n_timefromimmigr_compartm
   delta_vect <- rep( c(rep(1/age_bracket_size,n_age_compartm-1),0),
@@ -302,7 +302,8 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
   fit_params[joint_params$fit_param_names] <- fit_param_vals
   
   # reassign progr matrices
-  fit_params$sigma_S <- with(fit_params, sigma_S_baseval*exp(slow_progr_expdep*(0:(n_age-1))))
+  fit_params$sigma_S <- with(fit_params,
+                sigma_S_baseval*exp(slow_progr_expdep*(0:(n_age-1))))
   diag(fit_params$K_progr_slow) = with(fit_params,-rep(sigma_S,max_t/d_age))
   diag(fit_params$K_progr_fast) = with(fit_params,-rep(sigma_F,n_dim))
   
@@ -345,10 +346,13 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
       contact_matr=list_cntr_spec_params[[joint_params$sel_eth_group]]$cont_matr, 
       death_rate_1950=list_cntr_spec_params[[joint_params$sel_eth_group]]$death_rate_1950,
       K_death=list_cntr_spec_params[[joint_params$sel_eth_group]]$K_death,
-      m_CoB_deaths_by_age=list_cntr_spec_params[[joint_params$sel_eth_group]]$m_CoB_deaths_by_age,
-      birth_rate_pre1950=list_cntr_spec_params[[joint_params$sel_eth_group]]$birth_rate_pre1950,
+      m_CoB_deaths_by_age=list_cntr_spec_params[[
+                              joint_params$sel_eth_group]]$m_CoB_deaths_by_age,
+      birth_rate_pre1950=list_cntr_spec_params[[
+                                joint_params$sel_eth_group]]$birth_rate_pre1950,
       ann_births=list_cntr_spec_params[[joint_params$sel_eth_group]]$ann_births,
-      m_inflow_total_volumes=list_cntr_spec_params[[joint_params$sel_eth_group]]$m_inflow_total_volumes,
+      m_inflow_total_volumes=list_cntr_spec_params[[
+                        joint_params$sel_eth_group]]$m_inflow_total_volumes,
       CoB_init_cond=list_cntr_spec_params[[joint_params$sel_eth_group]]$CoB_init_cond,
       K_emigr=list_cntr_spec_params[[joint_params$sel_eth_group]]$K_emigr,
       # functions of fitting params
@@ -376,6 +380,32 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
   
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# list of fitting results for plots, folder names...
+
+fcn_create_l_mcmc_loop <- function(list_mcmc_loop,df_mcmc_results,
+                                   joint_par,k_fit_pars_name) {
+  # mean of accepted params
+  list_mcmc_loop$acc_params_signif = signif(colMeans(
+    ((df_mcmc_results %>% 
+        filter(ACCEPT))[-(1:list_mcmc_loop$n_burn_in),])[,list_mcmc_loop$fit_col_names]),
+    digits=2)
+  list_mcmc_loop$param_subfolder = with(joint_par,
+                                        paste(c(list_mcmc_loop$fit_col_names[1:k_fit_pars_name],
+                                                ifelse(flag_imm_scaling,"inflowscale","noinflowscale")),
+                                              c(list_mcmc_loop$acc_params_signif[1:k_fit_pars_name],
+                                                ifelse(flag_imm_scaling,scale_start_yr,"")),
+                                              sep="",collapse=","))
+  
+  list_mcmc_loop$param_caption = with(joint_par,
+                                      paste(c(list_mcmc_loop$fit_col_names,"inflowscale"),"=",
+                                            c(list_mcmc_loop$acc_params_signif,scale_start_yr),
+                                            sep="",collapse=",") )
+  list_mcmc_loop
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 
 # probability calc from prior
