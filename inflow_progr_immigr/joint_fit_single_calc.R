@@ -35,10 +35,10 @@ l_fit_params = list(p_F=0.22, sigma_F=0.2,
 # exponential fits (last 6 values are repetitions of end-7th value)
 # PLOT
 if (F) {
-  bind_rows(l_foi_estimates$exp_fits$arrays) %>% 
+bind_rows(l_foi_estimates$exp_fits$arrays) %>% 
     mutate(year=1950:2020,type="exp_fit") %>%
     pivot_longer(!c(year,type)) %>%
-    ggplot(aes(x=year,y=value,)) + facet_wrap(~name,scales = "free_y") +
+ggplot(aes(x=year,y=value,)) + facet_wrap(~name,scales = "free_y") +
     geom_line() + 
     geom_point(data=bind_rows(l_foi_estimates$estims) %>% 
                  mutate(year=1950:2020,type="estim") %>%
@@ -51,18 +51,20 @@ if (F) {
     xlab("") + ylab("FOI") +
     theme_bw() + standard_theme
   if (F) {
-    ggsave(filename="output/inflow_progr_immigr/mcmc/FOI_exp_fits.png",
+    ggsave(filename="output/inflow_progr_immigr/mcmc/joint_fits/FOI_exp_fits.png",
            width=44,height=22,units="cm")
   }
 }
 
-# this function regenerates the progression matrices from the progression parameters
+# RUN SIMUL
+# (regenerates internally the progression matrices from progression parameters )
 tic()
 l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
   joint_params=joint_CoB_UK_params,
   fit_param_vals=l_fit_params,
   ethn_names=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa"),
-  list_foi_estimates=l_foi_estimates$exp_fits$arrays, # l_foi_estimates
+  list_foi_estimates=list(l_foi_estimates$exp_fits$arrays,
+                          l_foi_estimates$estims)[[2]],
   list_cntr_spec_params=l_cntr_spec_params,
   list_ets_all_cntrs=l_ets_plot_multi_cntr)
 toc()
@@ -75,53 +77,36 @@ toc()
 unlist(lapply(names(l_cntr_spec_params), function(xx) l_incid_age_tfrom_imm[[xx]]$LLH)) %>% sum()
 
 # plot
-caption_str=paste0( paste0(joint_CoB_UK_params$fit_param_names[1:4],"=",
-                           signif(unlist(
-                             l_fit_params[joint_CoB_UK_params$fit_param_names[1:4]]),digits=2),
-                           collapse=","),
-                    ",",ifelse(joint_CoB_UK_params$flag_imm_scaling,
-                               "scalefrom","noinflowscale"),
-                    ifelse(joint_CoB_UK_params$flag_imm_scaling,
-                           joint_CoB_UK_params$scale_start_yr,""), collapse=",")
-df_llh_plot = data.frame(year=2006,n_t_5yr=30,
-                         ethn=gsub("-Afr","\nAfr",
-                                   gsub("_","-",names(l_cntr_spec_params))),
-                         LLH=paste0("LLH=",
-                                    round(unlist(lapply(names(l_cntr_spec_params),
-           function(xx) l_incid_age_tfrom_imm[[xx]]$LLH))),"\n",
-                                    "foi=",unlist(l_fit_params$foi_init)),
-                         value=0.8*unlist(lapply(names(l_ets_plot_multi_cntr), 
-                                                 function(x) 
-           max((l_ets_plot_multi_cntr[[x]]$df_ets_plot %>% 
-           group_by(year,n_t_5yr) %>% 
-            summarise(value=sum(value)))$value) )))
-# unlist(lapply(names(l_incid_age_tfrom_imm), 
-#                    function(x) max((l_incid_age_tfrom_imm[[x]]$result %>% 
-#                          group_by(year,n_t_5yr) %>% summarise(value=sum(value)))$value) ))
+l_joint_fit_captions <- fcn_joint_fit_caption_df_llh(list_fit_params = l_fit_params,
+                             list_cntr_spec_params = l_cntr_spec_params,
+                             joint_params = joint_CoB_UK_params,
+                             l_ets_plot = l_ets_plot_multi_cntr,k_sel_fit_pars = 4)
+# caption_str= # df_llh_plot = 
+
 # PLOT for ALL ETHNIC GROUPS
 log_flag=F
 lapply(names(l_incid_age_tfrom_imm),
        function(xx) data.frame(l_incid_age_tfrom_imm[[xx]]$result,ethn=xx)) %>% 
   bind_rows() %>%
-  filter(year %in% 2006:2018) %>%
+  filter(year %in% unique(l_ets_plot_multi_cntr$India$df_ets_plot$year)) %>%
   group_by(ethn,year,n_t_5yr) %>%
   summarise(value=sum(value)) %>%
   mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn))) %>%
-  ggplot(aes(x=n_t_5yr,y=value)) + facet_grid(ethn~year,scales="free_y") + # 
+ggplot(aes(x=n_t_5yr,y=value)) + facet_grid(ethn~year,scales="free_y") + # 
   geom_line() + 
   geom_point(data=lapply(names(l_ets_plot_multi_cntr), function(xx) 
     data.frame(l_ets_plot_multi_cntr[[xx]]$df_ets_plot,ethn=xx)) %>%
       bind_rows() %>% filter(n_t_5yr<55) %>% 
       group_by(ethn,year,n_t_5yr) %>%
       summarise(value=sum(value)) %>%
-      mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn))), 
+      mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn)) ), 
     color="red",alpha=1/2) +
-  geom_text(data=df_llh_plot,aes(label=LLH),size=3) +
+  geom_text(data=l_joint_fit_captions$df_llh_plot,aes(label=LLH),size=3) +
   xlab("time since entry") + ylab("# cases") + 
   ggtitle(label=paste0("LLH=",
-                       round(sum(unlist(lapply(names(l_cntr_spec_params),
-                                               function(xx) l_incid_age_tfrom_imm[[xx]]$LLH))))) ) +
-  labs(caption = caption_str) + theme_bw() + standard_theme + 
+        round(sum(unlist(lapply(names(l_cntr_spec_params),
+                function(xx) l_incid_age_tfrom_imm[[xx]]$LLH))))) ) +
+  labs(caption = l_joint_fit_captions$caption_str) + theme_bw() + standard_theme + 
   theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=10),
         strip.text=element_text(size=13))
 # SAVE
