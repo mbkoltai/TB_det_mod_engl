@@ -60,7 +60,7 @@ for (k_val in 1:niter){
   # calculate for one set of parameters
   l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
     joint_params=joint_CoB_UK_params,
-    fit_param_vals=list(
+    fit_params=list(
       p_F=proposedx["p_F"], 
       sigma_F=proposedx["sigma_F"], 
       sigma_S_baseval=proposedx["sigma_S_baseval"], 
@@ -75,7 +75,8 @@ for (k_val in 1:niter){
         "Bangladesh"=proposedx["foi_exp_last_yrs.Bangladesh"], 
         "Sub_Saharan_Africa"=proposedx["foi_exp_last_yrs.Sub_Saharan_Africa"]) ),
     ethn_names=names(l_ets_plot_multi_cntr),
-    list_foi_estimates=l_foi_estimates$estims,
+    list_foi_estimates=list(l_foi_estimates$exp_fits$arrays,
+                            l_foi_estimates$estims)[[2]],
     list_cntr_spec_params=l_cntr_spec_params,
     list_ets_all_cntrs=l_ets_plot_multi_cntr)
   
@@ -106,7 +107,7 @@ for (k_val in 1:niter){
                            param_up_lims=l_prior_vals$param_upper_lims) ))
     # sum of likelihoods
     df_mcmc_params$LLH_sum[k_val] = sum(unlist(lapply(names(l_ets_plot_multi_cntr), 
-                                                      function(x) l_incid_age_tfrom_imm[[x]]$LLH)))
+                             function(x) l_incid_age_tfrom_imm[[x]]$LLH)))
     df_mcmc_params[k_val,"post_LLH"] = df_mcmc_params$LLH_sum[k_val] + df_mcmc_params$prior_LLH[k_val]
     if ( is.infinite(df_mcmc_params$prior_LLH[k_val]) | 
          is.na(df_mcmc_params$prior_LLH[k_val]) | is.nan(df_mcmc_params$prior_LLH[k_val]) ) {

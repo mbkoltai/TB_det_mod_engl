@@ -378,8 +378,10 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
     # reassign force of infection scaling
     vect_foi = list_foi_estimates[[sel_eth_group]]/
       list_foi_estimates[[sel_eth_group]][1]
+    if ( any(grepl("foi_exp",names(fit_params))) & !any(is.na(fit_params$foi_exp_last_yrs)) ) {
     vect_foi[with(fit_params,(length(vect_foi)-5):length(vect_foi))]=
       with(fit_params, tail(vect_foi,6)*(foi_exp_last_yrs[[x]]^(1:6)))
+    }
     
     # tic()
     list_sols <- run_joint_ode_dde_model( l_pop_params=list(
