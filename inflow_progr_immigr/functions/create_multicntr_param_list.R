@@ -37,6 +37,7 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
   # PARAMETER LIST
   joint_CoB_UK_params$max_agelim <- 90
   joint_CoB_UK_params$age_resol <- 2.5
+  joint_CoB_UK_params$n_init_infect <- 1e3
   # scale up to account for immigr from other countries?
   joint_CoB_UK_params$flag_imm_scaling=F
   joint_CoB_UK_params$scale_start_yr=ifelse(joint_CoB_UK_params$flag_imm_scaling,2000,NA)

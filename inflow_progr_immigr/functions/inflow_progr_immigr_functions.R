@@ -207,7 +207,25 @@ fcn_params_list_create <- function(max_age,max_t_fromimmigr,age_bracket_size,
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# set init cond for joint model
+### create the progression vector (sigma_F/sigma_S and matrices from scalars
+
+fcn_create_progr_vect_matr <- function(l_params,joint_params) {
+  l_params$sigma_S_vals <- with(l_params,
+                                sigma_S_baseval*exp(slow_progr_expdep*(0:(joint_params$n_age-1))))
+  l_params$K_progr_slow <- matrix(0,nrow=joint_params$n_dim,
+                                  ncol=joint_params$n_dim)
+  l_params$K_progr_fast <- l_params$K_progr_slow
+  diag(l_params$K_progr_slow) = with(l_params,-rep(sigma_S_vals,
+                        joint_params$max_t/joint_params$d_age))
+  diag(l_params$K_progr_fast) = with(l_params,
+                                     -rep(sigma_F,joint_params$n_dim))
+  
+  l_params
+  
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# set init cond for joint model ----------------------
 
 fcn_init_cond_joint_sol <- function(cob_params,joint_params,m_cob_pop,num_init_infect) {
   t_max <- with(cob_params,
@@ -281,7 +299,8 @@ run_joint_ode_dde_model <- function(l_pop_params) {
     # simulate CoB with ODE system
     # order of variables: S_vect, Ls_vect, Lf_vect, I_vect, R_vect
     ode_sol <- ode(y=c(round(CoB_init_cond)-n_init_infect,
-                       rep(0,n_age), rep(0,n_age), rep(1e3,n_age), rep(0,n_age)),
+                       rep(0,n_age), rep(0,n_age), 
+                       rep(n_init_infect,n_age), rep(0,n_age)),
                    times=1:(length(sim_start_yr:sim_end_yr)-1), 
                    func=deriv_seir_CoB_ODE, 
                    parms=list(n_age=n_age, 
@@ -382,7 +401,7 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
       sim_end_yr=joint_params$sim_end_yr,
       data_start_year=joint_params$data_start_year,
       n_switch_yr=joint_params$n_switch_yr,
-      n_init_infect=1e3,
+      n_init_infect=joint_params$n_init_infect,
       K_age=joint_params$K_age,
       # country-INDEPENDENT fitting params
       p_F=fit_params$p_F,

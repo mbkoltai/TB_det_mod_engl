@@ -108,14 +108,8 @@ fcn_plot_incid_model_ETS_tsince_age(
 # simulate one group -------------------
 
 # reassign progr matrices
-l_fit_params$sigma_S_vals <- with(l_fit_params,
-                     sigma_S_baseval*exp(slow_progr_expdep*(0:(joint_CoB_UK_params$n_age-1))))
-l_fit_params$K_progr_slow <- matrix(0,nrow=joint_CoB_UK_params$n_dim,
-                                    ncol=joint_CoB_UK_params$n_dim)
-l_fit_params$K_progr_fast <- l_fit_params$K_progr_slow
-diag(l_fit_params$K_progr_slow) = with(l_fit_params,-rep(sigma_S_vals,
-                                          joint_CoB_UK_params$max_t/joint_CoB_UK_params$d_age))
-diag(l_fit_params$K_progr_fast) = with(l_fit_params,-rep(sigma_F,joint_CoB_UK_params$n_dim))
+l_fit_params <- fcn_create_progr_vect_matr(l_params = l_fit_params,
+                                           joint_params = joint_CoB_UK_params)
 
 x_sel="Bangladesh"
 tic()
@@ -135,11 +129,12 @@ l_sol <- run_joint_ode_dde_model(l_pop_params=list(
   K_age=joint_CoB_UK_params$K_age,
   # country-INDEPENDENT fitting params
   p_F=l_fit_params$p_F,
-  sigma_S=l_fit_params$sigma_S_baseval,
+  sigma_S=fcn_create_progr_vect_matr(l_params = l_fit_params,
+                  joint_params = joint_CoB_UK_params)$sigma_S_vals,
   sigma_F=l_fit_params$sigma_F,
   # country-SPECIFIC fitting (FOI) params
   foi_init=l_fit_params$foi_init[[x_sel]],
-  vect_foi=l_foi_estimates$estims[[x_sel]],
+  vect_foi=with(l_foi_estimates,estims[[x_sel]]/estims[[x_sel]][1]),
   # country-specific demogr/FOI params
   contact_matr=l_cntr_spec_params[[x_sel]]$cont_matr, 
   death_rate_1950=l_cntr_spec_params[[x_sel]]$death_rate_1950,
@@ -151,10 +146,50 @@ l_sol <- run_joint_ode_dde_model(l_pop_params=list(
   CoB_init_cond=l_cntr_spec_params[[x_sel]]$CoB_init_cond,
   K_emigr=l_cntr_spec_params[[x_sel]]$K_emigr,
   # functions of fitting params
-  K_progr_slow=l_fit_params$K_progr_slow,
-  K_progr_fast=l_fit_params$K_progr_fast)  )
+  K_progr_slow=fcn_create_progr_vect_matr(l_params = l_fit_params,
+                    joint_params = joint_CoB_UK_params)$K_progr_slow,
+  K_progr_fast=fcn_create_progr_vect_matr(l_params = l_fit_params,
+                    joint_params = joint_CoB_UK_params)$K_progr_fast)  )
 toc()
 
+# plot CoB dynamics
+data.frame(l_sol$ode_sol) %>% 
+  setNames(c("time",unlist(lapply(c("S","L_s","L_f","I","R"), 
+                  function(x) paste0(x,1:36))))) %>%
+  pivot_longer(!time) %>%
+  filter(grepl("L",name)) %>%
+  mutate(time=joint_CoB_UK_params$sim_start_yr+time,
+     age=as.numeric(gsub("[^0-9]","",name)),
+     name=gsub("[^a-zA-Z]","",name)) %>%
+  # filter(time > 1950) %>%
+ggplot(aes(x=time,y=value,group=age,color=age*2.5)) +
+  facet_wrap(~name,scales = "free_y") + labs(color="age") +
+  geom_line(alpha=1/2) + theme_bw()
+if (F) {
+  ggsave(paste0("output/inflow_progr_immigr/mcmc/joint_fits/manual_fits/",
+         paste0(paste0(c("p_F","sigma_F","sigma_S","slow_progr_expdep"),
+              unlist(l_fit_params[c("p_F","sigma_F","sigma_S_baseval",
+              "slow_progr_expdep")])),collapse="_"),"/",
+         "CoB_dyn.png"),width=44,height=22,units="cm")
+}
+
+# prevalence (in CoB) in 1975 or its dynamics
+if (F) {
+png(paste0("output/inflow_progr_immigr/mcmc/joint_fits/manual_fits/",
+      paste0(paste0(c("p_F","sigma_F","sigma_S","slow_progr_expdep"),
+         unlist(l_fit_params[c("p_F","sigma_F","sigma_S_baseval",
+           "slow_progr_expdep")])),collapse="_"),"/",
+             "Ls_Lf_prevalence.png"),width=44,height=22,units="cm",res=100) 
+fcn_CoB_prevalence_plot(joint_sol=l_sol$ode_sol[,-1],
+                        plot_type=c("stat","dyn")[1],
+                        joint_params=joint_CoB_UK_params, 
+                        cob_matr_pop_dyn = with(joint_CoB_UK_params,
+                      sapply(1:n_age, function(x) rowSums(l_sol$ode_sol[,-1][,
+                      seq(x,ncol(l_sol$ode_sol[,-1]),by=n_age)]))),
+                        val_abline=NA, var_name=c("Ls","Lf","I")[2],
+                        sel_eth=x_sel, plot_theme=standard_theme)
+  dev.off()
+}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
