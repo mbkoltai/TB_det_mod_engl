@@ -84,8 +84,10 @@ ggplot(aes(x=n_t_5yr,y=value)) + facet_grid(ethn~year,scales="free_y") + #
 # SAVE
 if (F) {
   paste0(folder_path,"joint_fits/manual_fits/", 
-         gsub("=","",l_joint_fit_captions$caption_str),
-         ifelse(log_flag,"_LOG",""),".png") %>% 
+         paste0(c("p_F","sigma_F","sigma_S","slow_progr_expdep"),
+              unlist(l_fit_params[c("p_F","sigma_F","sigma_S_baseval",
+                  "slow_progr_expdep")]),collapse="_"),
+         "/joint_fit",ifelse(log_flag,"_LOG",""),".png") %>% 
     ggsave(width=44,height=22,units="cm")
 }
 
@@ -122,7 +124,8 @@ l_sol <- run_joint_ode_dde_model(l_pop_params=list(
   K_age=joint_CoB_UK_params$K_age,
   # country-INDEPENDENT fitting params
   p_F=l_fit_params$p_F,
-  sigma_S=l_fit_params$sigma_S_vals,
+  sigma_S=fcn_create_progr_vect_matr(l_params = l_fit_params,
+                                     joint_params = joint_CoB_UK_params)$sigma_S_vals,
   sigma_F=l_fit_params$sigma_F,
   # country-SPECIFIC fitting (FOI) params
   foi_init=l_fit_params$foi_init[[x_sel]],
@@ -138,13 +141,14 @@ l_sol <- run_joint_ode_dde_model(l_pop_params=list(
   CoB_init_cond=l_cntr_spec_params[[x_sel]]$CoB_init_cond,
   K_emigr=l_cntr_spec_params[[x_sel]]$K_emigr,
   # functions of fitting params
-  K_progr_slow=l_fit_params$K_progr_slow,
-  K_progr_fast=l_fit_params$K_progr_fast)  )
+  K_progr_slow=fcn_create_progr_vect_matr(l_params = l_fit_params,
+                    joint_params = joint_CoB_UK_params)$K_progr_slow,
+  K_progr_fast=fcn_create_progr_vect_matr(l_params = l_fit_params,
+                    joint_params = joint_CoB_UK_params)$K_progr_fast)  )
 toc()
 
-###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # plot fit in UK
-# PLOT for ONE GROUP
 fcn_plot_incid_model_ETS_tsince_age(
   df_incid=fcn_incid_age_tfrom_imm(
     model_output=l_sol$df_dom,
@@ -154,7 +158,8 @@ fcn_plot_incid_model_ETS_tsince_age(
                            n_dim=joint_CoB_UK_params$n_dim,
                            n_age=joint_CoB_UK_params$n_age,
                            foi_init=l_fit_params$foi_init[[x_sel]],
-                           sigma_S=l_fit_params$sigma_S_vals,
+                           sigma_S=fcn_create_progr_vect_matr(l_params = l_fit_params,
+                                        joint_params = joint_CoB_UK_params)$sigma_S_vals,
                            sigma_F=l_fit_params$sigma_F)),
     df_ets=l_ets_plot_multi_cntr[[x_sel]]$df_ets_plot,
     log_flag_val=F, var_plot=c("t_since","age")[1],
@@ -166,11 +171,20 @@ fcn_plot_incid_model_ETS_tsince_age(
     LLH_flag=fcn_calc_log_llh(list_sol = l_sol,
                     list_ets = l_ets_plot_multi_cntr[[x_sel]],
                     joint_params = list( n_dim=joint_CoB_UK_params$n_dim, 
-                                        n_age=joint_CoB_UK_params$n_age,
-                                        sigma_S=l_fit_params$sigma_S_vals,
-                                        sigma_F=l_fit_params$sigma_F,
-                                        max_t=joint_CoB_UK_params$max_t) ),
+                    n_age=joint_CoB_UK_params$n_age,
+                    sigma_S=fcn_create_progr_vect_matr(l_params = l_fit_params,
+                               joint_params = joint_CoB_UK_params)$sigma_S_vals,
+                    sigma_F=l_fit_params$sigma_F,
+                    max_t=joint_CoB_UK_params$max_t) ),
     stand_theme=standard_theme)
+# SAVE
+if (F) {
+  ggsave(paste0("output/inflow_progr_immigr/mcmc/joint_fits/manual_fits/",
+            paste0(paste0(c("p_F","sigma_F","sigma_S","slow_progr_expdep"),
+                unlist(l_fit_params[c("p_F","sigma_F","sigma_S_baseval",
+                        "slow_progr_expdep")])),collapse="_"),"/",
+                x_sel,"_fit.png"),width=44,height=22,units="cm")
+}
 
 # plot CoB dynamics
 data.frame(l_sol$ode_sol) %>% 
