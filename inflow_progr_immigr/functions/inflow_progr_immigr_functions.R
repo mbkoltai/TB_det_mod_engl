@@ -228,7 +228,8 @@ fcn_init_cond_joint_sol <- function(cob_params,joint_params,m_cob_pop,num_init_i
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# SEIR model for CoB up to 1950 (ODE formalism)
+# SEIR model for CoB (ODE) ------------------
+# up to 1950
 
 deriv_seir_CoB_ODE <- function(time, state_vars, parms) {
   with(parms,{
@@ -270,6 +271,7 @@ deriv_seir_CoB_ODE <- function(time, state_vars, parms) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# RUN JOINT MODEL for ONE ETHN GROUP ---------------------
 # CoB solved as an ODE, domestic dynamics as discrete system
 
 run_joint_ode_dde_model <- function(l_pop_params) {
@@ -305,9 +307,11 @@ run_joint_ode_dde_model <- function(l_pop_params) {
     
     # output
     # return(list(Ls_preval,Lf_preval))
-    df_dom = matrix(0,ncol=2*n_dim, nrow=length(seq.default(data_start_year,sim_end_yr,by=t_step)))
+    df_dom = matrix(0,ncol=2*n_dim, 
+                    nrow=length(seq.default(data_start_year,sim_end_yr,by=t_step)))
     # message(dim(df_dom))
     
+    # RUN discrete time-step model for England (Cntr of immigration/arrival)
     for (t_k in 2:nrow(df_dom) ) {
       t_val <- floor(t_k/(1/t_step))
       # print(t_val)
@@ -332,6 +336,8 @@ run_joint_ode_dde_model <- function(l_pop_params) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# RUN simuls for all ethnic groups ---------------------
+# with joint params + cntr specific params
 
 fcn_calc_joint_params_all_groups <- function(joint_params,
                                              fit_param_vals,
