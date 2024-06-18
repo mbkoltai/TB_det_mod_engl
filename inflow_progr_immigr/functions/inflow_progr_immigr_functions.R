@@ -359,33 +359,26 @@ run_joint_ode_dde_model <- function(l_pop_params) {
 # with joint params + cntr specific params
 
 fcn_calc_joint_params_all_groups <- function(joint_params,
-                                             fit_param_vals,
+                                             fit_params,
                                              ethn_names,
                                              list_foi_estimates,
                                              list_cntr_spec_params,
                                              list_ets_all_cntrs) {
-  
-  # assign
-  fit_params <- joint_params
-  fit_params[joint_params$fit_param_names] <- fit_param_vals
-  
   # reassign progr matrices
-  fit_params$sigma_S_vals <- with(fit_params,
-                sigma_S_baseval*exp(slow_progr_expdep*(0:(n_age-1))))
-  diag(fit_params$K_progr_slow) = with(fit_params,-rep(sigma_S_vals,max_t/d_age))
-  diag(fit_params$K_progr_fast) = with(fit_params,-rep(sigma_F,n_dim))
+  fit_params <- fcn_create_progr_vect_matr(l_params = fit_params,
+                                           joint_params = joint_params)
   
   # RUN
   list_incid_age_tfrom_imm <- list()
   
   for (x in ethn_names) {
-    fit_params$sel_eth_group=x
+    sel_eth_group=x
     # message(x)
     
     # reassign force of infection scaling
-    fit_params$vect_foi = list_foi_estimates[[fit_params$sel_eth_group]]/
-      list_foi_estimates[[fit_params$sel_eth_group]][1]
-    fit_params$vect_foi[with(fit_params,(length(vect_foi)-5):length(vect_foi))]=
+    vect_foi = list_foi_estimates[[sel_eth_group]]/
+      list_foi_estimates[[sel_eth_group]][1]
+    vect_foi[with(fit_params,(length(vect_foi)-5):length(vect_foi))]=
       with(fit_params, tail(vect_foi,6)*(foi_exp_last_yrs[[x]]^(1:6)))
     
     # tic()
@@ -408,21 +401,19 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
       sigma_S=fit_params$sigma_S_vals,
       sigma_F=fit_params$sigma_F,
       # country-SPECIFIC fitting (FOI) params
-      foi_init=fit_params$foi_init[[fit_params$sel_eth_group]],
-      vect_foi=fit_params$vect_foi,
+      foi_init=fit_params$foi_init[[sel_eth_group]],
+      vect_foi=vect_foi,
       # country-specific demogr/FOI params
-      contact_matr=list_cntr_spec_params[[joint_params$sel_eth_group]]$cont_matr, 
-      death_rate_1950=list_cntr_spec_params[[joint_params$sel_eth_group]]$death_rate_1950,
-      K_death=list_cntr_spec_params[[joint_params$sel_eth_group]]$K_death,
-      m_CoB_deaths_by_age=list_cntr_spec_params[[
-                              joint_params$sel_eth_group]]$m_CoB_deaths_by_age,
-      birth_rate_pre1950=list_cntr_spec_params[[
-                                joint_params$sel_eth_group]]$birth_rate_pre1950,
-      ann_births=list_cntr_spec_params[[joint_params$sel_eth_group]]$ann_births,
+      contact_matr=list_cntr_spec_params[[sel_eth_group]]$cont_matr, 
+      death_rate_1950=list_cntr_spec_params[[sel_eth_group]]$death_rate_1950,
+      K_death=list_cntr_spec_params[[sel_eth_group]]$K_death,
+      m_CoB_deaths_by_age=list_cntr_spec_params[[sel_eth_group]]$m_CoB_deaths_by_age,
+      birth_rate_pre1950=list_cntr_spec_params[[sel_eth_group]]$birth_rate_pre1950,
+      ann_births=list_cntr_spec_params[[sel_eth_group]]$ann_births,
       m_inflow_total_volumes=list_cntr_spec_params[[
-                        joint_params$sel_eth_group]]$m_inflow_total_volumes,
-      CoB_init_cond=list_cntr_spec_params[[joint_params$sel_eth_group]]$CoB_init_cond,
-      K_emigr=list_cntr_spec_params[[joint_params$sel_eth_group]]$K_emigr,
+        sel_eth_group]]$m_inflow_total_volumes,
+      CoB_init_cond=list_cntr_spec_params[[sel_eth_group]]$CoB_init_cond,
+      K_emigr=list_cntr_spec_params[[sel_eth_group]]$K_emigr,
       # functions of fitting params
       K_progr_slow=fit_params$K_progr_slow, 
       K_progr_fast=fit_params$K_progr_fast)  )
@@ -430,16 +421,27 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
     
     ##########################
     # create dataframe of incident cases
-    list_incid_age_tfrom_imm[[fit_params$sel_eth_group]][["result"]]=fcn_incid_age_tfrom_imm(
-                                                    model_output=list_sols$df_dom,
-                                                    joint_params=fit_params)
+    list_incid_age_tfrom_imm[[sel_eth_group]][["result"]]=fcn_incid_age_tfrom_imm(
+      model_output=list_sols$df_dom,
+      joint_params=list(max_agelim=joint_params$max_agelim,
+                        age_resol=joint_params$age_resol,
+                        data_start_year=joint_params$data_start_year,
+                        n_dim=joint_params$n_dim,
+                        n_age=joint_params$n_age,
+                        foi_init=fit_params$foi_init[[x_sel]],
+                        sigma_S=fit_params$sigma_S_vals,
+                        sigma_F=fit_params$sigma_F))
     
     ########################## 
     
-    list_incid_age_tfrom_imm[[fit_params$sel_eth_group]][["LLH"]] = fcn_calc_log_llh(
+    list_incid_age_tfrom_imm[[sel_eth_group]][["LLH"]] = fcn_calc_log_llh(
       list_sol = list_sols,
-      list_ets = list_ets_all_cntrs[[fit_params$sel_eth_group]],
-      joint_params = fit_params)
+      list_ets = list_ets_all_cntrs[[sel_eth_group]],
+      joint_params = list( n_dim=joint_params$n_dim, 
+                           n_age=joint_params$n_age,
+                           sigma_S=fit_params$sigma_S_vals,
+                           sigma_F=fit_params$sigma_F,
+                           max_t=joint_params$max_t))
     
   }
   # END of LOOP
@@ -582,11 +584,13 @@ fcn_plot_incid_model_ETS_tsince_age <- function(
   
   par_caption=gsub("sigma","σ",
           paste0(c(fit_param_names,
-                ifelse(joint_params$flag_imm_scale,"scalefrom","scaleinflow")),"=", 
-                    c(signif(unlist(joint_params[fit_param_names]),digits=2),
-                            ifelse(joint_params$flag_imm_scale,
-                                   joint_params$scale_year,NA)), collapse=",") )
+                ifelse(joint_params$flag_imm_scale,"scalefrom","scaleinflow")),
+                "=", c(signif(unlist(joint_params[fit_param_names]),digits=2),
+                            ifelse(joint_params$flag_imm_scale,joint_params$scale_year,NA) ), 
+                collapse=",") )
   
+  # message(paste0(c(signif(unlist(joint_params[fit_param_names]),digits=2),
+  #           ifelse(joint_params$flag_imm_scale,joint_params$scale_year,NA) ),",") )
   
   if (grepl("t|t_since",var_plot)) {
     p_model_data <- bind_rows(

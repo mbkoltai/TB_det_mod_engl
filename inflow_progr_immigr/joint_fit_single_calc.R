@@ -25,21 +25,20 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # assign the fitting params
-l_fit_params = list(p_F=0.22, sigma_F=0.2, 
-                    sigma_S_baseval=6.5/1e4, slow_progr_expdep=0.05,
-                    foi_init=list("India"=0.31,"Pakistan"=0.33,
-                                  "Bangladesh"=0.094,"Sub_Saharan_Africa"=0.28),
+l_fit_params = list(p_F=0.23, sigma_F=0.26,
+                    sigma_S_baseval=5/1e4, slow_progr_expdep=0.049,
+                    foi_init=list("India"=0.3,"Pakistan"=0.34,
+                                  "Bangladesh"=0.081,"Sub_Saharan_Africa"=0.25),
                     foi_exp_last_yrs=list("India"=1,"Pakistan"=1,
                                    "Bangladesh"=1,"Sub_Saharan_Africa"=1))
-
 
 # RUN SIMUL
 # (regenerates internally the progression matrices from progression parameters )
 tic()
 l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
   joint_params=joint_CoB_UK_params,
-  fit_param_vals=l_fit_params,
-  ethn_names=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa"),
+  fit_params=l_fit_params,
+  ethn_names=names(l_ets_plot_multi_cntr),
   list_foi_estimates=list(l_foi_estimates$exp_fits$arrays,
                           l_foi_estimates$estims)[[2]],
   list_cntr_spec_params=l_cntr_spec_params,
@@ -84,34 +83,28 @@ ggplot(aes(x=n_t_5yr,y=value)) + facet_grid(ethn~year,scales="free_y") + #
         strip.text=element_text(size=13))
 # SAVE
 if (F) {
-  paste0(folder_path,"joint_fits/", 
+  paste0(folder_path,"joint_fits/manual_fits/", 
          gsub("=","",l_joint_fit_captions$caption_str),
          ifelse(log_flag,"_LOG",""),".png") %>% 
     ggsave(width=44,height=22,units="cm")
 }
 
-# PLOT for ONE GROUP
-x_sel=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[3]
-fcn_plot_incid_model_ETS_tsince_age(
-  df_incid=l_incid_age_tfrom_imm[[x_sel]]$result,
-  df_ets=l_ets_plot_multi_cntr[[x_sel]]$df_ets_plot,
-  log_flag_val=F, var_plot=c("t_since","age")[1],
-  joint_params = c(l_fit_params[joint_CoB_UK_params$fit_param_names[1:4]],
-                   l_fit_params$foi_init[[x_sel]],l_fit_params$foi_exp_last_yrs[[x_sel]],
-                   sel_eth_group=x_sel),
-  fit_param_names=joint_CoB_UK_params$fit_param_names,
-  LLH_flag=l_incid_age_tfrom_imm[[x_sel]]$LLH,
-  stand_theme=standard_theme)
-
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# simulate one group -------------------
+# simulate/plot one group -------------------
 
+# assign the fitting params
+l_fit_params = list(p_F=0.4, sigma_F=1/3,
+                    sigma_S_baseval=1/1e4, slow_progr_expdep=0.12,
+                    foi_init=list("India"=0.1,"Pakistan"=0.2,
+                                  "Bangladesh"=0.1,"Sub_Saharan_Africa"=0.1),
+                    foi_exp_last_yrs=list("India"=1,"Pakistan"=1,
+                                          "Bangladesh"=1,"Sub_Saharan_Africa"=1))
 # reassign progr matrices
 l_fit_params <- fcn_create_progr_vect_matr(l_params = l_fit_params,
                                            joint_params = joint_CoB_UK_params)
 
-x_sel="Bangladesh"
+x_sel=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[2]
 tic()
 l_sol <- run_joint_ode_dde_model(l_pop_params=list(
   # universal params
@@ -129,8 +122,7 @@ l_sol <- run_joint_ode_dde_model(l_pop_params=list(
   K_age=joint_CoB_UK_params$K_age,
   # country-INDEPENDENT fitting params
   p_F=l_fit_params$p_F,
-  sigma_S=fcn_create_progr_vect_matr(l_params = l_fit_params,
-                  joint_params = joint_CoB_UK_params)$sigma_S_vals,
+  sigma_S=l_fit_params$sigma_S_vals,
   sigma_F=l_fit_params$sigma_F,
   # country-SPECIFIC fitting (FOI) params
   foi_init=l_fit_params$foi_init[[x_sel]],
@@ -146,11 +138,39 @@ l_sol <- run_joint_ode_dde_model(l_pop_params=list(
   CoB_init_cond=l_cntr_spec_params[[x_sel]]$CoB_init_cond,
   K_emigr=l_cntr_spec_params[[x_sel]]$K_emigr,
   # functions of fitting params
-  K_progr_slow=fcn_create_progr_vect_matr(l_params = l_fit_params,
-                    joint_params = joint_CoB_UK_params)$K_progr_slow,
-  K_progr_fast=fcn_create_progr_vect_matr(l_params = l_fit_params,
-                    joint_params = joint_CoB_UK_params)$K_progr_fast)  )
+  K_progr_slow=l_fit_params$K_progr_slow,
+  K_progr_fast=l_fit_params$K_progr_fast)  )
 toc()
+
+###
+# plot fit in UK
+# PLOT for ONE GROUP
+fcn_plot_incid_model_ETS_tsince_age(
+  df_incid=fcn_incid_age_tfrom_imm(
+    model_output=l_sol$df_dom,
+    joint_params=list(max_agelim=joint_CoB_UK_params$max_agelim,
+                           age_resol=joint_CoB_UK_params$age_resol,
+                           data_start_year=joint_CoB_UK_params$data_start_year,
+                           n_dim=joint_CoB_UK_params$n_dim,
+                           n_age=joint_CoB_UK_params$n_age,
+                           foi_init=l_fit_params$foi_init[[x_sel]],
+                           sigma_S=l_fit_params$sigma_S_vals,
+                           sigma_F=l_fit_params$sigma_F)),
+    df_ets=l_ets_plot_multi_cntr[[x_sel]]$df_ets_plot,
+    log_flag_val=F, var_plot=c("t_since","age")[1],
+    joint_params = c(l_fit_params[joint_CoB_UK_params$fit_param_names[1:4]],
+                     foi_init=l_fit_params$foi_init[[x_sel]],
+                     foi_exp_last_yrs=l_fit_params$foi_exp_last_yrs[[x_sel]],
+                   sel_eth_group=x_sel),
+    fit_param_names=joint_CoB_UK_params$fit_param_names[1:5],
+    LLH_flag=fcn_calc_log_llh(list_sol = l_sol,
+                    list_ets = l_ets_plot_multi_cntr[[x_sel]],
+                    joint_params = list( n_dim=joint_CoB_UK_params$n_dim, 
+                                        n_age=joint_CoB_UK_params$n_age,
+                                        sigma_S=l_fit_params$sigma_S_vals,
+                                        sigma_F=l_fit_params$sigma_F,
+                                        max_t=joint_CoB_UK_params$max_t) ),
+    stand_theme=standard_theme)
 
 # plot CoB dynamics
 data.frame(l_sol$ode_sol) %>% 
