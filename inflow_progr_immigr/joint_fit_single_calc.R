@@ -84,8 +84,10 @@ ggplot(aes(x=n_t_5yr,y=value)) + facet_grid(ethn~year,scales="free_y") + #
         strip.text=element_text(size=13))
 # SAVE
 if (F) {
-  paste0(folder_path,"joint_fits/", gsub("=","",caption_str),
-         ifelse(log_flag,"_LOG",""),".png") %>% ggsave(width=44,height=22,units="cm")
+  paste0(folder_path,"joint_fits/", 
+         gsub("=","",l_joint_fit_captions$caption_str),
+         ifelse(log_flag,"_LOG",""),".png") %>% 
+    ggsave(width=44,height=22,units="cm")
 }
 
 # PLOT for ONE GROUP
@@ -103,13 +105,66 @@ fcn_plot_incid_model_ETS_tsince_age(
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# simulate one group -------------------
+
+# reassign progr matrices
+l_fit_params$sigma_S_vals <- with(l_fit_params,
+                     sigma_S_baseval*exp(slow_progr_expdep*(0:(joint_CoB_UK_params$n_age-1))))
+l_fit_params$K_progr_slow <- matrix(0,nrow=joint_CoB_UK_params$n_dim,
+                                    ncol=joint_CoB_UK_params$n_dim)
+l_fit_params$K_progr_fast <- l_fit_params$K_progr_slow
+diag(l_fit_params$K_progr_slow) = with(l_fit_params,-rep(sigma_S_vals,
+                                          joint_CoB_UK_params$max_t/joint_CoB_UK_params$d_age))
+diag(l_fit_params$K_progr_fast) = with(l_fit_params,-rep(sigma_F,joint_CoB_UK_params$n_dim))
+
+x_sel="Bangladesh"
+tic()
+l_sol <- run_joint_ode_dde_model(l_pop_params=list(
+  # universal params
+  t_step=1,
+  n_dim=joint_CoB_UK_params$n_dim,
+  d_age=joint_CoB_UK_params$d_age,
+  n_age=joint_CoB_UK_params$n_age,
+  k_recov=joint_CoB_UK_params$k_recov,
+  k_TB_death=joint_CoB_UK_params$k_TB_death,
+  sim_start_yr=joint_CoB_UK_params$sim_start_yr,
+  sim_end_yr=joint_CoB_UK_params$sim_end_yr,
+  data_start_year=joint_CoB_UK_params$data_start_year,
+  n_switch_yr=joint_CoB_UK_params$n_switch_yr,
+  n_init_infect=1e3,
+  K_age=joint_CoB_UK_params$K_age,
+  # country-INDEPENDENT fitting params
+  p_F=l_fit_params$p_F,
+  sigma_S=l_fit_params$sigma_S_baseval,
+  sigma_F=l_fit_params$sigma_F,
+  # country-SPECIFIC fitting (FOI) params
+  foi_init=l_fit_params$foi_init[[x_sel]],
+  vect_foi=l_foi_estimates$estims[[x_sel]],
+  # country-specific demogr/FOI params
+  contact_matr=l_cntr_spec_params[[x_sel]]$cont_matr, 
+  death_rate_1950=l_cntr_spec_params[[x_sel]]$death_rate_1950,
+  K_death=l_cntr_spec_params[[x_sel]]$K_death,
+  m_CoB_deaths_by_age=l_cntr_spec_params[[x_sel]]$m_CoB_deaths_by_age,
+  birth_rate_pre1950=l_cntr_spec_params[[x_sel]]$birth_rate_pre1950,
+  ann_births=l_cntr_spec_params[[x_sel]]$ann_births,
+  m_inflow_total_volumes=l_cntr_spec_params[[x_sel]]$m_inflow_total_volumes,
+  CoB_init_cond=l_cntr_spec_params[[x_sel]]$CoB_init_cond,
+  K_emigr=l_cntr_spec_params[[x_sel]]$K_emigr,
+  # functions of fitting params
+  K_progr_slow=l_fit_params$K_progr_slow,
+  K_progr_fast=l_fit_params$K_progr_fast)  )
+toc()
+
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # PLOT exponential fits for FOI estimates 
 # (last 6 values are repetitions of end-7th value)
 if (F) {
-  bind_rows(l_foi_estimates$exp_fits$arrays) %>% 
+bind_rows(l_foi_estimates$exp_fits$arrays) %>% 
     mutate(year=1950:2020,type="exp_fit") %>%
     pivot_longer(!c(year,type)) %>%
-    ggplot(aes(x=year,y=value,)) + facet_wrap(~name,scales = "free_y") +
+ggplot(aes(x=year,y=value,)) + facet_wrap(~name,scales = "free_y") +
     geom_line() + 
     geom_point(data=bind_rows(l_foi_estimates$estims) %>% 
                  mutate(year=1950:2020,type="estim") %>%

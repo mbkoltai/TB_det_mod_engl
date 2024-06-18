@@ -289,7 +289,8 @@ run_joint_ode_dde_model <- function(l_pop_params) {
                               foi_init=foi_init, vect_foi=vect_foi,
                               n_switch_yr=n_switch_yr,
                               sigma_F=sigma_F,
-                              sigma_S=sigma_S,p_F=p_F,
+                              sigma_S=sigma_S,
+                              p_F=p_F,
                               k_recov=k_recov,
                               k_TB_death=k_TB_death,
                               m_death_rates=rbind( 
@@ -306,7 +307,6 @@ run_joint_ode_dde_model <- function(l_pop_params) {
     Lf_preval = ode_sol[inds_yr_dom,1+2*n_age+(1:n_age)]/m_cob_pop_age_struct
     
     # output
-    # return(list(Ls_preval,Lf_preval))
     df_dom = matrix(0,ncol=2*n_dim, 
                     nrow=length(seq.default(data_start_year,sim_end_yr,by=t_step)))
     # message(dim(df_dom))
@@ -351,9 +351,9 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
   fit_params[joint_params$fit_param_names] <- fit_param_vals
   
   # reassign progr matrices
-  fit_params$sigma_S <- with(fit_params,
+  fit_params$sigma_S_vals <- with(fit_params,
                 sigma_S_baseval*exp(slow_progr_expdep*(0:(n_age-1))))
-  diag(fit_params$K_progr_slow) = with(fit_params,-rep(sigma_S,max_t/d_age))
+  diag(fit_params$K_progr_slow) = with(fit_params,-rep(sigma_S_vals,max_t/d_age))
   diag(fit_params$K_progr_fast) = with(fit_params,-rep(sigma_F,n_dim))
   
   # RUN
@@ -386,7 +386,7 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
       K_age=joint_params$K_age,
       # country-INDEPENDENT fitting params
       p_F=fit_params$p_F,
-      sigma_S=fit_params$sigma_S,
+      sigma_S=fit_params$sigma_S_vals,
       sigma_F=fit_params$sigma_F,
       # country-SPECIFIC fitting (FOI) params
       foi_init=fit_params$foi_init[[fit_params$sel_eth_group]],
@@ -436,7 +436,6 @@ fnc_reshape_modeloutput_matrix <- function(model_output,param_list,row_inds) {
   
   mm = as.matrix(t(as.data.frame(
     lapply( row_inds, function(r_i) model_output[r_i,]) ) ) ) 
-  # -(1:(4*param_list$n_age))
   
   # first 720 cols is Ls, 2nd is Lf
   # columns are: 1->36 age groups of given time since entry
@@ -556,10 +555,11 @@ fcn_ets_reshape_plot <- function(sel_plot_var,list_ets_plot) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 
-fcn_plot_incid_model_ETS_tsince_age <- function(df_incid,df_ets,log_flag_val,var_plot,
-                                                joint_params,fit_param_names,
-                                                LLH_flag, # flag_imm_scale,scale_year,
-                                                stand_theme) {
+# plot
+fcn_plot_incid_model_ETS_tsince_age <- function(
+                      df_incid,df_ets,log_flag_val,var_plot,
+                      joint_params,fit_param_names,
+                      LLH_flag, stand_theme) { # flag_imm_scale,scale_year,
   
   par_caption=gsub("sigma","σ",
           paste0(c(fit_param_names,

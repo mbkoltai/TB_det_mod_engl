@@ -237,8 +237,8 @@ ggplot(aes(x=age,y=value)) + facet_grid(ethn~year,scales="free_y") + #
   ggtitle(label=paste0("LLH=",round(mean(df_sel$post_LLH[
     unique((l_post_sample_results %>% bind_rows())$k_it)])) ) ) +
   labs(caption = gsub("foi_init.India=","\nfoi_init.India=",
-                      gsub("foi_exp_last_yrs.India","\nfoi_exp_last_yrs.India",
-                           l_mcmc_loop$param_caption))) + 
+             gsub("foi_exp_last_yrs.India","\nfoi_exp_last_yrs.India",
+                l_mcmc_loop$param_caption))) + 
   scale_x_discrete(breaks=show_every_nth(n=3)) +
   theme_bw() + standard_theme + 
   theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=10),
