@@ -1,4 +1,4 @@
-(df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),] %>% 
+(df_mcmc_params %>% filter(ACCEPT))[-(1:l_mcmc_loop$n_burn_in),] %>% 
   select(!c(LLH_sum,post_LLH,ACCEPT)) %>%
   mutate(`1/σ_S`=1/sigma_S_baseval,
          `1/σ_F`=1/sigma_F,
@@ -7,8 +7,9 @@
   # select(!contains("exp_last")) %>%
   select(!contains("LLH")) %>%
   pivot_longer(!n_it) %>%
+  filter(name %in% c("1/σ_F","1/σ_S",l_mcmc_loop$fit_col_names)) %>%
   mutate(name=factor(name,levels=c("1/σ_F","1/σ_S",l_mcmc_loop$fit_col_names))) %>%
-  ggplot() + facet_wrap(~name,scales="free_x",ncol = 4) +
+ggplot() + facet_wrap(~name,scales="free_x",ncol = 4) +
   geom_histogram(aes(x=value),fill="lightgrey",color="black",linewidth=1/3) +
   geom_vline(data=df_mcmc_params[1,l_mcmc_loop$fit_col_names] %>% 
                mutate(n=1,`1/σ_S`=1/sigma_S_baseval,`1/σ_F`=1/sigma_F) %>% 
@@ -16,7 +17,7 @@
                mutate(name=factor(name,levels=c("1/σ_F","1/σ_S",l_mcmc_loop$fit_col_names))),
              aes(xintercept=value,color="prior")) +
   geom_vline(data=(df_mcmc_params %>% 
-                     filter(ACCEPT))[-(1:n_burn_in),c(l_mcmc_loop$fit_col_names,"ACCEPT")] %>%
+                     filter(ACCEPT))[-(1:l_mcmc_loop$n_burn_in),c(l_mcmc_loop$fit_col_names,"ACCEPT")] %>%
                select(!contains("LLH")) %>% # select(!contains("exp_last")) %>%
                mutate(`1/σ_S`=1/sigma_S_baseval,`1/σ_F`=1/sigma_F) %>% 
                select(!c(sigma_S_baseval,sigma_F)) %>%

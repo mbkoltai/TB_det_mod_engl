@@ -378,9 +378,11 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
     # reassign force of infection scaling
     vect_foi = list_foi_estimates[[sel_eth_group]]/
       list_foi_estimates[[sel_eth_group]][1]
-    if ( any(grepl("foi_exp",names(fit_params))) & !any(is.na(fit_params$foi_exp_last_yrs)) ) {
-    vect_foi[with(fit_params,(length(vect_foi)-5):length(vect_foi))]=
-      with(fit_params, tail(vect_foi,6)*(foi_exp_last_yrs[[x]]^(1:6)))
+    if ( any(grepl("foi_exp",names(fit_params))) & 
+         !any(is.na(fit_params$foi_exp_last_yrs)) & 
+         !any(unlist(lapply(ll_fit$foi_exp_last_yrs,is.null)))) {
+      vect_foi[with(fit_params,(length(vect_foi)-5):length(vect_foi))]=
+        with(fit_params, tail(vect_foi,6)*(foi_exp_last_yrs[[x]]^(1:6)))
     }
     
     # tic()
@@ -430,7 +432,7 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
                         data_start_year=joint_params$data_start_year,
                         n_dim=joint_params$n_dim,
                         n_age=joint_params$n_age,
-                        foi_init=fit_params$foi_init[[x_sel]],
+                        foi_init=fit_params$foi_init[[sel_eth_group]],
                         sigma_S=fit_params$sigma_S_vals,
                         sigma_F=fit_params$sigma_F))
     

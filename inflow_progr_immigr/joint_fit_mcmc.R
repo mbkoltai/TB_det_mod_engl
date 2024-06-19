@@ -31,12 +31,6 @@ l_fit_params = list(p_F=0.23, sigma_F=0.26,
                               "Bangladesh"=0.08,"Sub_Saharan_Africa"=0.25),
                     foi_exp_last_yrs=list("India"=1,"Pakistan"=1,
                               "Bangladesh"=1,"Sub_Saharan_Africa"=1))
-# accept (16/25). LLH: -28048.6 (params: 0.244,0.256,5e-04,0.0503,
-#                                   0.285,0.344,0.0819,0.267)
-# accept (24/37). LLH: -27801.4 (params: 0.255,0.264,5e-04,0.0505,
-                                  # 0.29,0.345,0.0819,0.265)
-# accept (29/47). LLH: -27616.6 (params: 0.262,0.265,5e-04,0.051,
-#                                 0.289,0.355,0.0823,0.261)
 
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -112,13 +106,22 @@ if (T) {
 # trace LLH of accepted parsets
 plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH") 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in=round(0.2*sum(df_mcmc_params$ACCEPT,na.rm=T))
+l_mcmc_loop$n_burn_in=round(0.3*sum(df_mcmc_params$ACCEPT,na.rm=T))
 abline(v=l_mcmc_loop$n_burn_in,col="red")
 # mean of accepted params, folder names...
 l_mcmc_loop <- fcn_create_l_mcmc_loop(list_mcmc_loop = l_mcmc_loop,
                        df_mcmc_results = df_mcmc_params,
                        joint_par=joint_CoB_UK_params,
                        k_fit_pars_name = 8)
+### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# histograms of parameters (what logLLH cutoff?)
+source("inflow_progr_immigr/functions/plot_mcmc_posterior_histogr.R",print.eval=T)
+if (F) {
+  ggsave(paste0(folder_path,"joint_fits/",
+                l_mcmc_loop$param_subfolder,"/param_histograms.png"),
+         width=33,height=16,units="cm")
+}
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # save mcmc evolution
 if(F) {
@@ -127,15 +130,6 @@ if(F) {
   plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH")
   abline(v=l_mcmc_loop$n_burn_in,col="red")
   dev.off()
-}
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# histograms of parameters (what logLLH cutoff?)
-source("inflow_progr_immigr/functions/plot_mcmc_posterior_histogr.R",print.eval=T)
-if (F) {
-  ggsave(paste0(folder_path,"joint_fits/",
-          l_mcmc_loop$param_subfolder,"/param_histograms.png"),
-         width=33,height=16,units="cm")
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -172,27 +166,28 @@ l_post_sample_results <- list(); k_ct=0
 for (k_par in sample(1:nrow(df_sel),size = min(c(40,round(nrow(df_sel)/2))) ) ) {
   k_ct=k_ct+1
   message(paste0(k_ct,"/",min(c(40,round(nrow(df_sel)/2)))))
+  ll_fit = list(
+    p_F=df_sel$p_F[k_par], 
+    sigma_F=df_sel$sigma_F[k_par], 
+    sigma_S_baseval=df_sel$sigma_S_baseval[k_par], 
+    slow_progr_expdep=df_sel$slow_progr_expdep[k_par],
+    foi_init=list("India"=df_sel$foi_init.India[k_par],
+                  "Pakistan"=df_sel$foi_init.Pakistan[k_par], 
+                  "Bangladesh"=df_sel$foi_init.Bangladesh[k_par],
+                  "Sub_Saharan_Africa"=df_sel$foi_init.Sub_Saharan_Africa[k_par]),
+    foi_exp_last_yrs=list(
+      list(
+        "India"=df_sel$foi_exp_last_yrs.India[k_par],
+        "Pakistan"=df_sel$foi_exp_last_yrs.Pakistan[k_par], 
+        "Bangladesh"=df_sel$foi_exp_last_yrs.Bangladesh[k_par],
+        "Sub_Saharan_Africa"=df_sel$foi_exp_last_yrs.Sub_Saharan_Africa[k_par]),
+      list("India"=1, "Pakistan"=1, 
+           "Bangladesh"=1, "Sub_Saharan_Africa"=1))[[
+             ifelse(any(is.na(df_sel$foi_exp_last_yrs.India)),2,1) ]]  )
+  
   l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
     joint_params=joint_CoB_UK_params,
-    fit_param_vals=list(
-      p_F=df_sel$p_F[k_par], 
-      sigma_F=df_sel$sigma_F[k_par], 
-      sigma_S_baseval=df_sel$sigma_S_baseval[k_par], 
-      slow_progr_expdep=df_sel$slow_progr_expdep[k_par],
-      foi_init=list("India"=df_sel$foi_init.India[k_par],
-                    "Pakistan"=df_sel$foi_init.Pakistan[k_par], 
-                    "Bangladesh"=df_sel$foi_init.Bangladesh[k_par],
-                    "Sub_Saharan_Africa"=df_sel$foi_init.Sub_Saharan_Africa[k_par]),
-      foi_exp_last_yrs=list(
-        list(
-          "India"=df_sel$foi_exp_last_yrs.India[k_par],
-          "Pakistan"=df_sel$foi_exp_last_yrs.Pakistan[k_par], 
-          "Bangladesh"=df_sel$foi_exp_last_yrs.Bangladesh[k_par],
-          "Sub_Saharan_Africa"=df_sel$foi_exp_last_yrs.Sub_Saharan_Africa[k_par]),
-        list("India"=1, "Pakistan"=1, 
-             "Bangladesh"=1, "Sub_Saharan_Africa"=1))[[
-               ifelse(any(is.na(df_sel$foi_exp_last_yrs.India)),2,1) ]]
-      ),
+    fit_params=ll_fit,
     ethn_names=names(l_ets_plot_multi_cntr),
     list_foi_estimates=l_foi_estimates$estims,
     list_cntr_spec_params=l_cntr_spec_params,
@@ -201,7 +196,6 @@ for (k_par in sample(1:nrow(df_sel),size = min(c(40,round(nrow(df_sel)/2))) ) ) 
   l_post_sample_results[[k_ct]] = bind_rows(
     lapply(names(l_incid_age_tfrom_imm), function(x) 
       data.frame(l_incid_age_tfrom_imm[[x]]$result,ethn=x,k_it=k_par)))
-  
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -222,7 +216,7 @@ ggplot(aes(x=n_t_5yr,y=value)) + facet_grid(ethn~year,scales="free_y") + #
     unique((l_post_sample_results %>% bind_rows())$k_it)])) ) ) +
   labs(caption=gsub("foi_init.India=","\nfoi_init.India=",
                 gsub("foi_exp_last_yrs.India","\nfoi_exp_last_yrs.India",
-                   l_mcmc_loop$param_caption))) + 
+                   l_mcmc_loop$param_caption))) +
   theme_bw() + standard_theme + 
   theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=10),
         strip.text=element_text(size=13))

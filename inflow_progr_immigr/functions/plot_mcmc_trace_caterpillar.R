@@ -1,10 +1,12 @@
 # PLOT
 
-(df_mcmc_params %>% filter(ACCEPT))[-(1:n_burn_in),] %>%
+(df_mcmc_params %>% filter(ACCEPT))[-(1:l_mcmc_loop$n_burn_in),] %>%
   mutate(n_it=row_number()) %>% # filter(ACCEPT) %>%
   # select(!contains("exp_last")) %>% 
   select(!contains("LLH_sum")) %>% select(!contains("prior")) %>%
   pivot_longer(!c(n_it,post_LLH,ACCEPT)) %>% # post_LLH,
+  filter(name %in% c("1/σ_F","1/σ_S",l_mcmc_loop$fit_col_names,
+                     paste0("LLH.",names(l_ets_plot_multi_cntr)))) %>%
   mutate(type=ifelse(grepl("LLH",name),"LLH",name),
          type=ifelse(grepl("foi_init",type),"foi_init",type),
     type=factor(type,levels=c("LLH","foi_init",
