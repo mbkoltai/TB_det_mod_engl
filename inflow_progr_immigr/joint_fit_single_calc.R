@@ -27,10 +27,10 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
 # assign the fitting params
 l_fit_params = list(p_F=0.23, sigma_F=0.26,
                     sigma_S_baseval=5/1e4, slow_progr_expdep=0.049,
-                    foi_init=list("India"=0.3,"Pakistan"=0.34,
-                                  "Bangladesh"=0.081,"Sub_Saharan_Africa"=0.25),
-                    foi_exp_last_yrs=list("India"=1,"Pakistan"=1,
-                                   "Bangladesh"=1,"Sub_Saharan_Africa"=1))
+                    foi_init=list("India"=0.28,"Pakistan"=0.34,
+                          "Bangladesh"=0.13,"Sub_Saharan_Africa"=0.25))
+# foi_exp_last_yrs=list("India"=1,"Pakistan"=1,
+# "Bangladesh"=1,"Sub_Saharan_Africa"=1)
 
 # RUN SIMUL
 # (regenerates internally the progression matrices from progression parameters )
@@ -39,18 +39,23 @@ l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
   joint_params=joint_CoB_UK_params,
   fit_params=l_fit_params,
   ethn_names=names(l_ets_plot_multi_cntr),
-  list_foi_estimates=list(l_foi_estimates$exp_fits$arrays,
-                          l_foi_estimates$estims)[[2]],
+  list_foi_estimates=c("India"=1,"Pakistan"=1,
+                       "Bangladesh"=1,"Sub_Saharan_Africa"=1),
   list_cntr_spec_params=l_cntr_spec_params,
   list_ets_all_cntrs=l_ets_plot_multi_cntr)
 toc()
+
+# list(
+#   c("India"=1,"Pakistan"=1,"Bangladesh"=1,"Sub_Saharan_Africa"=1),
+#   l_foi_estimates$exp_fits$arrays,
+#   l_foi_estimates$estims)[[1]]
 
 ########################## ########################## ##########################
 ########################## ########################## ##########################
 
 # all likelihoods
 unlist(lapply(names(l_cntr_spec_params), 
-              function(xx) l_incid_age_tfrom_imm[[xx]]$LLH)) %>% sum()
+              function(x) l_incid_age_tfrom_imm[[x]]$LLH)) %>% sum()
 
 # plot
 l_joint_fit_captions <- fcn_joint_fit_caption_df_llh(
@@ -84,9 +89,8 @@ ggplot(aes(x=n_t_5yr,y=value)) + facet_grid(ethn~year,scales="free_y") + #
 # SAVE
 if (F) {
   paste0(folder_path,"joint_fits/manual_fits/", 
-         paste0(c("p_F","sigma_F","sigma_S","slow_progr_expdep"),
-              unlist(l_fit_params[c("p_F","sigma_F","sigma_S_baseval",
-                  "slow_progr_expdep")]),collapse="_"),
+         paste0(paste0(names(l_fit_params)[1:4],
+                       unlist(l_fit_params[names(l_fit_params)[1:4]])),collapse="_"),
          "/joint_fit",ifelse(log_flag,"_LOG",""),".png") %>% 
     ggsave(width=44,height=22,units="cm")
 }
@@ -95,18 +99,7 @@ if (F) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # simulate/plot one group -------------------
 
-# assign the fitting params
-l_fit_params = list(p_F=0.4, sigma_F=1/3,
-                    sigma_S_baseval=1/1e4, slow_progr_expdep=0.12,
-                    foi_init=list("India"=0.1,"Pakistan"=0.2,
-                                  "Bangladesh"=0.1,"Sub_Saharan_Africa"=0.1),
-                    foi_exp_last_yrs=list("India"=1,"Pakistan"=1,
-                                          "Bangladesh"=1,"Sub_Saharan_Africa"=1))
-# reassign progr matrices
-l_fit_params <- fcn_create_progr_vect_matr(l_params = l_fit_params,
-                                           joint_params = joint_CoB_UK_params)
-
-x_sel=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[2]
+x_sel=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[3]
 tic()
 l_sol <- run_joint_ode_dde_model(l_pop_params=list(
   # universal params
@@ -129,8 +122,7 @@ l_sol <- run_joint_ode_dde_model(l_pop_params=list(
   sigma_F=l_fit_params$sigma_F,
   # country-SPECIFIC fitting (FOI) params
   foi_init=l_fit_params$foi_init[[x_sel]],
-  vect_foi=with(l_foi_estimates,rep(1,length(estims[[x_sel]]))),
-    # with(l_foi_estimates,estims[[x_sel]]/estims[[x_sel]][1]),
+  vect_foi=1, # with(l_foi_estimates,estims[[x_sel]]/estims[[x_sel]][1]),
   # country-specific demogr/FOI params
   contact_matr=l_cntr_spec_params[[x_sel]]$cont_matr, 
   death_rate_1950=l_cntr_spec_params[[x_sel]]$death_rate_1950,
@@ -180,11 +172,10 @@ fcn_plot_incid_model_ETS_tsince_age(
     stand_theme=standard_theme)
 # SAVE
 if (F) {
-  ggsave(paste0("output/inflow_progr_immigr/mcmc/joint_fits/manual_fits/",
-            paste0(paste0(c("p_F","sigma_F","sigma_S","slow_progr_expdep"),
-                unlist(l_fit_params[c("p_F","sigma_F","sigma_S_baseval",
-                        "slow_progr_expdep")])),collapse="_"),"/",
-                x_sel,"_fit.png"),width=44,height=22,units="cm")
+  paste0("output/inflow_progr_immigr/mcmc/joint_fits/manual_fits/",
+         paste0(paste0(names(l_fit_params)[1:4],
+             unlist(l_fit_params[names(l_fit_params)[1:4]])),collapse="_"),"/",
+         x_sel,"_fit.png") %>% ggsave(width=44,height=22,units="cm")
 }
 
 # plot CoB dynamics
@@ -201,33 +192,30 @@ ggplot(aes(x=time,y=value/1e6,group=age,color=age*2.5)) +
   ylab("million ppl") + geom_line(alpha=1/2) + theme_bw()
 # SAVE
 if (F) {
-  ggsave(paste0("output/inflow_progr_immigr/mcmc/joint_fits/manual_fits/",
-         paste0(paste0(c("p_F","sigma_F","sigma_S","slow_progr_expdep"),
-              unlist(l_fit_params[c("p_F","sigma_F","sigma_S_baseval",
-              "slow_progr_expdep")])),collapse="_"),"/",
-         "CoB_dyn.png"),width=44,height=22,units="cm")
+  paste0("output/inflow_progr_immigr/mcmc/joint_fits/manual_fits/",
+         paste0(paste0(names(l_fit_params)[1:4],
+              unlist(l_fit_params[names(l_fit_params)[1:4]])),collapse="_"),"/",
+         x_sel,"_CoB_dyn.png") %>% ggsave(width=44,height=22,units="cm")
 }
 
 # prevalence (in CoB) in 1975 or its dynamics
-if (F) {
-# png(width=44,height=22,units="cm",res=100) 
 fcn_CoB_prevalence_plot(sel_eth=x_sel, 
                         joint_sol=l_sol$ode_sol[,-1],
                         plot_type=c("stat","dyn")[2],
+                        var_name=c("Ls","Lf","I")[3],
                         joint_params=joint_CoB_UK_params, 
                         cob_matr_pop_dyn = with(joint_CoB_UK_params,
                               sapply(1:n_age, function(x) rowSums(l_sol$ode_sol[,-1][,
                               seq(x,ncol(l_sol$ode_sol[,-1]),by=n_age)]))),
-                        min_year = 1950,
-                      val_abline=NA, 
-                      var_name=c("Ls","Lf","I")[1],
+                        min_year = 1950, val_abline=10, 
                       plot_theme=standard_theme)
-  # dev.off()
+if (F) {  
+# dev.off()
   paste0(c("output/inflow_progr_immigr/mcmc/joint_fits/manual_fits/",
-      paste0(c("p_F","sigma_F","sigma_S","slow_progr_expdep"),
-        unlist(l_fit_params[c("p_F","sigma_F","sigma_S_baseval",
-           "slow_progr_expdep")]),collapse="_"),
-      "/",c("Lf","Ls","I")[1],"_preval",c("_dyn","_stat"),".png"),collapse="") %>%
+      paste0(l_mcmc_loop$fit_col_names[1:4],
+             array(unlist(l_fit_params[1:4])),collapse="_"),"/",
+      c("Lf","Ls","I","Ls_Lf")[3],"_preval", 
+      c("_dyn","_stat")[1], ".png"),collapse="") %>%
     ggsave(width=44,height=22,units="cm")
 }
 

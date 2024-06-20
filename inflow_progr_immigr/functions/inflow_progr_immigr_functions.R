@@ -263,8 +263,10 @@ deriv_seir_CoB_ODE <- function(time, state_vars, parms) {
     # discretised time value
     t_round=ceiling(time)
     # FoI time trend
+    if (length(vect_foi)>1) {
     foi_t = vect_foi[ifelse(t_round<=n_switch_yr,
-                            1, min(t_round-n_switch_yr,length(vect_foi)))]
+                 1, min(t_round-n_switch_yr,length(vect_foi)))] 
+    } else { foi_t=1 }
     # message(paste0("FOI value: ",foi_t))
     # vector of new infections
     new_infects <- foi_init*foi_t*S_vect*(C_M %*% (I_vect/pop_vect))
@@ -298,23 +300,27 @@ run_joint_ode_dde_model <- function(l_pop_params) {
   with(l_pop_params,{
     # simulate CoB with ODE system
     # order of variables: S_vect, Ls_vect, Lf_vect, I_vect, R_vect
-    ode_sol <- ode(y=c(round(CoB_init_cond)-n_init_infect,
-                       rep(0,n_age), rep(0,n_age), 
-                       rep(n_init_infect,n_age), rep(0,n_age)),
+    y_init <- c(round(CoB_init_cond)-n_init_infect,
+                rep(0,n_age), rep(0,n_age), 
+                rep(n_init_infect,n_age), rep(0,n_age))
+    # death rates
+    matr_death_rate_cob = rbind( matrix(rep(death_rate_1950,n_switch_yr),ncol=n_age,byrow=T), 
+                                 m_CoB_deaths_by_age)
+    # run ODE
+    ode_sol <- ode(y=y_init,
                    times=1:(length(sim_start_yr:sim_end_yr)-1), 
                    func=deriv_seir_CoB_ODE, 
                    parms=list(n_age=n_age, 
                               d_age=d_age,
-                              foi_init=foi_init, vect_foi=vect_foi,
+                              foi_init=foi_init, 
+                              vect_foi=vect_foi,
                               n_switch_yr=n_switch_yr,
                               sigma_F=sigma_F,
                               sigma_S=sigma_S,
                               p_F=p_F,
                               k_recov=k_recov,
                               k_TB_death=k_TB_death,
-                              m_death_rates=rbind( 
-                                matrix(rep(death_rate_1950,n_switch_yr),ncol=n_age,byrow=T), 
-                                m_CoB_deaths_by_age),
+                              m_death_rates=matr_death_rate_cob,
                               birth_rate=c(birth_rate_pre1950,ann_births),
                               C_M=contact_matr) )
     # order of variables: 1) S_vect, 2) Ls_vect, 3) Lf_vect, I_vect, R_vect
@@ -376,14 +382,21 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
     # message(x)
     
     # reassign force of infection scaling
+    if (length(list_foi_estimates[[sel_eth_group]])>1)  {
+      # this is just the trend, so normalise by first element
     vect_foi = list_foi_estimates[[sel_eth_group]]/
       list_foi_estimates[[sel_eth_group]][1]
     if ( any(grepl("foi_exp",names(fit_params))) & 
          !any(is.na(fit_params$foi_exp_last_yrs)) & 
-         !any(unlist(lapply(ll_fit$foi_exp_last_yrs,is.null)))) {
+         !any(unlist(lapply(fit_params$foi_exp_last_yrs,is.null)))) {
       vect_foi[with(fit_params,(length(vect_foi)-5):length(vect_foi))]=
         with(fit_params, tail(vect_foi,6)*(foi_exp_last_yrs[[x]]^(1:6)))
     }
+    } else {
+      vect_foi = list_foi_estimates[[sel_eth_group]]
+    }
+    
+    # message(vect_foi)
     
     # tic()
     list_sols <- run_joint_ode_dde_model( l_pop_params=list(
