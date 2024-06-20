@@ -28,10 +28,9 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
 l_fit_params = list(p_F=0.23, sigma_F=0.26,
                     sigma_S_baseval=5/1e4, slow_progr_expdep=0.05,
                     foi_init=list("India"=0.3,"Pakistan"=0.33,
-                              "Bangladesh"=0.08,"Sub_Saharan_Africa"=0.25),
-                    foi_exp_last_yrs=list("India"=1,"Pakistan"=1,
-                              "Bangladesh"=1,"Sub_Saharan_Africa"=1))
+                              "Bangladesh"=0.08,"Sub_Saharan_Africa"=0.25))
 
+# params: 0.224,0.26,0.000507,0.0523, 0.276,0.321,0.138,0.249
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -52,14 +51,13 @@ class(df_mcmc_params$ACCEPT)="logical"
 # upper limits of parameters
 l_prior_vals=list()
 # mean values for priors
-l_prior_vals$means = unlist(c((
-  df_mcmc_params[1,-((ncol(df_mcmc_params)-2):ncol(df_mcmc_params))]) )) 
+l_prior_vals$means = unlist(c((df_mcmc_params %>% select(contains(names(l_fit_params))))[1,]))
 # upper limits for some parameters
 l_prior_vals$param_upper_lims = c("p_F"=1,"slow_progr_expdep"=1/5,
-                                  "foi_init"=0.5,"foi_exp_last_yrs"=1.1)
+                                  "foi_init"=0.5) # ,"foi_exp_last_yrs"=1.1
 #
-# standard deviations of the proposal distribution
-l_prior_vals$SD=l_prior_vals$means/30; names(l_prior_vals$SD)=names(l_prior_vals$means)
+# standard deviations of the proposal distribution (using a lognorm!)
+l_prior_vals$SD=l_prior_vals$means/100; names(l_prior_vals$SD)=names(l_prior_vals$means)
 # allow FOI to change in last 6 yrs when we have no data?
 l_mcmc_loop <- list()
 l_mcmc_loop$adj_foi_last_yrs=F
@@ -70,14 +68,7 @@ if (l_mcmc_loop$adj_foi_last_yrs){
 ### ### ### ### ### ### ### ### ### ### ### ### 
 
 # col names
-l_mcmc_loop$fit_col_names <- with(joint_CoB_UK_params,
-                                  c(fit_param_names[1:4],
-                                    paste0(fit_param_names[5],".",
-                                           names(l_ets_plot_multi_cntr)), 
-                                    if (l_mcmc_loop$adj_foi_last_yrs) 
-                                           {paste0(fit_param_names[6],".",
-                                           names(l_ets_plot_multi_cntr))} else 
-                                           {NULL} ) )
+l_mcmc_loop$fit_col_names <- colnames(df_mcmc_params %>% select(contains(names(l_fit_params))))
 # RUN THE LOOP
 source("inflow_progr_immigr/functions/run_joint_fit_mcmc_loop.R")
 

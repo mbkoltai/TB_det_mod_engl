@@ -8,9 +8,10 @@ for (k_val in 1:niter){
     proposedx=currentx 
   } else {
     currentx = last_accepted_pars; names(currentx)=l_mcmc_loop$fit_col_names
-    proposedx = exp( rnorm(n=length(currentx),
-                           mean=log(last_accepted_pars),
-                           sd=l_prior_vals$SD ))
+    proposedx = rnorm(n=length(currentx),
+                           mean=last_accepted_pars,
+                           sd=l_prior_vals$SD )
+    # exp( rnorm(n=length(currentx),mean=log(last_accepted_pars), sd=l_prior_vals$SD ) )
     names(proposedx)=l_mcmc_loop$fit_col_names
     
   }
@@ -34,7 +35,8 @@ for (k_val in 1:niter){
   if (any(proposedx[grepl("foi_init",names(currentx))] > 
           l_prior_vals$param_upper_lims["foi_init"])) {
     proposedx[grepl("foi_init",names(currentx))][
-      proposedx[grepl("foi_init",names(currentx))]>l_prior_vals$param_upper_lims["foi_init"]] = 
+      proposedx[grepl("foi_init",names(currentx))] > 
+                  l_prior_vals$param_upper_lims["foi_init"]] = 
       l_prior_vals$param_upper_lims["foi_init"]
   }
   
@@ -58,28 +60,31 @@ for (k_val in 1:niter){
   }
   
   # calculate for one set of parameters
+  ll = list(foi_init=as.list(proposedx[grepl("foi_init",names(proposedx))]) )
+  names(ll$foi_init) = gsub("foi_init.","",names(ll$foi_init))
   l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
     joint_params=joint_CoB_UK_params,
-    fit_params=list(
-      p_F=proposedx["p_F"], 
-      sigma_F=proposedx["sigma_F"], 
-      sigma_S_baseval=proposedx["sigma_S_baseval"], 
-      slow_progr_expdep=proposedx["slow_progr_expdep"],
-      foi_init=list("India"=proposedx["foi_init.India"],
-                    "Pakistan"=proposedx["foi_init.Pakistan"], 
-                    "Bangladesh"=proposedx["foi_init.Bangladesh"],
-                    "Sub_Saharan_Africa"=proposedx["foi_init.Sub_Saharan_Africa"]),
-      foi_exp_last_yrs=list(
-        "India"=proposedx["foi_exp_last_yrs.India"], 
-        "Pakistan"=proposedx["foi_exp_last_yrs.Pakistan"], 
-        "Bangladesh"=proposedx["foi_exp_last_yrs.Bangladesh"], 
-        "Sub_Saharan_Africa"=proposedx["foi_exp_last_yrs.Sub_Saharan_Africa"]) ),
+    fit_params=c(as.list(proposedx[names(l_fit_params)[1:4]]), ll),
     ethn_names=names(l_ets_plot_multi_cntr),
-    list_foi_estimates=list(l_foi_estimates$exp_fits$arrays,
-                            l_foi_estimates$estims)[[2]],
+    list_foi_estimates=c("India"=1,"Pakistan"=1,"Bangladesh"=1,"Sub_Saharan_Africa"=1),
     list_cntr_spec_params=l_cntr_spec_params,
     list_ets_all_cntrs=l_ets_plot_multi_cntr)
   
+  # list(
+  #   p_F=proposedx["p_F"], 
+  #   sigma_F=proposedx["sigma_F"], 
+  #   sigma_S_baseval=proposedx["sigma_S_baseval"], 
+  #   slow_progr_expdep=proposedx["slow_progr_expdep"],
+  #   foi_init=list("India"=proposedx["foi_init.India"],
+  #                 "Pakistan"=proposedx["foi_init.Pakistan"], 
+  #                 "Bangladesh"=proposedx["foi_init.Bangladesh"],
+  #                 "Sub_Saharan_Africa"=proposedx["foi_init.Sub_Saharan_Africa"]),
+  #   foi_exp_last_yrs=list(
+  #     "India"=proposedx["foi_exp_last_yrs.India"], 
+  #     "Pakistan"=proposedx["foi_exp_last_yrs.Pakistan"], 
+  #     "Bangladesh"=proposedx["foi_exp_last_yrs.Bangladesh"], 
+  #     "Sub_Saharan_Africa"=proposedx["foi_exp_last_yrs.Sub_Saharan_Africa"]) )
+
   # Negative values in output
   if ( any( unlist(lapply(names(l_ets_plot_multi_cntr), 
                           function(x) any(l_incid_age_tfrom_imm[[x]]$result$value<0))) )  ) {
