@@ -210,11 +210,7 @@ if (F) {
 
 # prevalence (in CoB) in 1975 or its dynamics
 if (F) {
-png(paste0("output/inflow_progr_immigr/mcmc/joint_fits/manual_fits/",
-      paste0(paste0(c("p_F","sigma_F","sigma_S","slow_progr_expdep"),
-         unlist(l_fit_params[c("p_F","sigma_F","sigma_S_baseval",
-           "slow_progr_expdep")])),collapse="_"),"/",
-             "Ls_Lf_prevalence.png"),width=44,height=22,units="cm",res=100) 
+# png(width=44,height=22,units="cm",res=100) 
 fcn_CoB_prevalence_plot(sel_eth=x_sel, 
                         joint_sol=l_sol$ode_sol[,-1],
                         plot_type=c("stat","dyn")[2],
@@ -226,7 +222,13 @@ fcn_CoB_prevalence_plot(sel_eth=x_sel,
                       val_abline=NA, 
                       var_name=c("Ls","Lf","I")[1],
                       plot_theme=standard_theme)
-  dev.off()
+  # dev.off()
+  paste0(c("output/inflow_progr_immigr/mcmc/joint_fits/manual_fits/",
+      paste0(c("p_F","sigma_F","sigma_S","slow_progr_expdep"),
+        unlist(l_fit_params[c("p_F","sigma_F","sigma_S_baseval",
+           "slow_progr_expdep")]),collapse="_"),
+      "/",c("Lf","Ls","I")[1],"_preval",c("_dyn","_stat"),".png"),collapse="") %>%
+    ggsave(width=44,height=22,units="cm")
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
