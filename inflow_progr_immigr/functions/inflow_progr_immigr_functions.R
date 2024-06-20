@@ -692,9 +692,15 @@ fcn_df_ETS_plot <- function(ETS_tsince_aggr,sel_eth,cob_params,joint_params) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # plot country of origin prevalence
 
-fcn_CoB_prevalence_plot <- function(joint_sol,plot_type,cob_matr_pop_dyn,
-                                    joint_params,var_name,sel_eth,
-                                    val_abline, plot_theme) {
+fcn_CoB_prevalence_plot <- function(sel_eth,
+                                    plot_type,
+                                    joint_sol,
+                                    cob_matr_pop_dyn,
+                                    joint_params,
+                                    min_year,
+                                    var_name,
+                                    val_abline, 
+                                    plot_theme) {
   
   if (grepl("last|stat|end",plot_type)) {
     l_preval_t_end <- lapply(1:3, function(x) 
@@ -712,10 +718,9 @@ fcn_CoB_prevalence_plot <- function(joint_sol,plot_type,cob_matr_pop_dyn,
     # dev.off()
   } else {
     # prevalence dynamics  
-    l_dyn_preval = lapply(1:3, function(x) 
-      # seq.default(1,nrow(joint_sol),by=2)
-      (joint_sol[,(1:joint_params$n_age)+x*joint_params$n_age]/cob_matr_pop_dyn[
-        -nrow(cob_matr_pop_dyn),]) %>%
+    l_dyn_preval = lapply(1:3, function(x) # seq.default(1,nrow(joint_sol),by=2)
+      (joint_sol[,(1:joint_params$n_age)+x*joint_params$n_age]/cob_matr_pop_dyn) %>% 
+        # [-nrow(cob_matr_pop_dyn),]
         as.data.frame() %>% 
         mutate(year=with(joint_params,sim_start_yr:(sim_end_yr-1))) %>%
         pivot_longer(!year) %>% 
@@ -727,11 +732,12 @@ fcn_CoB_prevalence_plot <- function(joint_sol,plot_type,cob_matr_pop_dyn,
     names(l_dyn_preval)=c("Ls","Lf","I")
     # plot
     l_dyn_preval[[var_name]] %>%
-      ggplot(aes(x=year,y=value*100,color=factor(dec_ind),group=dec_ind)) + 
-      facet_wrap(~age_dec_char) + geom_line() + 
-      xlab("") + ylab("% popul") + labs(color="2.5 yr agegroup \n within decade") +
-      ggtitle(paste0(var_name," prevalence in ",sel_eth, " (% popul)")) +
-      theme_bw() + plot_theme
+      filter(ifelse(is.numeric(min_year),year>=min_year,min(year))) %>%
+    ggplot(aes(x=year,y=value*100,color=factor(dec_ind),group=dec_ind)) + 
+        facet_wrap(~age_dec_char,scales = "free_y") + geom_line() + 
+        xlab("") + ylab("% popul") + labs(color="2.5 yr agegroup \n within decade") +
+        ggtitle(paste0(var_name," prevalence in ",sel_eth, " (% popul)")) +
+        theme_bw() + plot_theme
   }
  # return(l_dyn_preval)
 }
