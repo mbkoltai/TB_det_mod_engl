@@ -8,11 +8,13 @@ for (k_val in 1:l_mcmc_loop$niter){
     ll_int_mcmc$currentx = unlist(c(df_mcmc_params[ll_int_mcmc$k_val, l_mcmc_loop$fit_col_names]))
     ll_int_mcmc$proposedx=ll_int_mcmc$currentx 
   } else {
-    ll_int_mcmc$currentx = ll_int_mcmc$last_accepted_pars; names(ll_int_mcmc$currentx)=l_mcmc_loop$fit_col_names
+    ll_int_mcmc$currentx = ll_int_mcmc$last_accepted_pars
+    names(ll_int_mcmc$currentx)=l_mcmc_loop$fit_col_names
     ll_int_mcmc$proposedx = rnorm(n=length(ll_int_mcmc$currentx),
                            mean=ll_int_mcmc$last_accepted_pars,
                            sd=l_mcmc_loop$priors$SD )
-    # exp( rnorm(n=length(ll_int_mcmc$currentx),mean=log(ll_int_mcmc$last_accepted_pars), sd=l_mcmc_loop$priors$SD ) )
+    # exp( rnorm(n=length(ll_int_mcmc$currentx),
+    #     mean=log(ll_int_mcmc$last_accepted_pars), sd=l_mcmc_loop$priors$SD ) )
     names(ll_int_mcmc$proposedx)=l_mcmc_loop$fit_col_names
     
   }
@@ -61,11 +63,11 @@ for (k_val in 1:l_mcmc_loop$niter){
   }
   
   # calculate for one set of parameters
-  ll = list(foi_init=as.list(ll_int_mcmc$proposedx[grepl("foi_init",names(ll_int_mcmc$proposedx))]) )
-  names(ll$foi_init) = gsub("foi_init.","",names(ll$foi_init))
-  l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
+  ll_int_mcmc$ll_foi = list(foi_init=as.list(ll_int_mcmc$proposedx[grepl("foi_init",names(ll_int_mcmc$proposedx))]) )
+  names(ll_int_mcmc$ll_foi$foi_init) = gsub("foi_init.","",names(ll_int_mcmc$ll_foi$foi_init))
+  ll_int_mcmc$l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
     joint_params=joint_CoB_UK_params,
-    fit_params=c(as.list(ll_int_mcmc$proposedx[names(l_fit_params)[1:4]]), ll),
+    fit_params=c(as.list(ll_int_mcmc$proposedx[names(l_fit_params)[1:4]]), ll_int_mcmc$ll_foi),
     ethn_names=names(l_ets_plot_multi_cntr),
     list_foi_estimates=c("India"=1,"Pakistan"=1,"Bangladesh"=1,"Sub_Saharan_Africa"=1),
     list_cntr_spec_params=l_cntr_spec_params,
@@ -73,11 +75,11 @@ for (k_val in 1:l_mcmc_loop$niter){
   
   # Negative values in output
   if ( any( unlist(lapply(names(l_ets_plot_multi_cntr), 
-                          function(x) any(l_incid_age_tfrom_imm[[x]]$result$value<0))) )  ) {
+                          function(x) any(ll_int_mcmc$l_incid_age_tfrom_imm[[x]]$result$value<0))) )  ) {
     message("Negative values in output") }
   # nans in output
   if ( any(unlist(lapply(names(l_ets_plot_multi_cntr), 
-                         function(x) any(is.nan(l_incid_age_tfrom_imm[[x]]$result$value)) ))) ) {
+                         function(x) any(is.nan(ll_int_mcmc$l_incid_age_tfrom_imm[[x]]$result$value)) ))) ) {
     ll_int_mcmc$k_nan=ll_int_mcmc$k_nan+1
     df_mcmc_params[ll_int_mcmc$k_val,l_mcmc_loop$fit_col_names]=ll_int_mcmc$proposedx
     message( paste0("*** NaN in output! *** ",
@@ -90,7 +92,7 @@ for (k_val in 1:l_mcmc_loop$niter){
     # assign likelihoods by ethnicity
     df_mcmc_params[ll_int_mcmc$k_val,paste0("LLH.",names(l_ets_plot_multi_cntr))] = unlist(
       lapply(names(l_ets_plot_multi_cntr), 
-             function(x) l_incid_age_tfrom_imm[[x]]$LLH))
+             function(x) ll_int_mcmc$l_incid_age_tfrom_imm[[x]]$LLH))
     # probability wrt priors
     df_mcmc_params$prior_LLH[ll_int_mcmc$k_val] = sum(
       log( calc_prior_prob(ll_int_mcmc$proposedx, prior_means=l_mcmc_loop$priors$means, 
@@ -98,7 +100,7 @@ for (k_val in 1:l_mcmc_loop$niter){
                            param_up_lims=l_mcmc_loop$priors$param_upper_lims) ))
     # sum of likelihoods
     df_mcmc_params$LLH_sum[ll_int_mcmc$k_val] = sum(unlist(lapply(names(l_ets_plot_multi_cntr), 
-                             function(x) l_incid_age_tfrom_imm[[x]]$LLH)))
+                             function(x) ll_int_mcmc$l_incid_age_tfrom_imm[[x]]$LLH)))
     df_mcmc_params[ll_int_mcmc$k_val,"post_LLH"] = df_mcmc_params$LLH_sum[ll_int_mcmc$k_val] + 
                                                 df_mcmc_params$prior_LLH[ll_int_mcmc$k_val]
     if ( is.infinite(df_mcmc_params$prior_LLH[ll_int_mcmc$k_val]) | 
