@@ -61,8 +61,8 @@ l_mcmc_loop$priors$param_upper_lims = c("p_F"=1,"slow_progr_expdep"=1/5,
 # standard deviations of the proposal distribution (using a lognorm!)
 l_mcmc_loop$priors$SD=l_mcmc_loop$priors$means*(1/100)
 names(l_mcmc_loop$priors$SD)=names(l_mcmc_loop$priors$means)
-# allow FOI to change in last 6 yrs when we have no data?
 
+# allow FOI to change in last 6 yrs when we have no data?
 l_mcmc_loop$adj_foi_last_yrs=F
 if (l_mcmc_loop$adj_foi_last_yrs){
   l_mcmc_loop$priors$SD[grepl("foi_exp",names(l_mcmc_loop$priors$SD))]=0.5/100

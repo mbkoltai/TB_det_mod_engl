@@ -113,15 +113,15 @@ if (l_mcmc_loop$adj_foi_last_yrs){
 l_mcmc_loop$fit_col_names <- colnames(df_mcmc_params %>% select(contains(names(l_fit_params))))
 message(paste0(l_mcmc_loop$fit_col_names,collapse=", "))
 # RUN THE LOOP
-# source("inflow_progr_immigr/functions/run_joint_fit_mcmc_loop.R")
-# 
-# ########################## ########################## ##########################
-# ########################## ########################## ##########################
-# # SAVE results
-# 
-# if (T) {
-#   fcn_df_mcmc_filename(foldername=l_mcmc_loop$folder_path,
-#                        list_mcmc_loop=l_mcmc_loop,
-#                        joint_pars=joint_CoB_UK_params) %>%
-#     write_csv(df_mcmc_params )
-# }
+source("inflow_progr_immigr/functions/run_joint_fit_mcmc_loop.R")
+
+########################## ########################## ##########################
+########################## ########################## ##########################
+# SAVE results
+
+if (T) {
+  fcn_df_mcmc_filename(foldername=l_mcmc_loop$folder_path,
+                       list_mcmc_loop=l_mcmc_loop,
+                       joint_pars=joint_CoB_UK_params) %>%
+    write_csv(df_mcmc_params )
+}
