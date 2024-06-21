@@ -52,7 +52,6 @@ df_mcmc_params$ACCEPT[1]=T
 class(df_mcmc_params$ACCEPT)="logical"
 
 # upper limits of parameters
-l_mcmc_loop$priors=list()
 # mean values for priors
 l_mcmc_loop$priors$means = unlist(c((df_mcmc_params %>% select(contains(names(l_fit_params))))[1,]))
 # upper limits for some parameters
@@ -81,8 +80,9 @@ source("inflow_progr_immigr/functions/run_joint_fit_mcmc_loop.R")
 # SAVE results 
 
 if (T) {
-  fcn_df_mcmc_filename(foldername = folder_path,list_mcmc_loop=l_mcmc_loop,
-                       joint_pars=joint_CoB_UK_params) %>% write_csv(df_mcmc_params )
+  fcn_df_mcmc_filename(foldername = l_mcmc_loop$folder_path,list_mcmc_loop=l_mcmc_loop,
+                       joint_pars=joint_CoB_UK_params) %>% 
+    write_csv(df_mcmc_params )
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -103,7 +103,7 @@ l_mcmc_loop <- fcn_create_l_mcmc_loop(list_mcmc_loop = l_mcmc_loop,
 # histograms of parameters (what logLLH cutoff?)
 source("inflow_progr_immigr/functions/plot_mcmc_posterior_histogr.R",print.eval=T)
 if (F) {
-  ggsave(paste0(folder_path,"joint_fits/",
+  ggsave(paste0(l_mcmc_loop$folder_path,"joint_fits/",
                 l_mcmc_loop$param_subfolder,"/param_histograms.png"),
          width=33,height=16,units="cm")
 }
@@ -111,7 +111,7 @@ if (F) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # save mcmc evolution
 if(F) {
-  png(paste0(folder_path,"joint_fits/",l_mcmc_loop$param_subfolder,"/mcmc_thread_llh.png"),
+  png(paste0(l_mcmc_loop$folder_path,"joint_fits/",l_mcmc_loop$param_subfolder,"/mcmc_thread_llh.png"),
          width=33,height=23,units="cm",res = 100)
   plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH")
   abline(v=l_mcmc_loop$n_burn_in,col="red")
@@ -122,7 +122,7 @@ if(F) {
 # caterpillar plot
 source("inflow_progr_immigr/functions/plot_mcmc_trace_caterpillar.R",print.eval=T)
 if (F) {
-  ggsave(paste0(folder_path,"joint_fits/",
+  ggsave(paste0(l_mcmc_loop$folder_path,"joint_fits/",
           l_mcmc_loop$param_subfolder,"/param_traces.png"),
             width=33,height=16,units="cm")
 }
@@ -132,7 +132,7 @@ if (F) {
 
 if (F) {
   ifelse( loadedNamespaces() %in% "psych", "",  library(psych) )
-  png(paste0(folder_path,"joint_fits/",l_mcmc_loop$param_subfolder,"/corr_plots.png"),
+  png(paste0(l_mcmc_loop$folder_path,"joint_fits/",l_mcmc_loop$param_subfolder,"/corr_plots.png"),
       width=44,height=22,units="cm",res=150) 
   pairs.panels( (df_mcmc_params %>% filter(ACCEPT))[-(1:l_mcmc_loop$n_burn_in),
                                                     l_mcmc_loop$fit_col_names], 
@@ -211,7 +211,7 @@ ggplot(aes(x=n_t_5yr,y=value)) + facet_grid(ethn~year,scales="free_y") + #
         strip.text=element_text(size=13))
 # SAVE
 if (F) {
-  ggsave(paste0(folder_path,"joint_fits/",l_mcmc_loop$param_subfolder,"/sampling_from_post.png"),
+  ggsave(paste0(l_mcmc_loop$folder_path,"joint_fits/",l_mcmc_loop$param_subfolder,"/sampling_from_post.png"),
          width=33,height=16,units="cm")
 }
 
@@ -239,7 +239,7 @@ ggplot(aes(x=age,y=value)) + facet_grid(ethn~year,scales="free_y") + #
         strip.text=element_text(size=13))
 # SAVE
 if (F) {
-  ggsave(paste0(folder_path,"joint_fits/",l_mcmc_loop$param_subfolder,
+  ggsave(paste0(l_mcmc_loop$folder_path,"joint_fits/",l_mcmc_loop$param_subfolder,
                 "/sampling_from_post_AGE.png"),width=33,height=16,units="cm")
 }
 
@@ -273,7 +273,7 @@ ggplot(aes(x=year,y=value)) +
         strip.text=element_text(size=13))
 # SAVE
 if (F) {
-  ggsave(paste0(folder_path,"joint_fits/",l_mcmc_loop$param_subfolder,
+  ggsave(paste0(l_mcmc_loop$folder_path,"joint_fits/",l_mcmc_loop$param_subfolder,
                 "/sampling_from_post_year_AGE.png"),
          width=33,height=16,units="cm")
 }
@@ -302,7 +302,7 @@ ggplot(aes(x=year,y=value)) +
         strip.text=element_text(size=13))
 # SAVE
 if (F) {
-  ggsave(paste0(folder_path,"joint_fits/",l_mcmc_loop$param_subfolder,
+  ggsave(paste0(l_mcmc_loop$folder_path,"joint_fits/",l_mcmc_loop$param_subfolder,
          "/sampling_from_post_YEAR_tsince.png"),
          width=33,height=16,units="cm")
 }
@@ -331,6 +331,6 @@ ggplot(aes(x=year,y=n_imm)) + facet_wrap(~CoB,scales = "free_y") +
 
 # SAVE
 if (F) {
-  ggsave(paste0(folder_path,"joint_fits/immigr_flows.png"),
+  ggsave(paste0(l_mcmc_loop$folder_path,"joint_fits/immigr_flows.png"),
          width=33,height=16,units="cm")
 }

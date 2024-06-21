@@ -1,7 +1,5 @@
-folder_path <- paste0("output/inflow_progr_immigr/mcmc/")
-
 # load functions
-source("fcns/main_fcns.R")
+if (!exists("parse_args")) { source("fcns/main_fcns.R") }
 source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 source("inflow_progr_immigr/functions/load_foi_estims.R")
 
@@ -85,3 +83,5 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
 }
 
 rm(names_cntr_spec_params)
+l_mcmc_loop <- list()
+l_mcmc_loop$folder_path <- paste0("output/inflow_progr_immigr/mcmc/")

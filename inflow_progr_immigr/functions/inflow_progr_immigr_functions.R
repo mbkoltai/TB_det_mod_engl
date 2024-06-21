@@ -1,19 +1,7 @@
 # libraries
-lapply(c("tidyverse","deSolve","zoo","nleqslv","matlib",
-         "lhs","socialmixr","httr","tictoc","wpp2019"), library, character.only=T)
+# lapply(c("tidyverse","deSolve","zoo","nleqslv","matlib",
+#          "lhs","socialmixr","httr","tictoc","wpp2019"), library, character.only=T)
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### get size of objects larger than X Mb (memory) --------------
-fcn_objs_mem_use <- function(min_size){
-  mem_use_df=round(data.frame(unlist(sapply(ls(envir=.GlobalEnv), 
-                                            function(n) object.size(get(n)), simplify = FALSE)))/1e6,1)
-  colnames(mem_use_df)[1]<-"size (Mb)"
-  mem_use_df[,"objs"]=rownames(mem_use_df)
-  mem_use_df <- mem_use_df[order(mem_use_df$size,decreasing=T),]
-  rownames(mem_use_df)<-c()
-  mem_use_df[mem_use_df$size>min_size,c(2,1)]
-}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ###  download file from private github repo  --------------
@@ -486,6 +474,7 @@ fcn_df_mcmc_filename <- function(foldername,list_mcmc_loop,joint_pars) {
 }
 # [!grepl("LLH|foi_exp",names(means))]
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 
 fnc_reshape_modeloutput_matrix <- function(model_output,param_list,row_inds) {

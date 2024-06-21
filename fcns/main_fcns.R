@@ -1,6 +1,34 @@
 ### libraries --------------
-lapply(c("tidyverse","deSolve","zoo","nleqslv","matlib","lhs","socialmixr","httr","tictoc"), 
-       library, character.only=T)
+# lapply(c("tidyverse","deSolve","zoo","nleqslv","matlib","lhs","socialmixr","httr","tictoc"), 
+#        library, character.only=T)
+lapply(c("tidyverse","deSolve","zoo","nleqslv","matlib",
+         "lhs","socialmixr","httr","tictoc","wpp2019"), library, character.only=T)
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# Function to parse named arguments
+parse_args <- function(args) {
+  parsed_args <- list()
+  for (arg in args) {
+    key_value <- strsplit(arg, "=")[[1]]
+    if (length(key_value) == 2) {
+      parsed_args[[key_value[1]]] <- key_value[2]
+    }
+  }
+  return(parsed_args)
+}
+
+### get size of objects larger than X Mb (memory) --------------
+fcn_objs_mem_use <- function(min_size){
+  mem_use_df=round(data.frame(unlist(sapply(ls(envir=.GlobalEnv), 
+                                            function(n) object.size(get(n)), simplify = FALSE)))/1e6,1)
+  colnames(mem_use_df)[1]<-"size (Mb)"
+  mem_use_df[,"objs"]=rownames(mem_use_df)
+  mem_use_df <- mem_use_df[order(mem_use_df$size,decreasing=T),]
+  rownames(mem_use_df)<-c()
+  mem_use_df[mem_use_df$size>min_size,c(2,1)]
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### multiple assignment --------------
