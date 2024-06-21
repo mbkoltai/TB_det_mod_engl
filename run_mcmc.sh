@@ -2,21 +2,21 @@
 # qsub -V -cwd -M lshmk17@lshtm.ac.uk -m ea -N batch1 -l mem_free=1G,h_vmem=8G -q short.q batch1.sh
 module load R/3.6.3
 # arguments are: 
-# 1)
-# sel_eth_group=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[command_arg_vals[1]]
-# 2) scale inflow to account for ppl coming from elsewhere
-# flag_imm_scaling=command_arg_vals[2]; 
-# 3) when to start scaling?
-# scale_start_yr=command_arg_vals[3]
-# 4) adjust init values?
-# flag_initcond_adj=command_arg_vals[4]
-# 5) MCMC chain length
-# niter=command_arg_vals[5]
-# 6) save the table?
-# df_mcmc_save=command_arg_vals[6]
-# 7) Stand dev for prop distrib (DIVIDE by this value, eg. 50)
-# prop_dist_sd_val=command_arg_vals[7]
-# 8) SD for Foi scaling 2015:2020
-# SD_foi_exp_last_yrs=command_arg_vals[8]
-Rscript --vanilla mcmc_from_terminal.R 4 0 NA 0 3000 1 50 0.04 
-# > output/inflow_progr_immigr/mcmc/nohup_11.out 
+# CMD LINE ARGS
+# 1) p_F=command_arg_vals[1], # 0.13
+# 2) sigma_F=command_arg_vals[2], # 0.26
+# 3) sigma_S_baseval=command_arg_vals[3], # 5/1e4
+# 4) slow_progr_expdep=command_arg_vals[4], # 0.05
+# foi_init=list(
+# 5) "India"=command_arg_vals[5], # 0.3
+# 6) "Pakistan"=command_arg_vals[6], # 0.33
+# 7) "Bangladesh"=command_arg_vals[7]
+# 8) "Sub_Saharan_Africa"=command_arg_vals[8]
+# 9) l_foi_estimates$sel_opt = c("estims","exp_fits","const")[command_arg_vals[9]]
+# 10) l_mcmc_loop$niter=command_arg_vals[10]
+# 11) l_mcmc_loop$priors$SD=l_mcmc_loop$priors$means/command_arg_vals[11]
+# 12) l_mcmc_loop$adj_foi_last_yrs=c(T,F)[command_arg_vals[12]]
+# 13) l_mcmc_loop$priors$SD[grepl("foi_exp",names(l_mcmc_loop$priors$SD))]=command_arg_vals[13] # 0.5/100
+#
+# COMMAND:
+Rscript --vanilla joint_fit_mcmc_terminal.R p_F=0.23 sigma_F=0.17 sigma_S_baseval=0.00027 slow_progr_expdep=0.1 foi_init_India=0.39 foi_init_Pak=0.41 foi_init_Bangl=0.27 foi_init_SSAfr=0.38 foi_sel_opt=3 niter=50000 priors_SD_prop_mean=0.01 adj_foi_last_yrs=2 # foi_exp_SD=0.005
