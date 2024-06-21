@@ -3,7 +3,8 @@
 background/ 
 data/
 # data/ETS files/
-other_models/
+old_other/other_models/
+# old_other/ODEs/
 output/ODE_tests/old/
 # somereading/
 # first_notes/

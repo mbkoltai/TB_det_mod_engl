@@ -29,8 +29,10 @@ l_fit_params = list(p_F=0.23, sigma_F=0.26,
                     sigma_S_baseval=5/1e4, slow_progr_expdep=0.05,
                     foi_init=list("India"=0.3,"Pakistan"=0.33,
                               "Bangladesh"=0.08,"Sub_Saharan_Africa"=0.25))
-
-# params: 0.224,0.26,0.000507,0.0523, 0.276,0.321,0.138,0.249
+# select if FoI in CoB is time-dep, exponential or constant
+l_foi_estimates$sel_opt = "const"
+  
+# LLH: -24156.2 (params: 0.132,0.171,0.000267,0.0995,0.391,0.425,0.268,0.385)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 

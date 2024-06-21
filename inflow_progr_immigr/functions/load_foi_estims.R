@@ -33,4 +33,7 @@ l_foi_estimates$exp_fits[["arrays"]] <- lapply(l_foi_estimates$exp_fits$coeffs, 
   x[["a"]]*exp(x[["b"]]*(1:length(l_foi_estimates$estims$India)) ) )
 names(l_foi_estimates$exp_fits$arrays) <- names(l_foi_estimates$estims)
 
+# constant FOI
+l_foi_estimates$const=c("India"=1,"Pakistan"=1,"Bangladesh"=1,"Sub_Saharan_Africa"=1)
+
 rm(lari_dodd_bycntr); rm(xx_sel_eth)
