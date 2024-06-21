@@ -468,6 +468,24 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# name for file to store mcmc results
+
+fcn_df_mcmc_filename <- function(foldername,list_mcmc_loop,joint_pars) {
+  paste0(foldername,"joint_fits/df_mcmc_",
+         paste0(c("priors", 
+            paste0(gsub("_|baseval","",
+                        unlist(lapply(names(list_mcmc_loop$priors$means), 
+                               function(x) ifelse(grepl("India|Pakis|Bangl|Afric",x),
+  c("India"="IND","Pakistan"="PAK",
+    "Bangladesh"="BGD","Sub_Saharan_Africa"="SSAfr")[
+         gsub("foi_init.","",x)],x) )) ),
+          signif(list_mcmc_loop$priors$means,digits=2))), collapse="_" ), 
+         ifelse(joint_pars$flag_imm_scaling,
+                paste0("inflowscale",joint_pars$scale_start_yr),
+                "_noscaleinflow"), ".csv")
+}
+# [!grepl("LLH|foi_exp",names(means))]
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 
 fnc_reshape_modeloutput_matrix <- function(model_output,param_list,row_inds) {

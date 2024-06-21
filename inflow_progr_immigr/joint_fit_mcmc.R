@@ -36,7 +36,8 @@ l_foi_estimates$sel_opt = "const"
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-niter=5000
+l_mcmc_loop <- list()
+l_mcmc_loop$niter=5000
 # dataframe for results
 df_mcmc_params=data.frame(matrix(NA,nrow=niter, 
              ncol=length(c(names(unlist(l_fit_params)),
@@ -51,21 +52,22 @@ df_mcmc_params$ACCEPT[1]=T
 class(df_mcmc_params$ACCEPT)="logical"
 
 # upper limits of parameters
-l_prior_vals=list()
+l_mcmc_loop$priors=list()
 # mean values for priors
-l_prior_vals$means = unlist(c((df_mcmc_params %>% select(contains(names(l_fit_params))))[1,]))
+l_mcmc_loop$priors$means = unlist(c((df_mcmc_params %>% select(contains(names(l_fit_params))))[1,]))
 # upper limits for some parameters
-l_prior_vals$param_upper_lims = c("p_F"=1,"slow_progr_expdep"=1/5,
+l_mcmc_loop$priors$param_upper_lims = c("p_F"=1,"slow_progr_expdep"=1/5,
                                   "foi_init"=0.5) # ,"foi_exp_last_yrs"=1.1
 #
 # standard deviations of the proposal distribution (using a lognorm!)
-l_prior_vals$SD=l_prior_vals$means/100; names(l_prior_vals$SD)=names(l_prior_vals$means)
+l_mcmc_loop$priors$SD=l_mcmc_loop$priors$means/100
+names(l_mcmc_loop$priors$SD)=names(l_mcmc_loop$priors$means)
 # allow FOI to change in last 6 yrs when we have no data?
-l_mcmc_loop <- list()
+
 l_mcmc_loop$adj_foi_last_yrs=F
 if (l_mcmc_loop$adj_foi_last_yrs){
-  l_prior_vals$SD[grepl("foi_exp",names(l_prior_vals$SD))]=0.5/100
-  } else { l_prior_vals$SD[grepl("foi_exp",names(l_prior_vals$SD))]=0 }
+  l_mcmc_loop$priors$SD[grepl("foi_exp",names(l_mcmc_loop$priors$SD))]=0.5/100
+  } else { l_mcmc_loop$priors$SD[grepl("foi_exp",names(l_mcmc_loop$priors$SD))]=0 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### 
 
@@ -79,17 +81,8 @@ source("inflow_progr_immigr/functions/run_joint_fit_mcmc_loop.R")
 # SAVE results 
 
 if (T) {
-  write_csv(df_mcmc_params, 
-            file=paste0(folder_path,"joint_fits/df_mcmc_params_",
-                        paste0("priors",
-                               paste0(signif(with(l_prior_vals,
-                                                  means[!grepl("LLH|foi_exp",names(means))]),
-                                             digits=2),collapse="_")), 
-                        ifelse(joint_CoB_UK_params$flag_imm_scaling,
-                               paste0("inflowscale",
-                                      joint_CoB_UK_params$scale_start_yr),
-                               "noscaleinflow"),".csv") )
-  
+  fcn_df_mcmc_filename(foldername = folder_path,list_mcmc_loop=l_mcmc_loop,
+                       joint_pars=joint_CoB_UK_params) %>% write_csv(df_mcmc_params )
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -152,33 +145,35 @@ if (F) {
 
 # sample from posterior distrib
 
-df_sel = (df_mcmc_params[,c(l_mcmc_loop$fit_col_names,"post_LLH","ACCEPT")] %>% 
+l_post_sample_results <- list()
+l_post_sample_results$df_sel = (df_mcmc_params[,c(l_mcmc_loop$fit_col_names,"post_LLH","ACCEPT")] %>% 
             mutate(n_it=row_number()) %>% filter(ACCEPT))[-(1:l_mcmc_loop$n_burn_in),]
 
-l_post_sample_results <- list(); k_ct=0
-for (k_par in sample(1:nrow(df_sel),size = min(c(40,round(nrow(df_sel)/2))) ) ) {
-  k_ct=k_ct+1
-  message(paste0(k_ct,"/",min(c(40,round(nrow(df_sel)/2)))))
+l_post_sample_results$k_ct=0
+for (k_par in sample(1:nrow(l_post_sample_results$df_sel),
+                     size = min(c(40,round(nrow(l_post_sample_results$df_sel)/2))) ) ) {
+  l_post_sample_results$k_ct=l_post_sample_results$k_ct+1
+  message(paste0(l_post_sample_results$k_ct,"/",min(c(40,round(nrow(l_post_sample_results$df_sel)/2)))))
   ll_fit = list(
-    p_F=df_sel$p_F[k_par], 
-    sigma_F=df_sel$sigma_F[k_par], 
-    sigma_S_baseval=df_sel$sigma_S_baseval[k_par], 
-    slow_progr_expdep=df_sel$slow_progr_expdep[k_par],
-    foi_init=list("India"=df_sel$foi_init.India[k_par],
-                  "Pakistan"=df_sel$foi_init.Pakistan[k_par], 
-                  "Bangladesh"=df_sel$foi_init.Bangladesh[k_par],
-                  "Sub_Saharan_Africa"=df_sel$foi_init.Sub_Saharan_Africa[k_par]),
+    p_F=l_post_sample_results$df_sel$p_F[k_par], 
+    sigma_F=l_post_sample_results$df_sel$sigma_F[k_par], 
+    sigma_S_baseval=l_post_sample_results$df_sel$sigma_S_baseval[k_par], 
+    slow_progr_expdep=l_post_sample_results$df_sel$slow_progr_expdep[k_par],
+    foi_init=list("India"=l_post_sample_results$df_sel$foi_init.India[k_par],
+                  "Pakistan"=l_post_sample_results$df_sel$foi_init.Pakistan[k_par], 
+                  "Bangladesh"=l_post_sample_results$df_sel$foi_init.Bangladesh[k_par],
+                  "Sub_Saharan_Africa"=l_post_sample_results$df_sel$foi_init.Sub_Saharan_Africa[k_par]),
     foi_exp_last_yrs=list(
       list(
-        "India"=df_sel$foi_exp_last_yrs.India[k_par],
-        "Pakistan"=df_sel$foi_exp_last_yrs.Pakistan[k_par], 
-        "Bangladesh"=df_sel$foi_exp_last_yrs.Bangladesh[k_par],
-        "Sub_Saharan_Africa"=df_sel$foi_exp_last_yrs.Sub_Saharan_Africa[k_par]),
+        "India"=l_post_sample_results$df_sel$foi_exp_last_yrs.India[k_par],
+        "Pakistan"=l_post_sample_results$df_sel$foi_exp_last_yrs.Pakistan[k_par], 
+        "Bangladesh"=l_post_sample_results$df_sel$foi_exp_last_yrs.Bangladesh[k_par],
+        "Sub_Saharan_Africa"=l_post_sample_results$df_sel$foi_exp_last_yrs.Sub_Saharan_Africa[k_par]),
       list("India"=1, "Pakistan"=1, 
            "Bangladesh"=1, "Sub_Saharan_Africa"=1))[[
-             ifelse(any(is.na(df_sel$foi_exp_last_yrs.India)),2,1) ]]  )
+             ifelse(any(is.na(l_post_sample_results$df_sel$foi_exp_last_yrs.India)),2,1) ]]  )
   
-  l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
+  l_post_sample_results$l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
     joint_params=joint_CoB_UK_params,
     fit_params=ll_fit,
     ethn_names=names(l_ets_plot_multi_cntr),
@@ -186,9 +181,10 @@ for (k_par in sample(1:nrow(df_sel),size = min(c(40,round(nrow(df_sel)/2))) ) ) 
     list_cntr_spec_params=l_cntr_spec_params,
     list_ets_all_cntrs=l_ets_plot_multi_cntr)
   
-  l_post_sample_results[[k_ct]] = bind_rows(
-    lapply(names(l_incid_age_tfrom_imm), function(x) 
-      data.frame(l_incid_age_tfrom_imm[[x]]$result,ethn=x,k_it=k_par)))
+  l_post_sample_results[[l_post_sample_results$k_ct]] = bind_rows(
+    lapply(names(l_post_sample_results$l_incid_age_tfrom_imm), function(x) 
+      data.frame(l_post_sample_results$l_incid_age_tfrom_imm[[x]]$result,
+                 ethn=x,k_it=k_par)))
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -205,7 +201,7 @@ ggplot(aes(x=n_t_5yr,y=value)) + facet_grid(ethn~year,scales="free_y") + #
   geom_point(data=fcn_ets_reshape_plot(sel_plot_var="n_t_5yr",
                list_ets_plot = l_ets_plot_multi_cntr), color="red",alpha=1/2) +
   xlab("time since entry") + ylab("# cases") + 
-  ggtitle(label=paste0("LLH=",round(mean(df_sel$post_LLH[
+  ggtitle(label=paste0("LLH=",round(mean(l_post_sample_results$df_sel$post_LLH[
     unique((l_post_sample_results %>% bind_rows())$k_it)])) ) ) +
   labs(caption=gsub("foi_init.India=","\nfoi_init.India=",
                 gsub("foi_exp_last_yrs.India","\nfoi_exp_last_yrs.India",
@@ -232,7 +228,7 @@ ggplot(aes(x=age,y=value)) + facet_grid(ethn~year,scales="free_y") + #
   geom_point(data=fcn_ets_reshape_plot(sel_plot_var="age",
       list_ets_plot = l_ets_plot_multi_cntr), color="red",alpha=1/2) +
   xlab("age") + ylab("# cases") + 
-  ggtitle(label=paste0("LLH=",round(mean(df_sel$post_LLH[
+  ggtitle(label=paste0("LLH=",round(mean(l_post_sample_results$df_sel$post_LLH[
     unique((l_post_sample_results %>% bind_rows())$k_it)])) ) ) +
   labs(caption = gsub("foi_init.India=","\nfoi_init.India=",
              gsub("foi_exp_last_yrs.India","\nfoi_exp_last_yrs.India",
@@ -267,7 +263,7 @@ ggplot(aes(x=year,y=value)) +
       group_by(ethn,year,age) %>% summarise(value=sum(value)), 
     color="red",alpha=1/2) + # geom_text(data=df_llh_plot,aes(label=LLH),size=3) +
   xlab("") + ylab("# cases") + 
-  ggtitle(label=paste0("LLH=",round(mean(df_sel$post_LLH[
+  ggtitle(label=paste0("LLH=",round(mean(l_post_sample_results$df_sel$post_LLH[
     unique((l_post_sample_results %>% bind_rows())$k_it)])) ) ) +
   labs(caption = gsub("foi_init.India=","\nfoi_init.India=",
                       gsub("foi_exp_last_yrs.India","\nfoi_exp_last_yrs.India",
@@ -296,7 +292,7 @@ ggplot(aes(x=year,y=value)) +
   geom_point(data=fcn_ets_reshape_plot(sel_plot_var="n_t_5yr",
               list_ets_plot = l_ets_plot_multi_cntr), color="red",alpha=1/2) + 
   xlab("") + ylab("# cases") + 
-  ggtitle(label=paste0("LLH=",round(mean(df_sel$post_LLH[
+  ggtitle(label=paste0("LLH=",round(mean(l_post_sample_results$df_sel$post_LLH[
     unique((l_post_sample_results %>% bind_rows())$k_it)])) ) ) +
   labs(caption = gsub("foi_init.India=","\nfoi_init.India=",
                       gsub("foi_exp_last_yrs.India","\nfoi_exp_last_yrs.India",
