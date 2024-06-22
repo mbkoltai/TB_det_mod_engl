@@ -72,7 +72,7 @@ paste0(paste0(names(l_fit_params),"=",unlist(l_fit_params)),collapse = ", ")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-l_mcmc_loop <- list()
+# l_mcmc_loop <- list()
 l_mcmc_loop$niter=command_arg_vals[10]
 # dataframe for results
 df_mcmc_params=data.frame(matrix(NA,nrow=l_mcmc_loop$niter,
@@ -120,8 +120,9 @@ source("inflow_progr_immigr/functions/run_joint_fit_mcmc_loop.R")
 # SAVE results
 
 if (T) {
-  fcn_df_mcmc_filename(foldername=l_mcmc_loop$folder_path,
+  mcmc_filename = fcn_df_mcmc_filename(foldername=l_mcmc_loop$folder_path,
                        list_mcmc_loop=l_mcmc_loop,
-                       joint_pars=joint_CoB_UK_params) %>%
-    write_csv(df_mcmc_params )
+                       joint_pars=joint_CoB_UK_params)
+  message(mcmc_filename)
+    write_csv(file = mcmc_filename, df_mcmc_params )
 }

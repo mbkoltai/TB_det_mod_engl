@@ -128,10 +128,7 @@ for (k_val in 1:l_mcmc_loop$niter){
                      ll_int_mcmc$k_val,"). LLH: ",
                      round(df_mcmc_params[ll_int_mcmc$k_val,"post_LLH"],1), " (params: ",
                      paste0(signif(df_mcmc_params[ll_int_mcmc$k_val,
-                                                  l_mcmc_loop$fit_col_names],digits=3),
-                            collapse=","),")") )
-      # message(paste0("reject (",ll_int_mcmc$k_val-(ll_int_mcmc$k_acc+ll_int_mcmc$k_nan),"/",
-      #     ll_int_mcmc$k_val,")"))
+                                   l_mcmc_loop$fit_col_names],digits=3), collapse=","),")") )
     }
   } # if output has NaNs
 }
