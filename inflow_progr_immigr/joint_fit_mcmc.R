@@ -14,32 +14,24 @@
 # load country-specific params into the list `l_cntr_spec_params`
 source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 
-# load ETS data
-l_ets_plot_multi_cntr <- list()
-for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
-  l_ets_plot_multi_cntr[[x]] = fcn_df_ETS_plot(
-    ETS_tsince_aggr = joint_CoB_UK_params$ETS_time_since_entry_aggr,
-    sel_eth = x, joint_params = joint_CoB_UK_params)
-}
-
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # assign the fitting params
-l_fit_params = list(p_F=0.23, sigma_F=0.26,
-                    sigma_S_baseval=5/1e4, slow_progr_expdep=0.05,
-                    foi_init=list("India"=0.3,"Pakistan"=0.33,
-                              "Bangladesh"=0.08,"Sub_Saharan_Africa"=0.25))
+l_fit_params = list(p_F=0.13, sigma_F=0.17,
+                    sigma_S_baseval=2/1e4, slow_progr_expdep=0.1,
+                    foi_init=list("India"=0.39,"Pakistan"=0.42,
+                              "Bangladesh"=0.27,"Sub_Saharan_Africa"=0.38))
+# p_F=0.23, sigma_F=0.26, sigma_S_baseval=5/1e4, slow_progr_expdep=0.05,
+# foi_init=list("India"=0.3,"Pakistan"=0.33, "Bangladesh"=0.08,"Sub_Saharan_Africa"=0.25)
 # select if FoI in CoB is time-dep, exponential or constant
+# LLH: -24156.2 (params: 0.132,0.171,0.000267,0.0995, 0.391,0.425,0.268,0.385)
 l_foi_estimates$sel_opt = "const"
-  
-# LLH: -24156.2 (params: 0.132,0.171,0.000267,0.0995,0.391,0.425,0.268,0.385)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# l_mcmc_loop <- list()
-l_mcmc_loop$niter=5000
+l_mcmc_loop$niter=300
 # dataframe for results
-df_mcmc_params=data.frame(matrix(NA,nrow=niter, 
+df_mcmc_params=data.frame(matrix(NA,nrow=l_mcmc_loop$niter,
              ncol=length(c(names(unlist(l_fit_params)),
               paste0("LLH.",names(l_ets_plot_multi_cntr)), 
               "prior_LLH","LLH_sum", "post_LLH","ACCEPT")) ) )
@@ -55,11 +47,11 @@ class(df_mcmc_params$ACCEPT)="logical"
 # mean values for priors
 l_mcmc_loop$priors$means = unlist(c((df_mcmc_params %>% select(contains(names(l_fit_params))))[1,]))
 # upper limits for some parameters
-l_mcmc_loop$priors$param_upper_lims = c("p_F"=1,"slow_progr_expdep"=1/5,
-                                  "foi_init"=0.5) # ,"foi_exp_last_yrs"=1.1
+l_mcmc_loop$priors$param_upper_lims = c("p_F"=1,"slow_progr_expdep"=1/3,
+                                  "foi_init"=0.65) # ,"foi_exp_last_yrs"=1.1
 #
 # standard deviations of the proposal distribution (using a lognorm!)
-l_mcmc_loop$priors$SD=l_mcmc_loop$priors$means*(1/100)
+l_mcmc_loop$priors$SD=l_mcmc_loop$priors$means*(4/100)
 names(l_mcmc_loop$priors$SD)=names(l_mcmc_loop$priors$means)
 
 # allow FOI to change in last 6 yrs when we have no data?
@@ -74,6 +66,10 @@ if (l_mcmc_loop$adj_foi_last_yrs){
 l_mcmc_loop$fit_col_names <- colnames(df_mcmc_params %>% select(contains(names(l_fit_params))))
 # RUN THE LOOP
 source("inflow_progr_immigr/functions/run_joint_fit_mcmc_loop.R")
+
+# 0.129	0.0917	3.252-06	0.2	  0.48	0.44	0.40	0.5
+# accept (8/28). LLH: -23759.1 (params: 
+# 0.134,0.144,9.8e-05,0.144,   0.426,0.397,0.326,0.465)
 
 ########################## ########################## ##########################
 ########################## ########################## ##########################
@@ -182,18 +178,6 @@ for (k_par in sample(1:nrow(l_post_sample_results$df_sel),
                  ethn=x,k_it=k_par)))
 }
 
-
-# ,foi_exp_last_yrs=list("India"=1, "Pakistan"=1, 
-#                      "Bangladesh"=1, "Sub_Saharan_Africa"=1)  
-#
-# list(
-#   "India"=l_post_sample_results$df_sel$foi_exp_last_yrs.India[k_par],
-#   "Pakistan"=l_post_sample_results$df_sel$foi_exp_last_yrs.Pakistan[k_par], 
-#   "Bangladesh"=l_post_sample_results$df_sel$foi_exp_last_yrs.Bangladesh[k_par],
-#   "Sub_Saharan_Africa"=l_post_sample_results$df_sel$foi_exp_last_yrs.Sub_Saharan_Africa[k_par])
-# [[  ifelse(any(is.na(l_post_sample_results$df_sel$foi_exp_last_yrs.India)),2,1) ]]
-
-
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by TIME SINCE ENTRY (facets by year, x-axis t since entry)
@@ -293,8 +277,9 @@ l_post_sample_results$sols %>% bind_rows() %>%
   group_by(ethn,year,n_t_5yr,k_it) %>%
   summarise(value=sum(value)) %>%
   mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn))) %>%
+  # rename(t_since=n_t_5yr) %>%
 ggplot(aes(x=year,y=value)) + 
-  facet_grid(ethn~n_t_5yr,scales="free_y") + # 
+  facet_grid(ethn~n_t_5yr,scales="free_y",labeller=labeller(n_t_5yr=label_both)) + # 
   geom_line(aes(group = k_it),alpha=1/3) + # color="darkgrey",
   geom_point(data=fcn_ets_reshape_plot(sel_plot_var="n_t_5yr",
               list_ets_plot = l_ets_plot_multi_cntr), color="red",alpha=1/2) + 
@@ -311,7 +296,7 @@ ggplot(aes(x=year,y=value)) +
 if (F) {
   paste0(with(l_mcmc_loop,c(folder_path,param_subfolder,
       "/sampling_from_post_YEAR_TSINCE.png")),collapse="") %>%
-  ggsave(width=33,height=16,units="cm")
+  ggsave(width=33,height=22,units="cm")
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -338,6 +323,18 @@ ggplot(aes(x=year,y=n_imm)) + facet_wrap(~CoB,scales = "free_y") +
 
 # SAVE
 if (F) {
-  ggsave(paste0(l_mcmc_loop$folder_path,"joint_fits/immigr_flows.png"),
-         width=33,height=16,units="cm")
+  ggsave(paste0(l_mcmc_loop$folder_path,"immigr_flows.png"),
+         width=33,height=22,units="cm")
 }
+
+
+# ,foi_exp_last_yrs=list("India"=1, "Pakistan"=1, 
+#                      "Bangladesh"=1, "Sub_Saharan_Africa"=1)  
+#
+# list(
+#   "India"=l_post_sample_results$df_sel$foi_exp_last_yrs.India[k_par],
+#   "Pakistan"=l_post_sample_results$df_sel$foi_exp_last_yrs.Pakistan[k_par], 
+#   "Bangladesh"=l_post_sample_results$df_sel$foi_exp_last_yrs.Bangladesh[k_par],
+#   "Sub_Saharan_Africa"=l_post_sample_results$df_sel$foi_exp_last_yrs.Sub_Saharan_Africa[k_par])
+# [[  ifelse(any(is.na(l_post_sample_results$df_sel$foi_exp_last_yrs.India)),2,1) ]]
+

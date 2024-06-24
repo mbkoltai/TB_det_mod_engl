@@ -92,8 +92,8 @@ class(df_mcmc_params$ACCEPT)="logical"
 l_mcmc_loop$priors$means = unlist(c((df_mcmc_params %>% select(contains(names(l_fit_params))))[1,]))
 # upper limits for some parameters
 l_mcmc_loop$priors$param_upper_lims = c("p_F"=1,
-                                        "slow_progr_expdep"=1/5,
-                                        "foi_init"=0.5) # ,"foi_exp_last_yrs"=1.1
+                                        "slow_progr_expdep"=1/3,
+                                        "foi_init"=0.65) # ,"foi_exp_last_yrs"=1.1
 #
 # standard deviations of the proposal distribution (using a lognorm!)
 l_mcmc_loop$priors$SD=l_mcmc_loop$priors$means*command_arg_vals[11]
