@@ -13,29 +13,24 @@
 
 # load country-specific params into the list `l_cntr_spec_params`
 source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
-
-# load ETS data
-l_ets_plot_multi_cntr <- list()
-for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
-  l_ets_plot_multi_cntr[[x]] = fcn_df_ETS_plot(
-    ETS_tsince_aggr = joint_CoB_UK_params$ETS_time_since_entry_aggr,
-    sel_eth = x, joint_params = joint_CoB_UK_params)
-}
+# this loads ETS data as well
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # assign the fitting params
-l_fit_params = list(p_F=0.132, sigma_F=0.171,
-                    sigma_S_baseval=2.7/1e4, slow_progr_expdep=0.0995,
-                    foi_init=list("India"=0.39,"Pakistan"=0.42,
-                          "Bangladesh"=0.268,"Sub_Saharan_Africa"=0.385))
-# # LLH: -24156.2 (params: 0.132,0.171,0.000267,0.0995,0.391,0.425,0.268,0.385)
+l_fit_params = list(p_F=0.12, sigma_F=0.084,
+                    sigma_S_baseval=4/1e5, slow_progr_expdep=0.17,
+                    foi_init=list("India"=0.38,"Pakistan"=0.51,
+                          "Bangladesh"=0.447,"Sub_Saharan_Africa"=0.631))
+#
+# LLH: -24156.2 (params: 0.132,0.171,0.000267,0.0995,0.391,0.425,0.268,0.385)
+# LLH: -23237.5 (params: 0.12,0.0839,3.84e-05,0.174,0.38,0.513,0.447,0.631)
+
 # foi_exp_last_yrs=list("India"=1,"Pakistan"=1,
 # "Bangladesh"=1,"Sub_Saharan_Africa"=1)
 
 # RUN SIMUL
-# (regenerates internally the progression matrices from progression parameters )
-k_foi=c("estims","exp","const")
+# (progression matrices internally regenerated from progression parameters)
 tic()
 l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
   joint_params=joint_CoB_UK_params,
@@ -90,11 +85,11 @@ ggplot(aes(x=n_t_5yr,y=value)) + facet_grid(ethn~year,scales="free_y") + #
         strip.text=element_text(size=13))
 # SAVE
 if (F) {
-  paste0(folder_path,"joint_fits/manual_fits/", 
+  paste0(l_mcmc_loop$folder_path,"manual_fits/foi_", 
+         l_foi_estimates$sel_opt,"/",
          paste0(paste0(gsub("_","",names(l_fit_params)[1:4]),
              unlist(l_fit_params[names(l_fit_params)[1:4]])),collapse="_"),
-         "_FOI",l_foi_estimates$sel_opt,
-         "/joint_fit",ifelse(log_flag,"_LOG",""),".png") %>% 
+         "/joint_fit_TSINCE",ifelse(log_flag,"_LOG",""),".png") %>% 
     ggsave(width=44,height=22,units="cm")
 }
 
@@ -175,11 +170,11 @@ fcn_plot_incid_model_ETS_tsince_age(
     LLH_flag=llh_val, stand_theme=standard_theme)
 # SAVE
 if (F) {
-  paste0("output/inflow_progr_immigr/mcmc/joint_fits/manual_fits/",
+  paste0("output/inflow_progr_immigr/mcmc/joint_fits/manual_fits/foi_",
+         l_foi_estimates$sel_opt,"/",x_sel,"_",
          paste0(paste0(gsub("_","",names(l_fit_params)[1:4]),
-             unlist(l_fit_params[names(l_fit_params)[1:4]])),collapse="_"),
-         "_FOI",l_foi_estimates$sel_opt,"/",
-         x_sel,"_fit.png") %>% ggsave(width=44,height=22,units="cm")
+             unlist(l_fit_params[names(l_fit_params)[1:4]])),collapse="_"),".png") %>% 
+    ggsave(width=44,height=22,units="cm")
 }
 
 # plot CoB dynamics

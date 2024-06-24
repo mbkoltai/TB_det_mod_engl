@@ -91,9 +91,9 @@ class(df_mcmc_params$ACCEPT)="logical"
 # mean values for priors
 l_mcmc_loop$priors$means = unlist(c((df_mcmc_params %>% select(contains(names(l_fit_params))))[1,]))
 # upper limits for some parameters
-l_mcmc_loop$priors$param_upper_lims = c("p_F"=1,
-                                        "slow_progr_expdep"=1/3,
-                                        "foi_init"=0.65) # ,"foi_exp_last_yrs"=1.1
+l_mcmc_loop$priors$param_upper_lims = c("p_F"=command_arg_vals[14],
+                                        "slow_progr_expdep"=command_arg_vals[15],
+                                        "foi_init"=command_arg_vals[16]) # ,"foi_exp_last_yrs"=1.1
 #
 # standard deviations of the proposal distribution (using a lognorm!)
 l_mcmc_loop$priors$SD=l_mcmc_loop$priors$means*command_arg_vals[11]
@@ -120,7 +120,8 @@ source("inflow_progr_immigr/functions/run_joint_fit_mcmc_loop.R")
 # SAVE results
 
 if (T) {
-  mcmc_filename = fcn_df_mcmc_filename(foldername=l_mcmc_loop$folder_path,
+  mcmc_filename = fcn_df_mcmc_filename(
+                       foldername=l_mcmc_loop$folder_path,
                        list_mcmc_loop=l_mcmc_loop,
                        joint_pars=joint_CoB_UK_params)
   message(mcmc_filename)
