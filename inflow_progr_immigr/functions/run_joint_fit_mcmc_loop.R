@@ -35,11 +35,11 @@ for (k_val in 1:l_mcmc_loop$niter){
   }
   
   # foi_init
-  if (any(ll_int_mcmc$proposedx[grepl("foi_init",names(ll_int_mcmc$currentx))] > 
-          l_mcmc_loop$priors$param_upper_lims["foi_init"])) {
+  if ( any( ll_int_mcmc$proposedx[grepl("foi_init",names(ll_int_mcmc$currentx))] > 
+          l_mcmc_loop$priors$param_upper_lims["foi_init"] ) ) {
     ll_int_mcmc$proposedx[grepl("foi_init",names(ll_int_mcmc$currentx))][
       ll_int_mcmc$proposedx[grepl("foi_init",names(ll_int_mcmc$currentx))] > 
-                  l_mcmc_loop$priors$param_upper_lims["foi_init"]] = 
+                  l_mcmc_loop$priors$param_upper_lims["foi_init"] ] = 
       l_mcmc_loop$priors$param_upper_lims["foi_init"]
   }
   
