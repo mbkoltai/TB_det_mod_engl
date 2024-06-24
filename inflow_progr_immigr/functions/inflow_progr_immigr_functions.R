@@ -506,24 +506,42 @@ fnc_reshape_modeloutput_matrix <- function(model_output,param_list,row_inds) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # list of fitting results for plots, folder names...
 
-fcn_create_l_mcmc_loop <- function(list_mcmc_loop,df_mcmc_results,
+fcn_create_l_mcmc_loop <- function(list_mcmc_loop,
+                                   list_foi_estimates,
+                                   df_mcmc_results,
                                    joint_par,k_fit_pars_name) {
   # mean of accepted params
+  # if (is.null(list_mcmc_loop$acc_params_signif)) {
   list_mcmc_loop$acc_params_signif = signif(colMeans(
     ((df_mcmc_results %>% 
         filter(ACCEPT))[-(1:list_mcmc_loop$n_burn_in),])[,list_mcmc_loop$fit_col_names]),
     digits=2)
-  list_mcmc_loop$param_subfolder = with(joint_par,
-                      paste(c(list_mcmc_loop$fit_col_names[1:k_fit_pars_name],
-                        ifelse(flag_imm_scaling,"inflowscale","noinflowscale")),
-                        c(list_mcmc_loop$acc_params_signif[1:k_fit_pars_name],
-                          ifelse(flag_imm_scaling,scale_start_yr,"")),
-                          sep="",collapse=","))
+  # } else {message("`acc_params_signif` already created")}
   
+  # subfolder name
+  # if (is.null(list_mcmc_loop$param_subfolder)) {
+    subfold_name_pars = gsub("foi_init.|_|baseval","",list_mcmc_loop$fit_col_names[1:k_fit_pars_name])
+    subfold_name_pars = # paste0("foi_",list_foi_estimates$sel_opt,"/",
+           gsub("SubSaharanAfrica","SSAfr",gsub("Bangladesh","BGD",
+            gsub("Bangladesh","BGD",gsub("Pakistan","PAK",(gsub("India","IND",subfold_name_pars))) ) )) # )
+    
+  list_mcmc_loop$param_subfolder = with(joint_par,
+       paste0( c("foi_",list_foi_estimates$sel_opt,"/",
+                 paste(c(xx,
+                         ifelse(flag_imm_scaling,"inflowscale","noinflowscale")),
+                       c(list_mcmc_loop$acc_params_signif[1:k_fit_pars_name],
+                         ifelse(flag_imm_scaling,scale_start_yr,"")),
+                       sep="",collapse=",")),collapse="") )
+  # } else {message("`param_subfolder` already created") }
+  
+  # parameter caption
+  # if (is.null(list_mcmc_loop$param_caption)) {
   list_mcmc_loop$param_caption = with(joint_par,
                           paste(c(list_mcmc_loop$fit_col_names,"inflowscale"),"=",
                             c(list_mcmc_loop$acc_params_signif,scale_start_yr),
                             sep="",collapse=",") )
+  # } else {message("`param_caption` already created")}
+  
   list_mcmc_loop
 }
 

@@ -36,7 +36,7 @@ l_foi_estimates$sel_opt = "const"
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-l_mcmc_loop <- list()
+# l_mcmc_loop <- list()
 l_mcmc_loop$niter=5000
 # dataframe for results
 df_mcmc_params=data.frame(matrix(NA,nrow=niter, 
@@ -92,10 +92,11 @@ if (T) {
 # trace LLH of accepted parsets
 plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH") 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in=round(0.3*sum(df_mcmc_params$ACCEPT,na.rm=T))
+l_mcmc_loop$n_burn_in=round(0.7*sum(df_mcmc_params$ACCEPT,na.rm=T))
 abline(v=l_mcmc_loop$n_burn_in,col="red")
 # mean of accepted params, folder names...
 l_mcmc_loop <- fcn_create_l_mcmc_loop(list_mcmc_loop = l_mcmc_loop,
+                      list_foi_estimates=l_foi_estimates,
                        df_mcmc_results = df_mcmc_params,
                        joint_par=joint_CoB_UK_params,
                        k_fit_pars_name = 8)
@@ -103,15 +104,16 @@ l_mcmc_loop <- fcn_create_l_mcmc_loop(list_mcmc_loop = l_mcmc_loop,
 # histograms of parameters (what logLLH cutoff?)
 source("inflow_progr_immigr/functions/plot_mcmc_posterior_histogr.R",print.eval=T)
 if (F) {
-  ggsave(paste0(l_mcmc_loop$folder_path,"joint_fits/",
-                l_mcmc_loop$param_subfolder,"/param_histograms.png"),
-         width=33,height=16,units="cm")
+  paste0(l_mcmc_loop$folder_path,
+         l_mcmc_loop$param_subfolder,"/param_histograms.png") %>%
+  ggsave(width=33,height=16,units="cm")
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # save mcmc evolution
 if(F) {
-  png(paste0(l_mcmc_loop$folder_path,"joint_fits/",l_mcmc_loop$param_subfolder,"/mcmc_thread_llh.png"),
+  png(paste0(l_mcmc_loop$folder_path,
+             l_mcmc_loop$param_subfolder,"/mcmc_thread_llh.png"),
          width=33,height=23,units="cm",res = 100)
   plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH")
   abline(v=l_mcmc_loop$n_burn_in,col="red")
@@ -122,9 +124,9 @@ if(F) {
 # caterpillar plot
 source("inflow_progr_immigr/functions/plot_mcmc_trace_caterpillar.R",print.eval=T)
 if (F) {
-  ggsave(paste0(l_mcmc_loop$folder_path,"joint_fits/",
-          l_mcmc_loop$param_subfolder,"/param_traces.png"),
-            width=33,height=16,units="cm")
+  paste0(l_mcmc_loop$folder_path,
+         l_mcmc_loop$param_subfolder,"/param_traces.png") %>%
+  ggsave(width=33,height=16,units="cm")
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -132,7 +134,7 @@ if (F) {
 
 if (F) {
   ifelse( loadedNamespaces() %in% "psych", "",  library(psych) )
-  png(paste0(l_mcmc_loop$folder_path,"joint_fits/",l_mcmc_loop$param_subfolder,"/corr_plots.png"),
+  png(paste0(l_mcmc_loop$folder_path,l_mcmc_loop$param_subfolder,"/corr_plots.png"),
       width=44,height=22,units="cm",res=150) 
   pairs.panels( (df_mcmc_params %>% filter(ACCEPT))[-(1:l_mcmc_loop$n_burn_in),
                                                     l_mcmc_loop$fit_col_names], 
@@ -144,7 +146,6 @@ if (F) {
 }
 
 # sample from posterior distrib
-
 l_post_sample_results <- list()
 l_post_sample_results$df_sel = (df_mcmc_params[,c(l_mcmc_loop$fit_col_names,"post_LLH","ACCEPT")] %>% 
             mutate(n_it=row_number()) %>% filter(ACCEPT))[-(1:l_mcmc_loop$n_burn_in),]
@@ -153,45 +154,51 @@ l_post_sample_results$k_ct=0
 for (k_par in sample(1:nrow(l_post_sample_results$df_sel),
                      size = min(c(40,round(nrow(l_post_sample_results$df_sel)/2))) ) ) {
   l_post_sample_results$k_ct=l_post_sample_results$k_ct+1
-  message(paste0(l_post_sample_results$k_ct,"/",min(c(40,round(nrow(l_post_sample_results$df_sel)/2)))))
-  ll_fit = list(
-    p_F=l_post_sample_results$df_sel$p_F[k_par], 
-    sigma_F=l_post_sample_results$df_sel$sigma_F[k_par], 
-    sigma_S_baseval=l_post_sample_results$df_sel$sigma_S_baseval[k_par], 
-    slow_progr_expdep=l_post_sample_results$df_sel$slow_progr_expdep[k_par],
-    foi_init=list("India"=l_post_sample_results$df_sel$foi_init.India[k_par],
-                  "Pakistan"=l_post_sample_results$df_sel$foi_init.Pakistan[k_par], 
-                  "Bangladesh"=l_post_sample_results$df_sel$foi_init.Bangladesh[k_par],
-                  "Sub_Saharan_Africa"=l_post_sample_results$df_sel$foi_init.Sub_Saharan_Africa[k_par]),
-    foi_exp_last_yrs=list(
-      list(
-        "India"=l_post_sample_results$df_sel$foi_exp_last_yrs.India[k_par],
-        "Pakistan"=l_post_sample_results$df_sel$foi_exp_last_yrs.Pakistan[k_par], 
-        "Bangladesh"=l_post_sample_results$df_sel$foi_exp_last_yrs.Bangladesh[k_par],
-        "Sub_Saharan_Africa"=l_post_sample_results$df_sel$foi_exp_last_yrs.Sub_Saharan_Africa[k_par]),
-      list("India"=1, "Pakistan"=1, 
-           "Bangladesh"=1, "Sub_Saharan_Africa"=1))[[
-             ifelse(any(is.na(l_post_sample_results$df_sel$foi_exp_last_yrs.India)),2,1) ]]  )
-  
-  l_post_sample_results$l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
-    joint_params=joint_CoB_UK_params,
-    fit_params=ll_fit,
+  message(paste0("#",k_par," param set"))
+  message(paste0(l_post_sample_results$k_ct,"/",
+                 min(c(40,round(nrow(l_post_sample_results$df_sel)/2)))))
+  # run simul
+    l_post_sample_results$l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
+      joint_params=joint_CoB_UK_params,
+      fit_params=list(
+        p_F=l_post_sample_results$df_sel$p_F[k_par], 
+        sigma_F=l_post_sample_results$df_sel$sigma_F[k_par], 
+        sigma_S_baseval=l_post_sample_results$df_sel$sigma_S_baseval[k_par], 
+        slow_progr_expdep=l_post_sample_results$df_sel$slow_progr_expdep[k_par],
+        foi_init=list(
+          "India"=l_post_sample_results$df_sel$foi_init.India[k_par],
+          "Pakistan"=l_post_sample_results$df_sel$foi_init.Pakistan[k_par], 
+          "Bangladesh"=l_post_sample_results$df_sel$foi_init.Bangladesh[k_par],
+          "Sub_Saharan_Africa"=l_post_sample_results$df_sel$foi_init.Sub_Saharan_Africa[k_par])),
+    #
     ethn_names=names(l_ets_plot_multi_cntr),
     list_foi_estimates=l_foi_estimates$estims,
     list_cntr_spec_params=l_cntr_spec_params,
     list_ets_all_cntrs=l_ets_plot_multi_cntr)
   
-  l_post_sample_results[[l_post_sample_results$k_ct]] = bind_rows(
+  l_post_sample_results$sols[[l_post_sample_results$k_ct]] = bind_rows(
     lapply(names(l_post_sample_results$l_incid_age_tfrom_imm), function(x) 
       data.frame(l_post_sample_results$l_incid_age_tfrom_imm[[x]]$result,
                  ethn=x,k_it=k_par)))
 }
 
+
+# ,foi_exp_last_yrs=list("India"=1, "Pakistan"=1, 
+#                      "Bangladesh"=1, "Sub_Saharan_Africa"=1)  
+#
+# list(
+#   "India"=l_post_sample_results$df_sel$foi_exp_last_yrs.India[k_par],
+#   "Pakistan"=l_post_sample_results$df_sel$foi_exp_last_yrs.Pakistan[k_par], 
+#   "Bangladesh"=l_post_sample_results$df_sel$foi_exp_last_yrs.Bangladesh[k_par],
+#   "Sub_Saharan_Africa"=l_post_sample_results$df_sel$foi_exp_last_yrs.Sub_Saharan_Africa[k_par])
+# [[  ifelse(any(is.na(l_post_sample_results$df_sel$foi_exp_last_yrs.India)),2,1) ]]
+
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by TIME SINCE ENTRY (facets by year, x-axis t since entry)
 log_flag=F
-l_post_sample_results %>% bind_rows() %>%
+l_post_sample_results$sols %>% bind_rows() %>%
   filter(year %in% unique(l_ets_plot_multi_cntr$India$df_ets_plot$year)) %>%
   group_by(ethn,year,n_t_5yr,k_it) %>%
   summarise(value=sum(value)) %>%
@@ -202,7 +209,7 @@ ggplot(aes(x=n_t_5yr,y=value)) + facet_grid(ethn~year,scales="free_y") + #
                list_ets_plot = l_ets_plot_multi_cntr), color="red",alpha=1/2) +
   xlab("time since entry") + ylab("# cases") + 
   ggtitle(label=paste0("LLH=",round(mean(l_post_sample_results$df_sel$post_LLH[
-    unique((l_post_sample_results %>% bind_rows())$k_it)])) ) ) +
+    unique((l_post_sample_results$sols %>% bind_rows())$k_it)])) ) ) +
   labs(caption=gsub("foi_init.India=","\nfoi_init.India=",
                 gsub("foi_exp_last_yrs.India","\nfoi_exp_last_yrs.India",
                    l_mcmc_loop$param_caption))) +
@@ -211,14 +218,14 @@ ggplot(aes(x=n_t_5yr,y=value)) + facet_grid(ethn~year,scales="free_y") + #
         strip.text=element_text(size=13))
 # SAVE
 if (F) {
-  ggsave(paste0(l_mcmc_loop$folder_path,"joint_fits/",l_mcmc_loop$param_subfolder,"/sampling_from_post.png"),
-         width=33,height=16,units="cm")
+  paste0(l_mcmc_loop$folder_path,l_mcmc_loop$param_subfolder,"/sampling_from_post_TSINCE.png") %>%
+  ggsave(width=33,height=16,units="cm")
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by AGE (facets by years, x-axis age)
 log_flag=F
-l_post_sample_results %>% bind_rows() %>%
+l_post_sample_results$sols %>% bind_rows() %>%
   filter(year %in% unique(l_ets_plot_multi_cntr$India$df_ets_plot$year)) %>%
   group_by(ethn,year,age,k_it) %>%
   summarise(value=sum(value)) %>%
@@ -229,27 +236,27 @@ ggplot(aes(x=age,y=value)) + facet_grid(ethn~year,scales="free_y") + #
       list_ets_plot = l_ets_plot_multi_cntr), color="red",alpha=1/2) +
   xlab("age") + ylab("# cases") + 
   ggtitle(label=paste0("LLH=",round(mean(l_post_sample_results$df_sel$post_LLH[
-    unique((l_post_sample_results %>% bind_rows())$k_it)])) ) ) +
-  labs(caption = gsub("foi_init.India=","\nfoi_init.India=",
+    unique((l_post_sample_results$sols %>% bind_rows())$k_it)])) ) ) +
+  labs(caption = gsub("foi_init","FOI",gsub("foi_init.India=","\nfoi_init.India=",
              gsub("foi_exp_last_yrs.India","\nfoi_exp_last_yrs.India",
-                l_mcmc_loop$param_caption))) + 
+                l_mcmc_loop$param_caption))) ) + 
   scale_x_discrete(breaks=show_every_nth(n=3)) +
   theme_bw() + standard_theme + 
   theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=10),
         strip.text=element_text(size=13))
 # SAVE
 if (F) {
-  ggsave(paste0(l_mcmc_loop$folder_path,"joint_fits/",l_mcmc_loop$param_subfolder,
-                "/sampling_from_post_AGE.png"),width=33,height=16,units="cm")
+  paste0(l_mcmc_loop$folder_path,l_mcmc_loop$param_subfolder,
+         "/sampling_from_post_AGE.png") %>% ggsave(width=33,height=16,units="cm")
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by year & Age (facets by age, x-axis year)
 log_flag=F
-l_post_sample_results %>% bind_rows() %>%
+l_post_sample_results$sols %>% bind_rows() %>%
   filter(year %in% unique(l_ets_plot_multi_cntr$India$df_ets_plot$year)) %>%
   mutate(age=factor(ifelse(age_5yr>15,"75+",as.character(age)),
-                    levels=c(levels(l_ets_plot_multi_cntr$India$df_ets_plot$age)[1:15],"75+"))) %>%
+    levels=c(levels(l_ets_plot_multi_cntr$India$df_ets_plot$age)[1:15],"75+"))) %>%
   group_by(ethn,year,age,k_it) %>%
   summarise(value=sum(value)) %>%
   mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn))) %>%
@@ -264,24 +271,24 @@ ggplot(aes(x=year,y=value)) +
     color="red",alpha=1/2) + # geom_text(data=df_llh_plot,aes(label=LLH),size=3) +
   xlab("") + ylab("# cases") + 
   ggtitle(label=paste0("LLH=",round(mean(l_post_sample_results$df_sel$post_LLH[
-    unique((l_post_sample_results %>% bind_rows())$k_it)])) ) ) +
-  labs(caption = gsub("foi_init.India=","\nfoi_init.India=",
+    unique((l_post_sample_results$sols %>% bind_rows())$k_it)])) ) ) +
+  labs(caption = gsub("foi_init","FOI",gsub("foi_init.India=","\nfoi_init.India=",
                       gsub("foi_exp_last_yrs.India","\nfoi_exp_last_yrs.India",
-                           l_mcmc_loop$param_caption))) +
+                           l_mcmc_loop$param_caption))) ) +
   theme_bw() + standard_theme + # scale_y_log10() +
   theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=10),
         strip.text=element_text(size=13))
 # SAVE
 if (F) {
-  ggsave(paste0(l_mcmc_loop$folder_path,"joint_fits/",l_mcmc_loop$param_subfolder,
-                "/sampling_from_post_year_AGE.png"),
-         width=33,height=16,units="cm")
+  paste0(c(with(l_mcmc_loop,c(folder_path,param_subfolder)),
+         "/sampling_from_post_YEAR_AGE.png"),collapse="") %>%
+  ggsave(width=33,height=16,units="cm")
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by year & Age (facets by age, x-axis year)
 log_flag=F
-l_post_sample_results %>% bind_rows() %>%
+l_post_sample_results$sols %>% bind_rows() %>%
   filter(year %in% unique(l_ets_plot_multi_cntr$India$df_ets_plot$year)) %>%
   group_by(ethn,year,n_t_5yr,k_it) %>%
   summarise(value=sum(value)) %>%
@@ -293,18 +300,18 @@ ggplot(aes(x=year,y=value)) +
               list_ets_plot = l_ets_plot_multi_cntr), color="red",alpha=1/2) + 
   xlab("") + ylab("# cases") + 
   ggtitle(label=paste0("LLH=",round(mean(l_post_sample_results$df_sel$post_LLH[
-    unique((l_post_sample_results %>% bind_rows())$k_it)])) ) ) +
-  labs(caption = gsub("foi_init.India=","\nfoi_init.India=",
+    unique((l_post_sample_results$sols %>% bind_rows())$k_it)])) ) ) +
+  labs(caption = gsub("foi_init","FOI",gsub("foi_init.India=","\nfoi_init.India=",
                       gsub("foi_exp_last_yrs.India","\nfoi_exp_last_yrs.India",
-                           l_mcmc_loop$param_caption))) +
+                           l_mcmc_loop$param_caption))) ) +
   theme_bw() + standard_theme + # scale_y_log10() +
   theme(axis.text.x=element_text(size=8),axis.text.y=element_text(size=10),
         strip.text=element_text(size=13))
 # SAVE
 if (F) {
-  ggsave(paste0(l_mcmc_loop$folder_path,"joint_fits/",l_mcmc_loop$param_subfolder,
-         "/sampling_from_post_YEAR_tsince.png"),
-         width=33,height=16,units="cm")
+  paste0(with(l_mcmc_loop,c(folder_path,param_subfolder,
+      "/sampling_from_post_YEAR_TSINCE.png")),collapse="") %>%
+  ggsave(width=33,height=16,units="cm")
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 

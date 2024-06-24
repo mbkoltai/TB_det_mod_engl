@@ -19,4 +19,5 @@ module load R/3.6.3
 # 13) l_mcmc_loop$priors$SD[grepl("foi_exp",names(l_mcmc_loop$priors$SD))]=command_arg_vals[13] # 0.5/100
 #
 # COMMAND:
-Rscript --vanilla joint_fit_mcmc_terminal.R p_F=0.23 sigma_F=0.17 sigma_S_baseval=0.00027 slow_progr_expdep=0.1 foi_init_India=0.39 foi_init_Pak=0.41 foi_init_Bangl=0.27 foi_init_SSAfr=0.38 foi_sel_opt=3 niter=50000 priors_SD_prop_mean=0.01 adj_foi_last_yrs=2 # foi_exp_SD=0.005
+Rscript --vanilla joint_fit_mcmc_terminal.R p_F=0.23 sigma_F=0.17 sigma_S_baseval=0.00027 slow_progr_expdep=0.1 foi_init_India=0.39 foi_init_Pak=0.41 foi_init_Bangl=0.27 foi_init_SSAfr=0.38 foi_sel_opt=3 niter=50000 priors_SD_prop_mean=0.01 adj_foi_last_yrs=2 
+# foi_exp_SD=0.005
