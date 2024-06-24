@@ -63,7 +63,9 @@ for (k_val in 1:l_mcmc_loop$niter){
   }
   
   # calculate for one set of parameters
-  ll_int_mcmc$ll_foi = list(foi_init=as.list(ll_int_mcmc$proposedx[grepl("foi_init",names(ll_int_mcmc$proposedx))]) )
+  ll_int_mcmc$ll_foi = list(
+    foi_init=as.list(
+      ll_int_mcmc$proposedx[grepl("foi_init",names(ll_int_mcmc$proposedx))]) )
   names(ll_int_mcmc$ll_foi$foi_init) = gsub("foi_init.","",names(ll_int_mcmc$ll_foi$foi_init))
   ll_int_mcmc$l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
     joint_params=joint_CoB_UK_params,
@@ -79,13 +81,15 @@ for (k_val in 1:l_mcmc_loop$niter){
     message("Negative values in output") }
   # nans in output
   if ( any(unlist(lapply(names(l_ets_plot_multi_cntr), 
-                         function(x) any(is.nan(ll_int_mcmc$l_incid_age_tfrom_imm[[x]]$result$value)) ))) ) {
+                         function(x) any(
+                           is.nan(ll_int_mcmc$l_incid_age_tfrom_imm[[x]]$result$value)) ))) ) {
     ll_int_mcmc$k_nan=ll_int_mcmc$k_nan+1
     df_mcmc_params[ll_int_mcmc$k_val,l_mcmc_loop$fit_col_names]=ll_int_mcmc$proposedx
     message( paste0("*** NaN in output! *** ",
                     " (",ll_int_mcmc$k_nan,"/",ll_int_mcmc$k_val,")", 
                     paste0(" (params: ",
-                           paste0(signif(df_mcmc_params[ll_int_mcmc$k_val,l_mcmc_loop$fit_col_names],digits=3),
+                           paste0(signif(df_mcmc_params[ll_int_mcmc$k_val,
+                                                        l_mcmc_loop$fit_col_names],digits=3),
                                   collapse=","),")") ) )
   } else {
     
@@ -109,7 +113,8 @@ for (k_val in 1:l_mcmc_loop$niter){
       message("parameter likelihood wrt prior non-numeric!") }
     # score
     if (ll_int_mcmc$k_val==1) { ll_int_mcmc$A=1 } else {
-      ll_int_mcmc$A = exp( df_mcmc_params[ll_int_mcmc$k_val,"post_LLH"] - ll_int_mcmc$last_accepted_post_LLH) }
+      ll_int_mcmc$A = exp( df_mcmc_params[ll_int_mcmc$k_val,"post_LLH"] - 
+                             ll_int_mcmc$last_accepted_post_LLH) }
     # fill in current params
     df_mcmc_params[ll_int_mcmc$k_val,l_mcmc_loop$fit_col_names]=ll_int_mcmc$proposedx
     if (runif(1)<ll_int_mcmc$A & !is.na(ll_int_mcmc$A)) {
@@ -120,7 +125,8 @@ for (k_val in 1:l_mcmc_loop$niter){
       # print accepter param values
       message(paste0("accept (",ll_int_mcmc$k_acc,"/",ll_int_mcmc$k_val,"). LLH: ",
                      round(df_mcmc_params[ll_int_mcmc$k_val,"post_LLH"],1), " (params: ",
-                     paste0(signif(df_mcmc_params[ll_int_mcmc$k_val,l_mcmc_loop$fit_col_names],digits=3),
+                     paste0(signif(df_mcmc_params[ll_int_mcmc$k_val,
+                                                  l_mcmc_loop$fit_col_names],digits=3),
                             collapse=","),")") )
     } else {
       df_mcmc_params$ACCEPT[ll_int_mcmc$k_val]=F
