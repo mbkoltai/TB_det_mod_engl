@@ -311,6 +311,7 @@ run_joint_ode_dde_model <- function(l_pop_params) {
                               m_death_rates=matr_death_rate_cob,
                               birth_rate=c(birth_rate_pre1950,ann_births),
                               C_M=contact_matr) )
+    
     # order of variables: 1) S_vect, 2) Ls_vect, 3) Lf_vect, I_vect, R_vect
     inds_yr_dom <- (data_start_year-sim_start_yr):nrow(ode_sol)
     m_cob_pop_age_struct <- matrix(unlist(lapply(1:n_age, function(x) 
@@ -349,6 +350,52 @@ run_joint_ode_dde_model <- function(l_pop_params) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# run for a selected ethnic group (no need to specify list explicitly)
+
+fcn_single_run_joint_ode_dde_model <- function(fit_params,sel_eth,joint_pars,
+                                               list_cntr_spec_pars,l_vect_foi) {
+  
+  run_joint_ode_dde_model(l_pop_params=list(
+    # universal params
+    t_step=1,
+    n_dim=joint_pars$n_dim,
+    d_age=joint_pars$d_age,
+    n_age=joint_pars$n_age,
+    k_recov=joint_pars$k_recov,
+    k_TB_death=joint_pars$k_TB_death,
+    sim_start_yr=joint_pars$sim_start_yr,
+    sim_end_yr=joint_pars$sim_end_yr,
+    data_start_year=joint_pars$data_start_year,
+    n_switch_yr=joint_pars$n_switch_yr,
+    n_init_infect=1e3,
+    K_age=joint_pars$K_age,
+    # country-INDEPENDENT fitting params
+    p_F=fit_params$p_F,
+    sigma_S=fcn_create_progr_vect_matr(l_params=fit_params,
+                                       joint_params = joint_pars)$sigma_S_vals,
+    sigma_F=fit_params$sigma_F,
+    # country-SPECIFIC fitting (FOI) params
+    foi_init=fit_params$foi_init[[sel_eth]],
+    vect_foi=l_vect_foi,
+    # country-specific demogr/FOI params
+    contact_matr=list_cntr_spec_pars[[sel_eth]]$cont_matr, 
+    death_rate_1950=list_cntr_spec_pars[[sel_eth]]$death_rate_1950,
+    K_death=list_cntr_spec_pars[[sel_eth]]$K_death,
+    m_CoB_deaths_by_age=list_cntr_spec_pars[[sel_eth]]$m_CoB_deaths_by_age,
+    birth_rate_pre1950=list_cntr_spec_pars[[sel_eth]]$birth_rate_pre1950,
+    ann_births=list_cntr_spec_pars[[sel_eth]]$ann_births,
+    m_inflow_total_volumes=list_cntr_spec_pars[[sel_eth]]$m_inflow_total_volumes,
+    CoB_init_cond=list_cntr_spec_pars[[sel_eth]]$CoB_init_cond,
+    K_emigr=list_cntr_spec_pars[[sel_eth]]$K_emigr,
+    # functions of fitting params
+    K_progr_slow=fcn_create_progr_vect_matr(l_params = fit_params,
+                                            joint_params = joint_pars)$K_progr_slow,
+    K_progr_fast=fcn_create_progr_vect_matr(l_params = fit_params,
+                                            joint_params = joint_pars)$K_progr_fast)  )
+  
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # RUN simuls for all ethnic groups ---------------------
 # with joint params + cntr specific params
 
@@ -357,7 +404,8 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
                                              ethn_names,
                                              list_foi_estimates,
                                              list_cntr_spec_params,
-                                             list_ets_all_cntrs) {
+                                             list_ets_all_cntrs,
+                                             flag_reshape) {
   # reassign progr matrices
   fit_params <- fcn_create_progr_vect_matr(l_params = fit_params,
                                            joint_params = joint_params)
@@ -426,6 +474,7 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
     
     ##########################
     # create dataframe of incident cases
+    if (flag_reshape) {
     list_incid_age_tfrom_imm[[sel_eth_group]][["result"]]=fcn_incid_age_tfrom_imm(
       model_output=list_sols$df_dom,
       joint_params=list(max_agelim=joint_params$max_agelim,
@@ -435,7 +484,9 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
                         n_age=joint_params$n_age,
                         foi_init=fit_params$foi_init[[sel_eth_group]],
                         sigma_S=fit_params$sigma_S_vals,
-                        sigma_F=fit_params$sigma_F))
+                        sigma_F=fit_params$sigma_F)) } else {
+      list_incid_age_tfrom_imm[[sel_eth_group]][["result"]]=list_sols$df_dom
+                        }
     
     ########################## 
     
@@ -475,7 +526,71 @@ fcn_df_mcmc_filename <- function(foldername,list_mcmc_loop,joint_pars) {
 # [!grepl("LLH|foi_exp",names(means))]
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# PLOT A JOINT FIT by selected variable
+
+fcn_plot_joint_fit <- function(list_incid_age_tfrom_imm,sel_var,
+                               list_ets_data,
+                               l_caption,list_cntr_spec_params,list_foi_estimates,
+                               plot_theme) {
+  # log_flag=F
+  lapply(names(list_incid_age_tfrom_imm),
+         function(xx) data.frame(list_incid_age_tfrom_imm[[xx]]$result,ethn=xx)) %>% 
+    bind_rows() %>%
+    filter(year %in% unique(list_ets_data[[1]]$df_ets_plot$year)) %>% # 
+    group_by(ethn,year,!!sym(sel_var)) %>%
+    summarise(value=sum(value)) %>%
+    mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn))) %>%
+    ggplot(aes(x=get(sel_var),y=value)) + facet_grid(ethn~year,scales="free_y") + # 
+    geom_line() + 
+    geom_point(data=fcn_ets_reshape_plot(
+      sel_plot_var=sel_var,
+      list_ets_plot = list_ets_data), color="red",alpha=1/2) +
+    geom_text(data=l_caption$df_llh_plot,aes(label=LLH),size=3) +
+    xlab("time since entry") + ylab("# cases") + 
+    ggtitle(label=paste0("LLH=",
+               round(sum(unlist(lapply(names(list_cntr_spec_params),
+                      function(xx) list_incid_age_tfrom_imm[[xx]]$LLH))))) ) +
+    labs(caption = paste0(l_caption$caption_str,",FOI:",list_foi_estimates$sel_opt)) + 
+    theme_bw() + plot_theme + 
+    theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=10),
+          strip.text=element_text(size=13))
+}
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# PLOT MULTIPLE JOINT FITS by selected variable
+
+fcn_plot_multiple_joint_fits <- function(
+    sel_var, 
+    list_post_sample_results,list_ets_data,
+    list_mcmc_loop,list_cntr_spec_params,
+    plot_theme) {
+  
+  list_post_sample_results$sols %>% bind_rows() %>%
+    filter(year %in% unique(list_ets_data[[1]]$df_ets_plot$year)) %>%
+    group_by(ethn,year,!!sym(sel_var),k_it) %>%
+    summarise(value=sum(value)) %>%
+    mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn))) %>%
+    ggplot(aes(x=get(sel_var),y=value)) + 
+    facet_grid(ethn~year,scales="free_y") + # 
+    geom_line(aes(group = k_it),alpha=1/3) + # color="darkgrey",
+    geom_point(data=fcn_ets_reshape_plot(sel_plot_var=sel_var,
+                                         list_ets_plot = list_ets_data), 
+               color="red",alpha=1/2) +
+    xlab("time since entry") + ylab("# cases") + 
+    ggtitle(label=paste0("LLH=",round(mean(list_post_sample_results$df_sel$post_LLH[
+      unique((list_post_sample_results$sols %>% bind_rows())$k_it)])) ) ) +
+    labs(caption=gsub("foi_init.India=","\nfoi_init.India=",
+                      gsub("foi_exp_last_yrs.India","\nfoi_exp_last_yrs.India",
+                           list_mcmc_loop$param_caption))) +
+    theme_bw() + standard_theme + 
+    theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=10),
+          strip.text=element_text(size=13))
+  
+}
+
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# reshape matrix of output into dataframe
 
 fnc_reshape_modeloutput_matrix <- function(model_output,param_list,row_inds) {
   
@@ -812,8 +927,8 @@ fcn_incid_age_tfrom_imm <- function(model_output,joint_params)  {
     mutate(age=paste0("[",(age_5yr-1)*5,",",age_5yr*5,")"),
            age_5yr=ifelse(age_5yr>(age_upp_lim/5-1),age_upp_lim/5,age_5yr),
            age=ifelse(age_5yr>=age_upp_lim/5,"85+",age),
-           age=factor(age,levels=unique(age))) %>%
-    relocate(age,.after=age_5yr) %>% relocate(year,.after=time)
+           age=factor(age,levels=unique(age))) 
+  # %>% relocate(age,.after=age_5yr) %>% relocate(year,.after=time)
 
 }
 

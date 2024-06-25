@@ -5,7 +5,8 @@ for (k_val in 1:l_mcmc_loop$niter){
   # propose new params
   if (ll_int_mcmc$k_val==1) {
     ll_int_mcmc$k_acc=0; ll_int_mcmc$k_nan=0
-    ll_int_mcmc$currentx = unlist(c(df_mcmc_params[ll_int_mcmc$k_val, l_mcmc_loop$fit_col_names]))
+    ll_int_mcmc$currentx = unlist(c(df_mcmc_params[ll_int_mcmc$k_val, 
+                                      l_mcmc_loop$fit_col_names]))
     ll_int_mcmc$proposedx=ll_int_mcmc$currentx 
   } else {
     ll_int_mcmc$currentx = ll_int_mcmc$last_accepted_pars
@@ -24,7 +25,8 @@ for (k_val in 1:l_mcmc_loop$niter){
   # p_F (cannot be <0 or >1)
   if (ll_int_mcmc$proposedx[names(ll_int_mcmc$currentx) %in% "p_F"]>1) {
     message("p_F exceeds 1, scale down")
-    ll_int_mcmc$proposedx[names(ll_int_mcmc$currentx) %in% "p_F"]=l_mcmc_loop$priors$param_upper_lims["p_F"] 
+    ll_int_mcmc$proposedx[names(ll_int_mcmc$currentx) %in% "p_F"]=
+      l_mcmc_loop$priors$param_upper_lims["p_F"] 
   }
   
   # slow_progr_expdep
@@ -67,22 +69,25 @@ for (k_val in 1:l_mcmc_loop$niter){
     foi_init=as.list(
       ll_int_mcmc$proposedx[grepl("foi_init",names(ll_int_mcmc$proposedx))]) )
   names(ll_int_mcmc$ll_foi$foi_init) = gsub("foi_init.","",names(ll_int_mcmc$ll_foi$foi_init))
+  # tic()
   ll_int_mcmc$l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
     joint_params=joint_CoB_UK_params,
     fit_params=c(as.list(ll_int_mcmc$proposedx[names(l_fit_params)[1:4]]), ll_int_mcmc$ll_foi),
     ethn_names=names(l_ets_plot_multi_cntr),
     list_foi_estimates=c("India"=1,"Pakistan"=1,"Bangladesh"=1,"Sub_Saharan_Africa"=1),
     list_cntr_spec_params=l_cntr_spec_params,
-    list_ets_all_cntrs=l_ets_plot_multi_cntr)
+    list_ets_all_cntrs=l_ets_plot_multi_cntr,
+    flag_reshape = F)
+  # toc()
   
   # Negative values in output
-  if ( any( unlist(lapply(names(l_ets_plot_multi_cntr), 
-                          function(x) any(ll_int_mcmc$l_incid_age_tfrom_imm[[x]]$result$value<0))) )  ) {
-    message("Negative values in output") }
+  if ( any( unlist(lapply(names(l_ets_plot_multi_cntr), function(x) 
+          any(ll_int_mcmc$l_incid_age_tfrom_imm[[x]]$result<0))) )  ) {
+    message("Negative values in output!") }
   # nans in output
   if ( any(unlist(lapply(names(l_ets_plot_multi_cntr), 
                          function(x) any(
-                           is.nan(ll_int_mcmc$l_incid_age_tfrom_imm[[x]]$result$value)) ))) ) {
+                           is.nan(ll_int_mcmc$l_incid_age_tfrom_imm[[x]]$result)) ))) ) {
     ll_int_mcmc$k_nan=ll_int_mcmc$k_nan+1
     df_mcmc_params[ll_int_mcmc$k_val,l_mcmc_loop$fit_col_names]=ll_int_mcmc$proposedx
     message( paste0("*** NaN in output! *** ",
