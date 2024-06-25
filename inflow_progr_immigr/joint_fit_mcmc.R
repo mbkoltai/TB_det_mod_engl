@@ -150,7 +150,7 @@ l_post_sample_results$df_sel = (
 
 l_post_sample_results$k_ct=0
 l_post_sample_results$k_it_sel = sample(1:nrow(l_post_sample_results$df_sel),
-       size = min(c(40,round(nrow(l_post_sample_results$df_sel)/2))) )
+       size = min(c(40, nrow(l_post_sample_results$df_sel)) ) )
 
 for (k_par in  l_post_sample_results$k_it_sel) {
   l_post_sample_results$k_ct=l_post_sample_results$k_ct+1
@@ -170,7 +170,6 @@ for (k_par in  l_post_sample_results$k_it_sel) {
           "Pakistan"=l_post_sample_results$df_sel$foi_init.Pakistan[k_par], 
           "Bangladesh"=l_post_sample_results$df_sel$foi_init.Bangladesh[k_par],
           "Sub_Saharan_Africa"=l_post_sample_results$df_sel$foi_init.Sub_Saharan_Africa[k_par])),
-    #
     ethn_names=names(l_ets_plot_multi_cntr),
     list_foi_estimates=l_foi_estimates$estims,
     list_cntr_spec_params=l_cntr_spec_params,
@@ -202,25 +201,12 @@ if (F) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by AGE (facets by years, x-axis age)
 log_flag=F
-l_post_sample_results$sols %>% bind_rows() %>%
-  filter(year %in% unique(l_ets_plot_multi_cntr$India$df_ets_plot$year)) %>%
-  group_by(ethn,year,age,k_it) %>%
-  summarise(value=sum(value)) %>%
-  mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn))) %>%
-ggplot(aes(x=age,y=value)) + facet_grid(ethn~year,scales="free_y") + # 
-  geom_line(aes(group = k_it),alpha=1/3) + # color="darkgrey",
-  geom_point(data=fcn_ets_reshape_plot(sel_plot_var="age",
-      list_ets_plot = l_ets_plot_multi_cntr), color="red",alpha=1/2) +
-  xlab("age") + ylab("# cases") + 
-  ggtitle(label=paste0("LLH=",round(mean(l_post_sample_results$df_sel$post_LLH[
-    unique((l_post_sample_results$sols %>% bind_rows())$k_it)])) ) ) +
-  labs(caption = gsub("foi_init","FOI",gsub("foi_init.India=","\nfoi_init.India=",
-             gsub("foi_exp_last_yrs.India","\nfoi_exp_last_yrs.India",
-                l_mcmc_loop$param_caption))) ) + 
-  scale_x_discrete(breaks=show_every_nth(n=3)) +
-  theme_bw() + standard_theme + 
-  theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=10),
-        strip.text=element_text(size=13))
+fcn_plot_multiple_joint_fits(sel_var="age", 
+                             list_post_sample_results=l_post_sample_results,
+                             list_ets_data=l_ets_plot_multi_cntr,
+                             list_mcmc_loop=l_mcmc_loop,
+                             list_cntr_spec_params=l_cntr_spec_params,
+                             plot_theme=standard_theme)
 # SAVE
 if (F) {
   paste0(l_mcmc_loop$folder_path,l_mcmc_loop$param_subfolder,

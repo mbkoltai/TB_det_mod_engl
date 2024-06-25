@@ -576,12 +576,14 @@ fcn_plot_multiple_joint_fits <- function(
     geom_point(data=fcn_ets_reshape_plot(sel_plot_var=sel_var,
                                          list_ets_plot = list_ets_data), 
                color="red",alpha=1/2) +
-    xlab("time since entry") + ylab("# cases") + 
+    xlab(ifelse(sel_var %in% "n_t_5yr", "time since entry","age")) + 
+    ylab("# cases") + 
     ggtitle(label=paste0("LLH=",round(mean(list_post_sample_results$df_sel$post_LLH[
       unique((list_post_sample_results$sols %>% bind_rows())$k_it)])) ) ) +
     labs(caption=gsub("foi_init.India=","\nfoi_init.India=",
                       gsub("foi_exp_last_yrs.India","\nfoi_exp_last_yrs.India",
                            list_mcmc_loop$param_caption))) +
+    scale_x_discrete(breaks=show_every_nth(n=ifelse(grepl("age",sel_var),3,1))) +
     theme_bw() + standard_theme + 
     theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=10),
           strip.text=element_text(size=13))
