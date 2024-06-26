@@ -565,12 +565,12 @@ fcn_plot_multiple_joint_fits <- function(
     list_mcmc_loop,list_cntr_spec_params,
     plot_theme) {
   
-  list_post_sample_results$sols %>% bind_rows() %>%
+list_post_sample_results$sols %>% bind_rows() %>%
     filter(year %in% unique(list_ets_data[[1]]$df_ets_plot$year)) %>%
     group_by(ethn,year,!!sym(sel_var),k_it) %>%
     summarise(value=sum(value)) %>%
     mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn))) %>%
-    ggplot(aes(x=get(sel_var),y=value)) + 
+ggplot(aes(x=get(sel_var),y=value)) + 
     facet_grid(ethn~year,scales="free_y") + # 
     geom_line(aes(group = k_it),alpha=1/3) + # color="darkgrey",
     geom_point(data=fcn_ets_reshape_plot(sel_plot_var=sel_var,
