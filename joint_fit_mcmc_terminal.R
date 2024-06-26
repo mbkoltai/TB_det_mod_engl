@@ -29,6 +29,10 @@ source("fcns/main_fcns.R")
 # 11) l_mcmc_loop$priors$SD=l_mcmc_loop$priors$means/command_arg_vals[11]
 # 12) l_mcmc_loop$adj_foi_last_yrs=c(T,F)[command_arg_vals[12]]
 # 13) l_mcmc_loop$priors$SD[grepl("foi_exp",names(l_mcmc_loop$priors$SD))]=command_arg_vals[13] # 0.5/100
+# 14) l_mcmc_loop$priors$param_upper_lims = c("p_F"=command_arg_vals[14],
+# 15)                                        "slow_progr_expdep"=command_arg_vals[15],
+# 16)                                         "foi_init"=command_arg_vals[16])
+
 #
 # COMMAND:
 # Rscript --vanilla joint_fit_mcmc_terminal.R 
