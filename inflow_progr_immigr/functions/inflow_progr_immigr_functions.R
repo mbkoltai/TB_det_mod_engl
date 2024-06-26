@@ -509,21 +509,22 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # name for file to store mcmc results
 
-fcn_df_mcmc_filename <- function(foldername,list_mcmc_loop,joint_pars) {
+fcn_df_mcmc_filename <- function(foldername,list_mcmc_loop,
+                                 joint_pars,list_foi_estimates) {
   
-  paste0(foldername,"df_mcmc_", paste0(c("priors", 
-            paste0(gsub("_|baseval","",
-                        unlist(lapply(names(list_mcmc_loop$priors$means), 
-                               function(x) ifelse(grepl("India|Pakis|Bangl|Afric",x),
-  c("India"="IND","Pakistan"="PAK",
-    "Bangladesh"="BGD","Sub_Saharan_Africa"="SSAfr")[
-         gsub("foi_init.","",x)],x) )) ),
-          signif(unlist(list_mcmc_loop$priors$means),digits=2))), collapse="_" ), 
-         ifelse(joint_pars$flag_imm_scaling,
-                paste0("inflowscale",joint_pars$scale_start_yr),
+  paste0(foldername,"foi_",list_foi_estimates$sel_opt,
+         "/df_mcmc_", paste0(c("priors", 
+      paste0(gsub("_|baseval","", unlist(lapply(
+          c(names(list_mcmc_loop$priors$means)[!grepl("foi",names(list_mcmc_loop$priors$means))],
+            names(list_mcmc_loop$priors$means$foi_init)), 
+            function(x) ifelse(grepl("India|Pakis|Bangl|Afric",x),
+                              c("India"="IND","Pakistan"="PAK",
+                              "Bangladesh"="BGD","Sub_Saharan_Africa"="SSAfr")[x],x) )) ),
+                                  signif(unlist(list_mcmc_loop$priors$means),digits=2))), collapse="_" ), 
+         ifelse(joint_CoB_UK_params$flag_imm_scaling,
+                paste0("inflowscale",joint_CoB_UK_params$scale_start_yr),
                 "_noscaleinflow"), ".csv")
 }
-# [!grepl("LLH|foi_exp",names(means))]
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # PLOT A JOINT FIT by selected variable
@@ -560,38 +561,131 @@ fcn_plot_joint_fit <- function(list_incid_age_tfrom_imm,sel_var,
 # PLOT MULTIPLE JOINT FITS by selected variable
 
 fcn_plot_multiple_joint_fits <- function(
-    sel_var, x_var=NULL,
+    sel_var, x_var=NULL, facet_2nd_var="year",
+    flag_aggreg_age=F,k_age=NA,
+    flag_xlab=F, flag_ets_line=F,
     list_post_sample_results,list_ets_data,
     list_mcmc_loop,list_cntr_spec_params,
     plot_theme) {
   
   if (is.null(x_var)) {x_var=sel_var}
   
-list_post_sample_results$sols %>% bind_rows() %>%
+  df_ets <- fcn_ets_reshape_plot(sel_plot_var=sel_var,
+                                 list_ets_plot = l_ets_plot_multi_cntr) 
+  
+  if (!grepl("age",sel_var)) {
+  message(sel_var)
+    df_model <- list_post_sample_results$sols %>% bind_rows() %>%
     filter(year %in% unique(list_ets_data[[1]]$df_ets_plot$year)) %>%
     group_by(ethn,year,!!sym(sel_var),k_it) %>%
     summarise(value=sum(value)) %>%
-    mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn))) %>%
+    mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn))) 
+  } else {
+      df_model <- list_post_sample_results$sols %>% bind_rows() %>%
+        filter(year %in% unique(list_ets_data[[1]]$df_ets_plot$year)) %>%
+        group_by(ethn,year,!!sym(sel_var),age_5yr,k_it) %>%
+        summarise(value=sum(value)) %>%
+        mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn)))
+    }
+  
+  # head(df_ets,3)
+  
+  if (flag_aggreg_age) {
+    age_lim = paste0(gsub("\\)","",strsplit(split=",",levels(df_model$age)[k_age])[[1]][2]),"+")
+    df_ets <- df_ets %>% 
+    mutate(age=factor(ifelse(as.numeric(age)>k_age,age_lim,as.character(age)),
+                      levels=c(levels(list_ets_data$India$df_ets_plot$age)[1:k_age],age_lim) )) %>%
+    group_by(ethn,year,age) %>% summarise(value=sum(value))
+    # model output
+    df_model <- df_model %>%
+      mutate(age=factor(ifelse(age_5yr>k_age,age_lim,as.character(age)),
+          levels=c(levels(l_ets_plot_multi_cntr$India$df_ets_plot$age)[1:k_age],age_lim))) %>%
+      group_by(ethn,year,age,k_it) %>%      summarise(value=sum(value))
+    }
+  
+  # message(paste0(colnames(df_ets),collapse = ", "))
+  
+p <- df_model %>%
 ggplot(aes(x=get(x_var),y=value)) + 
-    facet_grid(ethn~year,scales="free_y") + # 
+    facet_grid(ethn~get(facet_2nd_var),scales="free_y") + # 
     geom_line(aes(group = k_it),alpha=1/3) + # color="darkgrey",
-    geom_point(data=fcn_ets_reshape_plot(sel_plot_var=sel_var,
-                                         list_ets_plot = list_ets_data), 
-               color="red",alpha=1/2) +
-    xlab(ifelse(sel_var %in% "n_t_5yr", "time since entry","age")) + 
+    geom_point(data=df_ets,aes(x=get(x_var),y=value,group=1),color="red",alpha=1/2) +
+    xlab(ifelse(flag_xlab,x_var,"")) + 
     ylab("# cases") + 
     ggtitle(label=paste0("LLH=",round(mean(list_post_sample_results$df_sel$post_LLH[
       unique((list_post_sample_results$sols %>% bind_rows())$k_it)])) ) ) +
     labs(caption=gsub("foi_init.India=","\nfoi_init.India=",
                       gsub("foi_exp_last_yrs.India","\nfoi_exp_last_yrs.India",
                            list_mcmc_loop$param_caption))) +
-    scale_x_discrete(breaks=show_every_nth(n=ifelse(grepl("age",sel_var),3,1))) +
-    theme_bw() + standard_theme + 
+    theme_bw() + plot_theme + 
     theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=10),
           strip.text=element_text(size=13))
-  
+
+  if (grepl("age",x_var)) {
+  p <- p + scale_x_discrete(breaks=show_every_nth(n=ifelse(grepl("age",sel_var),3,1)))
+  }
+
+if (flag_ets_line) {
+  p <- p + geom_line(data=df_ets,aes(x=get(x_var),y=value,group=1),
+      color="red",alpha=1/2,linewidth=1/3,linetype="dashed")
 }
 
+p
+
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# sample from posterior of mcmc and simulate with those parameters
+
+fcn_sample_poster_run_sims <- function(sample_size,
+         df_mcmc,list_mcmc_loop,
+         list_cntr_spec_params,
+         list_ets_data,
+         list_foi_estimates) {
+  
+  list_post_sample <- list()
+  list_post_sample$df_sel = (
+    df_mcmc[,c(list_mcmc_loop$fit_col_names,"post_LLH","ACCEPT")] %>% 
+      mutate(n_it=row_number()) %>% 
+      filter(ACCEPT))[-(1:list_mcmc_loop$n_burn_in),]
+  
+  list_post_sample$k_ct=0
+  list_post_sample$k_it_sel = sample(1:nrow(list_post_sample$df_sel),
+                                     size = min(c(sample_size, nrow(list_post_sample$df_sel)) ) )
+  
+  for (k_par in  list_post_sample$k_it_sel) {
+    list_post_sample$k_ct=list_post_sample$k_ct+1
+    message(paste0("#",k_par," param set"))
+    message(paste0(list_post_sample$k_ct,"/",
+                   length(list_post_sample$k_it_sel) ))
+    # run simul
+    list_post_sample$l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
+      joint_params=joint_CoB_UK_params,
+      fit_params=list(
+        p_F=list_post_sample$df_sel$p_F[k_par], 
+        sigma_F=list_post_sample$df_sel$sigma_F[k_par], 
+        sigma_S_baseval=list_post_sample$df_sel$sigma_S_baseval[k_par], 
+        slow_progr_expdep=list_post_sample$df_sel$slow_progr_expdep[k_par],
+        foi_init=list( "India"=list_post_sample$df_sel$foi_init.India[k_par],
+                       "Pakistan"=list_post_sample$df_sel$foi_init.Pakistan[k_par], 
+                       "Bangladesh"=list_post_sample$df_sel$foi_init.Bangladesh[k_par],
+                       "Sub_Saharan_Africa"=list_post_sample$df_sel$foi_init.Sub_Saharan_Africa[k_par]) ),
+      ethn_names=names(list_ets_data),
+      list_foi_estimates=list_foi_estimates[["const"]],
+      list_cntr_spec_params=list_cntr_spec_params,
+      list_ets_all_cntrs=list_ets_data,
+      flag_reshape = T)
+    
+    list_post_sample$sols[[list_post_sample$k_ct]] = bind_rows(
+      lapply(names(list_post_sample$l_incid_age_tfrom_imm), function(x) 
+        data.frame(list_post_sample$l_incid_age_tfrom_imm[[x]]$result,
+                   ethn=x,k_it=k_par)))
+  }
+  
+  return(list_post_sample)
+  
+}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # reshape matrix of output into dataframe
@@ -625,7 +719,7 @@ fnc_reshape_modeloutput_matrix <- function(model_output,param_list,row_inds) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # list of fitting results for plots, folder names...
 
-fcn_create_l_mcmc_loop <- function(list_mcmc_loop,
+fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
                                    list_foi_estimates,
                                    df_mcmc_results,
                                    joint_par,k_fit_pars_name) {
@@ -646,7 +740,7 @@ fcn_create_l_mcmc_loop <- function(list_mcmc_loop,
     
   list_mcmc_loop$param_subfolder = with(joint_par,
        paste0( c("foi_",list_foi_estimates$sel_opt,"/",
-                 paste(c(xx,
+                 paste(c(subfold_name_pars,
                          ifelse(flag_imm_scaling,"inflowscale","noinflowscale")),
                        c(list_mcmc_loop$acc_params_signif[1:k_fit_pars_name],
                          ifelse(flag_imm_scaling,scale_start_yr,"")),
