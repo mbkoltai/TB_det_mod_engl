@@ -171,7 +171,7 @@ for (k_par in  l_post_sample_results$k_it_sel) {
           "Bangladesh"=l_post_sample_results$df_sel$foi_init.Bangladesh[k_par],
           "Sub_Saharan_Africa"=l_post_sample_results$df_sel$foi_init.Sub_Saharan_Africa[k_par])),
     ethn_names=names(l_ets_plot_multi_cntr),
-    list_foi_estimates=l_foi_estimates$estims,
+    list_foi_estimates=l_foi_estimates[["const"]],
     list_cntr_spec_params=l_cntr_spec_params,
     list_ets_all_cntrs=l_ets_plot_multi_cntr,
     flag_reshape = T)

@@ -22,10 +22,12 @@ l_fit_params = list(p_F=0.18, sigma_F=0.24,
                     sigma_S_baseval=5e-4, slow_progr_expdep=0.08,
                     foi_init=list("India"=0.166,"Pakistan"=0.49,
                           "Bangladesh"=0.2,"Sub_Saharan_Africa"=0.21))
-#
+l_foi_estimates$sel_opt = "const"
+
 # LLH: -24156.2 (params: 0.132,0.171,0.000267,0.0995,0.391,0.425,0.268,0.385)
 # LLH: -23237.5 (params: 0.12,0.0839,3.84e-05,0.174,0.38,0.513,0.447,0.631)
-# RUN 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN SIMUL
 # (progression matrices internally regenerated from progression parameters)
 tic()
