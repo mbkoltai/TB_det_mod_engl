@@ -44,14 +44,6 @@ print("# cmd line arguments:"); print(paste0(command_arg_vals,collapse = " | "))
 
 # load country-specific params into the list `l_cntr_spec_params`
 source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
-#
-# load ETS data
-l_ets_plot_multi_cntr <- list()
-for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
-  l_ets_plot_multi_cntr[[x]] = fcn_df_ETS_plot(
-    ETS_tsince_aggr = joint_CoB_UK_params$ETS_time_since_entry_aggr,
-    sel_eth = x, joint_params = joint_CoB_UK_params)
-}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -90,11 +82,7 @@ class(df_mcmc_params$ACCEPT)="logical"
 # upper limits of parameters
 # mean values for priors
 l_mcmc_loop$priors$means = unlist(c((df_mcmc_params %>% select(contains(names(l_fit_params))))[1,]))
-# upper limits for some parameters
-l_mcmc_loop$priors$param_upper_lims = c("p_F"=command_arg_vals[14],
-                                        "slow_progr_expdep"=command_arg_vals[15],
-                                        "foi_init"=command_arg_vals[16]) # ,"foi_exp_last_yrs"=1.1
-#
+
 # standard deviations of the proposal distribution (using a lognorm!)
 l_mcmc_loop$priors$SD=l_mcmc_loop$priors$means*command_arg_vals[11]
 names(l_mcmc_loop$priors$SD)=names(l_mcmc_loop$priors$means)
@@ -106,6 +94,12 @@ if (l_mcmc_loop$adj_foi_last_yrs){
 } else {
   l_mcmc_loop$priors$SD[grepl("foi_exp",names(l_mcmc_loop$priors$SD))]=0
 }
+
+# upper limits for some parameters
+l_mcmc_loop$priors$param_upper_lims = c("p_F"=command_arg_vals[14],
+                        "slow_progr_expdep"=command_arg_vals[15],
+                        "foi_init"=command_arg_vals[16]) 
+# "foi_exp_last_yrs"=1.1
 
 ### ### ### ### ### ### ### ### ### ### ### ###
 
