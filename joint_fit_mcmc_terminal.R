@@ -94,7 +94,6 @@ if (l_mcmc_loop$adj_foi_last_yrs){
 } else {
   l_mcmc_loop$priors$SD[grepl("foi_exp",names(l_mcmc_loop$priors$SD))]=0
 }
-
 # upper limits for some parameters
 l_mcmc_loop$priors$param_upper_lims = c("p_F"=command_arg_vals[14],
                         "slow_progr_expdep"=command_arg_vals[15],
