@@ -12,7 +12,7 @@
 # K_emigr=joint_CoB_UK_params$K_emigr
 
 # load main function
-source("fcns/main_fcns.R")
+source("inflow_progr_immigr/functions/main_fcns.R")
 
 # CMD LINE ARGS
 # 1) p_F=command_arg_vals[1], # 0.13

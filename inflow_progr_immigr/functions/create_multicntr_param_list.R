@@ -1,5 +1,5 @@
 # load functions
-if (!exists("parse_args")) { source("fcns/main_fcns.R") }
+if (!exists("parse_args")) { source("inflow_progr_immigr/functions/main_fcns.R") }
 source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 source("inflow_progr_immigr/functions/load_foi_estims.R")
 
