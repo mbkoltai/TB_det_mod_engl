@@ -13,15 +13,13 @@ for (k_val in 1:l_mcmc_loop$niter){
     names(ll_int_mcmc$currentx)=l_mcmc_loop$fit_col_names
     ll_int_mcmc$proposedx = rnorm(n=length(ll_int_mcmc$currentx),
                            mean=ll_int_mcmc$last_accepted_pars,
-                           sd=l_mcmc_loop$priors$SD )
+                           sd=unlist(l_mcmc_loop$priors$SD) )
     # exp( rnorm(n=length(ll_int_mcmc$currentx),
     #     mean=log(ll_int_mcmc$last_accepted_pars), sd=l_mcmc_loop$priors$SD ) )
     names(ll_int_mcmc$proposedx)=l_mcmc_loop$fit_col_names
-    
   }
   
   # CAP some params to avoid nonsensical values
-  
   # p_F (cannot be <0 or >1)
   if (ll_int_mcmc$proposedx[names(ll_int_mcmc$currentx) %in% "p_F"]>1) {
     message("p_F exceeds 1, scale down")
@@ -72,7 +70,8 @@ for (k_val in 1:l_mcmc_loop$niter){
   # tic()
   ll_int_mcmc$l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
     joint_params=joint_CoB_UK_params,
-    fit_params=c(as.list(ll_int_mcmc$proposedx[names(l_fit_params)[1:4]]), ll_int_mcmc$ll_foi),
+    fit_params=c(as.list(ll_int_mcmc$proposedx[names(l_mcmc_loop$priors$means)[1:4]]), 
+                 ll_int_mcmc$ll_foi),
     ethn_names=names(l_ets_plot_multi_cntr),
     list_foi_estimates=c("India"=1,"Pakistan"=1,"Bangladesh"=1,"Sub_Saharan_Africa"=1),
     list_cntr_spec_params=l_cntr_spec_params,
@@ -104,9 +103,9 @@ for (k_val in 1:l_mcmc_loop$niter){
              function(x) ll_int_mcmc$l_incid_age_tfrom_imm[[x]]$LLH))
     # probability wrt priors
     df_mcmc_params$prior_LLH[ll_int_mcmc$k_val] = sum(
-      log( calc_prior_prob(ll_int_mcmc$proposedx, prior_means=l_mcmc_loop$priors$means, 
+      log( calc_prior_prob(ll_int_mcmc$proposedx, prior_means=unlist(l_mcmc_loop$priors$means), 
                            prior_SD=l_mcmc_loop$priors$SD,
-                           param_up_lims=l_mcmc_loop$priors$param_upper_lims) ))
+                           param_up_lims=l_mcmc_loop$priors$param_upper_lims) ) )
     # sum of likelihoods
     df_mcmc_params$LLH_sum[ll_int_mcmc$k_val] = sum(unlist(lapply(names(l_ets_plot_multi_cntr), 
                              function(x) ll_int_mcmc$l_incid_age_tfrom_imm[[x]]$LLH)))

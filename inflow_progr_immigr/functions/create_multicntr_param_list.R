@@ -93,3 +93,6 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
     ETS_tsince_aggr = joint_CoB_UK_params$ETS_time_since_entry_aggr,
     sel_eth = x, joint_params = joint_CoB_UK_params)
 }
+
+rm(list = ls()[(nchar(ls())<6 & !grepl("=",ls())) | grepl("flag",ls()) | 
+     grepl("url|dupl_col|k_multi|lbunch",ls())] )

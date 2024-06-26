@@ -560,17 +560,19 @@ fcn_plot_joint_fit <- function(list_incid_age_tfrom_imm,sel_var,
 # PLOT MULTIPLE JOINT FITS by selected variable
 
 fcn_plot_multiple_joint_fits <- function(
-    sel_var, 
+    sel_var, x_var=NULL,
     list_post_sample_results,list_ets_data,
     list_mcmc_loop,list_cntr_spec_params,
     plot_theme) {
+  
+  if (is.null(x_var)) {x_var=sel_var}
   
 list_post_sample_results$sols %>% bind_rows() %>%
     filter(year %in% unique(list_ets_data[[1]]$df_ets_plot$year)) %>%
     group_by(ethn,year,!!sym(sel_var),k_it) %>%
     summarise(value=sum(value)) %>%
     mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn))) %>%
-ggplot(aes(x=get(sel_var),y=value)) + 
+ggplot(aes(x=get(x_var),y=value)) + 
     facet_grid(ethn~year,scales="free_y") + # 
     geom_line(aes(group = k_it),alpha=1/3) + # color="darkgrey",
     geom_point(data=fcn_ets_reshape_plot(sel_plot_var=sel_var,

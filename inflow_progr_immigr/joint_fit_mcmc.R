@@ -17,7 +17,7 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # assign the fitting params
-l_fit_params = list(p_F=0.13, sigma_F=0.17,
+l_mcmc_loop$priors$means = list(p_F=0.13, sigma_F=0.17,
                     sigma_S_baseval=2/1e4, slow_progr_expdep=0.1,
                     foi_init=list("India"=0.39,"Pakistan"=0.42,
                               "Bangladesh"=0.27,"Sub_Saharan_Africa"=0.38))
@@ -32,38 +32,37 @@ l_foi_estimates$sel_opt = "const"
 l_mcmc_loop$niter=300
 # dataframe for results
 df_mcmc_params=data.frame(matrix(NA,nrow=l_mcmc_loop$niter,
-             ncol=length(c(names(unlist(l_fit_params)),
+             ncol=length(c(names(unlist(l_mcmc_loop$priors$means)),
               paste0("LLH.",names(l_ets_plot_multi_cntr)), 
               "prior_LLH","LLH_sum", "post_LLH","ACCEPT")) ) )
-colnames(df_mcmc_params) <- c(names(unlist(l_fit_params)),
+colnames(df_mcmc_params) <- c(names(unlist(l_mcmc_loop$priors$means)),
               paste0("LLH.",names(l_ets_plot_multi_cntr)), 
               "prior_LLH","LLH_sum", "post_LLH","ACCEPT")
 # initial condition for parameters
-df_mcmc_params[1,names(unlist(l_fit_params))] <- c(unlist(l_fit_params))
+df_mcmc_params[1,names(unlist(l_mcmc_loop$priors$means))] <- c(unlist(l_mcmc_loop$priors$means))
 df_mcmc_params$ACCEPT[1]=T
 class(df_mcmc_params$ACCEPT)="logical"
 
-# upper limits of parameters
-# mean values for priors
-l_mcmc_loop$priors$means = unlist(c((df_mcmc_params %>% select(contains(names(l_fit_params))))[1,]))
-# upper limits for some parameters
+# upper limits for (some) parameters
 l_mcmc_loop$priors$param_upper_lims = c("p_F"=1,"slow_progr_expdep"=1/3,
                                   "foi_init"=0.65) # ,"foi_exp_last_yrs"=1.1
 #
 # standard deviations of the proposal distribution (using a lognorm!)
-l_mcmc_loop$priors$SD=l_mcmc_loop$priors$means*(4/100)
-names(l_mcmc_loop$priors$SD)=names(l_mcmc_loop$priors$means)
+l_mcmc_loop$priors$SD=lapply(l_mcmc_loop$priors$means, function(x) if (length(x)>1) 
+                             {lapply(x, function(x_l) x_l*4/100)} else {x*4/100} )
 
 # allow FOI to change in last 6 yrs when we have no data?
 l_mcmc_loop$adj_foi_last_yrs=F
 if (l_mcmc_loop$adj_foi_last_yrs){
   l_mcmc_loop$priors$SD[grepl("foi_exp",names(l_mcmc_loop$priors$SD))]=0.5/100
-  } else { l_mcmc_loop$priors$SD[grepl("foi_exp",names(l_mcmc_loop$priors$SD))]=0 }
+} else { 
+  l_mcmc_loop$priors$SD[grepl("foi_exp",names(l_mcmc_loop$priors$SD))]=0 
+}
 
 ### ### ### ### ### ### ### ### ### ### ### ### 
 
 # col names
-l_mcmc_loop$fit_col_names <- colnames(df_mcmc_params %>% select(contains(names(l_fit_params))))
+l_mcmc_loop$fit_col_names <- colnames(df_mcmc_params %>% select(contains(names(l_mcmc_loop$priors$means))))
 # RUN THE LOOP
 source("inflow_progr_immigr/functions/run_joint_fit_mcmc_loop.R")
 
@@ -165,11 +164,10 @@ for (k_par in  l_post_sample_results$k_it_sel) {
         sigma_F=l_post_sample_results$df_sel$sigma_F[k_par], 
         sigma_S_baseval=l_post_sample_results$df_sel$sigma_S_baseval[k_par], 
         slow_progr_expdep=l_post_sample_results$df_sel$slow_progr_expdep[k_par],
-        foi_init=list(
-          "India"=l_post_sample_results$df_sel$foi_init.India[k_par],
-          "Pakistan"=l_post_sample_results$df_sel$foi_init.Pakistan[k_par], 
-          "Bangladesh"=l_post_sample_results$df_sel$foi_init.Bangladesh[k_par],
-          "Sub_Saharan_Africa"=l_post_sample_results$df_sel$foi_init.Sub_Saharan_Africa[k_par])),
+        foi_init=list( "India"=l_post_sample_results$df_sel$foi_init.India[k_par],
+                      "Pakistan"=l_post_sample_results$df_sel$foi_init.Pakistan[k_par], 
+                      "Bangladesh"=l_post_sample_results$df_sel$foi_init.Bangladesh[k_par],
+                      "Sub_Saharan_Africa"=l_post_sample_results$df_sel$foi_init.Sub_Saharan_Africa[k_par]) ),
     ethn_names=names(l_ets_plot_multi_cntr),
     list_foi_estimates=l_foi_estimates[["const"]],
     list_cntr_spec_params=l_cntr_spec_params,

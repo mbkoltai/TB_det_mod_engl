@@ -52,7 +52,7 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # assign the fitting params
-l_fit_params = list(p_F=command_arg_vals[1], # 0.23
+l_mcmc_loop$priors$means = list(p_F=command_arg_vals[1], # 0.23
                     sigma_F=command_arg_vals[2], # 0.26
                     sigma_S_baseval=command_arg_vals[3], # 5/1e4
                     slow_progr_expdep=command_arg_vals[4], # 0.05
@@ -64,7 +64,8 @@ l_fit_params = list(p_F=command_arg_vals[1], # 0.23
 # select if FoI in CoB is time-dep, exponential or constant
 l_foi_estimates$sel_opt = c("estims","exp_fits","const")[command_arg_vals[9]]
 
-paste0(paste0(names(l_fit_params),"=",unlist(l_fit_params)),collapse = ", ")
+paste0(paste0(names(l_mcmc_loop$priors$means),"=",
+              unlist(l_mcmc_loop$priors$means)),collapse=", ")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -72,25 +73,22 @@ paste0(paste0(names(l_fit_params),"=",unlist(l_fit_params)),collapse = ", ")
 l_mcmc_loop$niter=command_arg_vals[10]
 # dataframe for results
 df_mcmc_params=data.frame(matrix(NA,nrow=l_mcmc_loop$niter,
-                                 ncol=length(c(names(unlist(l_fit_params)),
+                                 ncol=length(c(names(unlist(l_mcmc_loop$priors$means)),
                                                paste0("LLH.",names(l_ets_plot_multi_cntr)),
                                                "prior_LLH","LLH_sum", "post_LLH","ACCEPT")) ) )
-colnames(df_mcmc_params) <- c(names(unlist(l_fit_params)),
+colnames(df_mcmc_params) <- c(names(unlist(l_mcmc_loop$priors$means)),
                               paste0("LLH.",names(l_ets_plot_multi_cntr)),
                               "prior_LLH","LLH_sum", "post_LLH","ACCEPT")
 # initial condition for parameters
-df_mcmc_params[1,names(unlist(l_fit_params))] <- c(unlist(l_fit_params))
+df_mcmc_params[1,names(unlist(l_mcmc_loop$priors$means))] <- c(unlist(l_mcmc_loop$priors$means))
 df_mcmc_params$ACCEPT[1]=T
 class(df_mcmc_params$ACCEPT)="logical"
 
-# upper limits of parameters
-# mean values for priors
-l_mcmc_loop$priors$means = unlist(c((df_mcmc_params %>% select(contains(names(l_fit_params))))[1,]))
-
 # standard deviations of the proposal distribution (using a lognorm!)
-l_mcmc_loop$priors$SD=l_mcmc_loop$priors$means*command_arg_vals[11]
-names(l_mcmc_loop$priors$SD)=names(l_mcmc_loop$priors$means)
-# allow FOI to change in last 6 yrs when we have no data?
+l_mcmc_loop$priors$SD=lapply(l_mcmc_loop$priors$means, 
+                             function(x) if (length(x)>1) {
+          lapply(x, function(x_l) x_l*command_arg_vals[11]) } else { x*command_arg_vals[11] } )
+
 
 l_mcmc_loop$adj_foi_last_yrs=c(T,F)[command_arg_vals[12]]
 if (l_mcmc_loop$adj_foi_last_yrs){
@@ -107,7 +105,7 @@ l_mcmc_loop$priors$param_upper_lims = c("p_F"=command_arg_vals[14],
 ### ### ### ### ### ### ### ### ### ### ### ###
 
 # col names
-l_mcmc_loop$fit_col_names <- colnames(df_mcmc_params %>% select(contains(names(l_fit_params))))
+l_mcmc_loop$fit_col_names <- colnames(df_mcmc_params %>% select(contains(names(l_mcmc_loop$priors$means))))
 message(paste0(l_mcmc_loop$fit_col_names,collapse=", "))
 # RUN THE LOOP
 source("inflow_progr_immigr/functions/run_joint_fit_mcmc_loop.R")
