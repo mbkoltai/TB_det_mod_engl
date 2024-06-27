@@ -964,9 +964,11 @@ fcn_plot_single_ethn_fit_tsince_age <- function(
 # ETS vs model
 # mode split by Latent type
 
-fcn_plot_all_eth_ets_model_yearly_total <- function(list_ets,list_model_incid,plot_theme) {
+fcn_plot_all_eth_ets_model_yearly_total <- function(list_ets,list_model_incid,
+                                                    fit_params,
+                                                    plot_theme) {
   
-  bind_rows(
+  df_comb = bind_rows(
     bind_rows(lapply(names(list_ets), function(x) 
       list_ets[[x]]$df_ets_plot %>% mutate(eth=x))) %>% 
       group_by(year,eth) %>% summarise(value=sum(value)) %>% 
@@ -979,9 +981,19 @@ fcn_plot_all_eth_ets_model_yearly_total <- function(list_ets,list_model_incid,pl
       group_by(year,eth) %>% mutate(L_all=sum(value)) %>%
       pivot_longer(cols = c(value,L_all)) %>%
       mutate(name=ifelse(name %in% "L_all",name,L_type)) %>%
-      select(!L_type) %>% rename(L_type=name) %>% unique() ) %>%
-    ggplot(aes(x=year,y=value,color=type,linewidth=type)) + facet_wrap(~eth,scales="free_y") +
-    geom_line(aes(group=L_type,linetype=L_type)) + geom_point() +
+      select(!L_type) %>% rename(L_type=name) %>% unique() ) 
+  
+  
+  
+  df_foi = left_join(data.frame(foi=unlist(fit_params$foi_init)) %>% 
+    rownames_to_column(var="eth"),
+    df_comb %>% group_by(eth) %>% summarise(max_val=max(value)))
+  
+df_comb %>%
+ggplot(aes(x=year,y=value)) + facet_wrap(~eth,scales="free_y") +
+    geom_line(aes(color=type,linewidth=type,group=L_type,linetype=L_type)) + 
+    geom_point(aes(color=type)) +
+    geom_text(data=df_foi,aes(x=2006,y=max_val,label=paste0("FOI=",foi)),hjust=0) +
     scale_color_manual(values = c("red","black")) +
     scale_linewidth_manual(values=c(1/6,1/2)) +
     scale_linetype_manual(values = c("solid","solid","dotted","dashed")) +

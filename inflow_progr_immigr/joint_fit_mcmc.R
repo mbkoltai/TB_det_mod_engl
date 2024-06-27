@@ -17,19 +17,20 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # assign the fitting params
-l_mcmc_loop$priors$means = list(p_F=0.13, sigma_F=0.17,
-                    sigma_S_baseval=2/1e4, slow_progr_expdep=0.1,
-                    foi_init=list("India"=0.39,"Pakistan"=0.42,
-                              "Bangladesh"=0.27,"Sub_Saharan_Africa"=0.38))
-# p_F=0.23, sigma_F=0.26, sigma_S_baseval=5/1e4, slow_progr_expdep=0.05,
-# foi_init=list("India"=0.3,"Pakistan"=0.33, "Bangladesh"=0.08,"Sub_Saharan_Africa"=0.25)
-# select if FoI in CoB is time-dep, exponential or constant
-# LLH: -24156.2 (params: 0.132,0.171,0.000267,0.0995, 0.391,0.425,0.268,0.385)
+l_mcmc_loop$priors$means = list(p_F=0.37, sigma_F=0.35,
+                                sigma_S_baseval=4.6/1e4, slow_progr_expdep=0.12,
+                                foi_init=list(
+                                  "India"=0.069,"Pakistan"=0.067,
+                                  "Bangladesh"=0.063,"Sub_Saharan_Africa"=0.068) )
+
+# LLH: -24156.2 (params: 0.132,0.171,0.000267,0.0995,  0.391,0.425,0.268,0.385)
+# LLH: -25952.8 (params: 0.311,0.329,0.000446,0.11,  0.0859,0.0837,0.0817,0.0831)
+
 l_foi_estimates$sel_opt = "const"
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-l_mcmc_loop$niter=300
+l_mcmc_loop$niter=800
 # dataframe for results
 df_mcmc_params=data.frame(matrix(NA,nrow=l_mcmc_loop$niter,
              ncol=length(c(names(unlist(l_mcmc_loop$priors$means)),
@@ -62,13 +63,9 @@ if (l_mcmc_loop$adj_foi_last_yrs){
 ### ### ### ### ### ### ### ### ### ### ### ### 
 
 # col names
-l_mcmc_loop$fit_col_names <- colnames(df_mcmc_params %>% select(contains(names(l_mcmc_loop$priors$means))))
+l_mcmc_loop$fit_col_names <- names(unlist(l_mcmc_loop$priors$means))
 # RUN THE LOOP
 source("inflow_progr_immigr/functions/run_joint_fit_mcmc_loop.R")
-
-# 0.129	0.0917	3.252-06	0.2	  0.48	0.44	0.40	0.5
-# accept (8/28). LLH: -23759.1 (params: 
-# 0.134,0.144,9.8e-05,0.144,   0.426,0.397,0.326,0.465)
 
 ########################## ########################## ##########################
 ########################## ########################## ##########################
@@ -153,7 +150,7 @@ l_post_sample_results = fcn_sample_poster_run_sims(
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by TIME SINCE ENTRY (facets by year, x-axis t since entry)
-log_flag=F
+# log_flag=F
 fcn_plot_multiple_joint_fits(sel_var="n_t_5yr", 
                              list_post_sample_results=l_post_sample_results,
                              list_ets_data=l_ets_plot_multi_cntr,
@@ -162,14 +159,14 @@ fcn_plot_multiple_joint_fits(sel_var="n_t_5yr",
                              plot_theme=standard_theme)
 # SAVE
 if (F) {
-  paste0(l_mcmc_loop$folder_path,l_mcmc_loop$param_subfolder,"/sampling_from_post_TSINCE.png") %>%
-  ggsave(width=33,height=16,units="cm")
+  paste0(l_mcmc_loop$folder_path,l_mcmc_loop$param_subfolder,
+         "/sampling_from_post_TSINCE.png") %>% ggsave(width=33,height=16,units="cm")
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by AGE (facets by years, x-axis age)
-log_flag=F
-fcn_plot_multiple_joint_fits(sel_var="age", flag_ets_line = T,
+# log_flag=F
+fcn_plot_multiple_joint_fits(sel_var="age", flag_ets_line=T,
                              list_post_sample_results=l_post_sample_results,
                              list_ets_data=l_ets_plot_multi_cntr,
                              list_mcmc_loop=l_mcmc_loop,
@@ -183,15 +180,14 @@ if (F) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by year & Age (facets by age, x-axis year)
-fcn_plot_multiple_joint_fits(sel_var="age", x_var = "year",
-                             facet_2nd_var="age",flag_aggreg_age = T,k_age = 13,
-                             flag_ets_line = T,
+fcn_plot_multiple_joint_fits(sel_var="age", x_var="year",
+                             facet_2nd_var="age",k_age=13,
+                             flag_ets_line=T,flag_aggreg_age=T,
                              list_post_sample_results=l_post_sample_results,
                              list_ets_data=l_ets_plot_multi_cntr,
                              list_mcmc_loop=l_mcmc_loop,
                              list_cntr_spec_params=l_cntr_spec_params,
                              plot_theme=standard_theme)
-
 # SAVE
 if (F) {
   paste0(c(with(l_mcmc_loop,c(folder_path,param_subfolder)),
@@ -217,15 +213,11 @@ if (F) {
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# CoB?
-
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### plot immigr inflow
 
-fcn_plot_immigr_totals(joint_pars = joint_CoB_UK_params,
-                       l_cntr_spec_pars = l_cntr_spec_params,
-                       flag_plot_return = T)
+fcn_plot_immigr_totals(joint_pars=joint_CoB_UK_params,
+                       l_cntr_spec_pars=l_cntr_spec_params,
+                       flag_plot_return=T)
 
 # SAVE
 if (F) {
@@ -244,4 +236,3 @@ if (F) {
 #   "Bangladesh"=l_post_sample_results$df_sel$foi_exp_last_yrs.Bangladesh[k_par],
 #   "Sub_Saharan_Africa"=l_post_sample_results$df_sel$foi_exp_last_yrs.Sub_Saharan_Africa[k_par])
 # [[  ifelse(any(is.na(l_post_sample_results$df_sel$foi_exp_last_yrs.India)),2,1) ]]
-
