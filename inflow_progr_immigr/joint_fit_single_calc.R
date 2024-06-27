@@ -85,8 +85,12 @@ l_sol <- fcn_single_run_joint_ode_dde_model(
   list_cntr_spec_pars = l_cntr_spec_params,l_vect_foi = 1)
 toc()
 
-# with(l_foi_estimates,estims[[l_joint_fit_captions$x_sel]]/
-#       estims[[l_joint_fit_captions$x_sel]][1]),
+l_sol$df_dom_reshaped <- fcn_matrix_to_df_incid_age_tfrom_imm(
+  model_output = l_sol$df_dom,
+  default_params = joint_CoB_UK_params,
+  new_params = list(sigma_S=fcn_create_progr_vect_matr(l_params = l_fit_params,
+          joint_params = joint_CoB_UK_params)$sigma_S_vals,
+          sigma_F=l_fit_params$sigma_F))
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # plot fit in UK
@@ -99,26 +103,15 @@ l_joint_fit_captions$llh_val=fcn_calc_log_llh(list_sol = l_sol,
                   sigma_F=l_fit_params$sigma_F,
                   max_t=joint_CoB_UK_params$max_t) )
 
-fcn_plot_incid_model_ETS_tsince_age(
-  df_incid=fcn_incid_age_tfrom_imm(
-    model_output=l_sol$df_dom,
-    joint_params=list(max_agelim=joint_CoB_UK_params$max_agelim,
-                           age_resol=joint_CoB_UK_params$age_resol,
-                           data_start_year=joint_CoB_UK_params$data_start_year,
-                           n_dim=joint_CoB_UK_params$n_dim,
-                           n_age=joint_CoB_UK_params$n_age,
-                           foi_init=l_fit_params$foi_init[[l_joint_fit_captions$x_sel]],
-                           sigma_S=fcn_create_progr_vect_matr(l_params = l_fit_params,
-                                        joint_params = joint_CoB_UK_params)$sigma_S_vals,
-                           sigma_F=l_fit_params$sigma_F)),
-    df_ets=l_ets_plot_multi_cntr[[l_joint_fit_captions$x_sel]]$df_ets_plot,
-    log_flag_val=F, var_plot=c("t_since","age")[1],
-    joint_params = c(l_fit_params[joint_CoB_UK_params$fit_param_names[1:4]],
-                     foi_init=l_fit_params$foi_init[[l_joint_fit_captions$x_sel]],
-                     foi_exp_last_yrs=l_fit_params$foi_exp_last_yrs[[l_joint_fit_captions$x_sel]],
-                   sel_eth_group=l_joint_fit_captions$x_sel),
-    fit_param_names=joint_CoB_UK_params$fit_param_names[1:5],
-    LLH_flag=l_joint_fit_captions$llh_val, stand_theme=standard_theme)
+fcn_plot_single_ethn_fit_tsince_age(
+      df_incid=l_sol$df_dom_reshaped,
+      l_ets=l_ets_plot_multi_cntr,
+      sel_eth_group=l_joint_fit_captions$x_sel,
+      log_flag_val=F, var_plot=c("t_since","age")[1],
+      default_params = joint_CoB_UK_params,
+      fit_params = l_fit_params,
+      LLH_flag=l_joint_fit_captions$llh_val, 
+      stand_theme=standard_theme)
 # SAVE
 if (F) {
   paste0(c("output/inflow_progr_immigr/mcmc/joint_fits/manual_fits/foi_",
@@ -133,7 +126,7 @@ if (F) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # prevalence (in CoB) in 1975 or its dynamics
 l_plot_preval=list("plot_type"=c("stat","dyn")[2],
-                 "var_name"=c("Lf_Ls","Ls","Lf","I")[3])
+                 "var_name"=c("Lf_Ls","Ls","Lf","I")[2])
 fcn_CoB_prevalence_plot(sel_eth=l_joint_fit_captions$x_sel, 
                         joint_sol=l_sol$ode_sol[,-1],
                         plot_type=l_plot_preval$plot_type,

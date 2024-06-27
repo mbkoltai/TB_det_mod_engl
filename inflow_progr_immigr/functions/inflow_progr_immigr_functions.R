@@ -475,16 +475,23 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
     ##########################
     # create dataframe of incident cases
     if (flag_reshape) {
-    list_incid_age_tfrom_imm[[sel_eth_group]][["result"]]=fcn_incid_age_tfrom_imm(
+    list_incid_age_tfrom_imm[[sel_eth_group]][["result"]]=fcn_matrix_to_df_incid_age_tfrom_imm(
       model_output=list_sols$df_dom,
-      joint_params=list(max_agelim=joint_params$max_agelim,
-                        age_resol=joint_params$age_resol,
-                        data_start_year=joint_params$data_start_year,
-                        n_dim=joint_params$n_dim,
-                        n_age=joint_params$n_age,
-                        foi_init=fit_params$foi_init[[sel_eth_group]],
-                        sigma_S=fit_params$sigma_S_vals,
-                        sigma_F=fit_params$sigma_F)) } else {
+      default_params = joint_params,
+      new_params = list(sigma_S=fit_params$sigma_S_vals,
+                          sigma_F=fit_params$sigma_F) )
+      
+      # fcn_incid_age_tfrom_imm(
+      #     model_output=list_sols$df_dom,
+      #     joint_params=list(max_agelim=joint_params$max_agelim,
+      #                   age_resol=joint_params$age_resol,
+      #                   data_start_year=joint_params$data_start_year,
+      #                   n_dim=joint_params$n_dim,
+      #                   n_age=joint_params$n_age,
+      #                   foi_init=fit_params$foi_init[[sel_eth_group]],
+      #                   sigma_S=fit_params$sigma_S_vals,
+      #                   sigma_F=fit_params$sigma_F)) 
+    } else {
       list_incid_age_tfrom_imm[[sel_eth_group]][["result"]]=list_sols$df_dom
                         }
     
@@ -832,20 +839,28 @@ fcn_ets_reshape_plot <- function(sel_plot_var,list_ets_plot) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 
 # plot
-fcn_plot_incid_model_ETS_tsince_age <- function(
-                      df_incid,df_ets,log_flag_val,var_plot,
-                      joint_params,fit_param_names,
-                      LLH_flag, stand_theme) { # flag_imm_scale,scale_year,
+fcn_plot_single_ethn_fit_tsince_age <- function(
+    df_incid,l_ets,
+    log_flag_val,var_plot,
+    default_params,
+    fit_params,
+    sel_eth_group,
+    LLH_flag, stand_theme) { # flag_imm_scale,scale_year,
+  
+  df_ets = l_ets[[sel_eth_group]]$df_ets_plot
+  fit_params = c(fit_params[!grepl("foi",names(fit_params))],
+                 fit_params$foi_init[sel_eth_group])
+  fit_param_names=names(fit_params)
   
   par_caption=gsub("sigma","σ",
-          paste0(c(fit_param_names,
-                ifelse(joint_params$flag_imm_scale,"scalefrom","scaleinflow")),
-                "=", c(signif(unlist(joint_params[fit_param_names]),digits=2),
-                            ifelse(joint_params$flag_imm_scale,joint_params$scale_year,NA) ), 
-                collapse=",") )
+                   paste0(c(gsub(sel_eth_group,"FOI",fit_param_names),
+                            ifelse(default_params$flag_imm_scale,"scalefrom","scaleinflow")),
+                          "=", c(signif(unlist(fit_params),digits=2),
+                                 ifelse(default_params$flag_imm_scale,default_params$scale_year,NA) ), 
+                          collapse=",") )
   
-  # message(paste0(c(signif(unlist(joint_params[fit_param_names]),digits=2),
-  #           ifelse(joint_params$flag_imm_scale,joint_params$scale_year,NA) ),",") )
+  # message(paste0(c(signif(unlist(default_params[fit_param_names]),digits=2),
+  #           ifelse(default_params$flag_imm_scale,default_params$scale_year,NA) ),",") )
   
   if (grepl("t|t_since",var_plot)) {
     p_model_data <- bind_rows(
@@ -857,7 +872,7 @@ fcn_plot_incid_model_ETS_tsince_age <- function(
       df_ets %>% group_by(n_t_5yr,year) %>%
         summarise(value=sum(value),type="ETS") ) %>%
       filter(year %in% unique(df_ets$year)) %>%
-ggplot(aes(x=n_t_5yr,y=value,color=type)) +
+      ggplot(aes(x=n_t_5yr,y=value,color=type)) +
       facet_wrap(~year,scales = "free_y") + # 
       geom_line(aes(linewidth=type)) + 
       geom_point(aes(size=type),alpha=1/2) + 
@@ -866,7 +881,7 @@ ggplot(aes(x=n_t_5yr,y=value,color=type)) +
       scale_color_manual(values=c("red","black"))  +
       xlab("yrs since entry") + ylab("n cases") + 
       labs(color="",linewidth="",size="",caption=par_caption) +
-      ggtitle(label=joint_params$sel_eth_group,
+      ggtitle(label=sel_eth_group,
               subtitle=ifelse(!is.na(LLH_flag),paste0("logLLH=",round(LLH_flag)),"")) +
       theme_bw() + stand_theme + theme(axis.text.y=element_text(size=9))
     
@@ -891,7 +906,7 @@ ggplot(aes(x=n_t_5yr,y=value,color=type)) +
       scale_color_manual(values=c("red","black")) +
       xlab("") + ylab("n cases") + 
       labs(color="",linewidth="",size="",caption=par_caption ) +
-      ggtitle(label=joint_params$sel_eth_group,
+      ggtitle(label=sel_eth_group,
               subtitle=ifelse(!is.na(LLH_flag),paste0("logLLH=",round(LLH_flag)),"")) + 
       theme_bw() + stand_theme + # scale_y_log10() +
       theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=10))
@@ -996,38 +1011,73 @@ fcn_CoB_prevalence_plot <- function(sel_eth,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### convert output matrix (domestic prevalence of Ls/Lf) to dataframe ----
 
-fcn_incid_age_tfrom_imm <- function(model_output,joint_params)  {
+# fcn_incid_age_tfrom_imm <- function(model_output,joint_params)  {
+#   
+#   age_upp_lim <- joint_params$max_agelim
+#   age_res <- joint_params$age_resol
+#   
+#   model_output %>% data.frame() %>% 
+#     mutate(time=row_number(), # *joint_params$time_step,
+#            year=time+joint_params$data_start_year-1) %>%
+#     pivot_longer(!c(time,year)) %>% # 
+#     mutate(var_num=as.numeric(gsub("X","",name)) - 
+#              ifelse(as.numeric(gsub("X","",name)) <= joint_params$n_dim,0,1)*joint_params$n_dim,
+#            n_t_imm=ceiling(var_num/(joint_params$n_age))*age_res,
+#            agegroup=var_num %% (age_upp_lim/age_res),
+#            agegroup=ifelse(agegroup==0,age_upp_lim/age_res,agegroup),
+#            age_val=agegroup*age_res,
+#            n_t_5yr=ceiling(n_t_imm/5)*5,
+#            age_5yr=ceiling(age_val/5),
+#            L_type=ifelse(as.numeric(
+#              gsub("X","",name))<=joint_params$n_dim,"L_s","L_f"),
+#            # convert prevalence to incidence - consider time steps too!!
+#            value=ifelse(as.numeric(gsub("X","",name))<=joint_params$n_dim,
+#                         value*joint_params$sigma_S[agegroup],
+#                         value*joint_params$sigma_F)) %>%
+#     relocate(value,.after=last_col() ) %>%
+#     group_by(time,year,n_t_5yr,age_5yr,L_type) %>%
+#     summarise(value=sum(value)) %>%
+#     mutate(age=paste0("[",(age_5yr-1)*5,",",age_5yr*5,")"),
+#            age_5yr=ifelse(age_5yr>(age_upp_lim/5-1),age_upp_lim/5,age_5yr),
+#            age=ifelse(age_5yr>=age_upp_lim/5,"85+",age),
+#            age=factor(age,levels=unique(age))) 
+#   # %>% relocate(age,.after=age_5yr) %>% relocate(year,.after=time)
+# 
+# }
+
+fcn_matrix_to_df_incid_age_tfrom_imm <- function(model_output,
+                                                 default_params,
+                                                 new_params)  {
   
-  age_upp_lim <- joint_params$max_agelim
-  age_res <- joint_params$age_resol
+  age_upp_lim <- default_params$max_agelim
+  age_res <- default_params$age_resol
   
   model_output %>% data.frame() %>% 
     mutate(time=row_number(), # *joint_params$time_step,
-           year=time+joint_params$data_start_year-1) %>%
+           year=time+default_params$data_start_year-1) %>%
     pivot_longer(!c(time,year)) %>% # 
     mutate(var_num=as.numeric(gsub("X","",name)) - 
-             ifelse(as.numeric(gsub("X","",name)) <= joint_params$n_dim,0,1)*joint_params$n_dim,
-           n_t_imm=ceiling(var_num/(joint_params$n_age))*age_res,
+             ifelse(as.numeric(gsub("X","",name)) <= default_params$n_dim,0,1)*default_params$n_dim,
+           n_t_imm=ceiling(var_num/(default_params$n_age))*age_res,
            agegroup=var_num %% (age_upp_lim/age_res),
            agegroup=ifelse(agegroup==0,age_upp_lim/age_res,agegroup),
            age_val=agegroup*age_res,
            n_t_5yr=ceiling(n_t_imm/5)*5,
            age_5yr=ceiling(age_val/5),
            L_type=ifelse(as.numeric(
-             gsub("X","",name))<=joint_params$n_dim,"L_s","L_f"),
+             gsub("X","",name))<=default_params$n_dim,"L_s","L_f"),
            # convert prevalence to incidence - consider time steps too!!
-           value=ifelse(as.numeric(gsub("X","",name))<=joint_params$n_dim,
-                        value*joint_params$sigma_S[agegroup],
-                        value*joint_params$sigma_F)) %>%
+           value=ifelse(as.numeric(gsub("X","",name))<=default_params$n_dim,
+                        value*new_params$sigma_S[agegroup],
+                        value*new_params$sigma_F)) %>%
     relocate(value,.after=last_col() ) %>%
     group_by(time,year,n_t_5yr,age_5yr,L_type) %>%
     summarise(value=sum(value)) %>%
     mutate(age=paste0("[",(age_5yr-1)*5,",",age_5yr*5,")"),
            age_5yr=ifelse(age_5yr>(age_upp_lim/5-1),age_upp_lim/5,age_5yr),
            age=ifelse(age_5yr>=age_upp_lim/5,"85+",age),
-           age=factor(age,levels=unique(age))) 
-  # %>% relocate(age,.after=age_5yr) %>% relocate(year,.after=time)
-
+           age=factor(age,levels=unique(age)))
+  
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
