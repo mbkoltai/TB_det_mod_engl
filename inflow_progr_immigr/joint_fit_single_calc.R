@@ -156,7 +156,7 @@ if (F) {
 }
 
 # total_immigr inflow
-fcn_plot_immigr_totals(joint_pars = joint_CoB_UK_params,
+fcn_plot_immigr_totals(joint_pars = joint_CoB_UK_params,min_plot_year = 1990,
                        l_cntr_spec_pars = l_cntr_spec_params,
                        flag_plot_return = T) # ,min_plot_year = 1980
 
