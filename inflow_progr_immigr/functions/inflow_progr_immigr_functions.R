@@ -894,11 +894,11 @@ fcn_plot_single_ethn_fit_tsince_age <- function(
   fit_param_names=names(fit_params)
   
   par_caption=gsub("sigma","σ",
-                   paste0(c(gsub(sel_eth_group,"FOI",fit_param_names),
-                            ifelse(default_params$flag_imm_scale,"scalefrom","scaleinflow")),
-                          "=", c(signif(unlist(fit_params),digits=2),
-                                 ifelse(default_params$flag_imm_scale,default_params$scale_year,NA) ), 
-                          collapse=",") )
+          paste0(c(gsub(sel_eth_group,"FOI",fit_param_names),
+              ifelse(default_params$flag_imm_scale,"scalefrom","scaleinflow")),
+              "=", c(signif(unlist(fit_params),digits=2),
+                  ifelse(default_params$flag_imm_scale,default_params$scale_year,NA) ), 
+                  collapse=",") )
   
   # message(paste0(c(signif(unlist(default_params[fit_param_names]),digits=2),
   #           ifelse(default_params$flag_imm_scale,default_params$scale_year,NA) ),",") )
@@ -958,9 +958,41 @@ fcn_plot_single_ethn_fit_tsince_age <- function(
   p_model_data
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# plot total case numbers per year for all ethn groups ---------------------------
+# ETS vs model
+# mode split by Latent type
+
+fcn_plot_all_eth_ets_model_yearly_total <- function(list_ets,list_model_incid,plot_theme) {
+  
+  bind_rows(
+    bind_rows(lapply(names(list_ets), function(x) 
+      list_ets[[x]]$df_ets_plot %>% mutate(eth=x))) %>% 
+      group_by(year,eth) %>% summarise(value=sum(value)) %>% 
+      mutate(type="data",L_type="all"),
+    bind_rows(lapply(names(list_model_incid), function(x) 
+      list_model_incid[[x]]$result %>% mutate(eth=x))) %>% 
+      filter(year %in% unique(list_ets$India$matr_ets$year) ) %>%
+      group_by(year,eth,L_type) %>% 
+      summarise(value=sum(value)) %>% mutate(type="model") %>%
+      group_by(year,eth) %>% mutate(L_all=sum(value)) %>%
+      pivot_longer(cols = c(value,L_all)) %>%
+      mutate(name=ifelse(name %in% "L_all",name,L_type)) %>%
+      select(!L_type) %>% rename(L_type=name) %>% unique() ) %>%
+    ggplot(aes(x=year,y=value,color=type,linewidth=type)) + facet_wrap(~eth,scales="free_y") +
+    geom_line(aes(group=L_type,linetype=L_type)) + geom_point() +
+    scale_color_manual(values = c("red","black")) +
+    scale_linewidth_manual(values=c(1/6,1/2)) +
+    scale_linetype_manual(values = c("solid","solid","dotted","dashed")) +
+    scale_x_continuous(breaks=unique(list_ets$India$matr_ets$year)) +
+    xlab("") + ylim(c(0,NA)) + theme_bw() + plot_theme
+}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# shape ETS data
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# shape ETS data ---------------------------
+
 # ETS_time_since_entry_aggr,,levels(incid_age_tfrom_imm$age)
 fcn_df_ETS_plot <- function(ETS_tsince_aggr,sel_eth,cob_params,joint_params) {
   

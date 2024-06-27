@@ -18,11 +18,13 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # assign the fitting params
-l_fit_params = list(p_F=0.18, sigma_F=0.24,
-                    sigma_S_baseval=5e-4, slow_progr_expdep=0.08,
-                    foi_init=list("India"=0.166,"Pakistan"=0.49,
-                          "Bangladesh"=0.2,"Sub_Saharan_Africa"=0.21))
 l_foi_estimates$sel_opt = "const"
+l_fit_params = list(p_F=0.5, sigma_F=0.24,
+                    sigma_S_baseval=5/1e4, slow_progr_expdep=0.08,
+                    foi_init=list(
+                      "India"=round(0.15/3,3),"Pakistan"=0.485/10,
+                      "Bangladesh"=round(0.16/3,3),
+                      "Sub_Saharan_Africa"=round(0.17/3,3)))
 
 # LLH: -24156.2 (params: 0.132,0.171,0.000267,0.0995,0.391,0.425,0.268,0.385)
 # LLH: -23237.5 (params: 0.12,0.0839,3.84e-05,0.174,0.38,0.513,0.447,0.631)
@@ -72,11 +74,31 @@ if (F) {
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# plot total numbers in ETS vs model
+fcn_plot_all_eth_ets_model_yearly_total(list_ets = l_ets_plot_multi_cntr,
+                                        list_model_incid = l_incid_age_tfrom_imm,
+                                        plot_theme = standard_theme)
+# SAVE
+if (F) {
+  paste0(c("output/inflow_progr_immigr/mcmc/joint_fits/manual_fits/foi_",
+           l_foi_estimates$sel_opt,"/",
+           paste0(paste0(gsub("_|baseval","",names(l_fit_params)[1:4]),
+                         signif(unlist(l_fit_params[names(l_fit_params)[1:4]]),2) ),
+                  collapse="_"),"/", "all_eth_totals_fit_Ltypes.png"),collapse="") %>% 
+    ggsave(width=44,height=22,units="cm")
+}
+
+# total_immigr inflow
+fcn_plot_immigr_totals(joint_pars = joint_CoB_UK_params,min_plot_year = 1990,
+                       l_cntr_spec_pars = l_cntr_spec_params,
+                       flag_plot_return = T) # ,min_plot_year = 1980
+
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# simulate/plot one group -------------------
+# simulate/plot ONE ETHNIC GROUP group -------------------
 
 l_joint_fit_captions$x_sel=c("India","Pakistan",
-                             "Bangladesh","Sub_Saharan_Africa")[1]
+                             "Bangladesh","Sub_Saharan_Africa")[2]
 tic()
 l_sol <- fcn_single_run_joint_ode_dde_model(
   sel_eth = l_joint_fit_captions$x_sel,
@@ -103,7 +125,7 @@ l_joint_fit_captions$llh_val=fcn_calc_log_llh(
 
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# plot fit in UK
+# plot fit for ONE ETHNIC group (in UK)
 fcn_plot_single_ethn_fit_tsince_age(
       df_incid=l_sol$df_dom_reshaped,
       l_ets=l_ets_plot_multi_cntr,
@@ -123,42 +145,6 @@ if (F) {
     ggsave(width=44,height=22,units="cm")
 }
 
-# plot total numbers in ETS vs model
-bind_rows(
-  bind_rows(lapply(names(l_incid_age_tfrom_imm), function(x) 
-    l_ets_plot_multi_cntr[[x]]$df_ets_plot %>% mutate(eth=x))) %>% 
-  group_by(year,eth) %>% summarise(value=sum(value)) %>% 
-    mutate(type="data",L_type="all"),
-  bind_rows(lapply(names(l_incid_age_tfrom_imm), function(x) 
-    l_incid_age_tfrom_imm[[x]]$result %>% mutate(eth=x))) %>% 
-  filter(year %in% unique(l_ets_plot_multi_cntr$India$matr_ets$year) ) %>%
-  group_by(year,eth,L_type) %>% 
-  summarise(value=sum(value)) %>% mutate(type="model") %>%
-    group_by(year,eth) %>% mutate(L_all=sum(value)) %>%
-    pivot_longer(cols = c(value,L_all)) %>%
-    mutate(name=ifelse(name %in% "L_all",name,L_type)) %>%
-    select(!L_type) %>% rename(L_type=name) %>% unique() ) %>%
-ggplot(aes(x=year,y=value,color=type,linewidth=type)) + facet_wrap(~eth,scales="free_y") +
-  geom_line(aes(group=L_type,linetype=L_type)) + geom_point() +
-  scale_color_manual(values = c("red","black")) +
-  scale_linewidth_manual(values=c(1/6,1/2)) +
-  scale_linetype_manual(values = c("solid","solid","dotted","dashed")) +
-  scale_x_continuous(breaks=unique(l_ets_plot_multi_cntr$India$matr_ets$year)) +
-  ylim(c(0,NA)) + theme_bw() + standard_theme
-# SAVE
-if (F) {
-  paste0(c("output/inflow_progr_immigr/mcmc/joint_fits/manual_fits/foi_",
-           l_foi_estimates$sel_opt,"/",
-           paste0(paste0(gsub("_|baseval","",names(l_fit_params)[1:4]),
-                         signif(unlist(l_fit_params[names(l_fit_params)[1:4]]),2) ),
-                  collapse="_"),"/", "all_eth_totals_fit_Ltypes.png"),collapse="") %>% 
-    ggsave(width=44,height=22,units="cm")
-}
-
-# total_immigr inflow
-fcn_plot_immigr_totals(joint_pars = joint_CoB_UK_params,min_plot_year = 1990,
-                       l_cntr_spec_pars = l_cntr_spec_params,
-                       flag_plot_return = T) # ,min_plot_year = 1980
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
