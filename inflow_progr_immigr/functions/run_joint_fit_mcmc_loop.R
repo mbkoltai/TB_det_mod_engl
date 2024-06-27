@@ -143,6 +143,8 @@ for (k_val in 1:l_mcmc_loop$niter){
   } # if output has NaNs
 }
 
+rm(list = c("ll_int_mcmc","k_val"))
+
 # list(
 #   p_F=ll_int_mcmc$proposedx["p_F"], 
 #   sigma_F=ll_int_mcmc$proposedx["sigma_F"], 

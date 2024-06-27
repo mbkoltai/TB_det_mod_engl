@@ -85,24 +85,25 @@ l_sol <- fcn_single_run_joint_ode_dde_model(
   list_cntr_spec_pars = l_cntr_spec_params,l_vect_foi = 1)
 toc()
 
+# create dataframe of incid cases
 l_sol$df_dom_reshaped <- fcn_matrix_to_df_incid_age_tfrom_imm(
   model_output = l_sol$df_dom,
   default_params = joint_CoB_UK_params,
-  new_params = list(sigma_S=fcn_create_progr_vect_matr(l_params = l_fit_params,
-          joint_params = joint_CoB_UK_params)$sigma_S_vals,
+  new_params = list(sigma_S=fcn_create_progr_vect_matr(l_params=l_fit_params,
+          default_params=joint_CoB_UK_params)$sigma_S_vals,
           sigma_F=l_fit_params$sigma_F))
+# calc LLH
+l_joint_fit_captions$llh_val=fcn_calc_log_llh(
+  list_sol = l_sol,
+  list_ets = l_ets_plot_multi_cntr[[l_joint_fit_captions$x_sel]],
+  default_params=joint_CoB_UK_params,
+  new_params=list(sigma_S=fcn_create_progr_vect_matr(l_params=l_fit_params,
+        default_params=joint_CoB_UK_params)$sigma_S_vals,
+  sigma_F=l_fit_params$sigma_F) )
+
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # plot fit in UK
-l_joint_fit_captions$llh_val=fcn_calc_log_llh(list_sol = l_sol,
-                 list_ets = l_ets_plot_multi_cntr[[l_joint_fit_captions$x_sel]],
-                 joint_params = list( n_dim=joint_CoB_UK_params$n_dim, 
-                    n_age=joint_CoB_UK_params$n_age,
-                    sigma_S=fcn_create_progr_vect_matr(l_params = l_fit_params,
-                        joint_params = joint_CoB_UK_params)$sigma_S_vals,
-                  sigma_F=l_fit_params$sigma_F,
-                  max_t=joint_CoB_UK_params$max_t) )
-
 fcn_plot_single_ethn_fit_tsince_age(
       df_incid=l_sol$df_dom_reshaped,
       l_ets=l_ets_plot_multi_cntr,
@@ -121,6 +122,43 @@ if (F) {
                 collapse="_"),"/", l_joint_fit_captions$x_sel,"_fit.png"),collapse="") %>% 
     ggsave(width=44,height=22,units="cm")
 }
+
+# plot total numbers in ETS vs model
+bind_rows(
+  bind_rows(lapply(names(l_incid_age_tfrom_imm), function(x) 
+    l_ets_plot_multi_cntr[[x]]$df_ets_plot %>% mutate(eth=x))) %>% 
+  group_by(year,eth) %>% summarise(value=sum(value)) %>% 
+    mutate(type="data",L_type="all"),
+  bind_rows(lapply(names(l_incid_age_tfrom_imm), function(x) 
+    l_incid_age_tfrom_imm[[x]]$result %>% mutate(eth=x))) %>% 
+  filter(year %in% unique(l_ets_plot_multi_cntr$India$matr_ets$year) ) %>%
+  group_by(year,eth,L_type) %>% 
+  summarise(value=sum(value)) %>% mutate(type="model") %>%
+    group_by(year,eth) %>% mutate(L_all=sum(value)) %>%
+    pivot_longer(cols = c(value,L_all)) %>%
+    mutate(name=ifelse(name %in% "L_all",name,L_type)) %>%
+    select(!L_type) %>% rename(L_type=name) %>% unique() ) %>%
+ggplot(aes(x=year,y=value,color=type,linewidth=type)) + facet_wrap(~eth,scales="free_y") +
+  geom_line(aes(group=L_type,linetype=L_type)) + geom_point() +
+  scale_color_manual(values = c("red","black")) +
+  scale_linewidth_manual(values=c(1/6,1/2)) +
+  scale_linetype_manual(values = c("solid","solid","dotted","dashed")) +
+  scale_x_continuous(breaks=unique(l_ets_plot_multi_cntr$India$matr_ets$year)) +
+  ylim(c(0,NA)) + theme_bw() + standard_theme
+# SAVE
+if (F) {
+  paste0(c("output/inflow_progr_immigr/mcmc/joint_fits/manual_fits/foi_",
+           l_foi_estimates$sel_opt,"/",
+           paste0(paste0(gsub("_|baseval","",names(l_fit_params)[1:4]),
+                         signif(unlist(l_fit_params[names(l_fit_params)[1:4]]),2) ),
+                  collapse="_"),"/", "all_eth_totals_fit_Ltypes.png"),collapse="") %>% 
+    ggsave(width=44,height=22,units="cm")
+}
+
+# total_immigr inflow
+fcn_plot_immigr_totals(joint_pars = joint_CoB_UK_params,
+                       l_cntr_spec_pars = l_cntr_spec_params,
+                       flag_plot_return = T) # ,min_plot_year = 1980
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 

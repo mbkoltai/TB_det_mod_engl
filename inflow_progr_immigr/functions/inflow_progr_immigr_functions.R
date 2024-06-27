@@ -197,18 +197,59 @@ fcn_params_list_create <- function(max_age,max_t_fromimmigr,age_bracket_size,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### create the progression vector (sigma_F/sigma_S and matrices from scalars
 
-fcn_create_progr_vect_matr <- function(l_params,joint_params) {
+fcn_create_progr_vect_matr <- function(l_params,default_params) {
   l_params$sigma_S_vals <- with(l_params,
-                                sigma_S_baseval*exp(slow_progr_expdep*(0:(joint_params$n_age-1))))
-  l_params$K_progr_slow <- matrix(0,nrow=joint_params$n_dim,
-                                  ncol=joint_params$n_dim)
+                                sigma_S_baseval*exp(slow_progr_expdep*(0:(default_params$n_age-1))))
+  l_params$K_progr_slow <- matrix(0,nrow=default_params$n_dim,
+                                  ncol=default_params$n_dim)
   l_params$K_progr_fast <- l_params$K_progr_slow
   diag(l_params$K_progr_slow) = with(l_params,-rep(sigma_S_vals,
-                        joint_params$max_t/joint_params$d_age))
+                                                   default_params$max_t/default_params$d_age))
   diag(l_params$K_progr_fast) = with(l_params,
-                                     -rep(sigma_F,joint_params$n_dim))
+                                     -rep(sigma_F,default_params$n_dim))
   
   l_params
+  
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+
+fcn_plot_immigr_totals <- function(joint_pars,l_cntr_spec_pars,
+                                   min_plot_year=NA,
+                                   flag_plot_return=F) {
+  
+  x_imm_plot = with(joint_pars, 
+      bind_rows(lapply(names(l_cntr_spec_pars), function(x)
+          data.frame(year=data_start_year:sim_end_yr,
+               CoB=x, n_imm=rowSums(
+                 l_cntr_spec_pars[[x]]$m_inflow_total_volumes
+                 )[1:((sim_end_yr-data_start_year)+1)]))) )
+  
+  max_y_vals = x_imm_plot %>% group_by(CoB) %>% 
+    summarise(max_val=0.9*max(n_imm)/1e3,
+              max_year=joint_pars$data_start_year+which.max(n_imm)-1)
+  
+  if (!is.na(min_plot_year)) {
+    x_imm_plot <- x_imm_plot %>% filter(year>=min_plot_year)
+  }
+  
+  # message(paste0(round(max_y_vals),collapse = ","))
+  
+  if (flag_plot_return) {
+  x_imm_plot %>%
+    ggplot(aes(x=year,y=n_imm/1e3)) + facet_wrap(~CoB,scales = "free_y") +
+    geom_line() + geom_point() + 
+    geom_vline(data=data.frame(CoB=names(l_cntr_spec_pars),
+                               max_year=(joint_pars$data_start_year-1)+unlist(
+      lapply(names(l_cntr_spec_pars), function(x) 
+        which.max(rowSums(l_cntr_spec_pars[[x]]$m_inflow_total_volumes)) ))),
+      aes(xintercept = max_year),color="red") +
+    geom_text(data=max_y_vals,aes(label = max_year,x=max_year-2,y=max_val),color="red") +
+    scale_y_continuous(limits = c(0,NA)) + xlab("") + ylab("thousand immigrants") +
+    theme_bw() 
+    } else {
+    return(x_imm_plot)  
+    }
   
 }
 
@@ -372,7 +413,7 @@ fcn_single_run_joint_ode_dde_model <- function(fit_params,sel_eth,joint_pars,
     # country-INDEPENDENT fitting params
     p_F=fit_params$p_F,
     sigma_S=fcn_create_progr_vect_matr(l_params=fit_params,
-                                       joint_params = joint_pars)$sigma_S_vals,
+                                       default_params=joint_pars)$sigma_S_vals,
     sigma_F=fit_params$sigma_F,
     # country-SPECIFIC fitting (FOI) params
     foi_init=fit_params$foi_init[[sel_eth]],
@@ -389,9 +430,9 @@ fcn_single_run_joint_ode_dde_model <- function(fit_params,sel_eth,joint_pars,
     K_emigr=list_cntr_spec_pars[[sel_eth]]$K_emigr,
     # functions of fitting params
     K_progr_slow=fcn_create_progr_vect_matr(l_params = fit_params,
-                                            joint_params = joint_pars)$K_progr_slow,
+                                            default_params=joint_pars)$K_progr_slow,
     K_progr_fast=fcn_create_progr_vect_matr(l_params = fit_params,
-                                            joint_params = joint_pars)$K_progr_fast)  )
+                                            default_params = joint_pars)$K_progr_fast)  )
   
 }
 
@@ -408,7 +449,7 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
                                              flag_reshape) {
   # reassign progr matrices
   fit_params <- fcn_create_progr_vect_matr(l_params = fit_params,
-                                           joint_params = joint_params)
+                                           default_params = joint_params)
   
   # RUN
   list_incid_age_tfrom_imm <- list()
@@ -500,11 +541,9 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
     list_incid_age_tfrom_imm[[sel_eth_group]][["LLH"]] = fcn_calc_log_llh(
       list_sol = list_sols,
       list_ets = list_ets_all_cntrs[[sel_eth_group]],
-      joint_params = list( n_dim=joint_params$n_dim, 
-                           n_age=joint_params$n_age,
-                           sigma_S=fit_params$sigma_S_vals,
-                           sigma_F=fit_params$sigma_F,
-                           max_t=joint_params$max_t))
+      default_params=joint_params,
+      new_params = list(sigma_S=fit_params$sigma_S_vals,
+                           sigma_F=fit_params$sigma_F) )
     
   }
   # END of LOOP
@@ -798,19 +837,21 @@ calc_prior_prob <- function(prop_par,prior_means,prior_SD,param_up_lims) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # list_sol=list_joint_sol, list_ets=l_ets_plot
 
-fcn_calc_log_llh <- function(list_sol,list_ets,joint_params) {
+fcn_calc_log_llh <- function(list_sol,list_ets,
+                             default_params,
+                             new_params) {
   
   matrix_model <- fnc_reshape_modeloutput_matrix(
     model_output=list_sol[["df_dom"]], 
-    param_list=list( n_dim=joint_params$n_dim, 
-                     n_age=joint_params$n_age,
-                     sigma_S=joint_params$sigma_S,
-                     sigma_F=joint_params$sigma_F),
+    param_list=list( n_dim=default_params$n_dim, 
+                     n_age=default_params$n_age,
+                     sigma_S=new_params$sigma_S,
+                     sigma_F=new_params$sigma_F),
     row_inds=list_ets$ets_row_inds)
   
   # LIKELIHOOD CALCULATION
   LOG_LLH_VAL = dpois(x=c( as.matrix(
-    (list_ets$matr_ets %>% filter(n_t_since_imm<=joint_params$max_t/5))[,-(1:2)] ) ),
+    (list_ets$matr_ets %>% filter(n_t_since_imm<=default_params$max_t/5))[,-(1:2)] ) ),
     lambda=c(matrix_model),log=T)
   
   sum(LOG_LLH_VAL[!is.infinite(LOG_LLH_VAL)],na.rm=T)

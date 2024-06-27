@@ -222,21 +222,10 @@ if (F) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### plot immigr inflow
-bind_rows(lapply(names(l_cntr_spec_params), function(x)
-       data.frame(year=1975:2020,CoB=x,
-         n_imm=rowSums(l_cntr_spec_params[[x]]$m_inflow_total_volumes)[1:46]))) %>%
-ggplot(aes(x=year,y=n_imm)) + facet_wrap(~CoB,scales = "free_y") +
-  geom_line() + geom_point() + 
-  geom_vline(data=data.frame(CoB=names(l_cntr_spec_params),max_year=1974+unlist(
-    lapply(names(l_cntr_spec_params), function(x) 
-          which.max(rowSums(l_cntr_spec_params[[x]]$m_inflow_total_volumes)) ))),
-    aes(xintercept = max_year),color="red") +
-  geom_text(data=data.frame(CoB=names(l_cntr_spec_params),max_val=0.9*c(95829,45640, 20966,65215),
-        max_year=1974+unlist(lapply(names(l_cntr_spec_params), function(x) 
-      which.max(rowSums(l_cntr_spec_params[[x]]$m_inflow_total_volumes)) ))),
-    aes(label = max_year,x=max_year-2,y=max_val),color="red") +
-  scale_y_continuous(limits = c(0,NA)) + xlab("") +
-  theme_bw()
+
+fcn_plot_immigr_totals(joint_pars = joint_CoB_UK_params,
+                       l_cntr_spec_pars = l_cntr_spec_params,
+                       flag_plot_return = T)
 
 # SAVE
 if (F) {
