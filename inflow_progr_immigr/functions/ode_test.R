@@ -3,17 +3,8 @@ source("inflow_progr_immigr/functions/algebr_ode_solve_fcns.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ###
 # params
-l_seir_params <- list(); l_seir_params$sel_cntr <- "India"
-
-# population data
-# 1881:2020 (simulated)
-plot(1881:2020, with(l_cntr_spec_params$India,rowSums(CoB_pop_dyn)),ylab = "pop size (millions)" )
-# 1950:2020 ( every 5 year)
-lines(seq.default(1950,2020,by=5), with(l_cntr_spec_params$India, CoB_pop_age_struct %>% 
-    group_by(year) %>% summarise(value=sum(value)))$value*1e3, col="blue",type="b")
-# values in 1975
-l_cntr_spec_params[[l_seir_params$sel_cntr]]$CoB_pop_dyn[with(joint_CoB_UK_params,data_start_year-sim_start_yr)+1,]
-
+l_seir_params <- list(sel_cntr=names(l_cntr_spec_params)[4],
+            start_yr_ind=with(joint_CoB_UK_params,data_start_year-sim_start_yr)+1)
 # create param list
 l_seir_params <- c(l_seir_params,with(joint_CoB_UK_params, 
   list(n_age=n_age,d_age=d_age,foi_init=0.04, 
@@ -26,9 +17,19 @@ l_seir_params <- c(l_seir_params,with(joint_CoB_UK_params,
        birth_rate=l_cntr_spec_params[[l_seir_params$sel_cntr]]$ann_births[
          with(joint_CoB_UK_params,data_start_year-agestr_data_start_yr)],
        C_M=l_cntr_spec_params[[l_seir_params$sel_cntr]]$cont_matr,
-       start_yr_ind=with(joint_CoB_UK_params,data_start_year-sim_start_yr)+1)) )
-# initial cond in 1975
-l_seir_params$init_cond <- with(l_seir_params,l_cntr_spec_params[[sel_cntr]]$CoB_pop_dyn[start_yr_ind,])
+       # initial cond in 1975
+       init_cond=with(l_seir_params,l_cntr_spec_params[[sel_cntr]]$CoB_pop_dyn[start_yr_ind,]))) )
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# population data
+# 1881:2020 (simulated)
+plot(1881:2020, with(l_cntr_spec_params[[l_seir_params$sel_cntr]],rowSums(CoB_pop_dyn))/1e6,
+     ylab="pop size (millions)" )
+# 1950:2020 ( every 5 year)
+lines(seq.default(1950,2020,by=5), with(l_cntr_spec_params[[l_seir_params$sel_cntr]], CoB_pop_age_struct %>% 
+      group_by(year) %>% summarise(value=sum(value)))$value/1e3, col="blue",type="b")
+# values in 1975
+round(l_cntr_spec_params[[l_seir_params$sel_cntr]]$CoB_pop_dyn[with(joint_CoB_UK_params,data_start_year-sim_start_yr)+1,])
 
 # 0.1-0.2s for 500y simul -> 1/3000 sec per yr of simul
 tic()
@@ -68,14 +69,16 @@ ggplot(aes(x=time,y=(1-prop_pop)*100,group=age,color=age)) +
   geom_line() + theme_bw()
 # 
 # age-specif attack rate at last timepoint
-l_seir_params$final_attack_rate = (1-with(l_seir_params$df_ode_sol,prop_pop[vartype %in% "S" & time==max(time)]))
+l_seir_params$final_attack_rate <- (1-with(l_seir_params$df_ode_sol,prop_pop[vartype %in% "S" & time==max(time)]))
 plot(x=((1:joint_CoB_UK_params$n_age)-1)*2.5,
      y=100*l_seir_params$final_attack_rate, type="b",xlab="age",ylab="attack rate")
 # S
-plot(x=with(l_seir_params$df_ode_sol,prop_pop[vartype %in% "S" & time==max(time)]), type="b",xlab="age",ylab="% S")
+plot(x=with(l_seir_params$df_ode_sol,prop_pop[vartype %in% "S" & time==max(time)]), 
+     type="b",xlab="age",ylab="% S",ylim=c(0.4,1))
 lines(exp(-((1:joint_CoB_UK_params$n_age)-1)*l_seir_params$foi_init/2),col="red",type="l")
 # Ls
-plot(x=with(l_seir_params$df_ode_sol,prop_pop[vartype %in% "Ls" & time==max(time)]), type="b",xlab="age",ylab="% Ls")
+plot(x=with(l_seir_params$df_ode_sol,prop_pop[vartype %in% "Ls" & time==max(time)]), 
+     type="b",xlab="age",ylab="% Ls",ylim = c(0,0.3))
 lines( (1-exp(-((1:joint_CoB_UK_params$n_age)-1)*l_seir_params$foi_init/4)),col="red",type="l")
 # Lf
 plot(x=with(l_seir_params$df_ode_sol,prop_pop[vartype %in% "Lf" & time==max(time)]),
@@ -87,17 +90,17 @@ plot(x=with(l_seir_params$df_ode_sol,prop_pop[vartype %in% "I" & time==max(time)
 lines(rep(l_seir_params$foi_init/8,36),col="red",type="l")
 # R
 plot(x=with(l_seir_params$df_ode_sol,prop_pop[vartype %in% "R" & time==max(time)]), 
-     type="b",xlab="age",ylab="% R")
+     type="b",xlab="age",ylab="% R",ylim = c(0,0.25))
 lines((1-exp(-((1:joint_CoB_UK_params$n_age)-1)*7/1e3)),col="red",type="l")
 
 # total attack rate
-with(l_seir_params,
-     sum(df_ode_sol$value[df_ode_sol$vartype %in% c("Ls","Lf","I","R") & df_ode_sol$time==max(df_ode_sol$time)])/
-       sum(df_ode_sol$value[df_ode_sol$vartype %in% c("pop_size_agegr") & df_ode_sol$time==max(df_ode_sol$time)]))
+with(l_seir_params$df_ode_sol,
+     sum(value[vartype %in% c("Ls","Lf","I","R") & time==max(time)])/
+       sum(value[vartype %in% c("pop_size_agegr") & time==max(time)]))
 
 # total pop
 plot( (data.frame(l_seir_params$ode_sol) %>% pivot_longer(!time) %>%
-  group_by(time) %>% summarise(value=sum(value)))$value,ylab = "popul size")
+  group_by(time) %>% summarise(value=sum(value)))$value/1e6,ylab = "popul size (mil)")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # ALGEBRAIC SOLVER
@@ -134,14 +137,14 @@ lines(l_seir_params$init_guess,col="blue")
 plot(100*l_seir_params$x_sol_alg$x/rep(l_seir_params$stat_pop_size,5),log="y",ylab="% popul")
 
 # plot popul size (stationary)
-plot(with(l_seir_params,
-  df_ode_sol[df_ode_sol$time==max(df_ode_sol$time) & grepl("pop_size",df_ode_sol$vartype),]$value),
-     type="b",ylab="popul size")
-lines(l_seir_params$stat_pop_size,col="blue")
+plot( with(l_seir_params,
+  df_ode_sol[df_ode_sol$time==max(df_ode_sol$time) & grepl("pop_size",df_ode_sol$vartype),]$value)/1e6,
+     type="b",ylab="popul size (million)")
+lines(l_seir_params$stat_pop_size/1e6,col="blue")
 
 # plot popul size (initial vs stationary)
-plot(l_seir_params$init_cond,type="b")
-lines(l_seir_params$stat_pop_size,col="blue")
+plot(l_seir_params$init_cond/1e6,type="b",ylab="popul size (million)")
+lines(l_seir_params$stat_pop_size/1e6,col="blue")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # death rates to get a stationary age distrib
@@ -154,7 +157,7 @@ round( c(l_seir_params$birth_rate,rep(0,joint_CoB_UK_params$n_age-1)) +
 
 # compare death rates
 plot(2.5*(1:l_seir_params$n_age),l_seir_params$k_death_stat,
-     type="b",xlab="age",ylab="annual death rate",ylim=c(0,0.3))
+     type="b",xlab="age",ylab="annual death rate",ylim=c(0,0.55))
 lines(2.5*(1:l_seir_params$n_age),l_seir_params$death_rate,col="red",type = "b")
 
 # re-solve with stat. death rates (conserving 1975 popul structure)
@@ -174,15 +177,16 @@ lines(l_seir_params$init_guess,col="blue")
 plot(l_seir_params$x_sol_alg_stat_pop$x/rep(l_seir_params$init_cond,5),
      log="y",xlab="S,Ls,Lf,I,R % of agegroup",ylab="stationary sol")
 # with evolving popul
-lines(l_seir_params$x_sol_alg$x/rep(l_seir_params$stat_pop_size,5),col="blue",type="p",cex=1/3)
+lines(l_seir_params$x_sol_alg$x/rep(l_seir_params$stat_pop_size,5),col="blue",type="p",cex=1/2)
 # ratio
 plot((l_seir_params$x_sol_alg_stat_pop$x/rep(l_seir_params$init_cond,5))/(
-  l_seir_params$x_sol_alg$x/rep(l_seir_params$stat_pop_size,5)),ylim=c(0.9,1.1), ylab="ratio")
+  l_seir_params$x_sol_alg$x/rep(l_seir_params$stat_pop_size,5)),ylim=c(0.8,1.1), ylab="ratio")
 #
 View( data.frame(age_gr=rep(1:36,5),stab_pop=(l_seir_params$x_sol_alg_stat_pop$x/rep(l_seir_params$init_cond,5)),
            dyn_pop=(l_seir_params$x_sol_alg$x/rep(l_seir_params$stat_pop_size,5))) %>%
            mutate(perc_diff=round(100*(stab_pop-dyn_pop),1)) )
-# differences are in the range of 0 to 2% (as % of age group)
+# differences are in the range of 0 to 4% (as % of age group)
+# so it seems it's not v important to stab the age struct
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # convert one-step to multi-chain model
