@@ -6,9 +6,10 @@ source("inflow_progr_immigr/functions/load_foi_estims.R")
 l_cntr_spec_params <- list()
 names_cntr_spec_params <- c("cont_matr",
                             "death_rate_1950","K_death","m_CoB_deaths_by_age",
+                            "CoB_pop_dyn","CoB_pop_age_struct",
                             "birth_rate_pre1950","ann_births",
                             "m_inflow_total_volumes",
-                            "CoB_init_cond",
+                            # "CoB_init_cond",
                             "K_emigr")
 
 
