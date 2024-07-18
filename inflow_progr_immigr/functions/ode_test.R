@@ -69,7 +69,7 @@ ggplot(aes(x=time,y=(1-prop_pop)*100,group=age,color=age)) +
   geom_line() + theme_bw()
 # 
 # age-specif attack rate at last timepoint
-l_seir_params$final_attack_rate <- (1-with(l_seir_params$df_ode_sol,prop_pop[vartype %in% "S" & time==max(time)]))
+l_seir_params$final_attack_rate <- 1-with(l_seir_params$df_ode_sol,prop_pop[vartype %in% "S" & time==max(time)])
 plot(x=((1:joint_CoB_UK_params$n_age)-1)*2.5,
      y=100*l_seir_params$final_attack_rate, type="b",xlab="age",ylab="attack rate")
 # S
@@ -97,18 +97,17 @@ lines((1-exp(-((1:joint_CoB_UK_params$n_age)-1)*7/1e3)),col="red",type="l")
 with(l_seir_params$df_ode_sol,
      sum(value[vartype %in% c("Ls","Lf","I","R") & time==max(time)])/
        sum(value[vartype %in% c("pop_size_agegr") & time==max(time)]))
-
-# total pop
+# dyn of total pop
 plot( (data.frame(l_seir_params$ode_sol) %>% pivot_longer(!time) %>%
-  group_by(time) %>% summarise(value=sum(value)))$value/1e6,ylab = "popul size (mil)")
+  group_by(time) %>% summarise(value=sum(value)))$value/1e6,ylab="popul size (mil)",cex=1/3,type="b")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # ALGEBRAIC SOLVER
 
 l_seir_params$K_age = -diag(rep(1/l_seir_params$d_age,l_seir_params$n_age))
 l_seir_params$K_age[row(l_seir_params$K_age) == col(l_seir_params$K_age) + 1] <- 1/l_seir_params$d_age
-l_seir_params$stat_pop_size = c(-solve(l_seir_params$K_age + diag(-l_seir_params$death_rate)
-  ) %*% c(l_seir_params$birth_rate, rep(0,l_seir_params$n_age-1)))
+l_seir_params$stat_pop_size = with(l_seir_params,
+                  c(-solve(K_age + diag(-death_rate)) %*% c(birth_rate, rep(0,n_age-1))))
 # initial guess (S,Ls,Lf,I,R)
 l_seir_params$init_guess_exp <- with(joint_CoB_UK_params, list(
   exp(-((1:n_age)-1)*l_seir_params$foi_init/2),
@@ -136,7 +135,7 @@ lines(l_seir_params$init_guess,col="blue")
 # plot % of age group
 plot(100*l_seir_params$x_sol_alg$x/rep(l_seir_params$stat_pop_size,5),log="y",ylab="% popul")
 
-# plot popul size (stationary)
+# plot popul size (stationary): ODE vs algebr sol
 plot( with(l_seir_params,
   df_ode_sol[df_ode_sol$time==max(df_ode_sol$time) & grepl("pop_size",df_ode_sol$vartype),]$value)/1e6,
      type="b",ylab="popul size (million)")
@@ -155,7 +154,7 @@ l_seir_params$k_death_stat = with(l_seir_params,(c(l_seir_params$birth_rate,
 round( c(l_seir_params$birth_rate,rep(0,joint_CoB_UK_params$n_age-1)) +
         c( (l_seir_params$K_age - diag(c(l_seir_params$k_death_stat))) %*% l_seir_params$init_cond), 6)
 
-# compare death rates
+# compare death rates (BLACK is stationary)
 plot(2.5*(1:l_seir_params$n_age),l_seir_params$k_death_stat,
      type="b",xlab="age",ylab="annual death rate",ylim=c(0,0.55))
 lines(2.5*(1:l_seir_params$n_age),l_seir_params$death_rate,col="red",type = "b")
@@ -173,14 +172,16 @@ plot(l_seir_params$x_sol_alg_stat_pop$x,log="y",xlab="S,Ls,Lf,I,R (Age=1:36)",yl
 # lines(l_seir_params$ode_sol[nrow(l_seir_params$ode_sol),-1],col="red")
 lines(l_seir_params$init_guess,col="blue")
 
-# % of popul: with evolving pop struct VS stabilised
+# % of popul
+# stabilised (by having 'stationary' death rates)
 plot(l_seir_params$x_sol_alg_stat_pop$x/rep(l_seir_params$init_cond,5),
      log="y",xlab="S,Ls,Lf,I,R % of agegroup",ylab="stationary sol")
 # with evolving popul
 lines(l_seir_params$x_sol_alg$x/rep(l_seir_params$stat_pop_size,5),col="blue",type="p",cex=1/2)
+
 # ratio
-plot((l_seir_params$x_sol_alg_stat_pop$x/rep(l_seir_params$init_cond,5))/(
-  l_seir_params$x_sol_alg$x/rep(l_seir_params$stat_pop_size,5)),ylim=c(0.8,1.1), ylab="ratio")
+plot( (l_seir_params$x_sol_alg_stat_pop$x/rep(l_seir_params$init_cond,5))/(
+       l_seir_params$x_sol_alg$x/rep(l_seir_params$stat_pop_size,5)),ylim=c(0.8,1.1), ylab="ratio")
 #
 View( data.frame(age_gr=rep(1:36,5),stab_pop=(l_seir_params$x_sol_alg_stat_pop$x/rep(l_seir_params$init_cond,5)),
            dyn_pop=(l_seir_params$x_sol_alg$x/rep(l_seir_params$stat_pop_size,5))) %>%
