@@ -4,6 +4,7 @@ background/
 data/
 # data/ETS files/
 old_other/other_models/
+old_other/tbibm/
 # old_other/ODEs/
 output/ODE_tests/old/
 # somereading/
