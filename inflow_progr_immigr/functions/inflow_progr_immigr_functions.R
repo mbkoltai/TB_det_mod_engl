@@ -198,6 +198,7 @@ fcn_params_list_create <- function(max_age,max_t_fromimmigr,age_bracket_size,
 ### create the progression vector (sigma_F/sigma_S and matrices from scalars
 
 fcn_create_progr_vect_matr <- function(l_params,default_params) {
+  
   l_params$sigma_S_vals <- with(l_params,
                                 sigma_S_baseval*exp(slow_progr_expdep*(0:(default_params$n_age-1))))
   l_params$K_progr_slow <- matrix(0,nrow=default_params$n_dim,

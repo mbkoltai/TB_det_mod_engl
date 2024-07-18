@@ -18,7 +18,7 @@ l_seir_params <- c(l_seir_params,with(joint_CoB_UK_params,
          with(joint_CoB_UK_params,data_start_year-agestr_data_start_yr)],
        C_M=l_cntr_spec_params[[l_seir_params$sel_cntr]]$cont_matr,
        # initial cond in 1975
-       init_cond=with(l_seir_params,l_cntr_spec_params[[sel_cntr]]$CoB_pop_dyn[start_yr_ind,]))) )
+       init_cond=with(l_seir_params,l_cntr_spec_params[[sel_cntr]]$CoB_pop_dyn[start_yr_ind,]) )) )
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # population data
@@ -147,12 +147,11 @@ lines(l_seir_params$stat_pop_size/1e6,col="blue")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # death rates to get a stationary age distrib
-# l_seir_params$adj_birth_rate = l_seir_params$birth_rate/1.2
-l_seir_params$k_death_stat = with(l_seir_params,(c(l_seir_params$birth_rate,
+l_seir_params$k_death_stat = with(l_seir_params,( c(birth_rate,
             rep(0,joint_CoB_UK_params$n_age-1)) + K_age %*% init_cond) / init_cond )
-# lets check if it's stationary
-round( c(l_seir_params$birth_rate,rep(0,joint_CoB_UK_params$n_age-1)) +
-        c( (l_seir_params$K_age - diag(c(l_seir_params$k_death_stat))) %*% l_seir_params$init_cond), 6)
+# check if stationary
+round( with(l_seir_params, c(birth_rate,rep(0,joint_CoB_UK_params$n_age-1)) + 
+                           c( (K_age - diag(c(k_death_stat))) %*% init_cond)), 6)
 
 # compare death rates (BLACK is stationary)
 plot(2.5*(1:l_seir_params$n_age),l_seir_params$k_death_stat,
@@ -188,6 +187,49 @@ View( data.frame(age_gr=rep(1:36,5),stab_pop=(l_seir_params$x_sol_alg_stat_pop$x
            mutate(perc_diff=round(100*(stab_pop-dyn_pop),1)) )
 # differences are in the range of 0 to 4% (as % of age group)
 # so it seems it's not v important to stab the age struct
+
+# integrate algebraic solver into joint ODE-DDE solver
+tic()
+xx_ode <- run_joint_ode_dde_model(l_pop_params=list(
+  # universal params
+  t_step=1,
+  n_dim=joint_CoB_UK_params$n_dim,
+  d_age=joint_CoB_UK_params$d_age,
+  n_age=joint_CoB_UK_params$n_age,
+  k_recov=joint_CoB_UK_params$k_recov,
+  k_TB_death=joint_CoB_UK_params$k_TB_death,
+  sim_start_yr=joint_CoB_UK_params$sim_start_yr,
+  sim_end_yr=joint_CoB_UK_params$sim_end_yr,
+  data_start_year=joint_CoB_UK_params$data_start_year,
+  n_switch_yr=joint_CoB_UK_params$n_switch_yr,
+  n_init_infect=1e3,
+  K_age=joint_CoB_UK_params$K_age,
+  # country-INDEPENDENT fitting params
+  p_F=joint_CoB_UK_params$p_F,
+  sigma_S=fcn_create_progr_vect_matr(l_params=joint_CoB_UK_params,
+                  default_params=joint_CoB_UK_params)$sigma_S_vals,
+  sigma_F=joint_CoB_UK_params$sigma_F,
+  # country-SPECIFIC fitting (FOI) params
+  foi_init=joint_CoB_UK_params$foi_init,
+  vect_foi=NA,
+  # country-specific demogr/FOI params
+  contact_matr=l_cntr_spec_params[[l_seir_params$sel_cntr]]$cont_matr, 
+  death_rate_1950=l_cntr_spec_params[[l_seir_params$sel_cntr]]$death_rate_1950,
+  K_death=l_cntr_spec_params[[l_seir_params$sel_cntr]]$K_death,
+  m_CoB_deaths_by_age=l_cntr_spec_params[[l_seir_params$sel_cntr]]$m_CoB_deaths_by_age,
+  birth_rate_pre1950=l_cntr_spec_params[[l_seir_params$sel_cntr]]$birth_rate_pre1950,
+  ann_births=l_cntr_spec_params[[l_seir_params$sel_cntr]]$ann_births,
+  m_inflow_total_volumes=l_cntr_spec_params[[l_seir_params$sel_cntr]]$m_inflow_total_volumes,
+  CoB_init_cond=l_cntr_spec_params[[l_seir_params$sel_cntr]]$CoB_pop_dyn[1,],
+  K_emigr=l_cntr_spec_params[[l_seir_params$sel_cntr]]$K_emigr,
+  # functions of fitting params
+  K_progr_slow=fcn_create_progr_vect_matr(l_params = joint_CoB_UK_params,
+                                          default_params=joint_CoB_UK_params)$K_progr_slow,
+  K_progr_fast=fcn_create_progr_vect_matr(l_params = joint_CoB_UK_params,
+                                          default_params = joint_CoB_UK_params)$K_progr_fast
+  )  )
+toc()
+
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # convert one-step to multi-chain model
