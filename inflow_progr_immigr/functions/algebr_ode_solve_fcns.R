@@ -11,7 +11,7 @@ algebr_CoB_ODE_static_pop <- function(state_vars, parms) {
     # Force of infection: FoI_vect <- C_M %*% (I_vect/pop_vect)
     pop_vect <- S_vect + Ls_vect + Lf_vect + I_vect + R_vect
     # vector of new infections
-    new_infects <- foi_init*S_vect*(C_M %*% (I_vect/pop_vect))
+    new_infects <- foi_init*S_vect*(contact_matr %*% (I_vect/pop_vect))
     # derivatives
     dS_dt <- c(birth_rate,rep(0,n_age-1)) - new_infects + (1/d_age)*c(0,S_vect[1:(n_age-1)]) - 
       (1/d_age + death_rate)*S_vect
@@ -40,7 +40,7 @@ deriv_seir_CoB_ODE_static_pop <- function(time, state_vars, parms) {
     # Force of infection: FoI_vect <- C_M %*% (I_vect/pop_vect)
     pop_vect <- S_vect + Ls_vect + Lf_vect + I_vect + R_vect
     # vector of new infections
-    new_infects <- foi_init*S_vect*(C_M %*% (I_vect/pop_vect))
+    new_infects <- foi_init*S_vect*(contact_matr %*% (I_vect/pop_vect))
     # derivatives
     dS_dt <- c(birth_rate,rep(0,n_age-1)) - new_infects + (1/d_age)*c(0,S_vect[1:(n_age-1)]) - 
       (1/d_age + death_rate)*S_vect
@@ -72,6 +72,31 @@ run_joint_algebr_dde_model <- function(l_pop_params) {
     # death rates
     matr_death_rate_cob = rbind( matrix(rep(death_rate_1950,n_switch_yr),ncol=n_age,byrow=T), 
                                  m_CoB_deaths_by_age)
+    
+    ### ### ### ### 
+    # solve for steady state in 1975
+    init_guess_exp <- with(l_pop_params, list(
+      exp(-((1:n_age)-1)*foi_init/2), # S
+      (1-exp(-((1:n_age)-1)*foi_init/4)), # Ls
+      rep(foi_init/10,n_age), # Lf
+      rep(foi_init/8,n_age), # I
+      (1-exp(-((1:n_age)-1)*7/1e3))) # R
+      )
+    
+    # list for algebr solver
+    l_alg_sol <- l_pop_params[c("n_age","contact_matr","foi_init",
+                                "k_recov","sigma_F","sigma_S","p_F","d_age")]
+    l_alg_sol$birth_rate <- ann_births[data_start_year-agestr_data_start_yr]
+    l_alg_sol$death_rate  <- c(m_CoB_deaths_by_age[data_start_year-agestr_data_start_yr,])
+    l_alg_sol$K_age = -diag(rep(1/d_age,n_age))
+    l_alg_sol$K_age[row(l_alg_sol$K_age) == col(l_alg_sol$K_age) + 1] <- 1/l_alg_sol$d_age
+    
+    stat_pop_1975 <- c(-solve(l_alg_sol$K_age + diag(-l_alg_sol$death_rate)) %*% c(l_alg_sol$birth_rate, rep(0,n_age-1)))
+    init_guess <- unlist( lapply(1:length(init_guess_exp), function(x) stat_pop_1975*init_guess_exp[[x]]) )
+    
+    alg_sol <- nleqslv(x=init_guess, fn=algebr_CoB_ODE_static_pop,jac=NULL, l_alg_sol)$x
+    
+    if (F) {
     # run ODE
     ode_sol <- ode(y=y_init,
                    times=1:(length(sim_start_yr:sim_end_yr)-1), 
@@ -114,12 +139,13 @@ run_joint_algebr_dde_model <- function(l_pop_params) {
       inflow_Ls_volume <- c(total_inflow_t*Ls_preval[t_k,],rep(0,n_dim-n_age))
       inflow_Lf_volume <- c(total_inflow_t*Lf_preval[t_k,],rep(0,n_dim-n_age))
       dLsdom_dt <- inflow_Ls_volume + c((K_progr_slow+K_age+K_emigr+K_death) %*% Lsdom_vect)
-      dLfdom_dt <- inflow_Lf_volume + c((K_progr_fast+K_age+K_emigr+K_death) %*% Lfdom_vect) 
-      
+      dLfdom_dt <- inflow_Lf_volume + c((K_progr_fast+K_age+K_emigr+K_death) %*% Lfdom_vect)
       # increment
       df_dom[t_k,] <- df_dom[t_k-1,] + t_step*c(dLsdom_dt,dLfdom_dt)
     }
+    }
     
-    list("ode_sol"=ode_sol,"df_dom"=df_dom)
+    # list("ode_sol"=ode_sol,"df_dom"=df_dom)
+    list("stat_pop_1975"=stat_pop_1975,"init_guess"=init_guess,"l_alg_sol"=l_alg_sol,"alg_sol"=alg_sol)
   })
 }

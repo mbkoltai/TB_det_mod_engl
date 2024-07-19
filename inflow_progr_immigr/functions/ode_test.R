@@ -114,11 +114,11 @@ l_seir_params$init_guess_exp <- with(joint_CoB_UK_params, list(
   (1-exp(-((1:n_age)-1)*l_seir_params$foi_init/4)),
   rep(l_seir_params$foi_init/10,n_age),
   rep(l_seir_params$foi_init/8,n_age),
-  (1-exp(-((1:n_age)-1)*7/1e3))))
+  (1-exp(-((1:n_age)-1)*7/1e3))) )
 # 
-l_seir_params$init_guess_coeffs <- c(1,1,0,0,1)
-l_seir_params$n_age <- joint_CoB_UK_params$n_age
-l_seir_params$init_guess <- unlist( with(l_seir_params,lapply(1:length(init_guess_coeffs), function(x)
+# l_seir_params$init_guess_coeffs <- c(1,1,0,0,1)
+# l_seir_params$n_age <- joint_CoB_UK_params$n_age
+l_seir_params$init_guess <- unlist( with(l_seir_params,lapply(1:length(init_guess_exp), function(x)
   stat_pop_size*init_guess_exp[[x]]) ))
 
 # solve algebraically: ~0.02 sec
@@ -182,15 +182,15 @@ lines(l_seir_params$x_sol_alg$x/rep(l_seir_params$stat_pop_size,5),col="blue",ty
 plot( (l_seir_params$x_sol_alg_stat_pop$x/rep(l_seir_params$init_cond,5))/(
        l_seir_params$x_sol_alg$x/rep(l_seir_params$stat_pop_size,5)),ylim=c(0.8,1.1), ylab="ratio")
 #
-View( data.frame(age_gr=rep(1:36,5),stab_pop=(l_seir_params$x_sol_alg_stat_pop$x/rep(l_seir_params$init_cond,5)),
-           dyn_pop=(l_seir_params$x_sol_alg$x/rep(l_seir_params$stat_pop_size,5))) %>%
+View( data.frame(age_gr=rep(1:36,5),
+                 stab_pop=(l_seir_params$x_sol_alg_stat_pop$x/rep(l_seir_params$init_cond,5)),
+                 dyn_pop=(l_seir_params$x_sol_alg$x/rep(l_seir_params$stat_pop_size,5))) %>%
            mutate(perc_diff=round(100*(stab_pop-dyn_pop),1)) )
 # differences are in the range of 0 to 4% (as % of age group)
 # so it seems it's not v important to stab the age struct
 
 # integrate algebraic solver into joint ODE-DDE solver
-tic()
-xx_ode <- run_joint_ode_dde_model(l_pop_params=list(
+ll_pp <- list(
   # universal params
   t_step=1,
   n_dim=joint_CoB_UK_params$n_dim,
@@ -200,14 +200,14 @@ xx_ode <- run_joint_ode_dde_model(l_pop_params=list(
   k_TB_death=joint_CoB_UK_params$k_TB_death,
   sim_start_yr=joint_CoB_UK_params$sim_start_yr,
   sim_end_yr=joint_CoB_UK_params$sim_end_yr,
+  agestr_data_start_yr=joint_CoB_UK_params$agestr_data_start_yr,
   data_start_year=joint_CoB_UK_params$data_start_year,
   n_switch_yr=joint_CoB_UK_params$n_switch_yr,
   n_init_infect=1e3,
   K_age=joint_CoB_UK_params$K_age,
   # country-INDEPENDENT fitting params
   p_F=joint_CoB_UK_params$p_F,
-  sigma_S=fcn_create_progr_vect_matr(l_params=joint_CoB_UK_params,
-                  default_params=joint_CoB_UK_params)$sigma_S_vals,
+  sigma_S=joint_CoB_UK_params$sigma_S,
   sigma_F=joint_CoB_UK_params$sigma_F,
   # country-SPECIFIC fitting (FOI) params
   foi_init=joint_CoB_UK_params$foi_init,
@@ -221,14 +221,28 @@ xx_ode <- run_joint_ode_dde_model(l_pop_params=list(
   ann_births=l_cntr_spec_params[[l_seir_params$sel_cntr]]$ann_births,
   m_inflow_total_volumes=l_cntr_spec_params[[l_seir_params$sel_cntr]]$m_inflow_total_volumes,
   CoB_init_cond=l_cntr_spec_params[[l_seir_params$sel_cntr]]$CoB_pop_dyn[1,],
+  algebr_init_cond=l_cntr_spec_params[[l_seir_params$sel_cntr]]$CoB_pop_dyn[
+    with(joint_CoB_UK_params,data_start_year-sim_start_yr)+1,],
   K_emigr=l_cntr_spec_params[[l_seir_params$sel_cntr]]$K_emigr,
   # functions of fitting params
   K_progr_slow=fcn_create_progr_vect_matr(l_params = joint_CoB_UK_params,
-                                          default_params=joint_CoB_UK_params)$K_progr_slow,
+                  default_params=joint_CoB_UK_params)$K_progr_slow,
   K_progr_fast=fcn_create_progr_vect_matr(l_params = joint_CoB_UK_params,
-                                          default_params = joint_CoB_UK_params)$K_progr_fast
-  )  )
+                  default_params = joint_CoB_UK_params)$K_progr_fast  )
+# ODE solver
+tic()
+xx_ode <- run_joint_ode_dde_model(l_pop_params=ll_pp)
 toc()
+
+# algebr+ODE solver
+tic()
+xx_ode <- run_joint_algebr_dde_model(l_pop_params=ll_pp)
+toc()
+# plot
+plot(xx_ode$init_guess,log = "y"); # lines(xx_ode$stat_pop_1975,col="blue",type="b",cex=1/3)
+lines(round(xx_ode$alg_sol),col="blue",cex=1/3)
+lines( nleqslv(x=xx_ode$init_guess, fn=algebr_CoB_ODE_static_pop,jac=NULL, l_seir_params)$x,
+      col="red",type="b",cex=1/3)
 
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
