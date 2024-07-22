@@ -66,21 +66,19 @@ run_joint_algebr_dde_model <- function(l_pop_params) {
   with(l_pop_params,{
     # simulate CoB with ODE system
     # order of variables: S_vect, Ls_vect, Lf_vect, I_vect, R_vect
-    y_init <- c(round(CoB_init_cond)-n_init_infect,
-                rep(0,n_age), rep(0,n_age), 
-                rep(n_init_infect,n_age), rep(0,n_age))
-    # death rates
-    matr_death_rate_cob = rbind( matrix(rep(death_rate_1950,n_switch_yr),ncol=n_age,byrow=T), 
-                                 m_CoB_deaths_by_age)
-    
+    # y_init <- c(round(CoB_init_cond)-n_init_infect,
+    #             rep(0,n_age), rep(0,n_age), 
+    #             rep(n_init_infect,n_age), rep(0,n_age))
+
     ### ### ### ### 
     # solve for steady state in 1975
+    # c(1/2,1/4,1/10,1/8,1/6)
     init_guess_exp <- with(l_pop_params, list(
-      exp(-((1:n_age)-1)*foi_init/2), # S
-      (1-exp(-((1:n_age)-1)*foi_init/4)), # Ls
-      rep(foi_init/10,n_age), # Lf
-      rep(foi_init/8,n_age), # I
-      (1-exp(-((1:n_age)-1)*7/1e3))) # R
+      exp(-(0:(n_age-1))*foi_init*scaling_fact_initguess[1]), # S
+      1 - exp(-(0:(n_age-1))*foi_init*scaling_fact_initguess[2]), # Ls
+      rep(foi_init*scaling_fact_initguess[3],n_age), # Lf
+      rep(foi_init*scaling_fact_initguess[4],n_age), # I
+      1 - exp(-(0:(n_age-1))*foi_init*scaling_fact_initguess[5])) # R
       )
     
     # list for algebr solver
@@ -91,15 +89,16 @@ run_joint_algebr_dde_model <- function(l_pop_params) {
     l_alg_sol$K_age = -diag(rep(1/d_age,n_age))
     l_alg_sol$K_age[row(l_alg_sol$K_age) == col(l_alg_sol$K_age) + 1] <- 1/l_alg_sol$d_age
     
-    stat_pop_1975 <- c(-solve(l_alg_sol$K_age + diag(-l_alg_sol$death_rate)) %*% c(l_alg_sol$birth_rate, rep(0,n_age-1)))
+    stat_pop_1975 <- c( -solve(l_alg_sol$K_age + diag(-l_alg_sol$death_rate)) %*% c(
+                                      l_alg_sol$birth_rate, rep(0,n_age-1)) )
     init_guess <- unlist( lapply(1:length(init_guess_exp), function(x) stat_pop_1975*init_guess_exp[[x]]) )
-    
+    # this is the solution for stationary pop struct, but we need to re-apply it as %s to 1975 age structure
     alg_sol <- nleqslv(x=init_guess, fn=algebr_CoB_ODE_static_pop,jac=NULL, l_alg_sol)$x
     
-    if (F) {
+    
     # run ODE
-    ode_sol <- ode(y=y_init,
-                   times=1:(length(sim_start_yr:sim_end_yr)-1), 
+    ode_sol <- ode(y=sum(algebr_init_pop)*alg_sol/sum(alg_sol),
+                   times=1:length(data_start_year:sim_end_yr), 
                    func=deriv_seir_CoB_ODE, 
                    parms=list(n_age=n_age, 
                               d_age=d_age,
@@ -111,18 +110,20 @@ run_joint_algebr_dde_model <- function(l_pop_params) {
                               p_F=p_F,
                               k_recov=k_recov,
                               k_TB_death=k_TB_death,
-                              m_death_rates=matr_death_rate_cob,
-                              birth_rate=c(birth_rate_pre1950,ann_births),
+                              m_death_rates=m_CoB_deaths_by_age[-(1:(data_start_year-agestr_data_start_yr-1)),],
+                              birth_rate=ann_births[-(1:(data_start_year-agestr_data_start_yr-1))],
                               C_M=contact_matr) )
     
     # order of variables: 1) S_vect, 2) Ls_vect, 3) Lf_vect, I_vect, R_vect
-    inds_yr_dom <- (data_start_year-sim_start_yr):nrow(ode_sol)
+    # inds_yr_dom <- (data_start_year-sim_start_yr):nrow(ode_sol)
     m_cob_pop_age_struct <- matrix(unlist(lapply(1:n_age, function(x) 
-      rowSums(ode_sol[,1+x+(0:4)*n_age]))),nrow=nrow(ode_sol))[inds_yr_dom,]
+      rowSums(ode_sol[,1+x+(0:4)*n_age]))),nrow=nrow(ode_sol)) # [inds_yr_dom,]
     # prevalence matrices
-    Ls_preval = ode_sol[inds_yr_dom,1+n_age+(1:n_age)]/m_cob_pop_age_struct
-    Lf_preval = ode_sol[inds_yr_dom,1+2*n_age+(1:n_age)]/m_cob_pop_age_struct
+    Ls_preval = ode_sol[,1+n_age+(1:n_age)]/m_cob_pop_age_struct # inds_yr_dom
+    Lf_preval = ode_sol[,1+2*n_age+(1:n_age)]/m_cob_pop_age_struct # inds_yr_dom
     
+    # UK dynamics
+    # if (F) {
     # output
     df_dom = matrix(0,ncol=2*n_dim, 
                     nrow=length(seq.default(data_start_year,sim_end_yr,by=t_step)))
@@ -143,9 +144,10 @@ run_joint_algebr_dde_model <- function(l_pop_params) {
       # increment
       df_dom[t_k,] <- df_dom[t_k-1,] + t_step*c(dLsdom_dt,dLfdom_dt)
     }
-    }
+    # }
     
     # list("ode_sol"=ode_sol,"df_dom"=df_dom)
-    list("stat_pop_1975"=stat_pop_1975,"init_guess"=init_guess,"l_alg_sol"=l_alg_sol,"alg_sol"=alg_sol)
+    list("init_guess"=init_guess,"stat_pop_1975"=stat_pop_1975,"alg_sol"=alg_sol,
+         "CoB_ode_sol"=ode_sol, "Ls_preval"=Ls_preval,"Lf_preval"=Lf_preval,"df_dom"=df_dom)
   })
 }

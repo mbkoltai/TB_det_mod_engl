@@ -16,7 +16,7 @@ l_seir_params <- c(l_seir_params,with(joint_CoB_UK_params,
          with(joint_CoB_UK_params,data_start_year-agestr_data_start_yr),],
        birth_rate=l_cntr_spec_params[[l_seir_params$sel_cntr]]$ann_births[
          with(joint_CoB_UK_params,data_start_year-agestr_data_start_yr)],
-       C_M=l_cntr_spec_params[[l_seir_params$sel_cntr]]$cont_matr,
+       contact_matr=l_cntr_spec_params[[l_seir_params$sel_cntr]]$cont_matr,
        # initial cond in 1975
        init_cond=with(l_seir_params,l_cntr_spec_params[[sel_cntr]]$CoB_pop_dyn[start_yr_ind,]) )) )
 
@@ -24,7 +24,7 @@ l_seir_params <- c(l_seir_params,with(joint_CoB_UK_params,
 # population data
 # 1881:2020 (simulated)
 plot(1881:2020, with(l_cntr_spec_params[[l_seir_params$sel_cntr]],rowSums(CoB_pop_dyn))/1e6,
-     ylab="pop size (millions)" )
+     ylab="pop size (millions)",type = "b")
 # 1950:2020 ( every 5 year)
 lines(seq.default(1950,2020,by=5), with(l_cntr_spec_params[[l_seir_params$sel_cntr]], CoB_pop_age_struct %>% 
       group_by(year) %>% summarise(value=sum(value)))$value/1e3, col="blue",type="b")
@@ -206,12 +206,15 @@ ll_pp <- list(
   n_init_infect=1e3,
   K_age=joint_CoB_UK_params$K_age,
   # country-INDEPENDENT fitting params
-  p_F=joint_CoB_UK_params$p_F,
-  sigma_S=joint_CoB_UK_params$sigma_S,
-  sigma_F=joint_CoB_UK_params$sigma_F,
+  p_F=l_seir_params$p_F,
+  sigma_S=l_seir_params$sigma_S,
+  sigma_F=l_seir_params$sigma_F,
   # country-SPECIFIC fitting (FOI) params
-  foi_init=joint_CoB_UK_params$foi_init,
+  foi_init=0.09, # l_seir_params$foi_init=0.04
   vect_foi=NA,
+  # to calculate equil solution algebr.ly we need initial estimates
+  # these are exp(-age*foi_init*scaling_fact) or 1-exp(-age*foi_init*scaling_fact)
+  scaling_fact_initguess=c(1/2,1/4,1/10,1/8,1/6)*2,
   # country-specific demogr/FOI params
   contact_matr=l_cntr_spec_params[[l_seir_params$sel_cntr]]$cont_matr, 
   death_rate_1950=l_cntr_spec_params[[l_seir_params$sel_cntr]]$death_rate_1950,
@@ -221,29 +224,56 @@ ll_pp <- list(
   ann_births=l_cntr_spec_params[[l_seir_params$sel_cntr]]$ann_births,
   m_inflow_total_volumes=l_cntr_spec_params[[l_seir_params$sel_cntr]]$m_inflow_total_volumes,
   CoB_init_cond=l_cntr_spec_params[[l_seir_params$sel_cntr]]$CoB_pop_dyn[1,],
-  algebr_init_cond=l_cntr_spec_params[[l_seir_params$sel_cntr]]$CoB_pop_dyn[
+  algebr_init_pop=l_cntr_spec_params[[l_seir_params$sel_cntr]]$CoB_pop_dyn[
     with(joint_CoB_UK_params,data_start_year-sim_start_yr)+1,],
   K_emigr=l_cntr_spec_params[[l_seir_params$sel_cntr]]$K_emigr,
   # functions of fitting params
   K_progr_slow=fcn_create_progr_vect_matr(l_params = joint_CoB_UK_params,
                   default_params=joint_CoB_UK_params)$K_progr_slow,
   K_progr_fast=fcn_create_progr_vect_matr(l_params = joint_CoB_UK_params,
-                  default_params = joint_CoB_UK_params)$K_progr_fast  )
+                  default_params = joint_CoB_UK_params)$K_progr_fast )
+#
 # ODE solver
+if (F) {
 tic()
-xx_ode <- run_joint_ode_dde_model(l_pop_params=ll_pp)
+xx_ode$ode_dde_sol <- run_joint_ode_dde_model(l_pop_params=ll_pp)
 toc()
+}
 
 # algebr+ODE solver
 tic()
 xx_ode <- run_joint_algebr_dde_model(l_pop_params=ll_pp)
 toc()
-# plot
-plot(xx_ode$init_guess,log = "y"); # lines(xx_ode$stat_pop_1975,col="blue",type="b",cex=1/3)
-lines(round(xx_ode$alg_sol),col="blue",cex=1/3)
-lines( nleqslv(x=xx_ode$init_guess, fn=algebr_CoB_ODE_static_pop,jac=NULL, l_seir_params)$x,
-      col="red",type="b",cex=1/3)
 
+# plot
+# INITIAL GUESS
+plot(xx_ode$init_guess+1,log = "y",ylim = c(1e2,max(xx_ode$init_guess)))
+lines(xx_ode$alg_sol,col="blue",cex=1,type="b") # 
+lines(nleqslv(x=xx_ode$init_guess, fn=algebr_CoB_ODE_static_pop,jac=NULL,
+      c(l_seir_params[!names(l_seir_params) %in% "foi_init"],foi_init=ll_pp$foi_init))$x,
+      col="red",cex=1/3,type="b")
+# lines(l_seir_params$x_sol_alg$x,col="grey")
+
+# preval dynamics (x-axis=time, grouped by agegr)
+bind_rows(data.frame(t=1:46,xx_ode$Ls_preval,type="L_s"),
+      data.frame(t=1:46,xx_ode$Lf_preval,type="L_f")) %>%
+  pivot_longer(!c(t,type)) %>% filter(!is.na(value)) %>%
+ggplot(aes(x=t,y=value*100,group=name,color=as.numeric(factor(name)) )) + 
+  facet_wrap(~type,scales="free_y") + geom_line() + ylab("% popul") + theme_bw()
+
+# x-axis=agegroup, grouped by time
+bind_rows(data.frame(time=1:46,xx_ode$Ls_preval,type="L_s"),
+          data.frame(time=1:46,xx_ode$Lf_preval,type="L_f")) %>%
+  pivot_longer(!c(time,type)) %>% filter(!is.na(value) & time %% 3 == 0 ) %>%
+  mutate(name=((as.numeric(gsub("X","",name))-1) %% 36)+1 ) %>%
+ggplot(aes(x=name,y=value*100,group=time,color=time )) + 
+  facet_wrap(~type,scales="free_y") + geom_line() + ylab("% popul") + theme_bw()
+
+# absolute numbers
+data.frame(xx_ode$CoB_ode_sol[,c(1,1+1*36+(1:36))] ) %>%
+  pivot_longer(!time) %>%
+ggplot(aes(x=time,y=value,color=as.numeric(factor(name)),group=name)) + 
+  geom_line() + theme_bw() + scale_y_log10()
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # convert one-step to multi-chain model
