@@ -240,6 +240,8 @@ xx_ode$ode_dde_sol <- run_joint_ode_dde_model(l_pop_params=ll_pp)
 toc()
 }
 
+# library("rootSolve") # runsteady
+
 # algebr+ODE solver
 tic()
 xx_ode <- run_joint_algebr_dde_model(l_pop_params=ll_pp)
@@ -274,6 +276,54 @@ data.frame(xx_ode$CoB_ode_sol[,c(1,1+1*36+(1:36))] ) %>%
   pivot_longer(!time) %>%
 ggplot(aes(x=time,y=value,color=as.numeric(factor(name)),group=name)) + 
   geom_line() + theme_bw() + scale_y_log10()
+
+# param scan
+l_sols <- list()
+for (k_foi in 1:100) {
+  ll_pp$foi_init = exp(seq.default(-4.6,-1.6,length.out = 100)[k_foi])
+  # ll_pp$scaling_fact_initguess = c(1/2,1/4,1/10,1/8,1/6)
+  l_sols[[k_foi]] <- run_joint_algebr_dde_model(l_pop_params=ll_pp)[c("Ls_preval","Lf_preval","df_dom")]
+  print(k_foi)
+}
+
+# plot Lf/Ls prevalence
+lapply(1:100, function(x)
+bind_rows(data.frame(time=1:nrow(xx_ode$Ls_preval),l_sols[[x]]$Ls_preval,type="L_s"),
+          data.frame(time=1:nrow(xx_ode$Ls_preval),l_sols[[x]]$Lf_preval,type="L_f")) %>%
+  pivot_longer(!c(time,type)) %>% filter(!is.na(value) & time %% 3 == 0 ) %>%
+  mutate(name=((as.numeric(gsub("X","",name))-1) %% 36)+1, 
+         k_foi=x,
+         foi_val=signif(exp(seq.default(-4.6,-1.6,length.out = 100)[x]),3) ) ) %>%
+  bind_rows() %>%
+  filter(k_foi %% 5 == 0 & k_foi>30) %>%
+ggplot(aes(x=name,y=value*100,group=time,color=time )) +
+# ggplot(aes(x=time,y=value*100,group=name,color=name )) + 
+  facet_grid(type~foi_val,scales="free_y") + geom_line() + 
+  ylab("% popul") + theme_bw()
+# save
+paste0("output/inflow_progr_immigr/model_data_comp/",
+       c("Lf_Ls_CoB_time_series_FoI_scan",
+         "Lf_Ls_CoB_age_distrib_FoI_scan")[2],".png" ) %>% 
+  ggsave(width=44,height=22,units="cm")
+
+# plot domestic prevalence
+lapply(1:length(l_sols), function(x)
+data.frame(time=1975:2020,
+           Ls=rowSums(l_sols[[x]]$df_dom[,1:720]),
+           Lf=rowSums(l_sols[[x]]$df_dom[,720+1:720])) %>%
+pivot_longer(!time) %>%
+  mutate(k_foi=x,
+         foi_val=signif(exp(seq.default(-4.6,-1.6,length.out = 100)[x]),3) ) ) %>%
+  bind_rows() %>%
+  filter(k_foi %% 5 == 0 & k_foi>30 & round(value)>0) %>%
+  # ggplot(aes(x=name,y=value*100,group=time,color=time )) +
+ggplot(aes(x=time,y=value,group=name,color=name )) + 
+  facet_wrap(~foi_val,scales="free_y") + geom_line() + 
+  scale_y_log10() + ylab("n indiv.s (prevalence)") + theme_bw()
+# save
+paste0("output/inflow_progr_immigr/model_data_comp/",
+       "Lf_Ls_sum_in_England.png") %>% ggsave(width=44,height=22,units="cm")
+
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # convert one-step to multi-chain model
