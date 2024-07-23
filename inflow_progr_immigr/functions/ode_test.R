@@ -1,5 +1,6 @@
 # load functions (solvers)
 source("inflow_progr_immigr/functions/algebr_ode_solve_fcns.R")
+library(Matrix)
 
 joint_CoB_UK_params$sigma_F=0.3333333
 joint_CoB_UK_params$p_F=0.32
@@ -15,6 +16,8 @@ joint_CoB_UK_params$sigma_S <- fcn_create_progr_vect_matr(
 ll_pp <- list(
   # universal params
   t_step=1,
+  t_res=4, # for CoB discrete equation
+  CoB_model_type=c("ode","dde")[1],
   n_dim=joint_CoB_UK_params$n_dim,
   d_age=joint_CoB_UK_params$d_age,
   n_age=joint_CoB_UK_params$n_age,
@@ -49,6 +52,10 @@ ll_pp <- list(
                        default_params=joint_CoB_UK_params)$K_progr_slow,
   K_progr_fast=fcn_create_progr_vect_matr(l_params = joint_CoB_UK_params,
                        default_params = joint_CoB_UK_params)$K_progr_fast )
+# create summed matrices, remove components
+ll_pp$K_sum_slow <- Matrix(with(ll_pp,K_progr_slow+K_age_dom+K_emigr+K_death),sparse = T)
+ll_pp$K_sum_fast <- Matrix(with(ll_pp,K_progr_fast+K_age_dom+K_emigr+K_death),sparse = T)
+ll_pp[c("K_age_dom","K_death","K_emigr","K_progr_slow","K_progr_fast")] <- NULL
 
 # CoB_init_cond=l_cntr_spec_params[[l_seir_params$sel_cntr]]$CoB_pop_dyn[1,],
 # death_rate_1950=l_cntr_spec_params[[l_seir_params$sel_cntr]]$death_rate_1950,
@@ -62,9 +69,16 @@ tic(); xx_ode$ode_dde_sol <- run_joint_ode_dde_model(l_pop_params=ll_pp); toc()
 }
 
 # algebr+ODE solver
-tic(); xx_ode <- run_joint_algebr_dde_model(l_pop_params=ll_pp); toc()
+tic(); xx_ode <- run_joint_alg_dde_model(l_pop_params=ll_pp); toc()
 
-# plot
+# profiling
+# tic(); xx=c(with(ll_pp,K_progr_fast+K_age_dom+K_emigr+K_death) %*% c(1:720)); toc()
+# mm = Matrix::Matrix(with(ll_pp,K_progr_fast+K_age_dom+K_emigr+K_death),sparse = T)
+# tic(); xx=as.numeric(mm %*% c(1:720)); toc()
+# tic(); zz=c(with(ll_pp,K_progr_fast+K_age_dom+K_emigr+K_death) %*% c(1:720)); toc()
+
+
+# plot algebr sol
 # INITIAL GUESS
 plot(xx_ode$init_guess+1,log = "y",ylim = c(1e2,max(xx_ode$init_guess)))
 lines(xx_ode$alg_sol,col="blue",cex=1,type="b") # 
@@ -97,12 +111,14 @@ ggplot(aes(x=time,y=value,color=as.numeric(factor(name)),group=name)) +
 
 # param scan
 l_sols <- list()
+tic()
 for (k_foi in 1:100) {
   ll_pp$foi_init = exp(seq.default(-4.6,-1.6,length.out = 100)[k_foi])
   # ll_pp$scaling_fact_initguess = c(1/2,1/4,1/10,1/8,1/6)
-  l_sols[[k_foi]] <- run_joint_algebr_dde_model(l_pop_params=ll_pp)[c("Ls_preval","Lf_preval","df_dom")]
+  l_sols[[k_foi]] <- run_joint_alg_dde_model(l_pop_params=ll_pp)[c("Ls_preval","Lf_preval","df_dom")]
   print(k_foi)
 }
+toc()
 
 # plot Lf/Ls prevalence
 lapply(1:length(l_sols), function(x)
@@ -113,14 +129,14 @@ lapply(1:length(l_sols), function(x)
            foi_val=signif(exp(seq.default(-4.6,-1.6,length.out=length(l_sols))[x]),3) ) ) %>%
   bind_rows() %>%
   filter(k_foi %% 5==0 & k_foi>30) %>%
-ggplot(aes(x=name,y=value*100,group=time,color=time )) +
-  # ggplot(aes(x=time,y=value*100,group=name,color=name )) + 
+# ggplot(aes(x=name,y=value*100,group=time,color=time )) +
+ggplot(aes(x=time,y=value*100,group=name,color=name )) + 
   facet_grid(type~foi_val,scales="free_y") + geom_line() +
   scale_y_continuous(expand=expansion(0.01,0)) + ylab("% popul") + theme_bw()
 # save
 paste0("output/inflow_progr_immigr/model_data_comp/",
        c("Lf_Ls_CoB_time_series_FoI_scan",
-         "Lf_Ls_CoB_age_distrib_FoI_scan")[2],".png" ) %>% 
+         "Lf_Ls_CoB_age_distrib_FoI_scan")[1],".png" ) %>% 
   ggsave(width=44,height=22,units="cm")
 
 # plot domestic prevalence (absolute numbers!)
