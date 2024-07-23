@@ -1,4 +1,5 @@
-# algebraically
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# solve for steady state algebraically
 algebr_CoB_ODE_static_pop <- function(state_vars, parms) {
   with(parms,{
     # state variable indices stacked: [S;Ls;Lf;I]
@@ -27,7 +28,8 @@ algebr_CoB_ODE_static_pop <- function(state_vars, parms) {
   })
 }
 
-# ODE
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# ODE with constant birth/death rate
 deriv_seir_CoB_ODE_static_pop <- function(time, state_vars, parms) {
   with(parms,{
     # state variable indices stacked: [S;Ls;Lf;I]
@@ -89,7 +91,6 @@ run_joint_algebr_dde_model <- function(l_pop_params) {
     # this is the solution for stationary pop struct, but we need to re-apply it as %s to 1975 age structure
     alg_sol <- nleqslv(x=init_guess, fn=algebr_CoB_ODE_static_pop,jac=NULL, l_alg_sol)$x
     
-    
     # run ODE
     ode_sol <- ode(y=sum(pop_struct_1975)*alg_sol/sum(alg_sol),
                    times=1:length(data_start_year:sim_end_yr), 
@@ -106,42 +107,39 @@ run_joint_algebr_dde_model <- function(l_pop_params) {
                               birth_rate=ann_births_from1950[-(1:(data_start_year-agestr_data_start_yr-1))],
                               C_M=contact_matr) )
     
-    # vect_foi=vect_foi, n_switch_yr=n_switch_yr,
-    
     # order of variables: 1) S_vect, 2) Ls_vect, 3) Lf_vect, I_vect, R_vect
-    # inds_yr_dom <- (data_start_year-sim_start_yr):nrow(ode_sol)
     m_cob_pop_age_struct <- matrix(unlist(lapply(1:n_age, function(x) 
-      rowSums(ode_sol[,1+x+(0:4)*n_age]))),nrow=nrow(ode_sol)) # [inds_yr_dom,]
+      rowSums(ode_sol[,1+x+(0:4)*n_age]))),nrow=nrow(ode_sol))
     # prevalence matrices
-    Ls_preval = ode_sol[,1+n_age+(1:n_age)]/m_cob_pop_age_struct # inds_yr_dom
-    Lf_preval = ode_sol[,1+2*n_age+(1:n_age)]/m_cob_pop_age_struct # inds_yr_dom
+    Ls_preval = ode_sol[,1+n_age+(1:n_age)]/m_cob_pop_age_struct
+    Lf_preval = ode_sol[,1+2*n_age+(1:n_age)]/m_cob_pop_age_struct
     
     # UK dynamics
-    # if (F) {
-    # output
+    # output matrix
     df_dom = matrix(0,ncol=2*n_dim, 
                     nrow=length(seq.default(data_start_year,sim_end_yr,by=t_step)))
-    # message(dim(df_dom))
-    
+
     # RUN discrete time-step model for England (Cntr of immigration/arrival)
+    if (F) {
     for (t_k in 2:nrow(df_dom) ) {
-      t_val <- floor(t_k/(1/t_step))
-      # domestic model: country of arrival
+      # t_val <- floor(t_k/(1/t_step))
       Lsdom_vect <- df_dom[t_k-1,(1:n_dim)]
       Lfdom_vect <- df_dom[t_k-1,(1:n_dim)+n_dim]
       # volume inflows: L_s, L_f
       total_inflow_t <- t_step*c(m_inflow_total_volumes[t_k,])
       inflow_Ls_volume <- c(total_inflow_t*Ls_preval[t_k,],rep(0,n_dim-n_age))
       inflow_Lf_volume <- c(total_inflow_t*Lf_preval[t_k,],rep(0,n_dim-n_age))
-      dLsdom_dt <- inflow_Ls_volume + c((K_progr_slow+K_age_dom+K_emigr+K_death) %*% Lsdom_vect)
-      dLfdom_dt <- inflow_Lf_volume + c((K_progr_fast+K_age_dom+K_emigr+K_death) %*% Lfdom_vect)
+      dLsdom_dt <- inflow_Ls_volume + c( (K_progr_slow+K_age_dom+K_emigr+K_death) %*% Lsdom_vect)
+      dLfdom_dt <- inflow_Lf_volume + c( (K_progr_fast+K_age_dom+K_emigr+K_death) %*% Lfdom_vect)
       # increment
       df_dom[t_k,] <- df_dom[t_k-1,] + t_step*c(dLsdom_dt,dLfdom_dt)
     }
-    # }
+    
+    }
     
     # list("ode_sol"=ode_sol,"df_dom"=df_dom)
     list("init_guess"=init_guess,"stat_pop_1975"=stat_pop_1975,"alg_sol"=alg_sol,
          "CoB_ode_sol"=ode_sol, "Ls_preval"=Ls_preval,"Lf_preval"=Lf_preval,"df_dom"=df_dom)
+    # return(df_dom)
   })
 }

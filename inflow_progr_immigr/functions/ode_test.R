@@ -58,22 +58,18 @@ ll_pp <- list(
 #
 # ODE solver
 if (F) {
-  tic()
-  xx_ode$ode_dde_sol <- run_joint_ode_dde_model(l_pop_params=ll_pp)
-  toc()
+tic(); xx_ode$ode_dde_sol <- run_joint_ode_dde_model(l_pop_params=ll_pp); toc()
 }
 
 # algebr+ODE solver
-tic()
-xx_ode <- run_joint_algebr_dde_model(l_pop_params=ll_pp)
-toc()
+tic(); xx_ode <- run_joint_algebr_dde_model(l_pop_params=ll_pp); toc()
 
 # plot
 # INITIAL GUESS
 plot(xx_ode$init_guess+1,log = "y",ylim = c(1e2,max(xx_ode$init_guess)))
 lines(xx_ode$alg_sol,col="blue",cex=1,type="b") # 
-lines(nleqslv(x=xx_ode$init_guess, fn=algebr_CoB_ODE_static_pop,jac=NULL,
-              c(l_seir_params[!names(l_seir_params) %in% "foi_init"],foi_init=ll_pp$foi_init))$x,
+lines( nleqslv(x=xx_ode$init_guess, fn=algebr_CoB_ODE_static_pop,jac=NULL,
+          c(l_seir_params[!names(l_seir_params) %in% "foi_init"],foi_init=ll_pp$foi_init))$x,
       col="red",cex=1/3,type="b")
 
 # preval dynamics (x-axis=time, grouped by agegr)
@@ -113,15 +109,14 @@ lapply(1:length(l_sols), function(x)
   bind_rows(data.frame(time=1:nrow(xx_ode$Ls_preval),l_sols[[x]]$Ls_preval,type="L_s"),
             data.frame(time=1:nrow(xx_ode$Ls_preval),l_sols[[x]]$Lf_preval,type="L_f")) %>%
     pivot_longer(!c(time,type)) %>% filter(!is.na(value) & time %% 3 == 0 ) %>%
-    mutate(name=((as.numeric(gsub("X","",name))-1) %% 36)+1, 
-           k_foi=x,
+    mutate(name=((as.numeric(gsub("X","",name))-1) %% 36)+1, k_foi=x,
            foi_val=signif(exp(seq.default(-4.6,-1.6,length.out=length(l_sols))[x]),3) ) ) %>%
   bind_rows() %>%
   filter(k_foi %% 5==0 & k_foi>30) %>%
 ggplot(aes(x=name,y=value*100,group=time,color=time )) +
   # ggplot(aes(x=time,y=value*100,group=name,color=name )) + 
   facet_grid(type~foi_val,scales="free_y") + geom_line() +
-  scale_y_continuous(expand = expansion(0.01,0)) + ylab("% popul") + theme_bw()
+  scale_y_continuous(expand=expansion(0.01,0)) + ylab("% popul") + theme_bw()
 # save
 paste0("output/inflow_progr_immigr/model_data_comp/",
        c("Lf_Ls_CoB_time_series_FoI_scan",
@@ -133,8 +128,8 @@ lapply(1:length(l_sols), function(x)
   data.frame(time=1975:2020,
              Ls=rowSums(l_sols[[x]]$df_dom[,1:720]),
              Lf=rowSums(l_sols[[x]]$df_dom[,720+1:720])) %>%
-    pivot_longer(!time) %>%
-    mutate(k_foi=x,foi_val=signif(exp(seq.default(-4.6,-1.6,length.out = 100)[x]),3)) ) %>%
+  pivot_longer(!time) %>% mutate(k_foi=x,
+        foi_val=signif(exp(seq.default(-4.6,-1.6,length.out = 100)[x]),3)) ) %>%
   bind_rows() %>%
   filter(k_foi %% 5 == 0 & k_foi>30 & round(value)>0) %>%
 ggplot(aes(x=time,y=value,group=name,color=name )) + 
@@ -177,7 +172,7 @@ tic(); ll_alg_sol$run_steady_sol <- runsteady(
 # `steady`: 2x slower than `nleqslv`
 tic(); ll_alg_sol$steady_sol <- steady(
   y = ll_alg_sol$init_guess, 
-  func = deriv_seir_CoB_ODE_static_pop,parms = ll_alg_sol)$y; toc()
+  func = deriv_seir_CoB_ODE_static_pop,parms=ll_alg_sol)$y; toc()
 # plot (they shld be identical)
 plot(ll_alg_sol$steady_sol); lines(ll_alg_sol$alg_sol,col="red",type="b",cex=1/2)
 lines(ll_alg_sol$run_steady_sol,col="blue")
