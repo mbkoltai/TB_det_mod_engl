@@ -293,7 +293,7 @@ deriv_seir_CoB_ODE <- function(time, state_vars, parms) {
     # discretised time value
     t_round=ceiling(time)
     # FoI time trend
-    if (length(vect_foi)>1) {
+    if (ifelse(exists("vect_foi"),length(vect_foi)>1,F)) {
     foi_t = vect_foi[ifelse(t_round<=n_switch_yr,
                  1, min(t_round-n_switch_yr,length(vect_foi)))] 
     } else { foi_t=1 }
