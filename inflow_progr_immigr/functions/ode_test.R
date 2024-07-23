@@ -63,8 +63,6 @@ if (F) {
   toc()
 }
 
-# library("rootSolve") # runsteady
-
 # algebr+ODE solver
 tic()
 xx_ode <- run_joint_algebr_dde_model(l_pop_params=ll_pp)
@@ -170,9 +168,19 @@ ll_alg_sol$init_guess_exp <- with(ll_pp, list(
 ll_alg_sol$init_guess <- with(ll_pp,unlist( lapply(1:length(ll_alg_sol$init_guess_exp), 
                                 function(x) ll_alg_sol$stat_pop_1975*ll_alg_sol$init_guess_exp[[x]]) ))
 # this is the solution for stationary pop struct, but we need to re-apply it as %s to 1975 age structure
-tic(); ll_alg_sol$alg_sol <- nleqslv(x=ll_alg_sol$init_guess, fn=algebr_CoB_ODE_static_pop,jac=NULL, ll_alg_sol)$x; toc()
-# rootSolve
-steady(y = ll_pp$pop_struct_1975, func = algebr_CoB_ODE_static_pop,parms = ll_alg_sol)
+tic(); ll_alg_sol$alg_sol <- nleqslv(x=ll_alg_sol$init_guess, 
+                                     fn=algebr_CoB_ODE_static_pop,jac=NULL, ll_alg_sol)$x; toc()
+# rootSolve: `runsteady` -> 10-12x slower than `nleqslv`
+tic(); ll_alg_sol$run_steady_sol <- runsteady(
+       y = ll_alg_sol$init_guess, time = c(0,1e3),
+       func = deriv_seir_CoB_ODE_static_pop,parms = ll_alg_sol)$y; toc()
+# `steady`: 2x slower than `nleqslv`
+tic(); ll_alg_sol$steady_sol <- steady(
+  y = ll_alg_sol$init_guess, 
+  func = deriv_seir_CoB_ODE_static_pop,parms = ll_alg_sol)$y; toc()
+# plot (they shld be identical)
+plot(ll_alg_sol$steady_sol); lines(ll_alg_sol$alg_sol,col="red",type="b",cex=1/2)
+lines(ll_alg_sol$run_steady_sol,col="blue")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # INDIVIDUAL SOLVERS
