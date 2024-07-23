@@ -197,8 +197,6 @@ run_joint_alg_dde_model <- function(l_pop_params) {
       df_dom[t_k,] <- df_dom[t_k-1,] + t_step*c(dLsdom_dt,dLfdom_dt)
     }
     
-    # if (F) {}
-    
     # list("CoB_dyn_sol"=CoB_dyn_sol,"df_dom"=df_dom)
     # list("init_guess"=init_guess,"stat_pop_1975"=stat_pop_1975,"alg_sol"=alg_sol)
     list("init_guess"=init_guess,"stat_pop_1975"=stat_pop_1975,"alg_sol"=alg_sol,
