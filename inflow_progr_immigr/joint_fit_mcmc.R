@@ -33,12 +33,12 @@ l_foi_estimates$sel_opt = "const"
 l_mcmc_loop$niter=800
 # dataframe for results
 df_mcmc_params=data.frame(matrix(NA,nrow=l_mcmc_loop$niter,
-             ncol=length(c(names(unlist(l_mcmc_loop$priors$means)),
-              paste0("LLH.",names(l_ets_plot_multi_cntr)), 
-              "prior_LLH","LLH_sum", "post_LLH","ACCEPT")) ) )
+                                 ncol=length(c(names(unlist(l_mcmc_loop$priors$means)),
+                                               paste0("LLH.",names(l_ets_plot_multi_cntr)), 
+                                               "prior_LLH","LLH_sum", "post_LLH","ACCEPT")) ) )
 colnames(df_mcmc_params) <- c(names(unlist(l_mcmc_loop$priors$means)),
-              paste0("LLH.",names(l_ets_plot_multi_cntr)), 
-              "prior_LLH","LLH_sum", "post_LLH","ACCEPT")
+                              paste0("LLH.",names(l_ets_plot_multi_cntr)), 
+                              "prior_LLH","LLH_sum", "post_LLH","ACCEPT")
 # initial condition for parameters
 df_mcmc_params[1,names(unlist(l_mcmc_loop$priors$means))] <- c(unlist(l_mcmc_loop$priors$means))
 df_mcmc_params$ACCEPT[1]=T
@@ -46,11 +46,11 @@ class(df_mcmc_params$ACCEPT)="logical"
 
 # upper limits for (some) parameters
 l_mcmc_loop$priors$param_upper_lims = c("p_F"=1,"slow_progr_expdep"=1/3,
-                                  "foi_init"=0.65) # ,"foi_exp_last_yrs"=1.1
+                                        "foi_init"=0.65) # ,"foi_exp_last_yrs"=1.1
 #
 # standard deviations of the proposal distribution (using a lognorm!)
 l_mcmc_loop$priors$SD=lapply(l_mcmc_loop$priors$means, function(x) if (length(x)>1) 
-                             {lapply(x, function(x_l) x_l*4/100)} else {x*4/100} )
+{lapply(x, function(x_l) x_l*4/100)} else {x*4/100} )
 
 # allow FOI to change in last 6 yrs when we have no data?
 l_mcmc_loop$adj_foi_last_yrs=F
@@ -90,10 +90,10 @@ l_mcmc_loop$n_burn_in=round(0.7*sum(df_mcmc_params$ACCEPT,na.rm=T))
 abline(v=l_mcmc_loop$n_burn_in,col="red")
 # mean of accepted params, folder names...
 l_mcmc_loop <- fcn_appendto_l_mcmc_loop(list_mcmc_loop = l_mcmc_loop,
-                      list_foi_estimates=l_foi_estimates,
-                       df_mcmc_results = df_mcmc_params,
-                       joint_par=joint_CoB_UK_params,
-                       k_fit_pars_name = 8)
+                                        list_foi_estimates=l_foi_estimates,
+                                        df_mcmc_results = df_mcmc_params,
+                                        joint_par=joint_CoB_UK_params,
+                                        k_fit_pars_name = 8)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # histograms of parameters (what logLLH cutoff?)
@@ -101,7 +101,7 @@ source("inflow_progr_immigr/functions/plot_mcmc_posterior_histogr.R",print.eval=
 if (F) {
   paste0(l_mcmc_loop$folder_path,
          l_mcmc_loop$param_subfolder,"/param_histograms.png") %>%
-  ggsave(width=33,height=16,units="cm")
+    ggsave(width=33,height=16,units="cm")
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -109,7 +109,7 @@ if (F) {
 if(F) {
   png(paste0(l_mcmc_loop$folder_path,
              l_mcmc_loop$param_subfolder,"/mcmc_thread_llh.png"),
-         width=33,height=23,units="cm",res = 100)
+      width=33,height=23,units="cm",res = 100)
   plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH")
   abline(v=l_mcmc_loop$n_burn_in,col="red")
   dev.off()
@@ -121,7 +121,7 @@ source("inflow_progr_immigr/functions/plot_mcmc_trace_caterpillar.R",print.eval=
 if (F) {
   paste0(l_mcmc_loop$folder_path,
          l_mcmc_loop$param_subfolder,"/param_traces.png") %>%
-  ggsave(width=33,height=16,units="cm")
+    ggsave(width=33,height=16,units="cm")
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 

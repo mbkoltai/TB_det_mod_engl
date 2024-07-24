@@ -1,17 +1,7 @@
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# Country specific parameters that do not change with fitting parameters 
-# need to be pre-generated and stored:
-# contact_matr=joint_CoB_UK_params$cont_matr,
-# death_rate_1950=joint_CoB_UK_params$death_rate_1950,
-# K_death=joint_CoB_UK_params$K_death,
-# m_CoB_deaths_by_age=joint_CoB_UK_params$m_CoB_deaths_by_age,
-# birth_rate_pre1950=joint_CoB_UK_params$birth_rate_pre1950,
-# ann_births=joint_CoB_UK_params$ann_births,
-# m_inflow_total_volumes=joint_CoB_UK_params$m_inflow_total_volumes,
-# CoB_init_cond=with(joint_CoB_UK_params,CoB_pop_dyn[nrow(CoB_pop_dyn)-(sim_end_yr-sim_start_yr),]),
-# K_emigr=joint_CoB_UK_params$K_emigr
 
 # load country-specific params into the list `l_cntr_spec_params`
+# generic params into `joint_CoB_UK_params`
 source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 # this loads ETS data as well
 

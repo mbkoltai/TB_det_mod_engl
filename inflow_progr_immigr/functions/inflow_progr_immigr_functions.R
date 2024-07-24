@@ -537,19 +537,19 @@ run_joint_alg_dde_model <- function(l_pop_params) {
     # run ODE
     if (CoB_model_type %in% "ode") {
       CoB_dyn_sol <- ode(y=sum(pop_struct_1975)*alg_sol/sum(alg_sol),
-                         times=1:length(data_start_year:sim_end_yr), 
-                         func=deriv_seir_CoB_ODE, 
-                         parms=list(n_age=n_age, 
-                                    d_age=d_age,
-                                    foi_init=foi_init, 
-                                    sigma_F=sigma_F,
-                                    sigma_S=sigma_S,
-                                    p_F=p_F,
-                                    k_recov=k_recov,
-                                    k_TB_death=k_TB_death,
-                                    m_death_rates=m_CoB_deaths_by_age[-(1:(data_start_year-agestr_data_start_yr-1)),],
-                                    birth_rate=ann_births_from1950[-(1:(data_start_year-agestr_data_start_yr-1))],
-                                    C_M=contact_matr) )[,-1]
+               times=1:length(data_start_year:sim_end_yr), 
+               func=deriv_seir_CoB_ODE, 
+               parms=list(n_age=n_age, 
+                    d_age=d_age,
+                    foi_init=foi_init, 
+                    sigma_F=sigma_F,
+                    sigma_S=sigma_S,
+                    p_F=p_F,
+                    k_recov=k_recov,
+                    k_TB_death=k_TB_death,
+                    m_death_rates=m_CoB_deaths_by_age[-(1:(data_start_year-agestr_data_start_yr-1)),],
+                    birth_rate=ann_births_from1950[-(1:(data_start_year-agestr_data_start_yr-1))],
+                    C_M=contact_matr) )[,-1]
     } else {
       
       dde_sol <- matrix(0,nrow = t_res*length(data_start_year:sim_end_yr), ncol=n_age*5)
@@ -619,7 +619,7 @@ fcn_single_run_joint_alg_dde_model <- function(fit_params,sel_eth,joint_pars,
   
   ll_pop_params = list(
     # universal params
-    t_step=1,
+    t_step=joint_pars$time_step,
     t_res=joint_pars$t_res,
     CoB_model_type=joint_pars$CoB_model_type,
     n_dim=joint_pars$n_dim,
@@ -813,9 +813,9 @@ fcn_df_mcmc_filename <- function(foldername,list_mcmc_loop,
           c(names(list_mcmc_loop$priors$means)[!grepl("foi",names(list_mcmc_loop$priors$means))],
             names(list_mcmc_loop$priors$means$foi_init)), 
             function(x) ifelse(grepl("India|Pakis|Bangl|Afric",x),
-                              c("India"="IND","Pakistan"="PAK",
-                              "Bangladesh"="BGD","Sub_Saharan_Africa"="SSAfr")[x],x) )) ),
-                                  signif(unlist(list_mcmc_loop$priors$means),digits=2))), collapse="_" ), 
+                 c("India"="IND","Pakistan"="PAK",
+                   "Bangladesh"="BGD","Sub_Saharan_Africa"="SSAfr")[x],x) )) ),
+                        signif(unlist(list_mcmc_loop$priors$means),digits=2))), collapse="_" ), 
          ifelse(joint_CoB_UK_params$flag_imm_scaling,
                 paste0("inflowscale",joint_CoB_UK_params$scale_start_yr),
                 "_noscaleinflow"), ".csv")
