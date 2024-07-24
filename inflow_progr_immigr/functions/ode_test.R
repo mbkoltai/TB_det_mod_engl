@@ -50,7 +50,7 @@ ll_pp <- list(
                        default_params=joint_CoB_UK_params)$K_progr_slow,
   K_progr_fast=fcn_create_progr_vect_matr(l_params = joint_CoB_UK_params,
                        default_params = joint_CoB_UK_params)$K_progr_fast )
-# create summed matrices, remove components
+# create sparse matrices (summing up K_age_dom+K_death+K_emigr+K_progr_slow)
 ll_pp$K_sum_slow <- Matrix(with(ll_pp,K_progr_slow+K_age_dom+K_emigr+K_death),sparse = T)
 ll_pp$K_sum_fast <- Matrix(with(ll_pp,K_progr_fast+K_age_dom+K_emigr+K_death),sparse = T)
 ll_pp[c("K_age_dom","K_death","K_emigr","K_progr_slow","K_progr_fast")] <- NULL

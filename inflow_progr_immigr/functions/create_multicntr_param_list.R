@@ -46,6 +46,11 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
   joint_CoB_UK_params$LT_emigr <- 1 # if set to 2 -> no LT emigration
   joint_CoB_UK_params$fit_param_names <- c("p_F","sigma_F","sigma_S_baseval","slow_progr_expdep",
                                       "foi_init","foi_exp_last_yrs")
+  # DDE (discrete model) parameters
+  joint_CoB_UK_params$t_res=4
+  joint_CoB_UK_params$CoB_model_type=c("ode","dde")[2]
+  joint_CoB_UK_params$scaling_fact_initguess=c(1,1/2,1/5,1/4,1/3)
+  
   # params in country of origin
   source("inflow_progr_immigr/functions/cntr_orig_age_struct_params.R")
   assign_pars <- c("n_age","d_age","p_F","sigma_F","sigma_S_baseval","slow_progr_expdep",

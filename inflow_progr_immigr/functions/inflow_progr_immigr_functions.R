@@ -297,7 +297,7 @@ deriv_seir_CoB_ODE <- function(time, state_vars, parms) {
     if (length(vect_foi)>1) {
     foi_t = vect_foi[ifelse(t_round<=n_switch_yr,
                  1, min(t_round-n_switch_yr,length(vect_foi)))] 
-        }
+        } else { foi_t=1 }
       } else { foi_t=1 }
     # message(paste0("FOI value: ",foi_t))
     # vector of new infections
@@ -404,7 +404,8 @@ dde_seir_CoB_ODE <- function(t_round, state_vars, parms) {
     if (exists("vect_foi")) {
       if (length(vect_foi)>1) {
         foi_t = vect_foi[ifelse(t_round<=n_switch_yr,
-                                1, min(t_round-n_switch_yr,length(vect_foi)))] } 
+                                1, min(t_round-n_switch_yr,length(vect_foi)))] 
+        } else { foi_t=1 }
     } else { foi_t=1 }
     
     # vector of new infections
@@ -439,7 +440,8 @@ run_joint_ode_dde_model <- function(l_pop_params) {
   with(l_pop_params,{
     # simulate CoB with ODE system
     # order of variables: S_vect, Ls_vect, Lf_vect, I_vect, R_vect
-    y_init <- c(round(CoB_init_cond)-n_init_infect,
+    # CoB_init_cond = 
+    y_init <- c( CoB_pop_dyn[1,]-n_init_infect,
                 rep(0,n_age), rep(0,n_age), 
                 rep(n_init_infect,n_age), rep(0,n_age))
     # death rates
@@ -609,7 +611,65 @@ run_joint_alg_dde_model <- function(l_pop_params) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# run for a selected ethnic group (no need to specify list explicitly)
+# run JOINT ALGEBR+DISCRETE MODEL for a selected ethnic group ------ 
+# (no need to specify list explicitly)
+
+fcn_single_run_joint_alg_dde_model <- function(fit_params,sel_eth,joint_pars,
+                                               list_cntr_spec_pars,l_vect_foi) {
+  
+  ll_pop_params = list(
+    # universal params
+    t_step=1,
+    t_res=joint_pars$t_res,
+    CoB_model_type=joint_pars$CoB_model_type,
+    n_dim=joint_pars$n_dim,
+    d_age=joint_pars$d_age,
+    n_age=joint_pars$n_age,
+    k_recov=joint_pars$k_recov,
+    k_TB_death=joint_pars$k_TB_death,
+    sim_start_yr=joint_pars$sim_start_yr,
+    sim_end_yr=joint_pars$sim_end_yr,
+    agestr_data_start_yr=joint_pars$agestr_data_start_yr,
+    data_start_year=joint_pars$data_start_year,
+    # country-INDEPENDENT fitting params
+    p_F=fit_params$p_F,
+    sigma_S=fcn_create_progr_vect_matr(l_params=fit_params,
+                                       default_params=joint_pars)$sigma_S_vals,
+    sigma_F=fit_params$sigma_F,
+    # country-SPECIFIC fitting (FOI) params
+    foi_init=fit_params$foi_init[[sel_eth]], # vect_foi=l_vect_foi,
+    # country-specific demogr/FOI params
+    scaling_fact_initguess=joint_pars$scaling_fact_initguess,
+    pop_struct_1975=list_cntr_spec_pars[[sel_eth]]$CoB_pop_dyn[
+      with(joint_pars,data_start_year-sim_start_yr)+1,],
+    contact_matr=list_cntr_spec_pars[[sel_eth]]$cont_matr, 
+    m_CoB_deaths_by_age=list_cntr_spec_pars[[sel_eth]]$m_CoB_deaths_by_age,
+    ann_births_from1950=list_cntr_spec_pars[[sel_eth]]$ann_births,
+    # parameters for domestic (UK) pop
+    m_inflow_total_volumes=list_cntr_spec_pars[[sel_eth]]$m_inflow_total_volumes,
+    K_age_dom=joint_pars$K_age,
+    K_death=list_cntr_spec_pars[[sel_eth]]$K_death,
+    K_emigr=list_cntr_spec_pars[[sel_eth]]$K_emigr,
+    # functions of fitting params
+    K_progr_slow=fcn_create_progr_vect_matr(l_params = fit_params,
+                                            default_params=joint_pars)$K_progr_slow,
+    K_progr_fast=fcn_create_progr_vect_matr(l_params = fit_params,
+                                            default_params = joint_pars)$K_progr_fast)
+  
+  # create sparse matrices (summing up K_age_dom+K_death+K_emigr+K_progr_slow)
+  ll_pop_params$K_sum_slow <- Matrix(with(ll_pop_params,K_progr_slow+K_age_dom+K_emigr+K_death),sparse = T)
+  ll_pop_params$K_sum_fast <- Matrix(with(ll_pop_params,K_progr_fast+K_age_dom+K_emigr+K_death),sparse = T)
+  ll_pop_params[c("K_age_dom","K_death","K_emigr","K_progr_slow","K_progr_fast")] <- NULL
+  
+  # RUN
+  run_joint_alg_dde_model(l_pop_params=ll_pop_params)
+  
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# run JOINT MODEL for a selected ethnic group ------ 
+# (no need to specify list explicitly)
 
 fcn_single_run_joint_ode_dde_model <- function(fit_params,sel_eth,joint_pars,
                                                list_cntr_spec_pars,l_vect_foi) {
@@ -644,7 +704,7 @@ fcn_single_run_joint_ode_dde_model <- function(fit_params,sel_eth,joint_pars,
     birth_rate_pre1950=list_cntr_spec_pars[[sel_eth]]$birth_rate_pre1950,
     ann_births=list_cntr_spec_pars[[sel_eth]]$ann_births,
     m_inflow_total_volumes=list_cntr_spec_pars[[sel_eth]]$m_inflow_total_volumes,
-    CoB_init_cond=list_cntr_spec_pars[[sel_eth]]$CoB_init_cond,
+    CoB_pop_dyn=list_cntr_spec_pars[[sel_eth]]$CoB_pop_dyn,
     K_emigr=list_cntr_spec_pars[[sel_eth]]$K_emigr,
     # functions of fitting params
     K_progr_slow=fcn_create_progr_vect_matr(l_params = fit_params,
@@ -655,12 +715,14 @@ fcn_single_run_joint_ode_dde_model <- function(fit_params,sel_eth,joint_pars,
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # RUN simuls for all ethnic groups ---------------------
 # with joint params + cntr specific params
 
 fcn_calc_joint_params_all_groups <- function(joint_params,
                                              fit_params,
                                              ethn_names,
+                                             model_type,
                                              list_foi_estimates,
                                              list_cntr_spec_params,
                                              list_ets_all_cntrs,
@@ -691,45 +753,21 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
       vect_foi = list_foi_estimates[[sel_eth_group]]
     }
     
-    # message(vect_foi)
-    
-    # tic()
-    list_sols <- run_joint_ode_dde_model( l_pop_params=list(
-      # universal params
-      t_step=1,
-      n_dim=joint_params$n_dim,
-      d_age=joint_params$d_age,
-      n_age=joint_params$n_age,
-      k_recov=joint_params$k_recov,
-      k_TB_death=joint_params$k_TB_death,
-      sim_start_yr=joint_params$sim_start_yr,
-      sim_end_yr=joint_params$sim_end_yr,
-      data_start_year=joint_params$data_start_year,
-      n_switch_yr=joint_params$n_switch_yr,
-      n_init_infect=joint_params$n_init_infect,
-      K_age=joint_params$K_age,
-      # country-INDEPENDENT fitting params
-      p_F=fit_params$p_F,
-      sigma_S=fit_params$sigma_S_vals,
-      sigma_F=fit_params$sigma_F,
-      # country-SPECIFIC fitting (FOI) params
-      foi_init=fit_params$foi_init[[sel_eth_group]],
-      vect_foi=vect_foi,
-      # country-specific demogr/FOI params
-      contact_matr=list_cntr_spec_params[[sel_eth_group]]$cont_matr, 
-      death_rate_1950=list_cntr_spec_params[[sel_eth_group]]$death_rate_1950,
-      K_death=list_cntr_spec_params[[sel_eth_group]]$K_death,
-      m_CoB_deaths_by_age=list_cntr_spec_params[[sel_eth_group]]$m_CoB_deaths_by_age,
-      birth_rate_pre1950=list_cntr_spec_params[[sel_eth_group]]$birth_rate_pre1950,
-      ann_births=list_cntr_spec_params[[sel_eth_group]]$ann_births,
-      m_inflow_total_volumes=list_cntr_spec_params[[
-        sel_eth_group]]$m_inflow_total_volumes,
-      CoB_init_cond=list_cntr_spec_params[[sel_eth_group]]$CoB_init_cond,
-      K_emigr=list_cntr_spec_params[[sel_eth_group]]$K_emigr,
-      # functions of fitting params
-      K_progr_slow=fit_params$K_progr_slow, 
-      K_progr_fast=fit_params$K_progr_fast)  )
-    # toc()
+    if (model_type %in% "ode") {
+    list_sols <- fcn_single_run_joint_ode_dde_model(fit_params = fit_params,
+                                                    sel_eth = sel_eth_group,
+                                                    joint_pars = joint_params,
+                                                    list_cntr_spec_pars = list_cntr_spec_params,
+                                                    l_vect_foi = NA )
+    } else {
+        
+      list_sols <- fcn_single_run_joint_alg_dde_model(fit_params = fit_params,
+                                                      sel_eth = sel_eth_group,
+                                                      joint_pars = joint_params,
+                                                      list_cntr_spec_pars = list_cntr_spec_params,
+                                                      l_vect_foi = NA)
+      
+      }
     
     ##########################
     # create dataframe of incident cases
@@ -739,17 +777,6 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
       default_params = joint_params,
       new_params = list(sigma_S=fit_params$sigma_S_vals,
                           sigma_F=fit_params$sigma_F) )
-      
-      # fcn_incid_age_tfrom_imm(
-      #     model_output=list_sols$df_dom,
-      #     joint_params=list(max_agelim=joint_params$max_agelim,
-      #                   age_resol=joint_params$age_resol,
-      #                   data_start_year=joint_params$data_start_year,
-      #                   n_dim=joint_params$n_dim,
-      #                   n_age=joint_params$n_age,
-      #                   foi_init=fit_params$foi_init[[sel_eth_group]],
-      #                   sigma_S=fit_params$sigma_S_vals,
-      #                   sigma_F=fit_params$sigma_F)) 
     } else {
       list_incid_age_tfrom_imm[[sel_eth_group]][["result"]]=list_sols$df_dom
                         }
@@ -1289,26 +1316,29 @@ fcn_CoB_prevalence_plot <- function(sel_eth,
     # prevalence dynamics  
     l_dyn_preval = lapply(1:3, function(x) # seq.default(1,nrow(joint_sol),by=2)
       (joint_sol[,(1:joint_params$n_age)+x*joint_params$n_age]/cob_matr_pop_dyn) %>% 
-        # [-nrow(cob_matr_pop_dyn),]
         as.data.frame() %>% 
-        mutate(year=with(joint_params,sim_start_yr:(sim_end_yr-1))) %>%
+        mutate(year=with(joint_params,data_start_year:sim_end_yr)) %>%
         pivot_longer(!year) %>% 
         mutate(varname=c("Ls","Lf","I")[x],
-               age=(as.numeric(gsub("V","",name))-x*joint_params$n_age)*joint_params$d_age,
+               age=(as.numeric(gsub("V","",name)))*joint_params$d_age, # -x*joint_params$n_age
                age_dec=ceiling(age/10),
                dec_ind=1+((age-joint_params$d_age) %% 10)/joint_params$d_age ) %>%
         rowwise() %>% mutate(age_dec_char=paste0((age_dec-1)*10,"-",age_dec*10)) )
     names(l_dyn_preval)=c("Ls","Lf","I")
+    
+    # return(l_dyn_preval)
+    
     # plot
+    # if (F) {
     l_dyn_preval[[var_name]] %>%
       filter(ifelse(is.numeric(min_year),year>=min_year,min(year))) %>%
     ggplot(aes(x=year,y=value*100,color=factor(dec_ind),group=dec_ind)) + 
         facet_wrap(~age_dec_char,scales = "free_y") + geom_line() + 
         xlab("") + ylab("% popul") + labs(color="2.5 yr agegroup \n within decade") +
         ggtitle(paste0(var_name," prevalence in ",sel_eth, " (% popul)")) +
-        theme_bw() + plot_theme
-  }
- # return(l_dyn_preval)
+        theme_bw() + plot_theme }
+  # }
+  
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -1666,8 +1696,10 @@ deriv_pop_struct <- function(time, state_vars, pop_params) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 
-fcn_joint_fit_caption_df_llh <- function(list_fit_params,list_cntr_spec_params,
-         joint_params,l_ets_plot,k_sel_fit_pars) {
+fcn_joint_fit_caption_df_llh <- function(
+    list_fit_params,list_incid_age_tfrom_imm,
+    list_cntr_spec_params,joint_params,
+    l_ets_plot,k_sel_fit_pars) {
   l_joint_fit <- list()
   l_joint_fit$caption_str=paste0( paste0(joint_params$fit_param_names[1:k_sel_fit_pars],"=",
               signif(unlist(
@@ -1681,7 +1713,7 @@ fcn_joint_fit_caption_df_llh <- function(list_fit_params,list_cntr_spec_params,
               ethn=gsub("-Afr","\nAfr",
               gsub("_","-",names(list_cntr_spec_params))),
             LLH=paste0("LLH=",round(unlist(lapply(names(list_cntr_spec_params),
-                             function(xx) l_incid_age_tfrom_imm[[xx]]$LLH))),"\n",
+                             function(xx) list_incid_age_tfrom_imm[[xx]]$LLH))),"\n",
             "foi=",unlist(list_fit_params$foi_init)),
             value=0.8*unlist(lapply(names(l_ets_plot), 
             function(x) 
