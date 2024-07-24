@@ -70,10 +70,11 @@ dde_seir_CoB_ODE <- function(t_round, state_vars, parms) {
     # Force of infection: FoI_vect <- C_M %*% (I_vect/pop_vect)
     pop_vect <- S_vect + Ls_vect + Lf_vect + I_vect + R_vect
     # FoI time trend
-    if (ifelse(exists("vect_foi"),length(vect_foi)>1,F)) {
+    if (exists("vect_foi")) {
+    if (length(vect_foi)>1) {
       foi_t = vect_foi[ifelse(t_round<=n_switch_yr,
-                              1, min(t_round-n_switch_yr,length(vect_foi)))] 
-    } else { foi_t=1 }
+                1, min(t_round-n_switch_yr,length(vect_foi)))] } 
+      } else { foi_t=1 }
     
     # vector of new infections
     new_infects <- foi_init*foi_t*S_vect*(C_M %*% (I_vect/pop_vect))
@@ -129,7 +130,6 @@ run_joint_alg_dde_model <- function(l_pop_params) {
     init_guess <- unlist( lapply(1:length(init_guess_exp), function(x) stat_pop_1975*init_guess_exp[[x]]) )
     # this is the solution for stationary pop struct, but we need to re-apply it as %s to 1975 age structure
     alg_sol <- nleqslv(x=init_guess, fn=algebr_CoB_ODE_static_pop,jac=NULL, l_alg_sol)$x
-    
     
     # run ODE
     if (CoB_model_type %in% "ode") {

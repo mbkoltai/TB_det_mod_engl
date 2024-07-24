@@ -1,8 +1,8 @@
 # load functions (solvers)
 source("inflow_progr_immigr/functions/algebr_ode_solve_fcns.R")
-library(Matrix)
+library(Matrix); library(nleqslv)
 
-joint_CoB_UK_params$sigma_F=0.3333333
+joint_CoB_UK_params$sigma_F=1/3
 joint_CoB_UK_params$p_F=0.32
 joint_CoB_UK_params$sigma_S_baseval=4e-4
 joint_CoB_UK_params$sigma_S <- fcn_create_progr_vect_matr(
@@ -10,14 +10,12 @@ joint_CoB_UK_params$sigma_S <- fcn_create_progr_vect_matr(
             default_params=joint_CoB_UK_params)$sigma_S_vals
 # joint_CoB_UK_params$slow_progr_expdep=0.12
 
-# l_seir_params[c("sigma_F","sigma_S","p_F")]: 0.3333333, 4e-4*exp(...), 0.32
-
 # integrate algebraic solver into joint ODE-DDE solver
 ll_pp <- list(
   # universal params
   t_step=1,
   t_res=4, # for CoB discrete equation
-  CoB_model_type=c("ode","dde")[1],
+  CoB_model_type=c("ode","dde")[2],
   n_dim=joint_CoB_UK_params$n_dim,
   d_age=joint_CoB_UK_params$d_age,
   n_age=joint_CoB_UK_params$n_age,
@@ -57,12 +55,6 @@ ll_pp$K_sum_slow <- Matrix(with(ll_pp,K_progr_slow+K_age_dom+K_emigr+K_death),sp
 ll_pp$K_sum_fast <- Matrix(with(ll_pp,K_progr_fast+K_age_dom+K_emigr+K_death),sparse = T)
 ll_pp[c("K_age_dom","K_death","K_emigr","K_progr_slow","K_progr_fast")] <- NULL
 
-# CoB_init_cond=l_cntr_spec_params[[l_seir_params$sel_cntr]]$CoB_pop_dyn[1,],
-# death_rate_1950=l_cntr_spec_params[[l_seir_params$sel_cntr]]$death_rate_1950,
-# birth_rate_pre1950=l_cntr_spec_params[[l_seir_params$sel_cntr]]$birth_rate_pre1950,
-# vect_foi=NA,   n_init_infect=1e3,   n_switch_yr=joint_CoB_UK_params$n_switch_yr,
-
-#
 # ODE solver
 if (F) {
 tic(); xx_ode$ode_dde_sol <- run_joint_ode_dde_model(l_pop_params=ll_pp); toc()
@@ -154,6 +146,12 @@ ggplot(aes(x=time,y=value,group=name,color=name )) +
 # save
 paste0("output/inflow_progr_immigr/model_data_comp/",
        "Lf_Ls_sum_in_England.png") %>% ggsave(width=44,height=22,units="cm")
+
+# parameters not needed in input list:
+# CoB_init_cond=l_cntr_spec_params[[l_seir_params$sel_cntr]]$CoB_pop_dyn[1,],
+# death_rate_1950=l_cntr_spec_params[[l_seir_params$sel_cntr]]$death_rate_1950,
+# birth_rate_pre1950=l_cntr_spec_params[[l_seir_params$sel_cntr]]$birth_rate_pre1950,
+# vect_foi=NA,   n_init_infect=1e3,   n_switch_yr=joint_CoB_UK_params$n_switch_yr,
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###

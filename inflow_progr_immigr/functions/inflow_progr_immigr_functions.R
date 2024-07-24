@@ -293,10 +293,12 @@ deriv_seir_CoB_ODE <- function(time, state_vars, parms) {
     # discretised time value
     t_round=ceiling(time)
     # FoI time trend
-    if (ifelse(exists("vect_foi"),length(vect_foi)>1,F)) {
+    if (exists("vect_foi")) {
+    if (length(vect_foi)>1) {
     foi_t = vect_foi[ifelse(t_round<=n_switch_yr,
                  1, min(t_round-n_switch_yr,length(vect_foi)))] 
-    } else { foi_t=1 }
+        }
+      } else { foi_t=1 }
     # message(paste0("FOI value: ",foi_t))
     # vector of new infections
     new_infects <- foi_init*foi_t*S_vect*(C_M %*% (I_vect/pop_vect))
