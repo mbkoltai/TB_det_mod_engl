@@ -657,8 +657,10 @@ fcn_single_run_joint_alg_dde_model <- function(fit_params,sel_eth,joint_pars,
                                             default_params = joint_pars)$K_progr_fast)
   
   # create sparse matrices (summing up K_age_dom+K_death+K_emigr+K_progr_slow)
-  ll_pop_params$K_sum_slow <- Matrix(with(ll_pop_params,K_progr_slow+K_age_dom+K_emigr+K_death),sparse = T)
-  ll_pop_params$K_sum_fast <- Matrix(with(ll_pop_params,K_progr_fast+K_age_dom+K_emigr+K_death),sparse = T)
+  ll_pop_params$K_sum_slow <- Matrix(with(ll_pop_params,
+                                K_progr_slow+K_age_dom+K_emigr+K_death),sparse=T)
+  ll_pop_params$K_sum_fast <- Matrix(with(ll_pop_params,
+                                K_progr_fast+K_age_dom+K_emigr+K_death),sparse=T)
   ll_pop_params[c("K_age_dom","K_death","K_emigr","K_progr_slow","K_progr_fast")] <- NULL
   
   # RUN
@@ -723,7 +725,7 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
                                              fit_params,
                                              ethn_names,
                                              model_type,
-                                             list_foi_estimates,
+                                             list_foi_estimates=NA,
                                              list_cntr_spec_params,
                                              list_ets_all_cntrs,
                                              flag_reshape) {
@@ -739,6 +741,7 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
     # message(x)
     
     # reassign force of infection scaling
+    if (!is.na(list_foi_estimates)) {
     if (length(list_foi_estimates[[sel_eth_group]])>1)  {
       # this is just the trend, so normalise by first element
     vect_foi = list_foi_estimates[[sel_eth_group]]/
@@ -751,6 +754,7 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
     }
     } else {
       vect_foi = list_foi_estimates[[sel_eth_group]]
+    }
     }
     
     if (model_type %in% "ode") {
@@ -822,7 +826,9 @@ fcn_df_mcmc_filename <- function(foldername,list_mcmc_loop,
 
 fcn_plot_joint_fit <- function(list_incid_age_tfrom_imm,sel_var,
                                list_ets_data,
-                               l_caption,list_cntr_spec_params,list_foi_estimates,
+                               l_caption,
+                               list_cntr_spec_params,
+                               list_foi_estimates=NA,
                                plot_theme) {
   # log_flag=F
   lapply(names(list_incid_age_tfrom_imm),
