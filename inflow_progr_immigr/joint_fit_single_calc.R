@@ -92,12 +92,12 @@ fcn_plot_immigr_totals(joint_pars = joint_CoB_UK_params,
                        l_cntr_spec_pars = l_cntr_spec_params,
                        flag_plot_return = T) # ,min_plot_year = 1980
 
-
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # simulate/plot ONE ETHNIC GROUP group -------------------
 
 l_fit_params$l_joint_fit_captions$x_sel=c("India","Pakistan",
-                             "Bangladesh","Sub_Saharan_Africa")[1]
+                             "Bangladesh","Sub_Saharan_Africa")[2]
 tic()
 l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
   sel_eth = l_fit_params$l_joint_fit_captions$x_sel,
@@ -122,10 +122,10 @@ fcn_plot_single_ethn_fit_tsince_age(
 
 # SAVE
 if (F) {
-  with(l_fit_params,paste0(c("output/inflow_progr_immigr/mcmc/joint_fits/manual_fits/foi_",
-         foi_opt,"/",
+  with(l_fit_params,
+       paste0("output/inflow_progr_immigr/mcmc/joint_fits/manual_fits/foi_",foi_opt,"/",
          l_joint_fit_captions$par_names,"/",
-         l_joint_fit_captions$x_sel,"_fit.png"),collapse="")) %>% 
+         l_joint_fit_captions$x_sel,"_fit.png",collapse="")) %>%
     ggsave(width=44,height=22,units="cm")
 }
 
@@ -133,12 +133,14 @@ if (F) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # prevalence (in CoB) in 1975 or its dynamics
-l_fit_params$l_plot_preval=list("plot_type"=c("stat","dyn")[1],
-                 "var_name"=c("Ls","Lf","I")[1])
+l_fit_params$l_plot_preval=list("plot_type"=c("stat","dyn")[2],
+                                 "var_name"=c("Ls","Lf","I")[2],
+                                "y_scale"=c("fixed","free_y")[1])
+# plot
 fcn_CoB_prevalence_plot(sel_eth=l_fit_params$l_joint_fit_captions$x_sel, 
                         joint_sol=l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol,
-                        plot_type=l_fit_params$l_plot_preval$plot_type,
-                        var_name=l_fit_params$l_plot_preval$var_name,
+                        plot_params=l_fit_params$l_plot_preval,
+                        # var_name=l_fit_params$l_plot_preval$var_name,
                         min_year=1980, val_abline=20, 
                         joint_params=joint_CoB_UK_params, 
                         cob_matr_pop_dyn = with(joint_CoB_UK_params,

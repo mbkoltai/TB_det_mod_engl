@@ -1325,16 +1325,17 @@ fcn_df_ETS_plot <- function(ETS_tsince_aggr,sel_eth,cob_params,joint_params) {
 # plot country of origin prevalence
 
 fcn_CoB_prevalence_plot <- function(sel_eth,
-                                    plot_type,
+                                    plot_params,
+                                    # plot_type,
                                     joint_sol,
                                     cob_matr_pop_dyn,
                                     joint_params,
                                     min_year,
-                                    var_name,
+                                    # var_name,
                                     val_abline, 
                                     plot_theme) {
   
-  if (grepl("last|stat|end",plot_type)) {
+  if (grepl("last|stat|end",plot_params$plot_type)) {
     l_preval_t_end <- lapply(1:3, function(x) 
       100*joint_sol[nrow(joint_sol), (1:joint_params$n_age) + x*joint_params$n_age]/cob_matr_pop_dyn[
         nrow(joint_sol)*joint_params$time_step,] ) # 
@@ -1362,19 +1363,15 @@ fcn_CoB_prevalence_plot <- function(sel_eth,
         rowwise() %>% mutate(age_dec_char=paste0((age_dec-1)*10,"-",age_dec*10)) )
     names(l_dyn_preval)=c("Ls","Lf","I")
     
-    # return(l_dyn_preval)
-    
     # plot
-    # if (F) {
-    l_dyn_preval[[var_name]] %>%
+    l_dyn_preval[[plot_params$var_name]] %>%
       filter(ifelse(is.numeric(min_year),year>=min_year,min(year))) %>%
     ggplot(aes(x=year,y=value*100,color=factor(dec_ind),group=dec_ind)) + 
-        facet_wrap(~age_dec_char,scales = "free_y") + geom_line() + 
+        facet_wrap(~age_dec_char,scales=plot_params$y_scale) + geom_line() + 
         xlab("") + ylab("% popul") + labs(color="2.5 yr agegroup \n within decade") +
-        ggtitle(paste0(var_name," prevalence in ",sel_eth, " (% popul)")) +
-        theme_bw() + plot_theme }
-  # }
-  
+        ggtitle(paste0(plot_params$var_name," prevalence in ",sel_eth, " (% popul)")) +
+        theme_bw() + plot_theme 
+    }
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
