@@ -824,12 +824,23 @@ fcn_df_mcmc_filename <- function(foldername,list_mcmc_loop,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # PLOT A JOINT FIT by selected variable
 
-fcn_plot_joint_fit <- function(list_incid_age_tfrom_imm,sel_var,
+fcn_plot_joint_fit <- function(sel_var,
+                               list_incid_age_tfrom_imm,
+                               joint_params,
+                               fit_params,
                                list_ets_data,
-                               l_caption,
                                list_cntr_spec_params,
                                list_foi_estimates=NA,
                                plot_theme) {
+  
+  l_caption <- fcn_joint_fit_caption_df_llh(
+    list_fit_params = fit_params,
+    list_incid_age_tfrom_imm = list_incid_age_tfrom_imm,
+    list_cntr_spec_params = list_cntr_spec_params,
+    joint_params = joint_params,
+    l_ets_plot = list_ets_data,
+    k_sel_fit_pars = 4)
+  
   # log_flag=F
   lapply(names(list_incid_age_tfrom_imm),
          function(xx) data.frame(list_incid_age_tfrom_imm[[xx]]$result,ethn=xx)) %>% 
@@ -848,7 +859,7 @@ fcn_plot_joint_fit <- function(list_incid_age_tfrom_imm,sel_var,
     ggtitle(label=paste0("LLH=",
                round(sum(unlist(lapply(names(list_cntr_spec_params),
                       function(xx) list_incid_age_tfrom_imm[[xx]]$LLH))))) ) +
-    labs(caption = paste0(l_caption$caption_str,",FOI:",list_foi_estimates$sel_opt)) + 
+    labs(caption = paste0(l_caption$caption_str,",FOI:",fit_params$foi_opt)) + 
     theme_bw() + plot_theme + 
     theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=10),
           strip.text=element_text(size=13))
@@ -1703,9 +1714,13 @@ deriv_pop_struct <- function(time, state_vars, pop_params) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 
 fcn_joint_fit_caption_df_llh <- function(
-    list_fit_params,list_incid_age_tfrom_imm,
-    list_cntr_spec_params,joint_params,
-    l_ets_plot,k_sel_fit_pars) {
+    list_fit_params,
+    list_incid_age_tfrom_imm,
+    list_cntr_spec_params,
+    joint_params,
+    l_ets_plot,
+    k_sel_fit_pars) {
+  
   l_joint_fit <- list()
   l_joint_fit$caption_str=paste0( paste0(joint_params$fit_param_names[1:k_sel_fit_pars],"=",
               signif(unlist(
@@ -1715,6 +1730,7 @@ fcn_joint_fit_caption_df_llh <- function(
               "scalefrom","noinflowscale"),
               ifelse(joint_params$flag_imm_scaling,
               joint_params$scale_start_yr,""), collapse=",")
+  
   l_joint_fit$df_llh_plot = data.frame(year=2006,n_t_5yr=30,
               ethn=gsub("-Afr","\nAfr",
               gsub("_","-",names(list_cntr_spec_params))),

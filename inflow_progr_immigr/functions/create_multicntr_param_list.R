@@ -126,9 +126,12 @@ vars_to_rm <- setdiff(names(joint_CoB_UK_params), c("time_step",
     "scaling_fact_initguess", "slow_progr_expdep","max_t","last_yr","fast_emigr_dur",
     "t_emigr_data_start","K_age_CoB","n_switch_yr","m_fast_emigr_exps",
     "immigr_scaling","immigr_scaling_reps","exp_series","all_immigr_sources"))
-# 
+# remove
 joint_CoB_UK_params[vars_to_rm] = NULL
+# aggregate into main list
 joint_CoB_UK_params$l_foi_estimates <- l_foi_estimates; rm(l_foi_estimates)
+joint_CoB_UK_params$data_col_dict <- data_col_dict; rm(data_col_dict)
+joint_CoB_UK_params$standard_theme <- standard_theme; rm(standard_theme)
 
 rm(list = ls()[(nchar(ls())<6 & !grepl("=",ls())) | grepl("flag",ls()) | 
                  grepl("fcn_CoB_death_rate_byage|vars_to_rm|url|dupl_col|k_multi|lbunch",ls())] )
