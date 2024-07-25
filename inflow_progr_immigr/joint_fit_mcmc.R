@@ -11,16 +11,18 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # assign the fitting params
 l_mcmc_loop$priors$means <- list(p_F=0.37, sigma_F=0.35,
-                                sigma_S_baseval=4.6/1e4, slow_progr_expdep=0.12,
+                                sigma_S_baseval=4/1e4, slow_progr_expdep=0.12,
                                 foi_init=list(
                                   "India"=0.069,"Pakistan"=0.067,
                                   "Bangladesh"=0.063,"Sub_Saharan_Africa"=0.068) )
+# 0.643,0.329,0.000346,0.143, 0.0386,0.0642,0.0841,0.0973
 l_mcmc_loop$foi_sel_opt = "const"
 l_mcmc_loop$CoB_model_type=joint_CoB_UK_params$CoB_model_type
 l_mcmc_loop$fit_col_names <- names(unlist(l_mcmc_loop$priors$means))
 
 # LLH: -24156.2 (params: 0.132,0.171,0.000267,0.0995,  0.391,0.425,0.268,0.385)
 # LLH: -25952.8 (params: 0.311,0.329,0.000446,0.11,  0.0859,0.0837,0.0817,0.0831)
+# LLH: -24110.2 (params: 0.325,0.117,7.97e-05,0.164,  0.07,0.0802,0.0744,0.0873)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -43,8 +45,9 @@ l_mcmc_loop$priors$param_upper_lims = c("p_F"=1,"slow_progr_expdep"=1/3,
                                         "foi_init"=0.65) # ,"foi_exp_last_yrs"=1.1
 #
 # standard deviations of the proposal distribution (using a lognorm!)
-l_mcmc_loop$priors$SD=lapply(l_mcmc_loop$priors$means, function(x) if (length(x)>1) { 
-  lapply(x, function(x_l) x_l*8/100)} else { x*8/100 } )
+l_mcmc_loop$rel_sep_size <- 1/100
+l_mcmc_loop$priors$SD=with(l_mcmc_loop, lapply( priors$means, function(x) if (length(x)>1) { 
+  lapply(x, function(x_l) x_l*rel_sep_size)} else { x*rel_sep_size } ))
 
 # allow FOI to change in last 6 yrs when we have no data?
 l_mcmc_loop$adj_foi_last_yrs=F
