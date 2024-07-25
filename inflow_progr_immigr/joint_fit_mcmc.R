@@ -1,15 +1,8 @@
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # Country specific parameters that do not change with fitting parameters 
-# need to be pre-generated and stored:
-# contact_matr=joint_CoB_UK_params$cont_matr,
-# death_rate_1950=joint_CoB_UK_params$death_rate_1950,
-# K_death=joint_CoB_UK_params$K_death,
-# m_CoB_deaths_by_age=joint_CoB_UK_params$m_CoB_deaths_by_age,
-# birth_rate_pre1950=joint_CoB_UK_params$birth_rate_pre1950,
-# ann_births=joint_CoB_UK_params$ann_births,
-# m_inflow_total_volumes=joint_CoB_UK_params$m_inflow_total_volumes,
-# CoB_init_cond=with(joint_CoB_UK_params,CoB_pop_dyn[nrow(CoB_pop_dyn)-(sim_end_yr-sim_start_yr),]),
-# K_emigr=joint_CoB_UK_params$K_emigr
+# stored in `l_cntr_spec_params`: 
+# "cont_matr", "K_death", "m_CoB_deaths_by_age", "CoB_pop_dyn", "birth_rate_pre1950",
+# "ann_births", "m_inflow_total_volumes", "K_emigr"
 
 # load country-specific params into the list `l_cntr_spec_params`
 source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
@@ -17,16 +10,16 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # assign the fitting params
-l_mcmc_loop$priors$means = list(p_F=0.37, sigma_F=0.35,
+l_mcmc_loop$priors$means <- list(p_F=0.37, sigma_F=0.35,
                                 sigma_S_baseval=4.6/1e4, slow_progr_expdep=0.12,
                                 foi_init=list(
                                   "India"=0.069,"Pakistan"=0.067,
                                   "Bangladesh"=0.063,"Sub_Saharan_Africa"=0.068) )
+l_mcmc_loop$foi_sel_opt = "const"
+# l_foi_estimates$sel_opt
 
 # LLH: -24156.2 (params: 0.132,0.171,0.000267,0.0995,  0.391,0.425,0.268,0.385)
 # LLH: -25952.8 (params: 0.311,0.329,0.000446,0.11,  0.0859,0.0837,0.0817,0.0831)
-
-l_foi_estimates$sel_opt = "const"
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -49,8 +42,8 @@ l_mcmc_loop$priors$param_upper_lims = c("p_F"=1,"slow_progr_expdep"=1/3,
                                         "foi_init"=0.65) # ,"foi_exp_last_yrs"=1.1
 #
 # standard deviations of the proposal distribution (using a lognorm!)
-l_mcmc_loop$priors$SD=lapply(l_mcmc_loop$priors$means, function(x) if (length(x)>1) 
-{lapply(x, function(x_l) x_l*4/100)} else {x*4/100} )
+l_mcmc_loop$priors$SD=lapply(l_mcmc_loop$priors$means, function(x) if (length(x)>1) { 
+  lapply(x, function(x_l) x_l*4/100)} else {x*4/100} )
 
 # allow FOI to change in last 6 yrs when we have no data?
 l_mcmc_loop$adj_foi_last_yrs=F

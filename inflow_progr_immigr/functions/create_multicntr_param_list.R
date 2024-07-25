@@ -87,8 +87,8 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
 }
 
 rm(names_cntr_spec_params)
-# joint_CoB_UK_params$l_mcmc_loop <- list()
-joint_CoB_UK_params$l_mcmc_loop$folder_path <- paste0("output/inflow_progr_immigr/mcmc/joint_fits/")
+l_mcmc_loop <- list()
+l_mcmc_loop$folder_path <- paste0("output/inflow_progr_immigr/mcmc/joint_fits/")
 
 # load ETS data
 l_ets_plot_multi_cntr <- list()

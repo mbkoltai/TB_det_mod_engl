@@ -36,14 +36,14 @@ l_fit_params$foi_opt = "const"
 tic()
 l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
   joint_params=joint_CoB_UK_params,
-  fit_params=l_fit_params,
+  fit_params=l_fit_params[joint_CoB_UK_params$fit_param_names],
   model_type=joint_CoB_UK_params$CoB_model_type,
-  ethn_names=names(l_ets_plot_multi_cntr),
-  # l_foi_estimates[[l_fit_params$foi_opt]]
+  # ethn_names=names(l_ets_plot_multi_cntr),
   list_cntr_spec_params=l_cntr_spec_params,
   list_ets_all_cntrs=l_ets_plot_multi_cntr,
   flag_reshape=T)
 toc()
+#   # l_foi_estimates[[l_fit_params$foi_opt]]
 
 ########################## ########################## ##########################
 ########################## ########################## ##########################
@@ -158,6 +158,7 @@ if (F) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # plot CoB dynamics (absolute numbers [millions])
+
 data.frame(l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol) %>% 
   setNames(c(unlist(lapply(c("S","L_s","L_f","I","R"), 
             function(x) paste0(x,1:joint_CoB_UK_params$n_age))))) %>%
@@ -182,6 +183,7 @@ if (F) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # PLOT exponential fits for FOI estimates 
 # (last 6 values are repetitions of end-7th value)
+
 if (F) {
 bind_rows(l_foi_estimates$exp_fits$arrays) %>% 
     mutate(year=1950:2020,type="exp_fit") %>%

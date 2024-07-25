@@ -357,7 +357,7 @@ deriv_seir_CoB_ODE <- function(time, state_vars, parms) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # solve for steady state algebraically ------------------
-algebr_CoB_static_pop <- function(state_vars, parms) {
+solve_algebr_CoB_static_pop <- function(state_vars, parms) {
   with(parms,{
     # state variable indices stacked: [S;Ls;Lf;I]
     first_n_inds <- 1:n_age
@@ -532,7 +532,7 @@ run_joint_alg_dde_model <- function(l_pop_params) {
       l_alg_sol$birth_rate, rep(0,n_age-1)) )
     init_guess <- unlist( lapply(1:length(init_guess_exp), function(x) stat_pop_1975*init_guess_exp[[x]]) )
     # this is the solution for stationary pop struct, but we need to re-apply it as %s to 1975 age structure
-    alg_sol <- nleqslv(x=init_guess, fn=algebr_CoB_static_pop,jac=NULL, l_alg_sol)$x
+    alg_sol <- nleqslv(x=init_guess, fn=solve_algebr_CoB_static_pop,jac=NULL, l_alg_sol)$x
     
     # run ODE
     if (CoB_model_type %in% "ode") {
@@ -723,12 +723,15 @@ fcn_single_run_joint_ode_dde_model <- function(fit_params,sel_eth,joint_pars,
 
 fcn_calc_joint_params_all_groups <- function(joint_params,
                                              fit_params,
-                                             ethn_names,
+                                             # ethn_names,
                                              model_type,
                                              list_foi_estimates=NA,
                                              list_cntr_spec_params,
                                              list_ets_all_cntrs,
                                              flag_reshape) {
+  
+  ethn_names <- names(list_ets_all_cntrs)
+  
   # reassign progr matrices
   fit_params <- fcn_create_progr_vect_matr(l_params = fit_params,
                                            default_params = joint_params)
@@ -979,7 +982,7 @@ fcn_sample_poster_run_sims <- function(sample_size,
                        "Pakistan"=list_post_sample$df_sel$foi_init.Pakistan[k_par], 
                        "Bangladesh"=list_post_sample$df_sel$foi_init.Bangladesh[k_par],
                        "Sub_Saharan_Africa"=list_post_sample$df_sel$foi_init.Sub_Saharan_Africa[k_par]) ),
-      ethn_names=names(list_ets_data),
+      # ethn_names=names(list_ets_data),
       list_foi_estimates=list_foi_estimates[["const"]],
       list_cntr_spec_params=list_cntr_spec_params,
       list_ets_all_cntrs=list_ets_data,
