@@ -68,7 +68,7 @@ fcn_plot_joint_fit(list_incid_age_tfrom_imm=l_incid_age_tfrom_imm,
                    plot_theme=standard_theme)
 # SAVE
 if (F) {
-  paste0(l_mcmc_loop$folder_path,"manual_fits/foi_", 
+  paste0(joint_CoB_UK_params$l_mcmc_loop$folder_path,"manual_fits/foi_", 
          l_fit_params$foi_opt,"/", l_fit_params$l_joint_fit_captions$par_names,
          "/joint_fit_TSINCE",ifelse(l_fit_params$l_joint_fit_captions$log_flag,"_LOG",""),
          ".png") %>% ggsave(width=44,height=22,units="cm")

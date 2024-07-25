@@ -87,8 +87,8 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
 }
 
 rm(names_cntr_spec_params)
-l_mcmc_loop <- list()
-l_mcmc_loop$folder_path <- paste0("output/inflow_progr_immigr/mcmc/joint_fits/")
+# joint_CoB_UK_params$l_mcmc_loop <- list()
+joint_CoB_UK_params$l_mcmc_loop$folder_path <- paste0("output/inflow_progr_immigr/mcmc/joint_fits/")
 
 # load ETS data
 l_ets_plot_multi_cntr <- list()
@@ -103,31 +103,32 @@ for (xx in names(l_cntr_spec_params)) {
   l_cntr_spec_params[[xx]][c("CoB_pop_age_struct","death_rate_1950")] = NULL
 }
 
-# joint_CoB_UK_params[intersect(names(joint_CoB_UK_params),names(l_cntr_spec_params$India))]=NULL
-vars_to_rm <- names(joint_CoB_UK_params)[
-  !names(joint_CoB_UK_params) %in% c("time_step",
-                                     "t_res",
-                                     "CoB_model_type",
-                                     "n_dim",
-                                     "d_age",
-                                     "n_age",
-                                     "k_recov",
-                                     "k_TB_death",
-                                     "sim_start_yr",
-                                     "sim_end_yr",
-                                     "agestr_data_start_yr",
-                                     "data_start_year",
-                                     "p_F",
-                                     "sigma_S",
-                                     "sigma_S_baseval",
-                                     "sigma_F",
-                                     "K_age",
-          "age_resol","flag_imm_scaling","max_agelim","n_init_infect",
-          "scale_start_yr","age_rep_struct","val_fast_emigr_dur","LT_emigr","fit_param_names",
-          "scaling_fact_initguess", "slow_progr_expdep","max_t","last_yr","fast_emigr_dur",
-          "t_emigr_data_start","K_age_CoB","n_switch_yr","m_fast_emigr_exps",
-          "immigr_scaling","immigr_scaling_reps","exp_series","all_immigr_sources") ]
+# clean param list
+vars_to_rm <- setdiff(names(joint_CoB_UK_params), c("time_step",
+                                                    "t_res",
+                                                    "CoB_model_type",
+                                                    "n_dim",
+                                                    "d_age",
+                                                    "n_age",
+                                                    "k_recov",
+                                                    "k_TB_death",
+                                                    "sim_start_yr",
+                                                    "sim_end_yr",
+                                                    "agestr_data_start_yr",
+                                                    "data_start_year",
+                                                    "p_F",
+                                                    "sigma_S",
+                                                    "sigma_S_baseval",
+                                                    "sigma_F",
+                                                    "K_age",
+    "age_resol","flag_imm_scaling","max_agelim","n_init_infect",
+    "scale_start_yr","age_rep_struct","val_fast_emigr_dur","LT_emigr","fit_param_names",
+    "scaling_fact_initguess", "slow_progr_expdep","max_t","last_yr","fast_emigr_dur",
+    "t_emigr_data_start","K_age_CoB","n_switch_yr","m_fast_emigr_exps",
+    "immigr_scaling","immigr_scaling_reps","exp_series","all_immigr_sources"))
+# 
 joint_CoB_UK_params[vars_to_rm] = NULL
+joint_CoB_UK_params$l_foi_estimates <- l_foi_estimates; rm(l_foi_estimates)
 
 rm(list = ls()[(nchar(ls())<6 & !grepl("=",ls())) | grepl("flag",ls()) | 
                  grepl("fcn_CoB_death_rate_byage|vars_to_rm|url|dupl_col|k_multi|lbunch",ls())] )
