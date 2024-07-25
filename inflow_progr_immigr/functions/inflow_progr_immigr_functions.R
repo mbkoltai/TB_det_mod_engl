@@ -1326,14 +1326,13 @@ fcn_df_ETS_plot <- function(ETS_tsince_aggr,sel_eth,cob_params,joint_params) {
 
 fcn_CoB_prevalence_plot <- function(sel_eth,
                                     plot_params,
-                                    # plot_type,
                                     joint_sol,
-                                    cob_matr_pop_dyn,
                                     joint_params,
-                                    min_year,
-                                    # var_name,
-                                    val_abline, 
                                     plot_theme) {
+  
+  cob_matr_pop_dyn <- sapply(1:joint_params$n_age, function(x) rowSums(joint_sol[,
+          seq(x,ncol(joint_sol),by=joint_params$n_age)]))
+  # message(dim(cob_matr_pop_dyn))
   
   if (grepl("last|stat|end",plot_params$plot_type)) {
     l_preval_t_end <- lapply(1:3, function(x) 
@@ -1346,7 +1345,7 @@ fcn_CoB_prevalence_plot <- function(sel_eth,
           ylim=c(0,lapply(l_preval_t_end,max)[[1]]*1.05))
     plot( (1:joint_params$n_age)*joint_params$d_age,l_preval_t_end[[2]],
           col="blue",type="b",ylab="% L_f (blue), I",
-          ylim=c(0,lapply(l_preval_t_end, max)[[2]]*1.05),xlab="age"); abline(v=val_abline)
+          ylim=c(0,lapply(l_preval_t_end, max)[[2]]*1.05),xlab="age"); abline(v=plot_params$val_abline)
     
     # dev.off()
   } else {
@@ -1365,7 +1364,7 @@ fcn_CoB_prevalence_plot <- function(sel_eth,
     
     # plot
     l_dyn_preval[[plot_params$var_name]] %>%
-      filter(ifelse(is.numeric(min_year),year>=min_year,min(year))) %>%
+      filter(ifelse(is.numeric(plot_params$min_year),year>=plot_params$min_year,min(year))) %>%
     ggplot(aes(x=year,y=value*100,color=factor(dec_ind),group=dec_ind)) + 
         facet_wrap(~age_dec_char,scales=plot_params$y_scale) + geom_line() + 
         xlab("") + ylab("% popul") + labs(color="2.5 yr agegroup \n within decade") +

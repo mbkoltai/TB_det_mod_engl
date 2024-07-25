@@ -135,18 +135,15 @@ if (F) {
 # prevalence (in CoB) in 1975 or its dynamics
 l_fit_params$l_plot_preval=list("plot_type"=c("stat","dyn")[2],
                                  "var_name"=c("Ls","Lf","I")[2],
-                                "y_scale"=c("fixed","free_y")[1])
+                                "y_scale"=c("fixed","free_y")[1],
+                                "min_year"=1980, "val_abline"=20)
 # plot
 fcn_CoB_prevalence_plot(sel_eth=l_fit_params$l_joint_fit_captions$x_sel, 
                         joint_sol=l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol,
                         plot_params=l_fit_params$l_plot_preval,
-                        # var_name=l_fit_params$l_plot_preval$var_name,
-                        min_year=1980, val_abline=20, 
                         joint_params=joint_CoB_UK_params, 
-                        cob_matr_pop_dyn = with(joint_CoB_UK_params,
-                              sapply(1:n_age, function(x) rowSums(l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol[,
-                              seq(x,ncol(l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol),by=n_age)]))),
-                      plot_theme=joint_CoB_UK_params$standard_theme)
+                        plot_theme=joint_CoB_UK_params$standard_theme)
+
 if (F) {  
   with(l_fit_params,
        paste0("output/inflow_progr_immigr/mcmc/joint_fits/manual_fits/foi_",
