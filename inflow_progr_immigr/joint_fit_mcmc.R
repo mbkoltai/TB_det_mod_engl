@@ -16,6 +16,7 @@ l_mcmc_loop$priors$means <- list(p_F=0.37, sigma_F=0.35,
                                   "India"=0.069,"Pakistan"=0.067,
                                   "Bangladesh"=0.063,"Sub_Saharan_Africa"=0.068) )
 l_mcmc_loop$foi_sel_opt = "const"
+l_mcmc_loop$CoB_model_type=joint_CoB_UK_params$CoB_model_type
 # l_foi_estimates$sel_opt
 
 # LLH: -24156.2 (params: 0.132,0.171,0.000267,0.0995,  0.391,0.425,0.268,0.385)
@@ -27,10 +28,10 @@ l_mcmc_loop$niter=800
 # dataframe for results
 df_mcmc_params=data.frame(matrix(NA,nrow=l_mcmc_loop$niter,
                                  ncol=length(c(names(unlist(l_mcmc_loop$priors$means)),
-                                               paste0("LLH.",names(l_ets_plot_multi_cntr)), 
+                                               paste0("LLH.",names(l_data$l_ets_plot_multi_cntr)), 
                                                "prior_LLH","LLH_sum", "post_LLH","ACCEPT")) ) )
 colnames(df_mcmc_params) <- c(names(unlist(l_mcmc_loop$priors$means)),
-                              paste0("LLH.",names(l_ets_plot_multi_cntr)), 
+                              paste0("LLH.",names(l_data$l_ets_plot_multi_cntr)), 
                               "prior_LLH","LLH_sum", "post_LLH","ACCEPT")
 # initial condition for parameters
 df_mcmc_params[1,names(unlist(l_mcmc_loop$priors$means))] <- c(unlist(l_mcmc_loop$priors$means))
@@ -67,7 +68,7 @@ source("inflow_progr_immigr/functions/run_joint_fit_mcmc_loop.R")
 if (T) {
   fcn_df_mcmc_filename(foldername = l_mcmc_loop$folder_path,
                        list_mcmc_loop=l_mcmc_loop,
-                       list_foi_estimates = l_foi_estimates,
+                       # list_foi_estimates = l_foi_estimates,
                        joint_pars=joint_CoB_UK_params) %>% 
     write_csv(x=df_mcmc_params )
 }
@@ -79,11 +80,11 @@ if (T) {
 # trace LLH of accepted parsets
 plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH") 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in=round(0.7*sum(df_mcmc_params$ACCEPT,na.rm=T))
+l_mcmc_loop$n_burn_in=round(0.6*sum(df_mcmc_params$ACCEPT,na.rm=T))
 abline(v=l_mcmc_loop$n_burn_in,col="red")
 # mean of accepted params, folder names...
 l_mcmc_loop <- fcn_appendto_l_mcmc_loop(list_mcmc_loop = l_mcmc_loop,
-                                        list_foi_estimates=l_foi_estimates,
+                                        # list_foi_estimates=l_foi_estimates,
                                         df_mcmc_results = df_mcmc_params,
                                         joint_par=joint_CoB_UK_params,
                                         k_fit_pars_name = 8)
@@ -134,22 +135,24 @@ if (F) {
 }
 
 # sample from posterior distrib
-l_post_sample_results = fcn_sample_poster_run_sims(
-  sample_size = 20, df_mcmc = df_mcmc_params,
-  list_mcmc_loop = l_mcmc_loop,list_cntr_spec_params = l_cntr_spec_params,
-  list_ets_data = l_ets_plot_multi_cntr,
-  list_foi_estimates = l_foi_estimates)
+l_mcmc_loop$l_post_sample_results = fcn_sample_poster_run_sims(
+  df_mcmc = df_mcmc_params,
+  sample_size = 20, 
+  list_mcmc_loop = l_mcmc_loop,
+  list_cntr_spec_params = l_cntr_spec_params,
+  list_ets_data = l_data$l_ets_plot_multi_cntr,
+  # list_foi_estimates = l_foi_estimates
+  )
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by TIME SINCE ENTRY (facets by year, x-axis t since entry)
 # log_flag=F
 fcn_plot_multiple_joint_fits(sel_var="n_t_5yr", 
-                             list_post_sample_results=l_post_sample_results,
-                             list_ets_data=l_ets_plot_multi_cntr,
                              list_mcmc_loop=l_mcmc_loop,
+                             list_ets_data=l_data$l_ets_plot_multi_cntr,
                              list_cntr_spec_params=l_cntr_spec_params,
-                             plot_theme=standard_theme)
+                             plot_theme=joint_CoB_UK_params$standard_theme)
 # SAVE
 if (F) {
   paste0(l_mcmc_loop$folder_path,l_mcmc_loop$param_subfolder,
@@ -160,11 +163,10 @@ if (F) {
 # PLOT by AGE (facets by years, x-axis age)
 # log_flag=F
 fcn_plot_multiple_joint_fits(sel_var="age", flag_ets_line=T,
-                             list_post_sample_results=l_post_sample_results,
-                             list_ets_data=l_ets_plot_multi_cntr,
                              list_mcmc_loop=l_mcmc_loop,
+                             list_ets_data=l_data$l_ets_plot_multi_cntr,
                              list_cntr_spec_params=l_cntr_spec_params,
-                             plot_theme=standard_theme)
+                             plot_theme=joint_CoB_UK_params$standard_theme)
 # SAVE
 if (F) {
   paste0(l_mcmc_loop$folder_path,l_mcmc_loop$param_subfolder,
@@ -173,14 +175,13 @@ if (F) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by year & Age (facets by age, x-axis year)
-fcn_plot_multiple_joint_fits(sel_var="age", x_var="year",
+fcn_plot_multiple_joint_fits(list_mcmc_loop=l_mcmc_loop,
+                             sel_var="age", x_var="year",
                              facet_2nd_var="age",k_age=13,
                              flag_ets_line=T,flag_aggreg_age=T,
-                             list_post_sample_results=l_post_sample_results,
-                             list_ets_data=l_ets_plot_multi_cntr,
-                             list_mcmc_loop=l_mcmc_loop,
+                             list_ets_data=l_data$l_ets_plot_multi_cntr,
                              list_cntr_spec_params=l_cntr_spec_params,
-                             plot_theme=standard_theme)
+                             plot_theme=joint_CoB_UK_params$standard_theme)
 # SAVE
 if (F) {
   paste0(c(with(l_mcmc_loop,c(folder_path,param_subfolder)),
@@ -190,14 +191,13 @@ if (F) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by year & Age (facets by age, x-axis year)
-fcn_plot_multiple_joint_fits(sel_var="n_t_5yr", x_var = "year",
-                             facet_2nd_var="n_t_5yr",# flag_aggreg_age = T,k_age = 13,
-                             flag_ets_line = T,
-                             list_post_sample_results=l_post_sample_results,
-                             list_ets_data=l_ets_plot_multi_cntr,
-                             list_mcmc_loop=l_mcmc_loop,
-                             list_cntr_spec_params=l_cntr_spec_params,
-                             plot_theme=standard_theme)
+fcn_plot_multiple_joint_fits(list_mcmc_loop=l_mcmc_loop,
+                    sel_var="n_t_5yr", x_var = "year",
+                    facet_2nd_var="n_t_5yr",# flag_aggreg_age = T,k_age = 13,
+                    flag_ets_line=T,
+                    list_ets_data=l_data$l_ets_plot_multi_cntr,
+                    list_cntr_spec_params=l_cntr_spec_params,
+                    plot_theme=joint_CoB_UK_params$standard_theme)
 # SAVE
 if (F) {
   paste0(with(l_mcmc_loop,c(folder_path,param_subfolder,
@@ -207,7 +207,7 @@ if (F) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### plot immigr inflow
-
+if (F) {
 fcn_plot_immigr_totals(joint_pars=joint_CoB_UK_params,
                        l_cntr_spec_pars=l_cntr_spec_params,
                        flag_plot_return=T)
@@ -216,6 +216,7 @@ fcn_plot_immigr_totals(joint_pars=joint_CoB_UK_params,
 if (F) {
   ggsave(paste0(l_mcmc_loop$folder_path,"immigr_flows.png"),
          width=33,height=22,units="cm")
+}
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 

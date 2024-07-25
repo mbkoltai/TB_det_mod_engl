@@ -80,28 +80,28 @@ for (k_val in 1:l_mcmc_loop$niter){
                               ll_int_mcmc$ll_foi),
     model_type=joint_CoB_UK_params$CoB_model_type,
     list_cntr_spec_params=l_cntr_spec_params,
-    list_ets_all_cntrs=l_ets_plot_multi_cntr,
+    list_ets_all_cntrs=l_data$l_ets_plot_multi_cntr,
     flag_reshape=F)
     
     # fcn_calc_joint_params_all_groups(
     #   joint_params=joint_CoB_UK_params,
     #   fit_params=c(as.list(ll_int_mcmc$proposedx[names(l_mcmc_loop$priors$means)[1:4]]), 
     #              ll_int_mcmc$ll_foi),
-    #   ethn_names=names(l_ets_plot_multi_cntr),
+    #   ethn_names=names(l_data$l_ets_plot_multi_cntr),
     #   list_foi_estimates=c("India"=1,"Pakistan"=1,"Bangladesh"=1,"Sub_Saharan_Africa"=1),
     #   list_cntr_spec_params=l_cntr_spec_params,
-    #   list_ets_all_cntrs=l_ets_plot_multi_cntr,
+    #   list_ets_all_cntrs=l_data$l_ets_plot_multi_cntr,
     #   flag_reshape = F)
   # toc()
   
   # Negative values in output
-  if ( any( unlist(lapply(names(l_ets_plot_multi_cntr), function(x) 
+  if ( any( unlist(lapply(names(l_data$l_ets_plot_multi_cntr), function(x) 
           any(ll_int_mcmc$l_incid_age_tfrom_imm[[x]]$result<0))) )  ) {
     message("Negative values in output!") 
     }
   
   # nans in output
-  if ( any(unlist(lapply(names(l_ets_plot_multi_cntr), 
+  if ( any(unlist(lapply(names(l_data$l_ets_plot_multi_cntr), 
                          function(x) any(
                            is.nan(ll_int_mcmc$l_incid_age_tfrom_imm[[x]]$result)) ))) ) {
     ll_int_mcmc$k_nan=ll_int_mcmc$k_nan+1
@@ -115,8 +115,8 @@ for (k_val in 1:l_mcmc_loop$niter){
   } else {
     
     # assign likelihoods by ethnicity
-    df_mcmc_params[ll_int_mcmc$k_val,paste0("LLH.",names(l_ets_plot_multi_cntr))] = unlist(
-      lapply(names(l_ets_plot_multi_cntr), 
+    df_mcmc_params[ll_int_mcmc$k_val,paste0("LLH.",names(l_data$l_ets_plot_multi_cntr))] = unlist(
+      lapply(names(l_data$l_ets_plot_multi_cntr), 
              function(x) ll_int_mcmc$l_incid_age_tfrom_imm[[x]]$LLH))
     
     # probability wrt priors
@@ -125,7 +125,7 @@ for (k_val in 1:l_mcmc_loop$niter){
                            prior_SD=l_mcmc_loop$priors$SD,
                            param_up_lims=l_mcmc_loop$priors$param_upper_lims) ) )
     # sum of likelihoods
-    df_mcmc_params$LLH_sum[ll_int_mcmc$k_val] = sum(unlist(lapply(names(l_ets_plot_multi_cntr), 
+    df_mcmc_params$LLH_sum[ll_int_mcmc$k_val] = sum(unlist(lapply(names(l_data$l_ets_plot_multi_cntr), 
                              function(x) ll_int_mcmc$l_incid_age_tfrom_imm[[x]]$LLH)))
     df_mcmc_params[ll_int_mcmc$k_val,"post_LLH"] = df_mcmc_params$LLH_sum[ll_int_mcmc$k_val] + 
                                                 df_mcmc_params$prior_LLH[ll_int_mcmc$k_val]

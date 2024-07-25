@@ -38,9 +38,9 @@ l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
   joint_params=joint_CoB_UK_params,
   fit_params=l_fit_params[joint_CoB_UK_params$fit_param_names],
   model_type=joint_CoB_UK_params$CoB_model_type,
-  # ethn_names=names(l_ets_plot_multi_cntr),
+  # ethn_names=names(l_data$l_ets_plot_multi_cntr),
   list_cntr_spec_params=l_cntr_spec_params,
-  list_ets_all_cntrs=l_ets_plot_multi_cntr,
+  list_ets_all_cntrs=l_data$l_ets_plot_multi_cntr,
   flag_reshape=T)
 toc()
 #   # l_foi_estimates[[l_fit_params$foi_opt]]
@@ -54,10 +54,10 @@ unlist(lapply(names(l_cntr_spec_params),
 
 # PLOT for ALL ETHNIC GROUPS
 fcn_plot_joint_fit(sel_var="n_t_5yr",
-                   list_incid_age_tfrom_imm=l_incid_age_tfrom_imm[names(l_ets_plot_multi_cntr)],
+                   list_incid_age_tfrom_imm=l_incid_age_tfrom_imm[names(l_data$l_ets_plot_multi_cntr)],
                    joint_params=joint_CoB_UK_params,
                    fit_params=l_fit_params,
-                   list_ets_data=l_ets_plot_multi_cntr,
+                   list_ets_data=l_data$l_ets_plot_multi_cntr,
                    list_cntr_spec_params=l_cntr_spec_params,
                    plot_theme=joint_CoB_UK_params$standard_theme)
 # SAVE
@@ -73,7 +73,7 @@ if (F) {
 # plot total numbers in ETS vs model
 
 fcn_plot_all_eth_ets_model_yearly_total(
-        list_ets = l_ets_plot_multi_cntr,
+        list_ets = l_data$l_ets_plot_multi_cntr,
         list_model_incid = l_incid_age_tfrom_imm,
         fit_params = l_fit_params,
         plot_theme = joint_CoB_UK_params$standard_theme)
@@ -112,7 +112,7 @@ toc()
 # plot fit for ONE ETHNIC group (in UK)
 fcn_plot_single_ethn_fit_tsince_age(
       df_incid=l_incid_age_tfrom_imm$l_sol,
-      l_ets=l_ets_plot_multi_cntr,
+      l_ets=l_data$l_ets_plot_multi_cntr,
       sel_eth_group=l_fit_params$l_joint_fit_captions$x_sel,
       log_flag_val=F, 
       var_plot=c("t_since","age")[1],

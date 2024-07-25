@@ -6,13 +6,13 @@
   select(!contains("LLH_sum")) %>% select(!contains("prior")) %>%
   pivot_longer(!c(n_it,post_LLH,ACCEPT)) %>% # post_LLH,
   filter(name %in% c("1/σ_F","1/σ_S",l_mcmc_loop$fit_col_names,
-                     paste0("LLH.",names(l_ets_plot_multi_cntr)))) %>%
+                     paste0("LLH.",names(l_data$l_ets_plot_multi_cntr)))) %>%
   mutate(type=ifelse(grepl("LLH",name),"LLH",name),
          type=ifelse(grepl("foi_init",type),"foi_init",type),
     type=factor(type,levels=c("LLH","foi_init",
                   l_mcmc_loop$fit_col_names[!grepl("foi_init",l_mcmc_loop$fit_col_names)]) ),
     ethn=factor(ifelse(grepl("foi_init|LLH",type),gsub(".*\\.", "", name),"JOINT"),
-                levels=c("JOINT",names(l_ets_plot_multi_cntr))) ) %>% 
+                levels=c("JOINT",names(l_data$l_ets_plot_multi_cntr))) ) %>% 
 ggplot(aes(x=n_it,y=value,group=name,color=ethn)) + 
   facet_wrap(~type,scales="free_y") +
   geom_line(linewidth=1/3) + # aes(color=grepl("LLH",name)) show.legend=F
@@ -25,4 +25,4 @@ ggplot(aes(x=n_it,y=value,group=name,color=ethn)) +
   scale_color_manual(values=c("JOINT"="black",
                               "India"="red","Pakistan"="darkorange",
                               "Bangladesh"="violet","Sub_Saharan_Africa"="blue")) + 
-  ylab("") + theme_bw() + standard_theme + theme(legend.position="top")
+  ylab("") + theme_bw() + joint_CoB_UK_params$standard_theme + theme(legend.position="top")

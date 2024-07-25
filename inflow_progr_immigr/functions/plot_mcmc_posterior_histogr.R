@@ -27,4 +27,4 @@ ggplot() + facet_wrap(~name,scales="free_x",ncol = 4) +
              aes(xintercept=mean,color="mean of \nposterior")) +
   scale_y_continuous(expand=expansion(mult=c(1/100,1/20))) +
   scale_color_manual(values=c("prior"="blue","mean of \nposterior"="red")) + labs(color="") +
-  xlab("") + theme_bw() + standard_theme + theme(legend.position = "top")
+  xlab("") + theme_bw() + joint_CoB_UK_params$standard_theme + theme(legend.position = "top")
