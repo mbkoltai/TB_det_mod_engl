@@ -54,19 +54,19 @@ unlist(lapply(names(l_cntr_spec_params),
 
 # PLOT for ALL ETHNIC GROUPS
 fcn_plot_joint_fit(sel_var="n_t_5yr",
-                   list_incid_age_tfrom_imm=l_incid_age_tfrom_imm,
+                   list_incid_age_tfrom_imm=l_incid_age_tfrom_imm[names(l_ets_plot_multi_cntr)],
                    joint_params=joint_CoB_UK_params,
                    fit_params=l_fit_params,
                    list_ets_data=l_ets_plot_multi_cntr,
                    list_cntr_spec_params=l_cntr_spec_params,
-                   # list_foi_estimates=l_foi_estimates,
                    plot_theme=joint_CoB_UK_params$standard_theme)
 # SAVE
 if (F) {
   paste0(joint_CoB_UK_params$l_mcmc_loop$folder_path,"manual_fits/foi_", 
          l_fit_params$foi_opt,"/", l_fit_params$l_joint_fit_captions$par_names,
-         "/joint_fit_TSINCE",ifelse(l_fit_params$l_joint_fit_captions$log_flag,"_LOG",""),
-         ".png") %>% ggsave(width=44,height=22,units="cm")
+         "/joint_fit_TSINCE",
+         ifelse(l_fit_params$l_joint_fit_captions$log_flag,"_LOG",""),".png") %>% 
+    ggsave(width=44,height=22,units="cm")
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -87,7 +87,8 @@ if (F) {
 }
 
 # total_immigr inflow
-fcn_plot_immigr_totals(joint_pars = joint_CoB_UK_params,min_plot_year = 1990,
+fcn_plot_immigr_totals(joint_pars = joint_CoB_UK_params,
+                       min_plot_year = 1980,
                        l_cntr_spec_pars = l_cntr_spec_params,
                        flag_plot_return = T) # ,min_plot_year = 1980
 
@@ -107,33 +108,21 @@ l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model( # fcn_single_
 toc()
 
 # create dataframe of incid cases
-l_incid_age_tfrom_imm$l_sol$df_dom_reshaped <- fcn_matrix_to_df_incid_age_tfrom_imm(
-  model_output = l_incid_age_tfrom_imm$l_sol$df_dom,
-  default_params = joint_CoB_UK_params,
-  new_params = list(sigma_S=fcn_create_progr_vect_matr(l_params=l_fit_params,
-                              default_params=joint_CoB_UK_params)$sigma_S_vals,
-          sigma_F=l_fit_params$sigma_F))
-# calc LLH
-l_fit_params$l_joint_fit_captions$llh_val=fcn_calc_log_llh(
-  list_sol = l_incid_age_tfrom_imm$l_sol,
-  list_ets = l_ets_plot_multi_cntr[[l_fit_params$l_joint_fit_captions$x_sel]],
-  default_params=joint_CoB_UK_params,
-  new_params=list(sigma_S=fcn_create_progr_vect_matr(l_params=l_fit_params,
-        default_params=joint_CoB_UK_params)$sigma_S_vals,
-  sigma_F=l_fit_params$sigma_F) )
+
 
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # plot fit for ONE ETHNIC group (in UK)
 fcn_plot_single_ethn_fit_tsince_age(
-      df_incid=l_incid_age_tfrom_imm$l_sol$df_dom_reshaped,
+      df_incid=l_incid_age_tfrom_imm$l_sol,
       l_ets=l_ets_plot_multi_cntr,
       sel_eth_group=l_fit_params$l_joint_fit_captions$x_sel,
-      log_flag_val=F, var_plot=c("t_since","age")[1],
+      log_flag_val=F, 
+      var_plot=c("t_since","age")[1],
       default_params = joint_CoB_UK_params,
-      fit_params = l_fit_params,
-      LLH_flag=l_fit_params$l_joint_fit_captions$llh_val, 
+      fit_params = l_fit_params[joint_CoB_UK_params$fit_param_names],
       stand_theme=joint_CoB_UK_params$standard_theme)
+
 # SAVE
 if (F) {
   paste0(c("output/inflow_progr_immigr/mcmc/joint_fits/manual_fits/foi_",
@@ -148,24 +137,25 @@ if (F) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # prevalence (in CoB) in 1975 or its dynamics
 l_fit_params$l_plot_preval=list("plot_type"=c("stat","dyn")[1],
-                 "var_name"=c("Lf_Ls","Ls","Lf","I")[1])
+                 "var_name"=c("Ls","Lf","I")[1])
 fcn_CoB_prevalence_plot(sel_eth=l_fit_params$l_joint_fit_captions$x_sel, 
                         joint_sol=l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol,
                         plot_type=l_fit_params$l_plot_preval$plot_type,
                         var_name=l_fit_params$l_plot_preval$var_name,
-                        min_year = 1980, val_abline=20, 
+                        min_year=1980, val_abline=20, 
                         joint_params=joint_CoB_UK_params, 
                         cob_matr_pop_dyn = with(joint_CoB_UK_params,
                               sapply(1:n_age, function(x) rowSums(l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol[,
                               seq(x,ncol(l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol),by=n_age)]))),
                       plot_theme=joint_CoB_UK_params$standard_theme)
 if (F) {  
-  paste0("output/inflow_progr_immigr/mcmc/joint_fits/manual_fits/foi_",
-         l_fit_params$foi_opt,"/",
-         l_fit_params$l_joint_fit_captions$par_names,
-         "/",l_fit_params$l_joint_fit_captions$x_sel,"_",
-         l_fit_params$l_plot_preval$var_name,"_preval_", 
-         l_fit_params$l_plot_preval$plot_type, ".png",collapse="") %>%
+  with(l_fit_params,
+       paste0("output/inflow_progr_immigr/mcmc/joint_fits/manual_fits/foi_",
+                           foi_opt,"/",
+                           l_joint_fit_captions$par_names,
+                           "/",l_joint_fit_captions$x_sel,"_",
+                           l_plot_preval$var_name,"_preval_", 
+                           l_plot_preval$plot_type, ".png",collapse="")) %>%
     ggsave(width=44,height=22,units="cm")
 }
 

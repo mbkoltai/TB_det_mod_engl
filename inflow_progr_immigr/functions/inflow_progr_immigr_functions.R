@@ -1099,7 +1099,8 @@ calc_prior_prob <- function(prop_par,prior_means,prior_SD,param_up_lims) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # list_sol=list_joint_sol, list_ets=l_ets_plot
 
-fcn_calc_log_llh <- function(list_sol,list_ets,
+fcn_calc_log_llh <- function(list_sol,
+                             list_ets,
                              default_params,
                              new_params) {
   
@@ -1140,15 +1141,33 @@ fcn_ets_reshape_plot <- function(sel_plot_var,list_ets_plot) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### plot fit for selected ethnic group ------------------------
 
 # plot
 fcn_plot_single_ethn_fit_tsince_age <- function(
-    df_incid,l_ets,
-    log_flag_val,var_plot,
+    df_incid,
+    l_ets,
+    sel_eth_group,
+    log_flag_val,
+    var_plot,
     default_params,
     fit_params,
-    sel_eth_group,
-    LLH_flag, stand_theme) { # flag_imm_scale,scale_year,
+    stand_theme) {
+  
+  df_dom_reshaped <- fcn_matrix_to_df_incid_age_tfrom_imm(
+    model_output = df_incid$df_dom,
+    default_params = default_params,
+    new_params = list(sigma_S=fcn_create_progr_vect_matr(l_params=fit_params,
+                 default_params=default_params)$sigma_S_vals,
+                      sigma_F=fit_params$sigma_F))
+  # calc LLH
+  LLH_flag <- fcn_calc_log_llh(
+    list_sol = df_incid,
+    list_ets = l_ets[[sel_eth_group]],
+    default_params=default_params,
+    new_params=list(sigma_S=fcn_create_progr_vect_matr(l_params=fit_params,
+                              default_params=default_params)$sigma_S_vals,
+                    sigma_F=fit_params$sigma_F) )
   
   df_ets = l_ets[[sel_eth_group]]$df_ets_plot
   fit_params = c(fit_params[!grepl("foi",names(fit_params))],
@@ -1159,7 +1178,7 @@ fcn_plot_single_ethn_fit_tsince_age <- function(
           paste0(c(gsub(sel_eth_group,"FOI",fit_param_names),
               ifelse(default_params$flag_imm_scale,"scalefrom","scaleinflow")),
               "=", c(signif(unlist(fit_params),digits=2),
-                  ifelse(default_params$flag_imm_scale,default_params$scale_year,NA) ), 
+                  ifelse(default_params$flag_imm_scale,default_params$scale_year,NA) ),
                   collapse=",") )
   
   # message(paste0(c(signif(unlist(default_params[fit_param_names]),digits=2),
@@ -1168,7 +1187,7 @@ fcn_plot_single_ethn_fit_tsince_age <- function(
   if (grepl("t|t_since",var_plot)) {
     p_model_data <- bind_rows(
       # model
-      df_incid %>%
+      df_dom_reshaped %>%
         group_by(n_t_5yr,year) %>%
         summarise(value=sum(value),type="model"),
       # data
@@ -1194,14 +1213,14 @@ fcn_plot_single_ethn_fit_tsince_age <- function(
   } else {
     
     # PLOT BY AGE
-    p_model_data <- bind_rows(
-      df_incid %>%
+p_model_data <- bind_rows(
+      df_dom_reshaped %>%
         group_by(age,year) %>%
         summarise(value=sum(value),type="model"),
       df_ets %>% group_by(age,year) %>%
         summarise(value=sum(value),type="ETS") ) %>%
       filter(year %in% unique(df_ets$year) ) %>% 
-      ggplot(aes(x=age,y=value,color=type,group=type)) + facet_wrap(~year) +
+ggplot(aes(x=age,y=value,color=type,group=type)) + facet_wrap(~year) +
       geom_line(aes(linewidth=type)) + #,alpha=1/3
       geom_point(aes(size=type),alpha=1/2) + 
       scale_linewidth_manual(values=c(1/4,2/3)) + 
@@ -1226,7 +1245,8 @@ fcn_plot_single_ethn_fit_tsince_age <- function(
 # ETS vs model
 # mode split by Latent type
 
-fcn_plot_all_eth_ets_model_yearly_total <- function(list_ets,list_model_incid,
+fcn_plot_all_eth_ets_model_yearly_total <- function(list_ets,
+                                                    list_model_incid,
                                                     fit_params,
                                                     plot_theme) {
   
@@ -1235,7 +1255,7 @@ fcn_plot_all_eth_ets_model_yearly_total <- function(list_ets,list_model_incid,
       list_ets[[x]]$df_ets_plot %>% mutate(eth=x))) %>% 
       group_by(year,eth) %>% summarise(value=sum(value)) %>% 
       mutate(type="data",L_type="all"),
-    bind_rows(lapply(names(list_model_incid), function(x) 
+    bind_rows(lapply( intersect(names(list_model_incid),names(list_ets)), function(x) 
       list_model_incid[[x]]$result %>% mutate(eth=x))) %>% 
       filter(year %in% unique(list_ets$India$matr_ets$year) ) %>%
       group_by(year,eth,L_type) %>% 
@@ -1244,23 +1264,22 @@ fcn_plot_all_eth_ets_model_yearly_total <- function(list_ets,list_model_incid,
       pivot_longer(cols = c(value,L_all)) %>%
       mutate(name=ifelse(name %in% "L_all",name,L_type)) %>%
       select(!L_type) %>% rename(L_type=name) %>% unique() ) 
-  
-  
-  
+
   df_foi = left_join(data.frame(foi=unlist(fit_params$foi_init)) %>% 
     rownames_to_column(var="eth"),
     df_comb %>% group_by(eth) %>% summarise(max_val=max(value)))
   
 df_comb %>%
-ggplot(aes(x=year,y=value)) + facet_wrap(~eth,scales="free_y") +
-    geom_line(aes(color=type,linewidth=type,group=L_type,linetype=L_type)) + 
-    geom_point(aes(color=type)) +
-    geom_text(data=df_foi,aes(x=2006,y=max_val,label=paste0("FOI=",foi)),hjust=0) +
-    scale_color_manual(values = c("red","black")) +
-    scale_linewidth_manual(values=c(1/6,1/2)) +
-    scale_linetype_manual(values = c("solid","solid","dotted","dashed")) +
-    scale_x_continuous(breaks=unique(list_ets$India$matr_ets$year)) +
-    xlab("") + ylim(c(0,NA)) + theme_bw() + plot_theme
+ggplot(aes(x=year,y=value)) + 
+  geom_line(aes(color=type,linewidth=type,group=L_type,linetype=L_type)) + 
+  geom_point(aes(color=type)) +
+  facet_wrap(~eth,scales="free_y") +
+  geom_text(data=df_foi,aes(x=2006,y=max_val,label=paste0("FOI=",foi)),hjust=0) +
+  scale_color_manual(values = c("red","black")) +
+  scale_linewidth_manual(values=c(1/6,1/2)) +
+  scale_linetype_manual(values = c("solid","solid","dotted","dashed")) +
+  scale_x_continuous(breaks=unique(list_ets$India$matr_ets$year)) +
+  xlab("") + ylim(c(0,NA)) + theme_bw() + plot_theme
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###

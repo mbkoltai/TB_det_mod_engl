@@ -43,7 +43,7 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
   joint_CoB_UK_params$val_fast_emigr_dur <- 5
   joint_CoB_UK_params$LT_emigr <- 1 # if set to 2 -> no LT emigration
   joint_CoB_UK_params$fit_param_names <- c("p_F","sigma_F","sigma_S_baseval","slow_progr_expdep",
-                                           "foi_init","foi_exp_last_yrs")
+                                           "foi_init") # 
   # DDE (discrete model) parameters
   joint_CoB_UK_params$t_res=4
   joint_CoB_UK_params$CoB_model_type=c("ode","dde")[2]
