@@ -4,13 +4,16 @@ ll_int_mcmc <- list()
 # LOOP
 for (k_val in 1:l_mcmc_loop$niter){
   ll_int_mcmc$k_val=k_val
+  
   # propose new params
+  # FIRST ITERATION
   if (ll_int_mcmc$k_val==1) {
     ll_int_mcmc$k_acc=0; ll_int_mcmc$k_nan=0
     ll_int_mcmc$currentx = unlist(c(df_mcmc_params[ll_int_mcmc$k_val, 
                                       l_mcmc_loop$fit_col_names]))
-    ll_int_mcmc$proposedx=ll_int_mcmc$currentx 
+    ll_int_mcmc$proposedx=ll_int_mcmc$currentx
   } else {
+  # >1 ITERATIONS
     ll_int_mcmc$currentx = ll_int_mcmc$last_accepted_pars
     names(ll_int_mcmc$currentx)=l_mcmc_loop$fit_col_names
     ll_int_mcmc$proposedx = rnorm(n=length(ll_int_mcmc$currentx),
@@ -55,8 +58,8 @@ for (k_val in 1:l_mcmc_loop$niter){
   }
   
   # max of slow progression should not be larger than ...
-  if (max(ll_int_mcmc$proposedx["sigma_S_baseval"]*exp(
-    with(joint_CoB_UK_params,(1:n_age)-1)*ll_int_mcmc$proposedx["slow_progr_expdep"])) > 0.5) {
+  if ( max(ll_int_mcmc$proposedx["sigma_S_baseval"]*exp(
+    with(joint_CoB_UK_params,(1:n_age)-1)*ll_int_mcmc$proposedx["slow_progr_expdep"]) ) > 0.5) {
     message(paste0("scale down baseline sigma_S (",ll_int_mcmc$k_val,")"))
     # r_scale=max(all_params_mcmc$sigma_S)/all_params_mcmc$sigma_F
     ll_int_mcmc$proposedx["sigma_S_baseval"] = ll_int_mcmc$proposedx["sigma_S_baseval"]*(
@@ -69,7 +72,8 @@ for (k_val in 1:l_mcmc_loop$niter){
     foi_init=as.list(
       ll_int_mcmc$proposedx[grepl("foi_init",names(ll_int_mcmc$proposedx))]) )
   names(ll_int_mcmc$ll_foi$foi_init) = gsub("foi_init.","",names(ll_int_mcmc$ll_foi$foi_init))
-  # tic()
+  
+  # SOLVE
   ll_int_mcmc$l_incid_age_tfrom_imm <- fcn_calc_joint_params_all_groups(
     joint_params=joint_CoB_UK_params,
     fit_params=c( as.list(ll_int_mcmc$proposedx[names(l_mcmc_loop$priors$means)[1:4]]), 
@@ -93,7 +97,9 @@ for (k_val in 1:l_mcmc_loop$niter){
   # Negative values in output
   if ( any( unlist(lapply(names(l_ets_plot_multi_cntr), function(x) 
           any(ll_int_mcmc$l_incid_age_tfrom_imm[[x]]$result<0))) )  ) {
-    message("Negative values in output!") }
+    message("Negative values in output!") 
+    }
+  
   # nans in output
   if ( any(unlist(lapply(names(l_ets_plot_multi_cntr), 
                          function(x) any(
@@ -112,6 +118,7 @@ for (k_val in 1:l_mcmc_loop$niter){
     df_mcmc_params[ll_int_mcmc$k_val,paste0("LLH.",names(l_ets_plot_multi_cntr))] = unlist(
       lapply(names(l_ets_plot_multi_cntr), 
              function(x) ll_int_mcmc$l_incid_age_tfrom_imm[[x]]$LLH))
+    
     # probability wrt priors
     df_mcmc_params$prior_LLH[ll_int_mcmc$k_val] = sum(
       log( calc_prior_prob(ll_int_mcmc$proposedx, prior_means=unlist(l_mcmc_loop$priors$means), 
@@ -129,7 +136,8 @@ for (k_val in 1:l_mcmc_loop$niter){
     # score
     if (ll_int_mcmc$k_val==1) { ll_int_mcmc$A=1 } else {
       ll_int_mcmc$A = exp( df_mcmc_params[ll_int_mcmc$k_val,"post_LLH"] - 
-                             ll_int_mcmc$last_accepted_post_LLH) }
+                             ll_int_mcmc$last_accepted_post_LLH) 
+      }
     # fill in current params
     df_mcmc_params[ll_int_mcmc$k_val,l_mcmc_loop$fit_col_names]=ll_int_mcmc$proposedx
     if (runif(1)<ll_int_mcmc$A & !is.na(ll_int_mcmc$A)) {
