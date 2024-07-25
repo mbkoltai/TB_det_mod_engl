@@ -26,7 +26,7 @@ l_mcmc_loop$fit_col_names <- names(unlist(l_mcmc_loop$priors$means))
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-l_mcmc_loop$niter=2e3
+l_mcmc_loop$niter=100e3
 # dataframe for results
 df_mcmc_params=data.frame(matrix(NA,nrow=l_mcmc_loop$niter,
                                  ncol=length(c(names(unlist(l_mcmc_loop$priors$means)),
@@ -45,7 +45,7 @@ l_mcmc_loop$priors$param_upper_lims = c("p_F"=1,"slow_progr_expdep"=1/3,
                                         "foi_init"=0.65) # ,"foi_exp_last_yrs"=1.1
 #
 # standard deviations of the proposal distribution (using a lognorm!)
-l_mcmc_loop$rel_sep_size <- 1/100
+l_mcmc_loop$rel_sep_size <- 0.5/100
 l_mcmc_loop$priors$SD=with(l_mcmc_loop, lapply( priors$means, function(x) if (length(x)>1) { 
   lapply(x, function(x_l) x_l*rel_sep_size)} else { x*rel_sep_size } ))
 
