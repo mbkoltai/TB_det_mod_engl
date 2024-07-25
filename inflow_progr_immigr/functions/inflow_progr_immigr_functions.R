@@ -614,8 +614,20 @@ run_joint_alg_dde_model <- function(l_pop_params) {
 # run JOINT ALGEBR+DISCRETE MODEL for a selected ethnic group ------ 
 # (no need to specify list explicitly)
 
-fcn_single_run_joint_alg_dde_model <- function(fit_params,sel_eth,joint_pars,
-                                               list_cntr_spec_pars,l_vect_foi) {
+fcn_single_run_joint_alg_dde_model <- function(fit_params,
+                                               sel_eth,
+                                               joint_pars,
+                                               list_cntr_spec_pars,
+                                               l_vect_foi) {
+  
+  if (is.null(fit_params$K_progr_slow)) {
+    fit_params$K_progr_slow <- fcn_create_progr_vect_matr(l_params = fit_params,
+                               default_params=joint_pars)$K_progr_slow
+  }
+  if (is.null(fit_params$K_progr_fast)) {
+    fit_params$K_progr_fast <- fcn_create_progr_vect_matr(l_params = fit_params,
+                                                 default_params=joint_pars)$K_progr_fast
+  }
   
   ll_pop_params = list(
     # universal params
@@ -634,7 +646,7 @@ fcn_single_run_joint_alg_dde_model <- function(fit_params,sel_eth,joint_pars,
     # country-INDEPENDENT fitting params
     p_F=fit_params$p_F,
     sigma_S=fcn_create_progr_vect_matr(l_params=fit_params,
-                                       default_params=joint_pars)$sigma_S_vals,
+                    default_params=joint_pars)$sigma_S_vals,
     sigma_F=fit_params$sigma_F,
     # country-SPECIFIC fitting (FOI) params
     foi_init=fit_params$foi_init[[sel_eth]], # vect_foi=l_vect_foi,
@@ -646,22 +658,32 @@ fcn_single_run_joint_alg_dde_model <- function(fit_params,sel_eth,joint_pars,
     m_CoB_deaths_by_age=list_cntr_spec_pars[[sel_eth]]$m_CoB_deaths_by_age,
     ann_births_from1950=list_cntr_spec_pars[[sel_eth]]$ann_births,
     # parameters for domestic (UK) pop
-    m_inflow_total_volumes=list_cntr_spec_pars[[sel_eth]]$m_inflow_total_volumes,
-    K_age_dom=joint_pars$K_age,
-    K_death=list_cntr_spec_pars[[sel_eth]]$K_death,
-    K_emigr=list_cntr_spec_pars[[sel_eth]]$K_emigr,
-    # functions of fitting params
-    K_progr_slow=fcn_create_progr_vect_matr(l_params = fit_params,
-                                            default_params=joint_pars)$K_progr_slow,
-    K_progr_fast=fcn_create_progr_vect_matr(l_params = fit_params,
-                                            default_params = joint_pars)$K_progr_fast)
+    m_inflow_total_volumes=list_cntr_spec_pars[[sel_eth]]$m_inflow_total_volumes
+    )
   
+  # K_age_dom=joint_pars$K_age,
+  # K_death=list_cntr_spec_pars[[sel_eth]]$K_death,
+  # K_emigr=list_cntr_spec_pars[[sel_eth]]$K_emigr,
+  # # functions of fitting params
+  # K_progr_slow=fit_params$K_progr_slow,
+  # K_progr_fast=fit_params$K_progr_fast
   # create sparse matrices (summing up K_age_dom+K_death+K_emigr+K_progr_slow)
-  ll_pop_params$K_sum_slow <- Matrix(with(ll_pop_params,
-                                K_progr_slow+K_age_dom+K_emigr+K_death),sparse=T)
-  ll_pop_params$K_sum_fast <- Matrix(with(ll_pop_params,
-                                K_progr_fast+K_age_dom+K_emigr+K_death),sparse=T)
-  ll_pop_params[c("K_age_dom","K_death","K_emigr","K_progr_slow","K_progr_fast")] <- NULL
+  # ll_pop_params$K_sum_slow <- Matrix(with(ll_pop_params,
+  #                               K_progr_slow+K_age_dom+K_emigr+K_death),sparse=T)
+  # ll_pop_params$K_sum_fast <- Matrix(with(ll_pop_params,
+  #                               K_progr_fast+K_age_dom+K_emigr+K_death),sparse=T)
+  # ll_pop_params[c("K_age_dom","K_death","K_emigr","K_progr_slow","K_progr_fast")] <- NULL
+  
+  ll_pop_params$K_sum_fast <- Matrix(fit_params$K_progr_fast + 
+                                       joint_pars$K_age + 
+                                       list_cntr_spec_pars[[sel_eth]]$K_emigr + 
+                                       list_cntr_spec_pars[[sel_eth]]$K_death ,sparse=T)
+  
+  ll_pop_params$K_sum_slow <- Matrix(fit_params$K_progr_slow + 
+                                       joint_pars$K_age + 
+                                       list_cntr_spec_pars[[sel_eth]]$K_emigr + 
+                                       list_cntr_spec_pars[[sel_eth]]$K_death ,sparse=T)
+  
   
   # RUN
   run_joint_alg_dde_model(l_pop_params=ll_pop_params)

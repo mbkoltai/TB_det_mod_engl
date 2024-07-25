@@ -101,7 +101,7 @@ l_fit_params$l_joint_fit_captions$x_sel=c("India","Pakistan",
 tic()
 l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
   sel_eth = l_fit_params$l_joint_fit_captions$x_sel,
-  fit_params = l_fit_params,
+  fit_params = l_fit_params[joint_CoB_UK_params$fit_param_names],
   joint_pars = joint_CoB_UK_params,
   list_cntr_spec_pars = l_cntr_spec_params,
   l_vect_foi = NA)
