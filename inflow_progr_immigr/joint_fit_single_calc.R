@@ -99,17 +99,14 @@ fcn_plot_immigr_totals(joint_pars = joint_CoB_UK_params,
 l_fit_params$l_joint_fit_captions$x_sel=c("India","Pakistan",
                              "Bangladesh","Sub_Saharan_Africa")[1]
 tic()
-l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model( # fcn_single_run_joint_ode_dde_model
+l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
   sel_eth = l_fit_params$l_joint_fit_captions$x_sel,
   fit_params = l_fit_params,
   joint_pars = joint_CoB_UK_params,
   list_cntr_spec_pars = l_cntr_spec_params,
   l_vect_foi = NA)
 toc()
-
-# create dataframe of incid cases
-
-
+# fcn_single_run_joint_ode_dde_model
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # plot fit for ONE ETHNIC group (in UK)
@@ -125,10 +122,10 @@ fcn_plot_single_ethn_fit_tsince_age(
 
 # SAVE
 if (F) {
-  paste0(c("output/inflow_progr_immigr/mcmc/joint_fits/manual_fits/foi_",
-         l_fit_params$foi_opt,"/",
-         l_fit_params$l_joint_fit_captions$par_names,"/",
-         l_fit_params$l_joint_fit_captions$x_sel,"_fit.png"),collapse="") %>% 
+  with(l_fit_params,paste0(c("output/inflow_progr_immigr/mcmc/joint_fits/manual_fits/foi_",
+         foi_opt,"/",
+         l_joint_fit_captions$par_names,"/",
+         l_joint_fit_captions$x_sel,"_fit.png"),collapse="")) %>% 
     ggsave(width=44,height=22,units="cm")
 }
 
