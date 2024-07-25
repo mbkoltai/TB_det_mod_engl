@@ -72,10 +72,9 @@ for (k_val in 1:l_mcmc_loop$niter){
   # tic()
   ll_int_mcmc$l_incid_age_tfrom_imm <- fcn_calc_joint_params_all_groups(
     joint_params=joint_CoB_UK_params,
-    fit_params=c(as.list(ll_int_mcmc$proposedx[names(l_mcmc_loop$priors$means)[1:4]]), 
+    fit_params=c( as.list(ll_int_mcmc$proposedx[names(l_mcmc_loop$priors$means)[1:4]]), 
                               ll_int_mcmc$ll_foi),
     model_type=joint_CoB_UK_params$CoB_model_type,
-    ethn_names=names(l_ets_plot_multi_cntr),
     list_cntr_spec_params=l_cntr_spec_params,
     list_ets_all_cntrs=l_ets_plot_multi_cntr,
     flag_reshape=F)
