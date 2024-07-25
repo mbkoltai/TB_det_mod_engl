@@ -17,14 +17,14 @@ l_mcmc_loop$priors$means <- list(p_F=0.37, sigma_F=0.35,
                                   "Bangladesh"=0.063,"Sub_Saharan_Africa"=0.068) )
 l_mcmc_loop$foi_sel_opt = "const"
 l_mcmc_loop$CoB_model_type=joint_CoB_UK_params$CoB_model_type
-# l_foi_estimates$sel_opt
+l_mcmc_loop$fit_col_names <- names(unlist(l_mcmc_loop$priors$means))
 
 # LLH: -24156.2 (params: 0.132,0.171,0.000267,0.0995,  0.391,0.425,0.268,0.385)
 # LLH: -25952.8 (params: 0.311,0.329,0.000446,0.11,  0.0859,0.0837,0.0817,0.0831)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-l_mcmc_loop$niter=800
+l_mcmc_loop$niter=2e3
 # dataframe for results
 df_mcmc_params=data.frame(matrix(NA,nrow=l_mcmc_loop$niter,
                                  ncol=length(c(names(unlist(l_mcmc_loop$priors$means)),
@@ -44,7 +44,7 @@ l_mcmc_loop$priors$param_upper_lims = c("p_F"=1,"slow_progr_expdep"=1/3,
 #
 # standard deviations of the proposal distribution (using a lognorm!)
 l_mcmc_loop$priors$SD=lapply(l_mcmc_loop$priors$means, function(x) if (length(x)>1) { 
-  lapply(x, function(x_l) x_l*4/100)} else {x*4/100} )
+  lapply(x, function(x_l) x_l*8/100)} else { x*8/100 } )
 
 # allow FOI to change in last 6 yrs when we have no data?
 l_mcmc_loop$adj_foi_last_yrs=F
@@ -56,8 +56,6 @@ if (l_mcmc_loop$adj_foi_last_yrs){
 
 ### ### ### ### ### ### ### ### ### ### ### ### 
 
-# col names
-l_mcmc_loop$fit_col_names <- names(unlist(l_mcmc_loop$priors$means))
 # RUN THE LOOP
 source("inflow_progr_immigr/functions/run_joint_fit_mcmc_loop.R")
 
