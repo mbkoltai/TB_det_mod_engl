@@ -8,7 +8,6 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # assign the fitting params
-# l_fit_params$foi_opt = "const"
 l_fit_params = list(p_F=0.5, sigma_F=0.33,
                     sigma_S_baseval=5/1e4, slow_progr_expdep=0.08,
                     foi_init=list(
