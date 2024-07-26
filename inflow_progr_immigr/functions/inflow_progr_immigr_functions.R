@@ -1365,9 +1365,9 @@ fcn_df_ETS_plot <- function(ETS_tsince_aggr,sel_eth,cob_params,joint_params) {
 fcn_CoB_prevalence_plot <- function(sel_eth,
                                     plot_params,
                                     joint_sol,
-                                    joint_params,
-                                    plot_theme) {
+                                    joint_params) {
   
+  plot_theme=joint_params$standard_theme
   cob_matr_pop_dyn <- sapply(1:joint_params$n_age, function(x) rowSums(joint_sol[,
           seq(x,ncol(joint_sol),by=joint_params$n_age)]))
   # message(dim(cob_matr_pop_dyn))

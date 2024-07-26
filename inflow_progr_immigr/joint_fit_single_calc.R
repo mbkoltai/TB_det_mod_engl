@@ -15,6 +15,7 @@ l_fit_params = list(p_F=0.5, sigma_F=0.33,
                       "Bangladesh"=0.05,
                       "Sub_Saharan_Africa"=0.055))
 # accept (13/59). LLH: -28612.2 (params: 0.444,0.293,0.000477,0.102,  0.063,0.0634,0.0545,0.0627)
+# accept LLH: -23562.81 (params: 2.35e-01 6.95e-02 1.57e-06 2.96e-01 1.19e-01 1.44e-01 1.34e-01 1.62e-01)
 
 # foldername
 # if (!exists("l_fit_params$l_joint_fit_captions")) { l_fit_params$l_joint_fit_captions <- list() }
@@ -26,9 +27,10 @@ l_fit_params$l_joint_fit_captions$par_names <- paste0(
                signif(unlist(l_fit_params),2)),collapse="_")
 l_fit_params$l_joint_fit_captions$log_flag=F
 l_fit_params$foi_opt = "const"
-
+# ODE
 # LLH: -24156.2 (params: 0.132,0.171,0.000267,0.0995,0.391,0.425,0.268,0.385)
 # LLH: -23237.5 (params: 0.12,0.0839,3.84e-05,0.174,0.38,0.513,0.447,0.631)
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN SIMUL
@@ -62,7 +64,7 @@ fcn_plot_joint_fit(sel_var="n_t_5yr",
                    plot_theme=joint_CoB_UK_params$standard_theme)
 # SAVE
 if (F) {
-  paste0(joint_CoB_UK_params$l_mcmc_loop$folder_path,"manual_fits/foi_", 
+  paste0(l_mcmc_loop$folder_path,"manual_fits/foi_", 
          l_fit_params$foi_opt,"/", l_fit_params$l_joint_fit_captions$par_names,
          "/joint_fit_TSINCE",
          ifelse(l_fit_params$l_joint_fit_captions$log_flag,"_LOG",""),".png") %>% 
@@ -87,24 +89,25 @@ if (F) {
 }
 
 # total_immigr inflow
+if (F) {
 fcn_plot_immigr_totals(joint_pars = joint_CoB_UK_params,
                        min_plot_year = 1980,
                        l_cntr_spec_pars = l_cntr_spec_params,
                        flag_plot_return = T) # ,min_plot_year = 1980
+}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # simulate/plot ONE ETHNIC GROUP group -------------------
 
 l_fit_params$l_joint_fit_captions$x_sel=c("India","Pakistan",
-                             "Bangladesh","Sub_Saharan_Africa")[2]
+                             "Bangladesh","Sub_Saharan_Africa")[1]
 tic()
 l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
   sel_eth = l_fit_params$l_joint_fit_captions$x_sel,
   fit_params = l_fit_params[joint_CoB_UK_params$fit_param_names],
   joint_pars = joint_CoB_UK_params,
-  list_cntr_spec_pars = l_cntr_spec_params,
-  l_vect_foi = NA)
+  list_cntr_spec_pars = l_cntr_spec_params  ) # l_vect_foi = NA
 toc()
 # fcn_single_run_joint_ode_dde_model
 
@@ -141,8 +144,7 @@ l_fit_params$l_plot_preval=list("plot_type"=c("stat","dyn")[2],
 fcn_CoB_prevalence_plot(sel_eth=l_fit_params$l_joint_fit_captions$x_sel, 
                         joint_sol=l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol,
                         plot_params=l_fit_params$l_plot_preval,
-                        joint_params=joint_CoB_UK_params, 
-                        plot_theme=joint_CoB_UK_params$standard_theme)
+                        joint_params=joint_CoB_UK_params)
 
 if (F) {  
   with(l_fit_params,
