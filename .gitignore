@@ -23,6 +23,7 @@ github_download.R
 rsync_smb*.sh
 .Rhistory
 .RData
+output/
 output/inflow_progr_immigr/mcmc/*/*.csv
 output/**/*.png
 output/**/*.txt
