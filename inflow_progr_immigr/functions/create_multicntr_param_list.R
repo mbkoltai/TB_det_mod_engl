@@ -133,8 +133,9 @@ joint_CoB_UK_params$l_foi_estimates <- l_foi_estimates; rm(l_foi_estimates)
 joint_CoB_UK_params$data_col_dict <- data_col_dict; rm(data_col_dict)
 joint_CoB_UK_params$standard_theme <- standard_theme; rm(standard_theme)
 # data lists
+l_data <- list()
 l_data$l_ets_plot_multi_cntr <- l_ets_plot_multi_cntr; rm(l_ets_plot_multi_cntr)
 l_data$l_ONS_data <- l_ONS_data; rm(l_ONS_data)
 
 rm(list = ls()[(nchar(ls())<6 & !grepl("=",ls())) | grepl("flag",ls()) | 
-                 grepl("fcn_CoB_death_rate_byage|vars_to_rm|url|dupl_col|k_multi|lbunch",ls())] )
+      grepl("fcn_CoB_death_rate_byage|vars_to_rm|url|dupl_col|k_multi|lbunch",ls())] )

@@ -81,7 +81,7 @@ if (T) {
 # trace LLH of accepted parsets
 plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH") 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in=round(0.6*sum(df_mcmc_params$ACCEPT,na.rm=T))
+l_mcmc_loop$n_burn_in=round(0.7*sum(df_mcmc_params$ACCEPT,na.rm=T))
 abline(v=l_mcmc_loop$n_burn_in,col="red")
 # mean of accepted params, folder names...
 l_mcmc_loop <- fcn_appendto_l_mcmc_loop(list_mcmc_loop = l_mcmc_loop,
@@ -131,7 +131,7 @@ if (F) {
                 method="pearson", # correlation method
                 hist.col="lightgrey",cex.labels=1.5, # 
                 density=TRUE,  # show density plots
-                ellipses=TRUE,cex.cor=33,cex=1/2,alpha=1/3)
+                ellipses=TRUE,cex.cor=1/2,cex=1/2,alpha=1/3) # cex.cor adjust?
   dev.off()
 }
 
@@ -141,9 +141,8 @@ l_mcmc_loop$l_post_sample_results = fcn_sample_poster_run_sims(
   sample_size = 20, 
   list_mcmc_loop = l_mcmc_loop,
   list_cntr_spec_params = l_cntr_spec_params,
-  list_ets_data = l_data$l_ets_plot_multi_cntr,
-  # list_foi_estimates = l_foi_estimates
-  )
+  list_ets_data = l_data$l_ets_plot_multi_cntr )
+# list_foi_estimates = l_foi_estimates
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -185,8 +184,8 @@ fcn_plot_multiple_joint_fits(list_mcmc_loop=l_mcmc_loop,
                              plot_theme=joint_CoB_UK_params$standard_theme)
 # SAVE
 if (F) {
-  paste0(c(with(l_mcmc_loop,c(folder_path,param_subfolder)),
-         "/sampling_from_post_YEAR_AGE.png"),collapse="") %>%
+  paste0(with(l_mcmc_loop,folder_path,param_subfolder),
+         "sampling_from_post_YEAR_AGE.png",collapse="") %>%
   ggsave(width=33,height=16,units="cm")
 }
 
@@ -201,8 +200,8 @@ fcn_plot_multiple_joint_fits(list_mcmc_loop=l_mcmc_loop,
                     plot_theme=joint_CoB_UK_params$standard_theme)
 # SAVE
 if (F) {
-  paste0(with(l_mcmc_loop,c(folder_path,param_subfolder,
-      "/sampling_from_post_YEAR_TSINCE.png")),collapse="") %>%
+  with(l_mcmc_loop,paste0(folder_path,param_subfolder,
+      "/sampling_from_post_YEAR_TSINCE.png",collapse="")) %>%
   ggsave(width=33,height=22,units="cm")
 }
 

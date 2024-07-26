@@ -948,13 +948,13 @@ fcn_plot_multiple_joint_fits <- function(
   
 p <- df_model %>%
 ggplot(aes(x=get(x_var),y=value)) + 
-    facet_grid(ethn~get(facet_2nd_var),scales="free_y") + # 
-    geom_line(aes(group = k_it),alpha=1/3) + # color="darkgrey",
+    facet_grid(ethn~get(facet_2nd_var),scales="free_y") +
+    geom_line(aes(group=k_it),alpha=1/3) + # color="darkgrey",
     geom_point(data=df_ets,aes(x=get(x_var),y=value,group=1),color="red",alpha=1/2) +
-    xlab(ifelse(flag_xlab,x_var,"")) + 
-    ylab("# cases") + 
+    xlab(ifelse(flag_xlab,x_var,"")) + ylab("# cases") + 
     ggtitle(label=paste0("LLH=",round(mean(list_post_sample_results$df_sel$post_LLH[
-      unique((list_post_sample_results$sols %>% bind_rows())$k_it)])) ) ) +
+      unique((list_post_sample_results$sols %>% bind_rows())$k_it)])),
+      " (by ",ifelse(grepl("n_t_",facet_2nd_var),"time since entry",facet_2nd_var),")") ) +
     labs(caption=gsub("foi_init.India=","\nfoi_init.India=",
                       gsub("foi_exp_last_yrs.India","\nfoi_exp_last_yrs.India",
                            list_mcmc_loop$param_caption))) +
