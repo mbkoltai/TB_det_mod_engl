@@ -19,10 +19,12 @@ output/drafts_manuscr/
 *.odp
 output/inflow_progr_immigr/mcmc/*.odp
 .Rproj.user
-output/**/*.png
-output/**/*.txt
 github_download.R
 rsync_smb*.sh
 .Rhistory
 .RData
 output/inflow_progr_immigr/mcmc/*/*.csv
+output/**/*.png
+output/**/*.txt
+output/inflow_progr_immigr/mcmc/*/*/*.csv
+
