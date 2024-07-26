@@ -15,18 +15,29 @@ l_mcmc_loop$priors$means <- list(p_F=0.37, sigma_F=0.35,
                                 foi_init=list(
                                   "India"=0.069,"Pakistan"=0.067,
                                   "Bangladesh"=0.063,"Sub_Saharan_Africa"=0.068) )
-# 0.643,0.329,0.000346,0.143, 0.0386,0.0642,0.0841,0.0973
+if (F) {
+  tail(df_mcmc_params %>% filter(ACCEPT),1)$post_LLH
+  l_mcmc_loop$priors$means$foi_init <- as.list(tail(df_mcmc_params %>% filter(ACCEPT),1)[,
+                                  paste0("foi_init.",names(l_mcmc_loop$priors$means$foi_init))])
+  names(l_mcmc_loop$priors$means$foi_init) <- gsub("foi_init.","",names(l_mcmc_loop$priors$means$foi_init))
+  l_mcmc_loop$priors$means[1:4] <- tail(df_mcmc_params %>% filter(ACCEPT),1)[
+                                    names(l_mcmc_loop$priors$means[1:4])]
+  
+}
+
 l_mcmc_loop$foi_sel_opt = "const"
 l_mcmc_loop$CoB_model_type=joint_CoB_UK_params$CoB_model_type
 l_mcmc_loop$fit_col_names <- names(unlist(l_mcmc_loop$priors$means))
 
-# LLH: -24156.2 (params: 0.132,0.171,0.000267,0.0995,  0.391,0.425,0.268,0.385)
-# LLH: -25952.8 (params: 0.311,0.329,0.000446,0.11,  0.0859,0.0837,0.0817,0.0831)
-# LLH: -24110.2 (params: 0.325,0.117,7.97e-05,0.164,  0.07,0.0802,0.0744,0.0873)
+# LLH: -24156.2 (params:  0.132,0.171,0.000267,0.0995,    0.391,0.425,0.268,0.385)
+# LLH: -25952.8 (params:  0.311,0.329,0.000446,0.11,      0.0859,0.0837,0.0817,0.0831)
+# LLH: -24110.2 (params:  0.325,0.117, 7.97e-05,0.164,    0.07,0.0802,0.0744,0.0873)
+# LLH: -24478.62 (params: 0.393,0.126, 0.000318,0.1186    0.0518,0.0586,0.0561,0.0627)
+# LLH: -24092.2 (params: 0.355,0.109, 5.52e-05,0.182,     0.0623,0.0706,0.067,0.0767)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-l_mcmc_loop$niter=100e3
+l_mcmc_loop$niter=5e3
 # dataframe for results
 df_mcmc_params=data.frame(matrix(NA,nrow=l_mcmc_loop$niter,
                                  ncol=length(c(names(unlist(l_mcmc_loop$priors$means)),

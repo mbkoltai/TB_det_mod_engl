@@ -8,14 +8,17 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # assign the fitting params
-l_fit_params = list(p_F=0.5, sigma_F=0.33,
+l_fit_params = list(p_F=0.7, sigma_F=0.04,
                     sigma_S_baseval=5/1e4, slow_progr_expdep=0.08,
                     foi_init=list(
                       "India"=0.048,"Pakistan"=0.066,
                       "Bangladesh"=0.05,
-                      "Sub_Saharan_Africa"=0.055))
-# accept (13/59). LLH: -28612.2 (params: 0.444,0.293,0.000477,0.102,  0.063,0.0634,0.0545,0.0627)
-# accept LLH: -23562.81 (params: 2.35e-01 6.95e-02 1.57e-06 2.96e-01 1.19e-01 1.44e-01 1.34e-01 1.62e-01)
+                      "Sub_Saharan_Africa"=0.055) )
+# list(p_F=0.5, sigma_F=0.33, sigma_S_baseval=5/1e4, slow_progr_expdep=0.08,
+#          foi_init=list("India"=0.048,"Pakistan"=0.066,
+#                        "Bangladesh"=0.05,"Sub_Saharan_Africa"=0.055) )
+# accept LLH: -28612.2 (params:  0.444,0.293,0.000477,0.102,  0.063,0.0634,0.0545,0.0627)
+# accept LLH: -23562.81 (params: 0.235,0.0695,1.57e-06,0.296 0.119,0.144,0.134,0.162)
 
 # foldername
 # if (!exists("l_fit_params$l_joint_fit_captions")) { l_fit_params$l_joint_fit_captions <- list() }
@@ -137,7 +140,7 @@ if (F) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # prevalence (in CoB) in 1975 or its dynamics
 l_fit_params$l_plot_preval=list("plot_type"=c("stat","dyn")[2],
-                                 "var_name"=c("Ls","Lf","I")[2],
+                                 "var_name"=c("Ls","Lf","I")[1],
                                 "y_scale"=c("fixed","free_y")[1],
                                 "min_year"=1980, "val_abline"=20)
 # plot
