@@ -18,16 +18,20 @@ if (F) {
   l_fit_params$foi_init <- as.list(tail(df_mcmc_params %>% filter(ACCEPT),1)[,
                                          paste0("foi_init.",names(l_fit_params$foi_init))])
   names(l_fit_params$foi_init) <- gsub("foi_init.","",names(l_fit_params$foi_init))
-  l_fit_params[1:4] <- tail(df_mcmc_params %>% filter(ACCEPT),1)[
-    names(l_fit_params[1:4])]
+  l_fit_params[1:4] <- tail(df_mcmc_params %>% filter(ACCEPT),1)[names(l_fit_params[1:4])]
 }
+
 # list(p_F=0.5, sigma_F=0.33, sigma_S_baseval=5/1e4, slow_progr_expdep=0.08,
 #          foi_init=list("India"=0.048,"Pakistan"=0.066,
 #                        "Bangladesh"=0.05,"Sub_Saharan_Africa"=0.055) )
-# accept LLH: -28612.2 (params:  0.444,0.293,0.000477,0.102,  0.063,0.0634,0.0545,0.0627)
-# accept LLH: -23562.81 (params: 0.235,0.0695,1.57e-06,0.296 0.119,0.144,0.134,0.162)
+# ODE
+# LLH: -24156.2 (params: 0.132,0.171,0.000267,0.0995,0.391,0.425,0.268,0.385)
+# LLH: -23237.5 (params: 0.12,0.0839,3.84e-05,0.174,      0.38,0.513,0.447,0.631)
+# LLH: -28612.2 (params:  0.444,0.293,0.000477,0.102,  0.063,0.0634,0.0545,0.0627)
+# LLH: -23562.81 (params: 0.235,0.0695,1.57e-06,0.296 0.119,0.144,0.134,0.162)
 # ALGEBR
-# LLH: LLH: -23217 (params 0.177,0.0634,1.89e-06,0.284 0.197,0.234,0.219,0.303)
+# LLH: -23217 (0.177,0.0634,1.89e-06,0.284 0.197,0.234,0.219,0.303)
+# LLH: -22589.79 (0.1373,0.05297,1.327e-06  0.2934,0.337, 0.467, 0.6426387)
 
 # foldername
 # if (!exists("l_fit_params$l_joint_fit_captions")) { l_fit_params$l_joint_fit_captions <- list() }
@@ -39,9 +43,6 @@ l_fit_params$l_joint_fit_captions$par_names <- paste0(
                signif(unlist(l_fit_params[joint_CoB_UK_params$fit_param_names]),2)),collapse="_")
 l_fit_params$l_joint_fit_captions$log_flag=F
 l_fit_params$foi_opt = "const"
-# ODE
-# LLH: -24156.2 (params: 0.132,0.171,0.000267,0.0995,0.391,0.425,0.268,0.385)
-# LLH: -23237.5 (params: 0.12,0.0839,3.84e-05,0.174,      0.38,0.513,0.447,0.631)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -112,7 +113,7 @@ fcn_plot_immigr_totals(joint_pars = joint_CoB_UK_params,
 # simulate/plot ONE ETHNIC GROUP group -------------------
 
 l_fit_params$l_joint_fit_captions$x_sel=c("India","Pakistan",
-                             "Bangladesh","Sub_Saharan_Africa")[1]
+                             "Bangladesh","Sub_Saharan_Africa")[4]
 tic()
 l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
   sel_eth = l_fit_params$l_joint_fit_captions$x_sel,
@@ -160,8 +161,7 @@ fcn_CoB_prevalence_plot(sel_eth=l_fit_params$l_joint_fit_captions$x_sel,
 if (F) {  
   with(l_fit_params,
        paste0("output/inflow_progr_immigr/mcmc/joint_fits/manual_fits/foi_",
-                           foi_opt,"/",
-                           l_joint_fit_captions$par_names,
+                           foi_opt,"/",l_joint_fit_captions$par_names,
                            "/",l_joint_fit_captions$x_sel,"_",
                            l_plot_preval$var_name,"_preval_", 
                            l_plot_preval$plot_type, ".png",collapse="")) %>%
