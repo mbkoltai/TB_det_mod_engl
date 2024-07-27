@@ -863,7 +863,7 @@ fcn_plot_joint_fit <- function(sel_var,
                                plot_theme) {
   
   l_caption <- fcn_joint_fit_caption_df_llh(
-    list_fit_params = fit_params,
+    list_fit_params = fit_params[joint_params$fit_param_names],
     list_incid_age_tfrom_imm = list_incid_age_tfrom_imm,
     list_cntr_spec_params = list_cntr_spec_params,
     joint_params = joint_params,
@@ -878,7 +878,7 @@ fcn_plot_joint_fit <- function(sel_var,
     group_by(ethn,year,!!sym(sel_var)) %>%
     summarise(value=sum(value)) %>%
     mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn))) %>%
-    ggplot(aes(x=get(sel_var),y=value)) + facet_grid(ethn~year,scales="free_y") + # 
+ggplot(aes(x=get(sel_var),y=value)) + facet_grid(ethn~year,scales="free_y") + # 
     geom_line() + 
     geom_point(data=fcn_ets_reshape_plot(
       sel_plot_var=sel_var,
@@ -1303,9 +1303,10 @@ fcn_plot_all_eth_ets_model_yearly_total <- function(list_ets,
       mutate(name=ifelse(name %in% "L_all",name,L_type)) %>%
       select(!L_type) %>% rename(L_type=name) %>% unique() ) 
 
-  df_foi = left_join(data.frame(foi=unlist(fit_params$foi_init)) %>% 
-    rownames_to_column(var="eth"),
-    df_comb %>% group_by(eth) %>% summarise(max_val=max(value)))
+  df_foi = left_join(
+    data.frame(foi=signif(unlist(fit_params$foi_init),3) ) %>% 
+        rownames_to_column(var="eth"),
+    df_comb %>% group_by(eth) %>% summarise(max_val=max(value)) )
   
 df_comb %>%
 ggplot(aes(x=year,y=value)) + 
@@ -1789,7 +1790,7 @@ fcn_joint_fit_caption_df_llh <- function(
               gsub("_","-",names(list_cntr_spec_params))),
             LLH=paste0("LLH=",round(unlist(lapply(names(list_cntr_spec_params),
                              function(xx) list_incid_age_tfrom_imm[[xx]]$LLH))),"\n",
-            "foi=",unlist(list_fit_params$foi_init)),
+            "foi=",signif(unlist(list_fit_params$foi_init),3)),
             value=0.8*unlist(lapply(names(l_ets_plot), 
             function(x) 
               max((l_ets_plot[[x]]$df_ets_plot %>% 

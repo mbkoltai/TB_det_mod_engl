@@ -25,8 +25,8 @@ if (F) {
   
 }
 
-l_mcmc_loop$foi_sel_opt = "const"
-l_mcmc_loop$CoB_model_type=joint_CoB_UK_params$CoB_model_type
+l_mcmc_loop$foi_sel_opt <-  "const"
+l_mcmc_loop$CoB_model_type <- joint_CoB_UK_params$CoB_model_type
 l_mcmc_loop$fit_col_names <- names(unlist(l_mcmc_loop$priors$means))
 
 # LLH: -24156.2 (params:  0.132,0.171,0.000267,0.0995,    0.391,0.425,0.268,0.385)
@@ -34,10 +34,10 @@ l_mcmc_loop$fit_col_names <- names(unlist(l_mcmc_loop$priors$means))
 # LLH: -24110.2 (params:  0.325,0.117, 7.97e-05,0.164,    0.07,0.0802,0.0744,0.0873)
 # LLH: -24478.62 (params: 0.393,0.126, 0.000318,0.1186    0.0518,0.0586,0.0561,0.0627)
 # LLH: -24092.2 (params: 0.355,0.109, 5.52e-05,0.182,     0.0623,0.0706,0.067,0.0767)
-
+# LLH: -23682.9 (params: 0.268,0.0734,2.18e-06,0.286,     0.0974,0.114,0.108,0.127)
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-l_mcmc_loop$niter=5e3
+l_mcmc_loop$niter=5e4
 # dataframe for results
 df_mcmc_params=data.frame(matrix(NA,nrow=l_mcmc_loop$niter,
                                  ncol=length(c(names(unlist(l_mcmc_loop$priors$means)),
@@ -90,9 +90,9 @@ if (T) {
 # EVALUATE results
 
 # trace LLH of accepted parsets
-plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH") 
+plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH",cex=1/5) 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in=round(0.7*sum(df_mcmc_params$ACCEPT,na.rm=T))
+l_mcmc_loop$n_burn_in=round(0.3*sum(df_mcmc_params$ACCEPT,na.rm=T))
 abline(v=l_mcmc_loop$n_burn_in,col="red")
 # mean of accepted params, folder names...
 l_mcmc_loop <- fcn_appendto_l_mcmc_loop(list_mcmc_loop = l_mcmc_loop,
@@ -116,7 +116,7 @@ if(F) {
   png(paste0(l_mcmc_loop$folder_path,
              l_mcmc_loop$param_subfolder,"/mcmc_thread_llh.png"),
       width=33,height=23,units="cm",res = 100)
-  plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH")
+  plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH",cex=1/3)
   abline(v=l_mcmc_loop$n_burn_in,col="red")
   dev.off()
 }
@@ -137,12 +137,12 @@ if (F) {
   ifelse( loadedNamespaces() %in% "psych", "",  library(psych) )
   png(paste0(l_mcmc_loop$folder_path,l_mcmc_loop$param_subfolder,"/corr_plots.png"),
       width=44,height=22,units="cm",res=150) 
-  pairs.panels( (df_mcmc_params %>% filter(ACCEPT))[-(1:l_mcmc_loop$n_burn_in),
-                                                    l_mcmc_loop$fit_col_names], 
+  pairs.panels( (df_mcmc_params %>% 
+                   filter(ACCEPT))[-(1:l_mcmc_loop$n_burn_in),l_mcmc_loop$fit_col_names], 
                 method="pearson", # correlation method
                 hist.col="lightgrey",cex.labels=1.5, # 
                 density=TRUE,  # show density plots
-                ellipses=TRUE,cex.cor=1/2,cex=1/2,alpha=1/3) # cex.cor adjust?
+                ellipses=TRUE,cex.cor=10,cex=1/2,alpha=1/3) # cex.cor adjust?
   dev.off()
 }
 

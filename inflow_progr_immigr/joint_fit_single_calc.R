@@ -14,11 +14,20 @@ l_fit_params = list(p_F=0.7, sigma_F=0.04,
                       "India"=0.048,"Pakistan"=0.066,
                       "Bangladesh"=0.05,
                       "Sub_Saharan_Africa"=0.055) )
+if (F) {
+  l_fit_params$foi_init <- as.list(tail(df_mcmc_params %>% filter(ACCEPT),1)[,
+                                         paste0("foi_init.",names(l_fit_params$foi_init))])
+  names(l_fit_params$foi_init) <- gsub("foi_init.","",names(l_fit_params$foi_init))
+  l_fit_params[1:4] <- tail(df_mcmc_params %>% filter(ACCEPT),1)[
+    names(l_fit_params[1:4])]
+}
 # list(p_F=0.5, sigma_F=0.33, sigma_S_baseval=5/1e4, slow_progr_expdep=0.08,
 #          foi_init=list("India"=0.048,"Pakistan"=0.066,
 #                        "Bangladesh"=0.05,"Sub_Saharan_Africa"=0.055) )
 # accept LLH: -28612.2 (params:  0.444,0.293,0.000477,0.102,  0.063,0.0634,0.0545,0.0627)
 # accept LLH: -23562.81 (params: 0.235,0.0695,1.57e-06,0.296 0.119,0.144,0.134,0.162)
+# ALGEBR
+# LLH: LLH: -23217 (params 0.177,0.0634,1.89e-06,0.284 0.197,0.234,0.219,0.303)
 
 # foldername
 # if (!exists("l_fit_params$l_joint_fit_captions")) { l_fit_params$l_joint_fit_captions <- list() }
@@ -26,13 +35,13 @@ l_fit_params$l_joint_fit_captions$par_names <- paste0(
   paste0(gsub("_","",gsub("Sub_Saharan_Africa","SSAfr",
     gsub("Bangladesh","BGD", gsub("Pakistan","PAK", gsub("India","IND",
       gsub("foi.init.|baseval|slow_progr_","", 
-           names(unlist(l_fit_params)) ))))) ),
-               signif(unlist(l_fit_params),2)),collapse="_")
+           names(unlist(l_fit_params[joint_CoB_UK_params$fit_param_names])) ))))) ),
+               signif(unlist(l_fit_params[joint_CoB_UK_params$fit_param_names]),2)),collapse="_")
 l_fit_params$l_joint_fit_captions$log_flag=F
 l_fit_params$foi_opt = "const"
 # ODE
 # LLH: -24156.2 (params: 0.132,0.171,0.000267,0.0995,0.391,0.425,0.268,0.385)
-# LLH: -23237.5 (params: 0.12,0.0839,3.84e-05,0.174,0.38,0.513,0.447,0.631)
+# LLH: -23237.5 (params: 0.12,0.0839,3.84e-05,0.174,      0.38,0.513,0.447,0.631)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -48,7 +57,6 @@ l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
   list_ets_all_cntrs=l_data$l_ets_plot_multi_cntr,
   flag_reshape=T)
 toc()
-#   # l_foi_estimates[[l_fit_params$foi_opt]]
 
 ########################## ########################## ##########################
 ########################## ########################## ##########################
@@ -59,12 +67,12 @@ unlist(lapply(names(l_cntr_spec_params),
 
 # PLOT for ALL ETHNIC GROUPS
 fcn_plot_joint_fit(sel_var="n_t_5yr",
-                   list_incid_age_tfrom_imm=l_incid_age_tfrom_imm[names(l_data$l_ets_plot_multi_cntr)],
-                   joint_params=joint_CoB_UK_params,
-                   fit_params=l_fit_params,
-                   list_ets_data=l_data$l_ets_plot_multi_cntr,
-                   list_cntr_spec_params=l_cntr_spec_params,
-                   plot_theme=joint_CoB_UK_params$standard_theme)
+    list_incid_age_tfrom_imm=l_incid_age_tfrom_imm[names(l_data$l_ets_plot_multi_cntr)],
+    joint_params=joint_CoB_UK_params,
+    fit_params=l_fit_params,
+    list_ets_data=l_data$l_ets_plot_multi_cntr,
+    list_cntr_spec_params=l_cntr_spec_params,
+    plot_theme=joint_CoB_UK_params$standard_theme)
 # SAVE
 if (F) {
   paste0(l_mcmc_loop$folder_path,"manual_fits/foi_", 
