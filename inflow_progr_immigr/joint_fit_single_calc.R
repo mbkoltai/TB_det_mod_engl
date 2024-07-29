@@ -2,8 +2,8 @@
 
 # load country-specific params into the list `l_cntr_spec_params`
 # generic params into `joint_CoB_UK_params`
-source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 # this loads ETS data as well
+source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -14,12 +14,25 @@ l_fit_params = list(p_F=0.7, sigma_F=0.04,
                       "India"=0.048,"Pakistan"=0.066,
                       "Bangladesh"=0.05,
                       "Sub_Saharan_Africa"=0.055) )
+# load from MCMC sampling
 if (F) {
   l_fit_params$foi_init <- as.list(tail(df_mcmc_params %>% filter(ACCEPT),1)[,
-                                         paste0("foi_init.",names(l_fit_params$foi_init))])
-  names(l_fit_params$foi_init) <- gsub("foi_init.","",names(l_fit_params$foi_init))
+                                         paste0("foi_init.",names(l_cntr_spec_params))])
+  names(l_fit_params$foi_init) <- gsub("foi_init.","",names(l_cntr_spec_params))
   l_fit_params[1:4] <- tail(df_mcmc_params %>% filter(ACCEPT),1)[names(l_fit_params[1:4])]
 }
+
+# load from LatHypCube sampling
+if (F) {
+  l_fit_params$foi_init <- as.list( (lhs_partable %>% filter(if_all(everything(), ~ . !=0)) %>%
+                                       filter(LLH_sum==max(LLH_sum)))[,
+                                  paste0("foi_init.",names(l_cntr_spec_params))] )
+  names(l_fit_params$foi_init) <- gsub("foi_init.","",names(l_cntr_spec_params))
+  l_fit_params[1:4] <- (lhs_partable %>% filter(if_all(everything(), ~ . !=0)) %>%
+                          filter(LLH_sum==max(LLH_sum)))[,
+                                  joint_CoB_UK_params$fit_param_names[1:4]]
+}
+
 
 # list(p_F=0.5, sigma_F=0.33, sigma_S_baseval=5/1e4, slow_progr_expdep=0.08,
 #          foi_init=list("India"=0.048,"Pakistan"=0.066,
@@ -53,7 +66,6 @@ l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
   joint_params=joint_CoB_UK_params,
   fit_params=l_fit_params[joint_CoB_UK_params$fit_param_names],
   model_type=joint_CoB_UK_params$CoB_model_type,
-  # ethn_names=names(l_data$l_ets_plot_multi_cntr),
   list_cntr_spec_params=l_cntr_spec_params,
   list_ets_all_cntrs=l_data$l_ets_plot_multi_cntr,
   flag_reshape=T)
@@ -113,7 +125,7 @@ fcn_plot_immigr_totals(joint_pars = joint_CoB_UK_params,
 # simulate/plot ONE ETHNIC GROUP group -------------------
 
 l_fit_params$l_joint_fit_captions$x_sel=c("India","Pakistan",
-                             "Bangladesh","Sub_Saharan_Africa")[4]
+                             "Bangladesh","Sub_Saharan_Africa")[1]
 tic()
 l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
   sel_eth = l_fit_params$l_joint_fit_captions$x_sel,
