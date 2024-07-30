@@ -589,11 +589,9 @@ run_joint_alg_dde_model <- function(l_pop_params) {
       Lsdom_vect <- df_dom[t_k-1,(1:n_dim)]
       Lfdom_vect <- df_dom[t_k-1,(1:n_dim)+n_dim]
       # volume inflows: L_s, L_f
-      # total_inflow_t <- t_step*c(m_inflow_total_volumes[t_k,])
-      inflow_Ls_volume <- c(t_step*c(m_inflow_total_volumes[t_k,])*Ls_preval[t_k,],rep(0,n_dim-n_age))
-      inflow_Lf_volume <- c(t_step*c(m_inflow_total_volumes[t_k,])*Lf_preval[t_k,],rep(0,n_dim-n_age))
-      # dLsdom_dt <- inflow_Ls_volume + c( (K_progr_slow+K_age_dom+K_emigr+K_death) %*% Lsdom_vect)
-      # dLfdom_dt <- inflow_Lf_volume + c( (K_progr_fast+K_age_dom+K_emigr+K_death) %*% Lfdom_vect)
+      # annual inflow ( # t_step*)
+      inflow_Ls_volume <- c( c(m_inflow_total_volumes[t_k,])*Ls_preval[t_k,],rep(0,n_dim-n_age))
+      inflow_Lf_volume <- c( c(m_inflow_total_volumes[t_k,])*Lf_preval[t_k,],rep(0,n_dim-n_age))
       # use sparse matrices!
       dLsdom_dt <- inflow_Ls_volume + as.numeric( K_sum_slow %*% Lsdom_vect)
       dLfdom_dt <- inflow_Lf_volume + as.numeric( K_sum_fast %*% Lfdom_vect)
@@ -660,20 +658,7 @@ fcn_single_run_joint_alg_dde_model <- function(fit_params,
     # parameters for domestic (UK) pop
     m_inflow_total_volumes=list_cntr_spec_pars[[sel_eth]]$m_inflow_total_volumes
     )
-  
-  # K_age_dom=joint_pars$K_age,
-  # K_death=list_cntr_spec_pars[[sel_eth]]$K_death,
-  # K_emigr=list_cntr_spec_pars[[sel_eth]]$K_emigr,
-  # # functions of fitting params
-  # K_progr_slow=fit_params$K_progr_slow,
-  # K_progr_fast=fit_params$K_progr_fast
-  # create sparse matrices (summing up K_age_dom+K_death+K_emigr+K_progr_slow)
-  # ll_pop_params$K_sum_slow <- Matrix(with(ll_pop_params,
-  #                               K_progr_slow+K_age_dom+K_emigr+K_death),sparse=T)
-  # ll_pop_params$K_sum_fast <- Matrix(with(ll_pop_params,
-  #                               K_progr_fast+K_age_dom+K_emigr+K_death),sparse=T)
-  # ll_pop_params[c("K_age_dom","K_death","K_emigr","K_progr_slow","K_progr_fast")] <- NULL
-  
+  # sparse matrices
   ll_pop_params$K_sum_fast <- Matrix(fit_params$K_progr_fast + 
                                        joint_pars$K_age + 
                                        list_cntr_spec_pars[[sel_eth]]$K_emigr + 
@@ -745,7 +730,6 @@ fcn_single_run_joint_ode_dde_model <- function(fit_params,sel_eth,joint_pars,
 
 fcn_calc_joint_params_all_groups <- function(joint_params,
                                              fit_params,
-                                             # ethn_names,
                                              model_type,
                                              list_foi_estimates=NA,
                                              list_cntr_spec_params,

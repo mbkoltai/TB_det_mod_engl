@@ -13,7 +13,7 @@ l_fit_params = list(p_F=0.7, sigma_F=0.04,
                     foi_init=list( "India"=0.048,"Pakistan"=0.066,
                                    "Bangladesh"=0.05, "Sub_Saharan_Africa"=0.055) )
 # create dataframe for LH sampling
-lhs_partable <- data.frame(randomLHS(n=5e3,
+lhs_partable <- data.frame(randomLHS(n=100e3,
                     k=length(unlist(l_fit_params[joint_CoB_UK_params$fit_param_names]))))
 colnames(lhs_partable) <- names(unlist(l_fit_params[joint_CoB_UK_params$fit_param_names]))
 lhs_partable <- bind_cols(lhs_partable,matrix(NA,ncol = 5,nrow = nrow(lhs_partable)))
@@ -56,6 +56,8 @@ if (k_lhs==nrow(lhs_partable)) { rm(list=c("k_lhs","temp","ll_lhs")) }
 
 }
 toc()
+
+write_csv(lhs_partable,paste0("output/inflow_progr_immigr/LHS/lhs_partable_",nrow(lhs_partable),".csv"))
 
 lhs_partable %>% filter(if_all(everything(), ~ . !=0) & LLH_sum>(-30e3)) %>%
   rowid_to_column(var="n_iter") %>% 
