@@ -523,6 +523,7 @@ run_joint_alg_dde_model <- function(l_pop_params) {
     # list for algebr solver
     l_alg_sol <- l_pop_params[c("n_age","contact_matr","foi_init",
                                 "k_recov","sigma_F","sigma_S","p_F","d_age")]
+    
     l_alg_sol$birth_rate <- ann_births_from1950[data_start_year-agestr_data_start_yr]
     l_alg_sol$death_rate  <- c(m_CoB_deaths_by_age[data_start_year-agestr_data_start_yr,])
     l_alg_sol$K_age = -diag(rep(1/d_age,n_age))
@@ -533,6 +534,8 @@ run_joint_alg_dde_model <- function(l_pop_params) {
     init_guess <- unlist( lapply(1:length(init_guess_exp), function(x) stat_pop_1975*init_guess_exp[[x]]) )
     # this is the solution for stationary pop struct, but we need to re-apply it as %s to 1975 age structure
     alg_sol <- nleqslv(x=init_guess, fn=solve_algebr_CoB_static_pop,jac=NULL, l_alg_sol)$x
+    
+    # print(alg_sol)
     
     # run ODE
     if (CoB_model_type %in% "ode") {
@@ -620,11 +623,12 @@ fcn_single_run_joint_alg_dde_model <- function(fit_params,
   
   if (is.null(fit_params$K_progr_slow)) {
     fit_params$K_progr_slow <- fcn_create_progr_vect_matr(l_params = fit_params,
-                               default_params=joint_pars)$K_progr_slow
+                                  default_params=joint_pars)$K_progr_slow
   }
+  
   if (is.null(fit_params$K_progr_fast)) {
     fit_params$K_progr_fast <- fcn_create_progr_vect_matr(l_params = fit_params,
-                                                 default_params=joint_pars)$K_progr_fast
+                                     default_params=joint_pars)$K_progr_fast
   }
   
   ll_pop_params = list(
@@ -852,7 +856,7 @@ fcn_plot_joint_fit <- function(sel_var,
     list_cntr_spec_params = list_cntr_spec_params,
     joint_params = joint_params,
     l_ets_plot = list_ets_data,
-    k_sel_fit_pars = 4)
+    k_sel_fit_pars=4)   # print(l_caption$df_llh_plot)
   
   # log_flag=F
   lapply(names(list_incid_age_tfrom_imm),
@@ -1135,12 +1139,19 @@ fcn_calc_log_llh <- function(list_sol,
     row_inds=list_ets$ets_row_inds)
   
   # LIKELIHOOD CALCULATION
-  LOG_LLH_VAL = dpois(x=c( as.matrix(
-    (list_ets$matr_ets %>% filter(n_t_since_imm<=default_params$max_t/5))[,-(1:2)] ) ),
-    lambda=c(matrix_model),log=T)
+  ets_array <- c(as.matrix(
+    (list_ets$matr_ets %>% filter(n_t_since_imm<=default_params$max_t/5))[,-(1:2)] ) )
+  # some cells in the data are NA, these shld be removed
+  # zero outputs from model are very
+  valid_inds <- !is.na(ets_array) & c(matrix_model)!=0
+  LOG_LLH_VAL = dpois(x=ets_array[valid_inds], lambda=c(matrix_model)[valid_inds], log=T)
   
-  sum(LOG_LLH_VAL[!is.infinite(LOG_LLH_VAL)],na.rm=T)
-  
+  # sum(LOG_LLH_VAL[!is.infinite(LOG_LLH_VAL)],na.rm=T)
+  # print( which(!valid_inds) )
+  return(sum(LOG_LLH_VAL))
+  # return(list("ets_array"=ets_array[!is.na(ets_array)],
+  #             "model_array"=c(matrix_model)[!is.na(ets_array)],
+  #             "LOG_LLH_VAL"=LOG_LLH_VAL))
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -1269,8 +1280,19 @@ ggplot(aes(x=age,y=value,color=type,group=type)) + facet_wrap(~year) +
 
 fcn_plot_all_eth_ets_model_yearly_total <- function(list_ets,
                                                     list_model_incid,
+                                                    list_cntr_spec_params,
                                                     fit_params,
-                                                    plot_theme) {
+                                                    joint_params,
+                                                    plot_theme=NA) {
+  plot_theme <- joint_params$standard_theme
+  l_caption <- fcn_joint_fit_caption_df_llh(
+    list_fit_params = fit_params[joint_params$fit_param_names],
+    list_incid_age_tfrom_imm = list_model_incid,
+    list_cntr_spec_params = list_cntr_spec_params,
+    joint_params = joint_params,
+    l_ets_plot = list_ets,
+    k_sel_fit_pars=4)  
+  # labs(caption = paste0(l_caption$caption_str,",FOI:",fit_params$foi_opt)) + 
   
   df_comb = bind_rows(
     bind_rows(lapply(names(list_ets), function(x) 
@@ -1302,7 +1324,12 @@ ggplot(aes(x=year,y=value)) +
   scale_linewidth_manual(values=c(1/6,1/2)) +
   scale_linetype_manual(values = c("solid","solid","dotted","dashed")) +
   scale_x_continuous(breaks=unique(list_ets$India$matr_ets$year)) +
+  labs(caption = paste0(l_caption$caption_str,",FOI:",fit_params$foi_opt)) + 
+  ggtitle(label=paste0("LLH=",
+            round(sum(unlist(lapply(names(list_cntr_spec_params),
+                 function(xx) list_model_incid[[xx]]$LLH))))) ) +
   xlab("") + ylim(c(0,NA)) + theme_bw() + plot_theme
+
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
