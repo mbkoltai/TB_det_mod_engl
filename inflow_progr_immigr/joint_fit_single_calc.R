@@ -24,11 +24,11 @@ if (F) {
 
 # load from LatHypCube sampling
 if (F) {
-  df_sel_lhs <- lhs_partable %>% filter(if_all(everything(), ~ . !=0)) %>% filter(LLH_sum==max(LLH_sum))
-  l_fit_params <- as.list(df_sel_lhs[,joint_CoB_UK_params$fit_param_names[1:4]])
+  df_sel_lhs <- lhs_partable %>% filter(LLH_sum==max(LLH_sum,na.rm=T)) # filter(if_all(everything(), ~ . !=0)) %>%
+  l_fit_params <- as.list(df_sel_lhs[,joint_CoB_UK_params$fit_param_names[1:5]])
   l_fit_params$foi_init <- as.list( df_sel_lhs[,paste0("foi_init.",names(l_cntr_spec_params))] )
   names(l_fit_params$foi_init) <- gsub("foi_init.","",names(l_cntr_spec_params))
-  
+  joint_CoB_UK_params$k_recov <- (lhs_partable %>% filter(LLH_sum==max(LLH_sum,na.rm=T)))$k_recov
   rm(df_sel_lhs)
 }
 
@@ -89,8 +89,9 @@ fcn_plot_joint_fit(sel_var="n_t_5yr",
 if (F) {
   paste0("output/inflow_progr_immigr/manual_fits/foi_", 
          l_fit_params$foi_opt,"/", l_fit_params$l_joint_fit_captions$par_names,
-         "/joint_fit_TSINCE",".png") %>% # ifelse(l_fit_params$l_joint_fit_captions$log_flag,"_LOG","")
+         "/joint_fit_TSINCE",".png") %>% 
     ggsave(width=44,height=22,units="cm")
+  # ifelse(l_fit_params$l_joint_fit_captions$log_flag,"_LOG","")
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -124,7 +125,7 @@ fcn_plot_immigr_totals(joint_pars = joint_CoB_UK_params,
 # simulate/plot ONE ETHNIC GROUP group -------------------
 
 l_fit_params$l_joint_fit_captions$x_sel=c("India","Pakistan",
-                             "Bangladesh","Sub_Saharan_Africa")[4]
+                             "Bangladesh","Sub_Saharan_Africa")[1]
 tic()
 l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
   sel_eth = l_fit_params$l_joint_fit_captions$x_sel,
@@ -162,7 +163,7 @@ if (F) {
 l_fit_params$l_plot_preval=list("plot_type"=c("stat","dyn")[2],
                                  "var_name"=c("Ls","Lf","I")[2],
                                 "y_scale"=c("fixed","free_y")[2],
-                                "min_year"=1980, "val_abline"=20)
+                                "min_year"=1980, "val_abline"=30)
 # plot
 fcn_CoB_prevalence_plot(sel_eth=l_fit_params$l_joint_fit_captions$x_sel, 
                         joint_sol=l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol,
@@ -180,6 +181,56 @@ if (F) {
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+
+# single calc
+l_fit_params$l_joint_fit_captions$x_sel <- names(l_cntr_spec_params)[1]
+ll_params = list(
+    # universal params
+    t_step=joint_CoB_UK_params$time_step,
+    t_res=joint_CoB_UK_params$t_res,
+    CoB_model_type=joint_CoB_UK_params$CoB_model_type,
+    n_dim=joint_CoB_UK_params$n_dim,
+    d_age=joint_CoB_UK_params$d_age,
+    n_age=joint_CoB_UK_params$n_age,
+    k_recov=joint_CoB_UK_params$k_recov,
+    k_TB_death=joint_CoB_UK_params$k_TB_death,
+    sim_start_yr=joint_CoB_UK_params$sim_start_yr,
+    sim_end_yr=joint_CoB_UK_params$sim_end_yr,
+    agestr_data_start_yr=joint_CoB_UK_params$agestr_data_start_yr,
+    data_start_year=joint_CoB_UK_params$data_start_year,
+    # country-INDEPENDENT fitting params
+    p_F=l_fit_params$p_F,
+    sigma_S=fcn_create_progr_vect_matr(l_params=l_fit_params,
+                                       default_params=joint_CoB_UK_params)$sigma_S_vals,
+    sigma_F=l_fit_params$sigma_F,
+    # country-SPECIFIC fitting (FOI) params
+    foi_init=l_fit_params$foi_init[[l_fit_params$l_joint_fit_captions$x_sel]], # vect_foi=l_vect_foi,
+    # country-specific demogr/FOI params
+    scaling_fact_initguess=joint_CoB_UK_params$scaling_fact_initguess,
+    pop_struct_1975=l_cntr_spec_params[[l_fit_params$l_joint_fit_captions$x_sel]]$CoB_pop_dyn[
+      with(joint_CoB_UK_params,data_start_year-sim_start_yr)+1,],
+    contact_matr=l_cntr_spec_params[[l_fit_params$l_joint_fit_captions$x_sel]]$cont_matr, 
+    m_CoB_deaths_by_age=l_cntr_spec_params[[l_fit_params$l_joint_fit_captions$x_sel]]$m_CoB_deaths_by_age,
+    ann_births_from1950=l_cntr_spec_params[[l_fit_params$l_joint_fit_captions$x_sel]]$ann_births,
+    # parameters for domestic (UK) pop
+    m_inflow_total_volumes=l_cntr_spec_params[[l_fit_params$l_joint_fit_captions$x_sel]]$m_inflow_total_volumes )
+# sparse matrices
+ll_params$K_sum_fast <- Matrix(fcn_create_progr_vect_matr(l_params = l_fit_params,
+                                        default_params=joint_CoB_UK_params)$K_progr_fast + 
+                                     joint_CoB_UK_params$K_age + 
+                                     l_cntr_spec_params[[l_fit_params$l_joint_fit_captions$x_sel]]$K_emigr + 
+                                     l_cntr_spec_params[[l_fit_params$l_joint_fit_captions$x_sel]]$K_death ,sparse=T)
+
+ll_params$K_sum_slow <- Matrix(fcn_create_progr_vect_matr(
+                                        l_params = l_fit_params,
+                                        default_params=joint_CoB_UK_params)$K_progr_slow + 
+                                     joint_CoB_UK_params$K_age + 
+                                     l_cntr_spec_params[[l_fit_params$l_joint_fit_captions$x_sel]]$K_emigr + 
+                                     l_cntr_spec_params[[l_fit_params$l_joint_fit_captions$x_sel]]$K_death ,sparse=T)
+# RUN
+# l_fit_params$l_joint_fit_captions$x_sel
+tic(); xx=run_joint_alg_dde_model(l_pop_params = ll_params); toc()
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # plot CoB dynamics (absolute numbers [millions])
 

@@ -18,7 +18,6 @@ lhs_partable <- data.frame(randomLHS(n=1e3,
                     k=length(unlist(l_fit_params[joint_CoB_UK_params$fit_param_names]))))
 colnames(lhs_partable) <- names(unlist(l_fit_params[joint_CoB_UK_params$fit_param_names]))
 lhs_partable <- bind_cols(lhs_partable,matrix(NA,ncol=5,nrow=nrow(lhs_partable)))
-# c(paste0("LLH_",names(l_fit_params$foi_init)), "LLH_sum")
 colnames(lhs_partable)[(ncol(lhs_partable)-4):ncol(lhs_partable)] <- c(paste0("LLH_",
       names(l_fit_params$foi_init)), "LLH_sum")
 
@@ -29,7 +28,7 @@ lhs_partable[,1] <- qunif(lhs_partable[,1],min=1/30,max=0.9) # 1) p_F
 lhs_partable[,2] <- qunif(lhs_partable[,2],min=1/20,max=1) # 2) sigma_F
 lhs_partable[,3] <- 10^qunif(lhs_partable[,3],min=-6,max=-3) # 3) sigma_S_baseval
 lhs_partable[,4] <- qunif(lhs_partable[,4],min=1/20,max=1/3) # 4) slow_progr_expdep
-lhs_partable[,5] <- qunif(lhs_partable[,4],min=1/10,max=1/2) # 5) k_reco
+lhs_partable[,5] <- qunif(lhs_partable[,5],min=1/20,max=1/2) # 5) k_recov
 # 
 lhs_partable[,6] <- qunif(lhs_partable[,5],min=0.01,max=3/4) # 6) foi_init.India
 lhs_partable[,7] <- qunif(lhs_partable[,6],min=0.01,max=3/4) # 7) foi_init.Pakistan
