@@ -186,7 +186,7 @@ if (F) {
 l_fit_params$l_joint_fit_captions$x_sel <- names(l_cntr_spec_params)[1]
 ll_params = list(
     # universal params
-    t_step=joint_CoB_UK_params$time_step,
+    t_step=1/2,
     t_res=joint_CoB_UK_params$t_res,
     CoB_model_type=joint_CoB_UK_params$CoB_model_type,
     n_dim=joint_CoB_UK_params$n_dim,
@@ -230,6 +230,18 @@ ll_params$K_sum_slow <- Matrix(fcn_create_progr_vect_matr(
 # RUN
 # l_fit_params$l_joint_fit_captions$x_sel
 tic(); xx=run_joint_alg_dde_model(l_pop_params = ll_params); toc()
+
+# interpolate inflow data
+interpolated_matrix <- matrix(NA, nrow = length(seq(1,nrow(l_cntr_spec_params$India$m_inflow_total_volumes),
+                                                  by=1/2)),ncol=ncol(l_cntr_spec_params$India$m_inflow_total_volumes))
+
+# Perform the interpolation for each column
+for (i in 1:ncol(l_cntr_spec_params$India$m_inflow_total_volumes)) {
+  interpolated_matrix[, i] <- approx(1:nrow(l_cntr_spec_params$India$m_inflow_total_volumes), 
+                                     l_cntr_spec_params$India$m_inflow_total_volumes[, i], 
+                                     xout=seq(1,nrow(l_cntr_spec_params$India$m_inflow_total_volumes),
+                                                by=1/2))$y
+}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # plot CoB dynamics (absolute numbers [millions])

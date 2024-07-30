@@ -572,13 +572,16 @@ run_joint_alg_dde_model <- function(l_pop_params) {
         dde_sol[t_k,] = dde_sol[t_k-1,] + deriv_dde
       }
       
-      CoB_dyn_sol = dde_sol[seq.default(1,nrow(dde_sol),t_res),]
+      CoB_dyn_sol = dde_sol[seq.default(1,nrow(dde_sol),t_res/(1/t_step)),]
       
     }
     
     # order of variables: 1) S_vect, 2) Ls_vect, 3) Lf_vect, I_vect, R_vect
     m_cob_pop_age_struct <- matrix(unlist(lapply(1:n_age, function(x) 
       rowSums(CoB_dyn_sol[,x+(0:4)*n_age]))),nrow=nrow(CoB_dyn_sol)) # 1+
+    
+    message(paste0(dim(m_cob_pop_age_struct),collapse = ","))
+    
     # prevalence matrices
     Ls_preval = CoB_dyn_sol[,n_age+(1:n_age)]/m_cob_pop_age_struct # 
     Lf_preval = CoB_dyn_sol[,2*n_age+(1:n_age)]/m_cob_pop_age_struct # 1+
@@ -588,6 +591,7 @@ run_joint_alg_dde_model <- function(l_pop_params) {
     
     # RUN
     for (t_k in 2:nrow(df_dom) ) {
+      message(t_k)
       # t_val <- floor(t_k/(1/t_step))
       Lsdom_vect <- df_dom[t_k-1,(1:n_dim)]
       Lfdom_vect <- df_dom[t_k-1,(1:n_dim)+n_dim]
