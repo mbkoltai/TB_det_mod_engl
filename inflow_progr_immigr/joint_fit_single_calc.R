@@ -181,13 +181,15 @@ if (F) {
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# single calc using `run_joint_alg_dde_model()`
 
-# single calc
-l_fit_params$l_joint_fit_captions$x_sel <- names(l_cntr_spec_params)[1]
+# l_fit_params$l_joint_fit_captions$x_sel <- names(l_cntr_spec_params)[1]
+
 ll_params = list(
     # universal params
-    t_step=1/2,
-    t_res=joint_CoB_UK_params$t_res,
+    t_step_uk=joint_CoB_UK_params$t_step_uk,
+    t_step_CoB=joint_CoB_UK_params$t_step_CoB,
     CoB_model_type=joint_CoB_UK_params$CoB_model_type,
     n_dim=joint_CoB_UK_params$n_dim,
     d_age=joint_CoB_UK_params$d_age,
@@ -201,10 +203,10 @@ ll_params = list(
     # country-INDEPENDENT fitting params
     p_F=l_fit_params$p_F,
     sigma_S=fcn_create_progr_vect_matr(l_params=l_fit_params,
-                                       default_params=joint_CoB_UK_params)$sigma_S_vals,
+                     default_params=joint_CoB_UK_params)$sigma_S_vals,
     sigma_F=l_fit_params$sigma_F,
     # country-SPECIFIC fitting (FOI) params
-    foi_init=l_fit_params$foi_init[[l_fit_params$l_joint_fit_captions$x_sel]], # vect_foi=l_vect_foi,
+    foi_init=l_fit_params$foi_init[[l_fit_params$l_joint_fit_captions$x_sel]],
     # country-specific demogr/FOI params
     scaling_fact_initguess=joint_CoB_UK_params$scaling_fact_initguess,
     pop_struct_1975=l_cntr_spec_params[[l_fit_params$l_joint_fit_captions$x_sel]]$CoB_pop_dyn[
@@ -216,33 +218,26 @@ ll_params = list(
     m_inflow_total_volumes=l_cntr_spec_params[[l_fit_params$l_joint_fit_captions$x_sel]]$m_inflow_total_volumes )
 # sparse matrices
 ll_params$K_sum_fast <- Matrix(fcn_create_progr_vect_matr(l_params = l_fit_params,
-                                        default_params=joint_CoB_UK_params)$K_progr_fast + 
-                                     joint_CoB_UK_params$K_age + 
-                                     l_cntr_spec_params[[l_fit_params$l_joint_fit_captions$x_sel]]$K_emigr + 
-                                     l_cntr_spec_params[[l_fit_params$l_joint_fit_captions$x_sel]]$K_death ,sparse=T)
-
+                      default_params=joint_CoB_UK_params)$K_progr_fast + 
+                       joint_CoB_UK_params$K_age + 
+                       l_cntr_spec_params[[l_fit_params$l_joint_fit_captions$x_sel]]$K_emigr + 
+                       l_cntr_spec_params[[l_fit_params$l_joint_fit_captions$x_sel]]$K_death ,sparse=T)
 ll_params$K_sum_slow <- Matrix(fcn_create_progr_vect_matr(
-                                        l_params = l_fit_params,
-                                        default_params=joint_CoB_UK_params)$K_progr_slow + 
-                                     joint_CoB_UK_params$K_age + 
-                                     l_cntr_spec_params[[l_fit_params$l_joint_fit_captions$x_sel]]$K_emigr + 
-                                     l_cntr_spec_params[[l_fit_params$l_joint_fit_captions$x_sel]]$K_death ,sparse=T)
+                       l_params = l_fit_params,
+                        default_params=joint_CoB_UK_params)$K_progr_slow + 
+                        joint_CoB_UK_params$K_age + 
+                        l_cntr_spec_params[[l_fit_params$l_joint_fit_captions$x_sel]]$K_emigr + 
+                        l_cntr_spec_params[[l_fit_params$l_joint_fit_captions$x_sel]]$K_death ,sparse=T)
 # RUN
 # l_fit_params$l_joint_fit_captions$x_sel
 tic(); xx=run_joint_alg_dde_model(l_pop_params = ll_params); toc()
+tt <- t(as.data.frame(lapply(1:nrow(xx$df_dom), function(n_r) unlist(lapply(1:36, 
+              function(x) sum(xx$df_dom[n_r,(0:19)*36+x])))))); rownames(tt) <- c()
+# plot
+plot((1:46)+1975,tt[,1],ylim = c(0,60e3))
+lapply(1:ncol(tt), function(x) lines((1:46)+1975,tt[,x]))
 
-# interpolate inflow data
-interpolated_matrix <- matrix(NA, nrow = length(seq(1,nrow(l_cntr_spec_params$India$m_inflow_total_volumes),
-                                                  by=1/2)),ncol=ncol(l_cntr_spec_params$India$m_inflow_total_volumes))
-
-# Perform the interpolation for each column
-for (i in 1:ncol(l_cntr_spec_params$India$m_inflow_total_volumes)) {
-  interpolated_matrix[, i] <- approx(1:nrow(l_cntr_spec_params$India$m_inflow_total_volumes), 
-                                     l_cntr_spec_params$India$m_inflow_total_volumes[, i], 
-                                     xout=seq(1,nrow(l_cntr_spec_params$India$m_inflow_total_volumes),
-                                                by=1/2))$y
-}
-
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # plot CoB dynamics (absolute numbers [millions])
 
@@ -314,3 +309,21 @@ ggplot(aes(x=year,y=value,)) + facet_wrap(~name,scales = "free_y") +
 #   c("India"=1,"Pakistan"=1,"Bangladesh"=1,"Sub_Saharan_Africa"=1),
 #   l_foi_estimates$exp_fits$arrays,
 #   l_foi_estimates$estims)[[1]]
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# interpolate inflow data
+# interpolated_matrix <- with(l_cntr_spec_params$India, 
+#                             matrix(NA, nrow=nrow(m_inflow_total_volumes)/joint_CoB_UK_params$t_step_uk,
+#                                        ncol=ncol(m_inflow_total_volumes)))
+# 
+# # Perform the interpolation for each column
+# for (i in 1:nrow(l_cntr_spec_params$India$m_inflow_total_volumes)) {
+#   interpolated_matrix[i/joint_CoB_UK_params$t_step_uk+c(-1,0),] <- matrix(
+#                           rep(l_cntr_spec_params$India$m_inflow_total_volumes[i,],1/joint_CoB_UK_params$t_step_uk),
+#                               nrow=1/joint_CoB_UK_params$t_step_uk)*joint_CoB_UK_params$t_step_uk
+# }
+# 
+# # check
+# plot((1:nrow(interpolated_matrix))/2,rowSums(interpolated_matrix),type = "b")
+# lines(rowSums(l_cntr_spec_params$India$m_inflow_total_volumes)/2,col="blue",type="p",cex=2)
+# abline(v = 51)

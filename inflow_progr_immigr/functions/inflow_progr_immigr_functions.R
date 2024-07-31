@@ -259,12 +259,12 @@ fcn_plot_immigr_totals <- function(joint_pars,l_cntr_spec_pars,
 
 fcn_init_cond_joint_sol <- function(cob_params,joint_params,m_cob_pop,num_init_infect) {
   t_max <- with(cob_params,
-                length(sim_start_yr:sim_end_yr) )*(1/joint_params$time_step)
+                length(sim_start_yr:sim_end_yr) )*(1/joint_params$t_step_uk)
   joint_sol <- matrix(0,ncol=joint_params$n_age*4 + 
                         joint_params$n_dim*2,nrow=t_max)
   
   # init cond (assuming no latents in the UK at t=0 (in 1975) )
-  for (k in 1:(1/joint_params$time_step) ) {
+  for (k in 1:(1/joint_params$t_step_uk) ) {
     # susceptibles
     joint_sol[k,1:joint_params$n_age] <- round(m_cob_pop[1,])
     # infections
@@ -555,11 +555,11 @@ run_joint_alg_dde_model <- function(l_pop_params) {
                     C_M=contact_matr) )[,-1]
     } else {
       
-      dde_sol <- matrix(0,nrow = t_res*length(data_start_year:sim_end_yr), ncol=n_age*5)
+      dde_sol <- matrix(0,nrow = (1/t_step_CoB)*length(data_start_year:sim_end_yr), ncol=n_age*5)
       dde_sol[1,] = sum(pop_struct_1975)*alg_sol/sum(alg_sol)
       for (t_k in 2:nrow(dde_sol) ) {
-        deriv_dde <- (1/t_res)*dde_seir_CoB_ODE(
-              t_round = ceiling(t_k/t_res),
+        deriv_dde <- t_step_CoB*dde_seir_CoB_ODE(
+              t_round = ceiling(t_k*t_step_CoB),
               state_vars = dde_sol[t_k-1,],
               parms = list(n_age=n_age, d_age=d_age,
               foi_init=foi_init, 
@@ -572,7 +572,7 @@ run_joint_alg_dde_model <- function(l_pop_params) {
         dde_sol[t_k,] = dde_sol[t_k-1,] + deriv_dde
       }
       
-      CoB_dyn_sol = dde_sol[seq.default(1,nrow(dde_sol),t_res/(1/t_step)),]
+      CoB_dyn_sol = dde_sol[seq.default(1,nrow(dde_sol),1/t_step_CoB),] # t_step_uk/
       
     }
     
@@ -580,36 +580,36 @@ run_joint_alg_dde_model <- function(l_pop_params) {
     m_cob_pop_age_struct <- matrix(unlist(lapply(1:n_age, function(x) 
       rowSums(CoB_dyn_sol[,x+(0:4)*n_age]))),nrow=nrow(CoB_dyn_sol)) # 1+
     
-    message(paste0(dim(m_cob_pop_age_struct),collapse = ","))
+    # message(paste0(dim(m_cob_pop_age_struct),collapse = ","))
     
     # prevalence matrices
     Ls_preval = CoB_dyn_sol[,n_age+(1:n_age)]/m_cob_pop_age_struct # 
     Lf_preval = CoB_dyn_sol[,2*n_age+(1:n_age)]/m_cob_pop_age_struct # 1+
     
     # discrete time-step model for England (Cntr of immigration/arrival)
-    df_dom = matrix(0,ncol=2*n_dim,nrow=length(seq.default(data_start_year,sim_end_yr,by=t_step)))
+    df_dom = matrix(0,ncol=2*n_dim,nrow=length(seq.default(data_start_year,sim_end_yr,by=t_step_uk)))
     
     # RUN
     for (t_k in 2:nrow(df_dom) ) {
-      message(t_k)
-      # t_val <- floor(t_k/(1/t_step))
+      # message(t_k)
       Lsdom_vect <- df_dom[t_k-1,(1:n_dim)]
       Lfdom_vect <- df_dom[t_k-1,(1:n_dim)+n_dim]
       # volume inflows: L_s, L_f
-      # annual inflow ( # t_step*)
-      inflow_Ls_volume <- c( c(m_inflow_total_volumes[t_k,])*Ls_preval[t_k,],rep(0,n_dim-n_age))
-      inflow_Lf_volume <- c( c(m_inflow_total_volumes[t_k,])*Lf_preval[t_k,],rep(0,n_dim-n_age))
+      # annual inflow
+      t_round <- ceiling(t_k*t_step_uk)
+      inflow_Ls_volume <- c( c(m_inflow_total_volumes[t_round,])*Ls_preval[t_round,],rep(0,n_dim-n_age))
+      inflow_Lf_volume <- c( c(m_inflow_total_volumes[t_round,])*Lf_preval[t_round,],rep(0,n_dim-n_age))
       # use sparse matrices!
       dLsdom_dt <- inflow_Ls_volume + as.numeric( K_sum_slow %*% Lsdom_vect)
       dLfdom_dt <- inflow_Lf_volume + as.numeric( K_sum_fast %*% Lfdom_vect)
       # increment
-      df_dom[t_k,] <- df_dom[t_k-1,] + t_step*c(dLsdom_dt,dLfdom_dt)
+      df_dom[t_k,] <- df_dom[t_k-1,] + t_step_uk*c(dLsdom_dt,dLfdom_dt)
     }
     
     # OUTPUT
     # list("init_guess"=init_guess,"stat_pop_1975"=stat_pop_1975,"alg_sol"=alg_sol,
     #      "CoB_dyn_sol"=CoB_dyn_sol, "Ls_preval"=Ls_preval,"Lf_preval"=Lf_preval,"df_dom"=df_dom)
-    list("CoB_dyn_sol"=CoB_dyn_sol,"df_dom"=df_dom)
+    list("CoB_dyn_sol"=CoB_dyn_sol,"df_dom"=df_dom[seq.default(1,nrow(df_dom),1/t_step_uk),])
     
   })
 }
@@ -637,8 +637,8 @@ fcn_single_run_joint_alg_dde_model <- function(fit_params,
   
   ll_pop_params = list(
     # universal params
-    t_step=joint_pars$time_step,
-    t_res=joint_pars$t_res,
+    t_step=joint_pars$t_step_uk,
+    t_step_CoB=joint_pars$t_step_CoB,
     CoB_model_type=joint_pars$CoB_model_type,
     n_dim=joint_pars$n_dim,
     d_age=joint_pars$d_age,
@@ -1358,8 +1358,8 @@ fcn_df_ETS_plot <- function(ETS_tsince_aggr,sel_eth,cob_params,joint_params) {
   
   # row indices
   ets_row_inds <- seq.default(
-    ( min(ETS_tsince_aggr$year) - joint_params$data_start_year)/joint_params$time_step,
-    (1/2+max(ETS_tsince_aggr$year) - joint_params$data_start_year)/joint_params$time_step,
+    ( min(ETS_tsince_aggr$year) - joint_params$data_start_year)/joint_params$t_step_uk,
+    (1/2+max(ETS_tsince_aggr$year) - joint_params$data_start_year)/joint_params$t_step_uk,
     by=1)
   
   # ETS DATA in matrix format (has years 2006-2018)
@@ -1391,7 +1391,7 @@ fcn_CoB_prevalence_plot <- function(sel_eth,
   if (grepl("last|stat|end",plot_params$plot_type)) {
     l_preval_t_end <- lapply(1:3, function(x) 
       100*joint_sol[nrow(joint_sol), (1:joint_params$n_age) + x*joint_params$n_age]/cob_matr_pop_dyn[
-        nrow(joint_sol)*joint_params$time_step,] ) # 
+        nrow(joint_sol)*joint_params$t_step_uk,] ) # 
     y_max <- lapply(l_preval_t_end, max)
     par(mfrow=c(1,2))
     plot( (1:joint_params$n_age)*joint_params$d_age, l_preval_t_end[[1]],
@@ -1436,7 +1436,7 @@ fcn_CoB_prevalence_plot <- function(sel_eth,
 #   age_res <- joint_params$age_resol
 #   
 #   model_output %>% data.frame() %>% 
-#     mutate(time=row_number(), # *joint_params$time_step,
+#     mutate(time=row_number(), # *joint_params$t_step_uk,
 #            year=time+joint_params$data_start_year-1) %>%
 #     pivot_longer(!c(time,year)) %>% # 
 #     mutate(var_num=as.numeric(gsub("X","",name)) - 
@@ -1472,7 +1472,7 @@ fcn_matrix_to_df_incid_age_tfrom_imm <- function(model_output,
   age_res <- default_params$age_resol
   
   model_output %>% data.frame() %>% 
-    mutate(time=row_number(), # *joint_params$time_step,
+    mutate(time=row_number(), # *joint_params$t_step_uk,
            year=time+default_params$data_start_year-1) %>%
     pivot_longer(!c(time,year)) %>% # 
     mutate(var_num=as.numeric(gsub("X","",name)) - 
@@ -1630,7 +1630,7 @@ if (F) {
 run_joint_model <- function(t_min,t_max_val,joint_params,orig_cntr_params,
                             cntr_orig_pop_dyn,contact_matr,n_init_infect) {
   
-  l_pop_params=list(t_step=joint_params$time_step,
+  l_pop_params=list(t_step=joint_params$t_step_uk,
                     n_dim=joint_params$n_dim,
                     d_age=orig_cntr_params$d_age,
                     n_age=orig_cntr_params$n_age,
@@ -1663,10 +1663,10 @@ run_joint_model <- function(t_min,t_max_val,joint_params,orig_cntr_params,
                                  num_init_infect=n_init_infect)
   
   for (t_k in t_min:t_max_val ) {
-    t_val <- floor(t_k/(1/joint_params$time_step))
+    t_val <- floor(t_k/(1/joint_params$t_step_uk))
     # print(t_k)
     df_sol[t_k,] <- df_sol[t_k-1,] + 
-      joint_params$time_step*deriv_fast_slow_joint_CoB_domestic(
+      joint_params$t_step_uk*deriv_fast_slow_joint_CoB_domestic(
         time=t_val,
         state_vars=df_sol[t_k-1,],
         pop_params=l_pop_params,

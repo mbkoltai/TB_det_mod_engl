@@ -45,7 +45,7 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
   joint_CoB_UK_params$fit_param_names <- c("p_F","sigma_F","sigma_S_baseval","slow_progr_expdep",
                                            "foi_init") # 
   # DDE (discrete model) parameters
-  joint_CoB_UK_params$t_res=4
+  joint_CoB_UK_params$t_step_CoB=1/4
   joint_CoB_UK_params$CoB_model_type=c("ode","dde")[2]
   joint_CoB_UK_params$scaling_fact_initguess=c(1,1/2,1/5,1/4,1/3)
   
@@ -76,8 +76,8 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
   source("inflow_progr_immigr/functions/cntr_of_orig_pop_model.R")
   joint_CoB_UK_params[["CoB_init_cond"]]=with(joint_CoB_UK_params,
                              CoB_pop_dyn[nrow(CoB_pop_dyn)-(sim_end_yr-sim_start_yr),])
-  # time_step
-  joint_CoB_UK_params$time_step=1
+  # time_step for UK model
+  joint_CoB_UK_params$t_step_uk=1/2
   
   for (k_multicntr_par in names_cntr_spec_params) {
     l_cntr_spec_params[[joint_CoB_UK_params$sel_eth_group]] = 
@@ -104,8 +104,8 @@ for (xx in names(l_cntr_spec_params)) {
 }
 
 # clean param list
-vars_to_rm <- setdiff(names(joint_CoB_UK_params), c("time_step",
-                                                    "t_res",
+vars_to_rm <- setdiff(names(joint_CoB_UK_params), c("t_step_uk",
+                                                    "t_step_CoB",
                                                     "CoB_model_type",
                                                     "n_dim",
                                                     "d_age",
