@@ -38,7 +38,8 @@ if (any(lhs_partable<0,na.rm = T)) { lhs_partable=abs(lhs_partable); message("ne
 
 tic()
 for (k_lhs in 1:nrow(lhs_partable)) {
-  ll_lhs <- c( as.list(lhs_partable[k_lhs,1:4]))
+  ll_lhs <- c( as.list(lhs_partable[k_lhs,
+                  with(joint_CoB_UK_params,fit_param_names[!grepl("foi",fit_param_names)])]))
   ll_lhs$foi_init <- as.list(lhs_partable[k_lhs,grepl("foi",colnames(lhs_partable))])
   names(ll_lhs$foi_init) <- gsub("foi_init.","",names(ll_lhs$foi_init))
 # CALC
@@ -51,17 +52,22 @@ l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
   list_ets_all_cntrs=l_data$l_ets_plot_multi_cntr,
   flag_reshape=F)
 # ASSIGN
-lhs_partable[k_lhs,colnames(lhs_partable)[grepl("LLH",colnames(lhs_partable))]] <- {
-  temp <- unlist(lapply(l_incid_age_tfrom_imm, function(x) x$LLH))
-  c(temp, sum(temp)) }
-message(k_lhs)
+lhs_partable[k_lhs,
+             colnames(lhs_partable)[grepl("LLH",colnames(lhs_partable))] ] <- c(
+  unlist(lapply(l_incid_age_tfrom_imm, function(x) x$LLH)), 
+    sum(unlist(lapply(l_incid_age_tfrom_imm, function(x) x$LLH))))
+
+if (any(is.na(unlist(lapply(l_incid_age_tfrom_imm, function(x) x$LLH))))) {
+  message(paste0("NaN/NA found: ",k_lhs))
+} else { message(k_lhs) }
 # print
-if (k_lhs==nrow(lhs_partable)) { rm(list=c("k_lhs","temp","ll_lhs")) }
+if (k_lhs==nrow(lhs_partable)) { rm(list=c("k_lhs","ll_lhs")) }
 }
 toc()
 
 if (F) {
-write_csv(lhs_partable,paste0("output/inflow_progr_immigr/LHS/lhs_partable_",nrow(lhs_partable),".csv"))
+write_csv(lhs_partable,
+    paste0("output/inflow_progr_immigr/LHS/lhs_partable_",nrow(lhs_partable),".csv"))
 }
 
 lhs_partable %>% filter(if_all(everything(), ~ . !=0) & LLH_sum>(-30e3)) %>%

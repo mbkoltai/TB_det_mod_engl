@@ -42,10 +42,10 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
   # years after immigration during which there is fast emigration
   joint_CoB_UK_params$val_fast_emigr_dur <- 5
   joint_CoB_UK_params$LT_emigr <- 1 # if set to 2 -> no LT emigration
-  joint_CoB_UK_params$fit_param_names <- c("p_F","sigma_F","sigma_S_baseval","slow_progr_expdep",
+  joint_CoB_UK_params$fit_param_names <- c("p_F","sigma_F","sigma_S_baseval","slow_progr_expdep","k_recov",
                                            "foi_init") # 
   # DDE (discrete model) parameters
-  joint_CoB_UK_params$t_step_CoB=1/4
+  joint_CoB_UK_params$t_step_CoB=1/8
   joint_CoB_UK_params$CoB_model_type=c("ode","dde")[2]
   joint_CoB_UK_params$scaling_fact_initguess=c(1,1/2,1/5,1/4,1/3)
   
@@ -77,7 +77,7 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
   joint_CoB_UK_params[["CoB_init_cond"]]=with(joint_CoB_UK_params,
                              CoB_pop_dyn[nrow(CoB_pop_dyn)-(sim_end_yr-sim_start_yr),])
   # time_step for UK model
-  joint_CoB_UK_params$t_step_uk=1/2
+  joint_CoB_UK_params$t_step_uk=1/8
   
   for (k_multicntr_par in names_cntr_spec_params) {
     l_cntr_spec_params[[joint_CoB_UK_params$sel_eth_group]] = 
@@ -128,6 +128,8 @@ vars_to_rm <- setdiff(names(joint_CoB_UK_params), c("t_step_uk",
     "immigr_scaling","immigr_scaling_reps","exp_series","all_immigr_sources"))
 # remove
 joint_CoB_UK_params[vars_to_rm] = NULL
+joint_CoB_UK_params[joint_CoB_UK_params$fit_param_names]=NULL
+
 # aggregate into main list
 joint_CoB_UK_params$l_foi_estimates <- l_foi_estimates; rm(l_foi_estimates)
 joint_CoB_UK_params$data_col_dict <- data_col_dict; rm(data_col_dict)
