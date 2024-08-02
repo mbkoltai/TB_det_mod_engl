@@ -7,7 +7,7 @@ l_cntr_spec_params <- list()
 names_cntr_spec_params <- c("cont_matr",
                             "K_death","m_CoB_deaths_by_age", # "death_rate_1950",
                             "CoB_pop_dyn", # "CoB_pop_age_struct",
-                            "birth_rate_pre1950","ann_births",
+                            "ann_births_before_1950","ann_births_from_1950",
                             "m_inflow_total_volumes",
                             # "CoB_init_cond",
                             "K_emigr")
@@ -101,6 +101,8 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
 # remove unused variables
 for (xx in names(l_cntr_spec_params)) {
   l_cntr_spec_params[[xx]][c("CoB_pop_age_struct","death_rate_1950")] = NULL
+  # l_cntr_spec_params[[xx]]["ann_births_from_1950_from_1950"] = l_cntr_spec_params[[xx]]["ann_births_from_1950"]
+  # l_cntr_spec_params[[xx]]["ann_births_from_1950"] = NULL
 }
 
 # clean param list

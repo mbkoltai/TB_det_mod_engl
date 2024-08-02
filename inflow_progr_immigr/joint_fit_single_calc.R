@@ -10,10 +10,12 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 # assign the fitting params
 l_fit_params = list(p_F=0.7, sigma_F=0.04,
                     sigma_S_baseval=5/1e4, slow_progr_expdep=0.08,
+                    k_recov=1/4,
                     foi_init=list(
                       "India"=0.048,"Pakistan"=0.066,
                       "Bangladesh"=0.05, "Sub_Saharan_Africa"=0.055) )
-# load from MCMC sampling
+
+# OR load from MCMC sampling ...
 if (F) {
   l_fit_params$foi_init <- as.list(tail(df_mcmc_params %>% filter(ACCEPT),1)[,
                                          paste0("foi_init.",names(l_cntr_spec_params))])
@@ -21,17 +23,22 @@ if (F) {
   l_fit_params[1:4] <- tail(df_mcmc_params %>% filter(ACCEPT),1)[names(l_fit_params[1:4])]
 }
 
-# load from LatHypCube sampling
+# OR load from LatHypCube sampling ...
 if (F) {
   k_sel_lhs <- as.numeric(c((lhs_partable %>% rownames_to_column() %>% 
                 filter(if_all(contains("LLH"), ~ . !=0)) %>% filter(LLH_sum==max(LLH_sum,na.rm=T)) )$rowname,
-                301)[2])
+                605)[2])
   df_sel_lhs <- lhs_partable[k_sel_lhs,]
   l_fit_params <- as.list(df_sel_lhs[,joint_CoB_UK_params$fit_param_names[1:5]])
   l_fit_params$foi_init <- as.list( df_sel_lhs[,paste0("foi_init.",names(l_cntr_spec_params))] )
   names(l_fit_params$foi_init) <- gsub("foi_init.","",names(l_cntr_spec_params))
   rm(list = c("df_sel_lhs","k_sel_lhs")); signif(unlist(l_fit_params),3)
 }
+
+# foldername, CAPTION
+l_fit_params <- fcn_add_caption_l_fit_param(
+                      list_fit_param = l_fit_params,
+                      joint_pars = joint_CoB_UK_params)
 
 # ODE
 # LLH: -24156.2 (params: 0.132,0.171,0.000267,0.0995,0.391,0.425,0.268,0.385)
@@ -42,8 +49,6 @@ if (F) {
 # LLH: -23217 (0.177,0.0634,1.89e-06,0.284 0.197,0.234,0.219,0.303)
 # LLH: -22589.79 (0.1373,0.05297,1.327e-06  0.2934,0.337, 0.467, 0.6426387)
 
-# foldername, CAPTION
-l_fit_params <- fcn_add_caption_l_fit_param(list_fit_param = l_fit_params,joint_pars = joint_CoB_UK_params)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -93,11 +98,11 @@ fcn_plot_joint_fit(sel_var="n_t_5yr",
     joint_params=joint_CoB_UK_params, fit_params=l_fit_params,
     list_ets_data=l_data$l_ets_plot_multi_cntr,
     list_cntr_spec_params=l_cntr_spec_params,
-    log_flag=T)
+    log_flag=F)
 # SAVE
 if (F) {
   with(l_fit_params,paste0("output/inflow_progr_immigr/manual_fits/foi_", foi_opt,"/",
-          l_joint_fit_captions$par_names, "/joint_fit_TSINCE",".png")) %>%
+          l_joint_fit_captions$par_names, "/joint_fit_TSINCE.png")) %>%
     ggsave(width=44,height=22,units="cm")
 }
 
@@ -106,7 +111,7 @@ if (F) {
 # simulate/plot ONE ETHNIC GROUP group -------------------
 
 l_fit_params$l_joint_fit_captions$x_sel=c("India","Pakistan",
-                             "Bangladesh","Sub_Saharan_Africa")[4]
+                             "Bangladesh","Sub_Saharan_Africa")[1]
 tic()
 l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
   sel_eth = l_fit_params$l_joint_fit_captions$x_sel,
@@ -208,11 +213,19 @@ ll_params$K_sum_slow <- Matrix(fcn_create_progr_vect_matr(
 # RUN
 # l_fit_params$l_joint_fit_captions$x_sel
 tic(); xx=run_joint_alg_dde_model(l_pop_params = ll_params); toc()
-xx$tt <- t(as.data.frame(lapply(1:nrow(xx$df_dom), function(n_r) unlist(lapply(1:36, 
-              function(x) sum(xx$df_dom[n_r,(0:19)*36+x])))))); rownames(xx$tt) <- c()
-# plot
-plot((1:46)+1975,xx$tt[,1],ylim = c(0,60e3))
-lapply(1:ncol(xx$tt), function(x) lines((1:46)+1975,xx$tt[,x]))
+xx$m_Ls_preval <- with(joint_CoB_UK_params, t(as.data.frame(lapply(1:nrow(xx$df_dom),
+              function(n_r) unlist(lapply(1:n_age, 
+              function(x) sum(xx$df_dom[n_r,((1:(max_t/d_age))-1)*n_age+x])))))))
+rownames(xx$m_Ls_preval) <- c()
+# plot Ls PREVALENT cases
+plot((1:46)+1975,xx$m_Ls_preval[,1],ylim = c(0,range(xx$m_Ls_preval)[2]))
+lapply(1:ncol(xx$m_Ls_preval), function(x) lines((1:46)+1975,xx$m_Ls_preval[,x]))
+
+# vs data
+l_data$l_ets_plot_multi_cntr$Sub_Saharan_Africa$matr_ets %>% 
+  pivot_longer(!c(year,n_t_since_imm)) %>% 
+  group_by(year,name) %>% summarise(value=sum(value,na.rm =T)) %>%
+  pivot_wider(names_from = name) %>% relocate(`85+`,.after = last_col())
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ##########################

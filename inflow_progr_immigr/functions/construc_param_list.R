@@ -104,7 +104,7 @@ if (max(CoB_crude_birth_rate_hist$year)<joint_CoB_UK_params$sim_end_yr) {
     mutate(year=(max(CoB_crude_birth_rate_hist$year)+1):joint_CoB_UK_params$sim_end_yr) )
 }
 
-joint_CoB_UK_params$ann_births <- (CoB_crude_birth_rate_hist$value[CoB_crude_birth_rate_hist$year >= 
+joint_CoB_UK_params$ann_births_from_1950 <- (CoB_crude_birth_rate_hist$value[CoB_crude_birth_rate_hist$year >= 
                                          joint_CoB_UK_params$agestr_data_start_yr]/1e3)*(
     1e3*rowSums(joint_CoB_UK_params$m_CoB_agestruct))
 
@@ -139,7 +139,7 @@ CoB_tot_pop_hist <- "data/demogr_migration_data/Population-data-for-countries-et
 }
 
 # number of births (per yr) before 1950
-joint_CoB_UK_params$birth_rate_pre1950 <- CoB_tot_pop_hist$pop_n[
+joint_CoB_UK_params$ann_births_before_1950 <- CoB_tot_pop_hist$pop_n[
   CoB_tot_pop_hist$year %in% with(joint_CoB_UK_params,sim_start_yr:(agestr_data_start_yr-1))]*(
     CoB_crude_birth_rate_hist$value/1e3)[
   CoB_crude_birth_rate_hist$year %in% 
@@ -147,7 +147,7 @@ joint_CoB_UK_params$birth_rate_pre1950 <- CoB_tot_pop_hist$pop_n[
 
 # per capita age-specific death rates to get 1950 age distrib
 joint_CoB_UK_params$death_rate_1950 <- c( 
-  ( c(joint_CoB_UK_params$ann_births[1],rep(0,joint_CoB_UK_params$n_age-1)) + 
+  ( c(joint_CoB_UK_params$ann_births_from_1950[1],rep(0,joint_CoB_UK_params$n_age-1)) + 
     joint_CoB_UK_params$K_age_CoB %*% (joint_CoB_UK_params$m_CoB_agestruct[1,]*1e3) )/(
       joint_CoB_UK_params$m_CoB_agestruct[1,]*1e3) )
 
