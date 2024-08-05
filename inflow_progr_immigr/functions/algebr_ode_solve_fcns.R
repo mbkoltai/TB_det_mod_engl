@@ -9,6 +9,8 @@ ll = c(list(birth_rate=l_cntr_spec_params$India$ann_births_from_1950[1975-1950],
                       l_params=l_fit_params,
                       default_params=joint_CoB_UK_params)$sigma_S_vals),
        l_fit_params[1:5])
+# change manually
+ll$sigma_F
 
 # stat pop
 ll$stat_pop <- with(joint_CoB_UK_params, 
@@ -26,13 +28,15 @@ ll$exp_init_guess <- lapply(with(joint_CoB_UK_params,list(
 ll$k_pop_norm <- unlist(lapply(1:36, function(k) sum(unlist(lapply(ll$exp_init_guess, function(x) x[k]))  )))
 # print(unlist(lapply(1:n_age, function(k) sum(unlist(lapply(init_guess_exp, function(x) x[k]))))))
 ll$init_guess <- lapply(1:length(ll$exp_init_guess), function(x) ll$stat_pop*ll$exp_init_guess[[x]]/ll$k_pop_norm)
-plot(unlist(ll$init_guess))
+plot(unlist(ll$init_guess)) # lines(unlist(ll$init_guess),col="blue")
 # l_cntr_spec_params$India$CoB_pop_dyn[95,]
 
 # solve ODE
 tic(); ll$sol_runsteady <- runsteady(y=unlist(ll$init_guess), func=deriv_seir_CoB_static_pop,time = c(0,1e3),ll); toc()
 # solve algebr
-nleqslv()
+tic(); ll$sol_alg <- nleqslv(x=unlist(ll$init_guess), fn=solve_algebr_CoB_static_pop,jac=NULL, ll)$x; toc()
+# PLOT
+plot(ll$sol_alg); lines(ll$sol_runsteady$y,col="blue")
 
 # ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # # solve for steady state algebraically

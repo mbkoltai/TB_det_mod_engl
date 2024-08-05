@@ -527,13 +527,9 @@ run_joint_alg_dde_model <- function(l_pop_params) {
     # list for algebr solver
     l_alg_sol <- l_pop_params[c("n_age","cont_matr","foi_init",
                                 "k_recov","sigma_F","sigma_S","p_F","d_age","K_age_CoB")]
-    
     l_alg_sol$birth_rate <- ann_births_from1950[data_start_year-agestr_data_start_yr]
     l_alg_sol$death_rate  <- c(m_CoB_deaths_by_age[data_start_year-agestr_data_start_yr,])
-    # l_alg_sol$K_age = K_age_CoB
-    #  -diag(rep(1/d_age,n_age))
-    # l_alg_sol$K_age[row(l_alg_sol$K_age) == col(l_alg_sol$K_age) + 1] <- 1/l_alg_sol$d_age
-    
+
     stat_pop_1975 <- c( -solve(l_alg_sol$K_age_CoB + diag(-l_alg_sol$death_rate)) %*% c(
       l_alg_sol$birth_rate, rep(0,n_age-1)) )
     init_guess <- unlist( lapply(1:length(init_guess_exp), function(x) stat_pop_1975*init_guess_exp[[x]]) )
@@ -541,16 +537,18 @@ run_joint_alg_dde_model <- function(l_pop_params) {
     # this is the solution for stationary pop struct; we need to use it as %s to 1975 age structure
     # print(length(stat_pop_1975))
     alg_sol <- round(nleqslv(x=init_guess, fn=solve_algebr_CoB_static_pop,jac=NULL, l_alg_sol)$x) # +1
-    print(alg_sol)
     
+    # print(matrix(alg_sol,ncol = 5))
     # if there are negative values we need to solve as an ODE
-    # if (any(alg_sol<0)) {
-    #   
-    #   runsteady(y = init_guess, func = deriv_seir_CoB_static_pop,time = c(0,1e3))
-    #   
-    # }
-    
-    if (all(alg_sol>0)) { # [(n_age+1):length(alg_sol)]
+    if (any(alg_sol<0)) {
+      
+      alg_sol <- runsteady(y = init_guess, func = deriv_seir_CoB_static_pop,time=c(0,t_max_ODE), l_alg_sol)$y
+      # if (F) {
+      # message("solve as ODE bc algebr solver failed")
+      # print(round(alg_sol)) }
+    }
+
+    if (any(alg_sol[n_age+(1:(2*n_age))]>0) & all(alg_sol>=0)) { # [(n_age+1):length(alg_sol)]
     
     # run ODE
     if (CoB_model_type %in% "ode") {
@@ -626,7 +624,8 @@ run_joint_alg_dde_model <- function(l_pop_params) {
     #      "CoB_dyn_sol"=CoB_dyn_sol, "Ls_preval"=Ls_preval,"Lf_preval"=Lf_preval,"df_dom"=df_dom)
     list("CoB_dyn_sol"=CoB_dyn_sol,"df_dom"=df_dom[seq.default(1,nrow(df_dom),1/t_step_uk),])
     } else {
-      list("CoB_dyn_sol"=NA,"df_dom"=NA)
+      list("CoB_dyn_sol"=matrix(NA,nrow = (1/t_step_CoB)*length(data_start_year:sim_end_yr), ncol=n_age*5),
+           "df_dom"=matrix(NA,ncol=2*n_dim,nrow=length(seq.default(data_start_year,sim_end_yr,by=t_step_uk))))
       message(paste0("R0<1 (initial state) for ",eth_name))
     } # R0>1
     
@@ -659,6 +658,7 @@ fcn_single_run_joint_alg_dde_model <- function(fit_params,
     # universal params
     t_step_uk=joint_pars$t_step_uk,
     t_step_CoB=joint_pars$t_step_CoB,
+    t_max_ODE=joint_pars$t_max_ODE,
     CoB_model_type=joint_pars$CoB_model_type,
     n_dim=joint_pars$n_dim,
     d_age=joint_pars$d_age,
@@ -1452,11 +1452,12 @@ fcn_df_ETS_plot <- function(ETS_tsince_aggr,sel_eth,cob_params,joint_params) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # plot country of origin prevalence
 
-fcn_CoB_prevalence_plot <- function(sel_eth,
+fcn_CoB_prevalence_plot <- function(list_joint_fit_captions,
                                     plot_params,
                                     joint_sol,
                                     joint_params) {
   
+  sel_eth = list_joint_fit_captions$x_sel
   plot_theme=joint_params$standard_theme
   cob_matr_pop_dyn <- sapply(1:joint_params$n_age, function(x) rowSums(joint_sol[,
           seq(x,ncol(joint_sol),by=joint_params$n_age)]))
@@ -1495,8 +1496,12 @@ fcn_CoB_prevalence_plot <- function(sel_eth,
       filter(ifelse(is.numeric(plot_params$min_year),year>=plot_params$min_year,min(year))) %>%
     ggplot(aes(x=year,y=value*100,color=factor(dec_ind),group=dec_ind)) + 
         facet_wrap(~age_dec_char,scales=plot_params$y_scale) + geom_line() + 
-        xlab("") + ylab("% popul") + labs(color="2.5 yr agegroup \n within decade") +
+        xlab("") + ylab("% popul") + 
+        labs(color="2.5 yr agegroup \n within decade",
+             caption=gsub("_",",",gsub("([a-zA-Z]+)(?=\\d|\\.)", "\\1=",
+                      list_joint_fit_captions$par_names, perl=TRUE)) ) + # gsub("0.","=0.",)
         ggtitle(paste0(plot_params$var_name," prevalence in ",sel_eth, " (% popul)")) +
+        scale_y_continuous(limits = c(0,NA)) +
         theme_bw() + plot_theme 
     }
 }

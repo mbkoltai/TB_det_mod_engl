@@ -7,6 +7,17 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# for the record, some relat good fits:
+# ODE
+# LLH: -24156.2 (params: 0.132,0.171,0.000267,0.0995,0.391,0.425,0.268,0.385)
+# LLH: -23237.5 (params: 0.12,0.0839,3.84e-05,0.174,      0.38,0.513,0.447,0.631)
+# LLH: -28612.2 (params:  0.444,0.293,0.000477,0.102,  0.063,0.0634,0.0545,0.0627)
+# LLH: -23562.81 (params: 0.235,0.0695,1.57e-06,0.296 0.119,0.144,0.134,0.162)
+# ALGEBR
+# LLH: -23217 (0.177,0.0634,1.89e-06,0.284 0.197,0.234,0.219,0.303)
+# LLH: -22589.79 (0.1373,0.05297,1.327e-06  0.2934,0.337, 0.467, 0.6426387)
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # assign the fitting params
 l_fit_params = list(p_F=0.7, sigma_F=0.04,
                     sigma_S_baseval=5/1e4, slow_progr_expdep=0.08,
@@ -23,11 +34,14 @@ if (F) {
   l_fit_params[1:4] <- tail(df_mcmc_params %>% filter(ACCEPT),1)[names(l_fit_params[1:4])]
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # OR load from LatHypCube sampling ...
+
 if (F) {
-  k_sel_lhs <- as.numeric(c((lhs_partable %>% rownames_to_column() %>% 
-                filter(if_all(contains("LLH"), ~ . !=0)) %>% filter(LLH_sum==max(LLH_sum,na.rm=T)) )$rowname,
-                605)[2])
+  k_sel_lhs <- as.numeric(
+    c( (lhs_partable %>% rownames_to_column() %>% filter(if_all(contains("LLH"), ~ . !=0)) %>% 
+                filter(LLH_sum==max(LLH_sum,na.rm=T)) )$rowname, 
+       2950)[2] )
   df_sel_lhs <- lhs_partable[k_sel_lhs,]
   l_fit_params <- as.list(df_sel_lhs[,joint_CoB_UK_params$fit_param_names[1:5]])
   l_fit_params$foi_init <- as.list( df_sel_lhs[,paste0("foi_init.",names(l_cntr_spec_params))] )
@@ -39,16 +53,6 @@ if (F) {
 l_fit_params <- fcn_add_caption_l_fit_param(
                       list_fit_param = l_fit_params,
                       joint_pars = joint_CoB_UK_params)
-
-# ODE
-# LLH: -24156.2 (params: 0.132,0.171,0.000267,0.0995,0.391,0.425,0.268,0.385)
-# LLH: -23237.5 (params: 0.12,0.0839,3.84e-05,0.174,      0.38,0.513,0.447,0.631)
-# LLH: -28612.2 (params:  0.444,0.293,0.000477,0.102,  0.063,0.0634,0.0545,0.0627)
-# LLH: -23562.81 (params: 0.235,0.0695,1.57e-06,0.296 0.119,0.144,0.134,0.162)
-# ALGEBR
-# LLH: -23217 (0.177,0.0634,1.89e-06,0.284 0.197,0.234,0.219,0.303)
-# LLH: -22589.79 (0.1373,0.05297,1.327e-06  0.2934,0.337, 0.467, 0.6426387)
-
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -98,10 +102,11 @@ fcn_plot_joint_fit(sel_var="n_t_5yr",
     joint_params=joint_CoB_UK_params, fit_params=l_fit_params,
     list_ets_data=l_data$l_ets_plot_multi_cntr,
     list_cntr_spec_params=l_cntr_spec_params,
-    log_flag=F)
+    log_flag=T)
 # SAVE
 if (F) {
-  with(l_fit_params,paste0("output/inflow_progr_immigr/manual_fits/foi_", foi_opt,"/",
+  with(l_fit_params,
+       paste0("output/inflow_progr_immigr/manual_fits/foi_", foi_opt,"/",
           l_joint_fit_captions$par_names, "/joint_fit_TSINCE.png")) %>%
     ggsave(width=44,height=22,units="cm")
 }
@@ -111,7 +116,7 @@ if (F) {
 # simulate/plot ONE ETHNIC GROUP group -------------------
 
 l_fit_params$l_joint_fit_captions$x_sel=c("India","Pakistan",
-                             "Bangladesh","Sub_Saharan_Africa")[1]
+                             "Bangladesh","Sub_Saharan_Africa")[4]
 tic()
 l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
   sel_eth = l_fit_params$l_joint_fit_captions$x_sel,
@@ -122,25 +127,6 @@ toc()
 # fcn_single_run_joint_ode_dde_model
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# plot fit for ONE ETHNIC group (in UK)
-fcn_plot_single_ethn_fit_tsince_age(
-      df_incid=l_incid_age_tfrom_imm$l_sol,
-      l_ets=l_data$l_ets_plot_multi_cntr,
-      sel_eth_group=l_fit_params$l_joint_fit_captions$x_sel,
-      var_plot=c("t_since","age")[1], # log_flag_val=T, 
-      default_params = joint_CoB_UK_params,
-      fit_params = l_fit_params[joint_CoB_UK_params$fit_param_names])
-
-# SAVE
-if (F) {
-  with(l_fit_params,
-       paste0("output/inflow_progr_immigr/manual_fits/foi_",foi_opt,"/",
-         l_joint_fit_captions$par_names,"/",
-         l_joint_fit_captions$x_sel,"_fit.png",collapse="")) %>%
-    ggsave(width=44,height=22,units="cm")
-}
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # prevalence (in CoB) in 1975 or its dynamics
 l_fit_params$l_plot_preval=list("plot_type"=c("stat","dyn")[2],
@@ -148,7 +134,7 @@ l_fit_params$l_plot_preval=list("plot_type"=c("stat","dyn")[2],
                                 "y_scale"=c("fixed","free_y")[1],
                                 "min_year"=1980, "val_abline"=30)
 # plot
-fcn_CoB_prevalence_plot(sel_eth=l_fit_params$l_joint_fit_captions$x_sel, 
+fcn_CoB_prevalence_plot(list_joint_fit_captions=l_fit_params$l_joint_fit_captions, 
                         joint_sol=l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol,
                         plot_params=l_fit_params$l_plot_preval,
                         joint_params=joint_CoB_UK_params)
@@ -159,6 +145,25 @@ if (F) {
                            "/",l_joint_fit_captions$x_sel,"_",
                            l_plot_preval$var_name,"_preval_", 
                            l_plot_preval$plot_type, ".png",collapse="")) %>%
+    ggsave(width=44,height=22,units="cm")
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# plot fit for ONE ETHNIC group (in UK)
+fcn_plot_single_ethn_fit_tsince_age(
+  df_incid=l_incid_age_tfrom_imm$l_sol,
+  l_ets=l_data$l_ets_plot_multi_cntr,
+  sel_eth_group=l_fit_params$l_joint_fit_captions$x_sel,
+  var_plot=c("t_since","age")[1], # log_flag_val=T, 
+  default_params = joint_CoB_UK_params,
+  fit_params = l_fit_params[joint_CoB_UK_params$fit_param_names])
+
+# SAVE
+if (F) {
+  with(l_fit_params,
+       paste0("output/inflow_progr_immigr/manual_fits/foi_",foi_opt,"/",
+              l_joint_fit_captions$par_names,"/",
+              l_joint_fit_captions$x_sel,"_fit.png",collapse="")) %>%
     ggsave(width=44,height=22,units="cm")
 }
 

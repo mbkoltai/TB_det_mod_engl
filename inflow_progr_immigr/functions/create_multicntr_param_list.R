@@ -131,6 +131,8 @@ vars_to_rm <- setdiff(names(joint_CoB_UK_params), c("t_step_uk",
 # remove
 joint_CoB_UK_params[vars_to_rm] = NULL
 joint_CoB_UK_params[joint_CoB_UK_params$fit_param_names]=NULL
+# if algebr solver fails, ODE solver shld run for how many yrs?
+joint_CoB_UK_params$t_max_ODE=200
 
 # aggregate into main list
 joint_CoB_UK_params$l_foi_estimates <- l_foi_estimates; rm(l_foi_estimates)

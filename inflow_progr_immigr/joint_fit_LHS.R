@@ -14,7 +14,7 @@ l_fit_params = list(p_F=0.7, sigma_F=0.04,
                     foi_init=list( "India"=0.048,"Pakistan"=0.066,
                                    "Bangladesh"=0.05, "Sub_Saharan_Africa"=0.055) )
 # create dataframe for LH sampling
-lhs_partable <- data.frame(randomLHS(n=1e3,
+lhs_partable <- data.frame(randomLHS(n=3e3,
                     k=length(unlist(l_fit_params[joint_CoB_UK_params$fit_param_names]))))
 colnames(lhs_partable) <- names(unlist(l_fit_params[joint_CoB_UK_params$fit_param_names]))
 lhs_partable <- bind_cols(lhs_partable,matrix(NA,ncol=5,nrow=nrow(lhs_partable)))
@@ -24,7 +24,7 @@ colnames(lhs_partable)[(ncol(lhs_partable)-4):ncol(lhs_partable)] <- c(paste0("L
 # convert to relevant ranges, columns: 
 # 1) p_F 2) sigma_F 3) sigma_S_baseval 4) slow_progr_expdep 
 # 5) foi_init.India 6) foi_init.Pakistan 7) foi_init.Bangladesh 8) foi_init.Sub_Saharan_Africa
-lhs_partable[,1] <- qunif(lhs_partable[,1],min=1/30,max=0.9) # 1) p_F
+lhs_partable[,1] <- qunif(lhs_partable[,1],min=1/4,max=0.999) # 1) p_F
 lhs_partable[,2] <- qunif(lhs_partable[,2],min=1/20,max=1) # 2) sigma_F
 lhs_partable[,3] <- 10^qunif(lhs_partable[,3],min=-6,max=-3) # 3) sigma_S_baseval
 lhs_partable[,4] <- qunif(lhs_partable[,4],min=1/20,max=1/3) # 4) slow_progr_expdep
@@ -38,12 +38,18 @@ if (any(lhs_partable<0,na.rm = T)) { lhs_partable=abs(lhs_partable); message("ne
 
 tic()
 for (k_lhs in 1:nrow(lhs_partable)) {
+  if (k_lhs==1) {k_na=0}
   ll_lhs <- c( as.list(lhs_partable[k_lhs,
                   with(joint_CoB_UK_params,fit_param_names[!grepl("foi",fit_param_names)])]))
   ll_lhs$foi_init <- as.list(lhs_partable[k_lhs,grepl("foi",colnames(lhs_partable))])
   names(ll_lhs$foi_init) <- gsub("foi_init.","",names(ll_lhs$foi_init))
+  
+   if (max( with(ll_lhs,sigma_S_baseval*exp(slow_progr_expdep*(0:35))) ) < 1) {
+     
+     print( paste0("max(sigmaS)=",signif(max(with(ll_lhs,sigma_S_baseval*exp(slow_progr_expdep*(0:35)))),3))) 
+     
 # CALC
-  joint_CoB_UK_params$k_recov <- lhs_partable$k_recov[k_lhs]
+  # joint_CoB_UK_params$k_recov <- lhs_partable$k_recov[k_lhs]
 l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
   joint_params=joint_CoB_UK_params, 
   fit_params=ll_lhs,
@@ -56,15 +62,21 @@ lhs_partable[k_lhs,
              colnames(lhs_partable)[grepl("LLH",colnames(lhs_partable))] ] <- c(
   unlist(lapply(l_incid_age_tfrom_imm, function(x) x$LLH)), 
     sum(unlist(lapply(l_incid_age_tfrom_imm, function(x) x$LLH))))
-
-if (any(is.na(unlist(lapply(l_incid_age_tfrom_imm, function(x) x$LLH))))) {
-  message(paste0("NaN/NA found: ",k_lhs))
+   } else {
+     message("sigmaS too high")
+   }
+  
+if ( any(is.nan(unlist(lapply(l_incid_age_tfrom_imm, function(x) x$LLH)))) ) {
+  k_na <- k_na+1
+  message(paste0(k_na,"th NaN/NA found: ",k_lhs))
 } else { message(k_lhs) }
-# print
+
+# last iter of loop, clean vars
 if (k_lhs==nrow(lhs_partable)) { rm(list=c("k_lhs","ll_lhs")) }
 }
 toc()
 
+# SAVE
 if (F) {
 write_csv(lhs_partable,
     paste0("output/inflow_progr_immigr/LHS/lhs_partable_",nrow(lhs_partable),".csv"))
