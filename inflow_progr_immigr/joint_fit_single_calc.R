@@ -31,7 +31,8 @@ if (F) {
   l_fit_params$foi_init <- as.list(tail(df_mcmc_params %>% filter(ACCEPT),1)[,
                                          paste0("foi_init.",names(l_cntr_spec_params))])
   names(l_fit_params$foi_init) <- gsub("foi_init.","",names(l_cntr_spec_params))
-  l_fit_params[1:4] <- tail(df_mcmc_params %>% filter(ACCEPT),1)[names(l_fit_params[1:4])]
+  l_fit_params[setdiff(joint_CoB_UK_params$fit_param_names,"foi_init")] <- tail(
+            df_mcmc_params %>% filter(ACCEPT),1)[setdiff(joint_CoB_UK_params$fit_param_names,"foi_init")]
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -116,7 +117,7 @@ if (F) {
 # simulate/plot ONE ETHNIC GROUP group -------------------
 
 l_fit_params$l_joint_fit_captions$x_sel=c("India","Pakistan",
-                             "Bangladesh","Sub_Saharan_Africa")[4]
+                             "Bangladesh","Sub_Saharan_Africa")[1]
 tic()
 l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
   sel_eth = l_fit_params$l_joint_fit_captions$x_sel,
@@ -124,7 +125,6 @@ l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
   joint_pars = joint_CoB_UK_params,
   list_cntr_spec_pars = l_cntr_spec_params)
 toc()
-# fcn_single_run_joint_ode_dde_model
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 

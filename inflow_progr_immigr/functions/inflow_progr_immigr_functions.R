@@ -502,6 +502,27 @@ run_joint_ode_dde_model <- function(l_pop_params) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# create dataframe for mcmc results
+
+fcn_create_df_mcmc <- function(list_mcmc_loop,list_data) {
+  df_mcmc_params=data.frame(matrix(NA,nrow=list_mcmc_loop$niter,
+                                   ncol=length(c(names(unlist(list_mcmc_loop$priors$means)),
+                                                 paste0("LLH.",names(list_data$l_ets_plot_multi_cntr)), 
+                                                 "prior_LLH","LLH_sum", "post_LLH","ACCEPT")) ) )
+  colnames(df_mcmc_params) <- c(names(unlist(list_mcmc_loop$priors$means)),
+                                paste0("LLH.",names(list_data$l_ets_plot_multi_cntr)), 
+                                "prior_LLH","LLH_sum", "post_LLH","ACCEPT")
+  # initial condition for parameters
+  df_mcmc_params[1,names(unlist(list_mcmc_loop$priors$means))] <- c(unlist(list_mcmc_loop$priors$means))
+  df_mcmc_params$ACCEPT[1]=T
+  class(df_mcmc_params$ACCEPT)="logical"
+  
+  df_mcmc_params
+  
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN JOINT ALGEBR+DDE MODEL for ONE ETHN GROUP ---------------------
 # CoB solved algebraically in 1975, then as DDE, domestic dynamics as DDE
 
@@ -548,8 +569,9 @@ run_joint_alg_dde_model <- function(l_pop_params) {
       # print(round(alg_sol)) }
     }
 
-    if (any(alg_sol[n_age+(1:(2*n_age))]>0) & all(alg_sol>=0)) { # [(n_age+1):length(alg_sol)]
-    
+    if (any(alg_sol[(n_age+1):length(alg_sol)]>0)) {
+      # [(n_age+1):length(alg_sol)]
+      # any(alg_sol[n_age+(1:(2*n_age))]>0) & all(alg_sol>=0)
     # run ODE
     if (CoB_model_type %in% "ode") {
       CoB_dyn_sol <- ode(y=sum(pop_struct_1975)*alg_sol/sum(alg_sol),
@@ -1104,7 +1126,8 @@ fnc_reshape_modeloutput_matrix <- function(model_output,param_list,row_inds) {
 fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
                                    list_foi_estimates=NA,
                                    df_mcmc_results,
-                                   joint_par,k_fit_pars_name) {
+                                   joint_par,
+                                   k_fit_pars_name=NA) {
   # mean of accepted params
   # if (is.null(list_mcmc_loop$acc_params_signif)) {
   list_mcmc_loop$acc_params_signif = signif(colMeans(
@@ -1115,7 +1138,7 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
   
   # subfolder name
   # if (is.null(list_mcmc_loop$param_subfolder)) {
-    subfold_name_pars = gsub("foi_init.|_|baseval","",list_mcmc_loop$fit_col_names[1:k_fit_pars_name])
+    subfold_name_pars = gsub("foi_init.|_|baseval","",list_mcmc_loop$fit_col_names)
     subfold_name_pars = # paste0("foi_",list_foi_estimates$sel_opt,"/",
            gsub("SubSaharanAfrica","SSAfr",gsub("Bangladesh","BGD",
             gsub("Bangladesh","BGD",gsub("Pakistan","PAK",(gsub("India","IND",subfold_name_pars))) ) )) # )
@@ -1124,7 +1147,7 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
        paste0( c("foi_",list_mcmc_loop$foi_sel_opt,"/",
                  paste(c(subfold_name_pars,
                          ifelse(flag_imm_scaling,"inflowscale","noinflowscale")),
-                       c(list_mcmc_loop$acc_params_signif[1:k_fit_pars_name],
+                       c(list_mcmc_loop$acc_params_signif, # [1:k_fit_pars_name]
                          ifelse(flag_imm_scaling,scale_start_yr,"")),
                        sep="",collapse=",")),collapse="") )
   # } else {message("`param_subfolder` already created") }
@@ -1192,11 +1215,13 @@ fcn_calc_log_llh <- function(list_sol,
   # some cells in the data are NA, these shld be removed
   # zero outputs from model are very
   valid_inds <- !is.na(ets_array) & c(matrix_model)!=0
+  if (sum(valid_inds)>0) {
   LOG_LLH_VAL = dpois(x=ets_array[valid_inds], lambda=c(matrix_model)[valid_inds], log=T)
-  
+  } else {LOG_LLH_VAL = NA}
   # sum(LOG_LLH_VAL[!is.infinite(LOG_LLH_VAL)],na.rm=T)
   # print( which(!valid_inds) )
   return(sum(LOG_LLH_VAL))
+  
   # return(list("ets_array"=ets_array[!is.na(ets_array)],
   #             "model_array"=c(matrix_model)[!is.na(ets_array)],
   #             "LOG_LLH_VAL"=LOG_LLH_VAL))

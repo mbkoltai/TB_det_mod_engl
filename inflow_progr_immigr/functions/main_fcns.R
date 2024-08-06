@@ -1,7 +1,6 @@
 ### libraries --------------
-# lapply(c("tidyverse","deSolve","zoo","nleqslv","matlib","lhs","socialmixr","httr","tictoc"), 
-#        library, character.only=T)
-lapply(c("tidyverse","deSolve","zoo","nleqslv","matlib","Matrix",
+lapply(c("tidyverse","zoo",
+         "deSolve","nleqslv","rootSolve","matlib","Matrix", # solvers/linalg
          "lhs","socialmixr","httr","tictoc","wpp2019"), library, character.only=T)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###

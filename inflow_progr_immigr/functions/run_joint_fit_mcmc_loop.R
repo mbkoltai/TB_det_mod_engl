@@ -76,24 +76,13 @@ for (k_val in 1:l_mcmc_loop$niter){
   # SOLVE
   l_int_mcmc$l_incid_age_tfrom_imm <- fcn_calc_joint_params_all_groups(
     joint_params=joint_CoB_UK_params,
-    fit_params=c( as.list(l_int_mcmc$proposedx[names(l_mcmc_loop$priors$means)[1:4]]), 
+    fit_params=c( as.list(l_int_mcmc$proposedx[setdiff(names(l_mcmc_loop$priors$means),"foi_init") ]), 
                               l_int_mcmc$ll_foi),
     model_type=joint_CoB_UK_params$CoB_model_type,
     list_cntr_spec_params=l_cntr_spec_params,
     list_ets_all_cntrs=l_data$l_ets_plot_multi_cntr,
     flag_reshape=F)
-    
-    # fcn_calc_joint_params_all_groups(
-    #   joint_params=joint_CoB_UK_params,
-    #   fit_params=c(as.list(l_int_mcmc$proposedx[names(l_mcmc_loop$priors$means)[1:4]]), 
-    #              l_int_mcmc$ll_foi),
-    #   ethn_names=names(l_data$l_ets_plot_multi_cntr),
-    #   list_foi_estimates=c("India"=1,"Pakistan"=1,"Bangladesh"=1,"Sub_Saharan_Africa"=1),
-    #   list_cntr_spec_params=l_cntr_spec_params,
-    #   list_ets_all_cntrs=l_data$l_ets_plot_multi_cntr,
-    #   flag_reshape = F)
-  # toc()
-  
+
   # Negative values in output
   if ( any( unlist(lapply(names(l_data$l_ets_plot_multi_cntr), function(x) 
           any(l_int_mcmc$l_incid_age_tfrom_imm[[x]]$result<0))) )  ) {
@@ -181,3 +170,14 @@ rm(list = c("l_int_mcmc","k_val"))
 #     "Bangladesh"=l_int_mcmc$proposedx["foi_exp_last_yrs.Bangladesh"], 
 #     "Sub_Saharan_Africa"=l_int_mcmc$proposedx["foi_exp_last_yrs.Sub_Saharan_Africa"]) )
 
+
+# fcn_calc_joint_params_all_groups(
+#   joint_params=joint_CoB_UK_params,
+#   fit_params=c(as.list(l_int_mcmc$proposedx[names(l_mcmc_loop$priors$means)[1:4]]), 
+#              l_int_mcmc$ll_foi),
+#   ethn_names=names(l_data$l_ets_plot_multi_cntr),
+#   list_foi_estimates=c("India"=1,"Pakistan"=1,"Bangladesh"=1,"Sub_Saharan_Africa"=1),
+#   list_cntr_spec_params=l_cntr_spec_params,
+#   list_ets_all_cntrs=l_data$l_ets_plot_multi_cntr,
+#   flag_reshape = F)
+# toc()
