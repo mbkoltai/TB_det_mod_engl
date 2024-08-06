@@ -200,7 +200,7 @@ fcn_params_list_create <- function(max_age,max_t_fromimmigr,age_bracket_size,
 fcn_create_progr_vect_matr <- function(l_params,default_params) {
   
   l_params$sigma_S_vals <- with(l_params,
-                                sigma_S_baseval*exp(slow_progr_expdep*(0:(default_params$n_age-1))))
+                                slowprogr_baseval*exp(slow_progr_expdep*(0:(default_params$n_age-1))))
   l_params$K_progr_slow <- matrix(0,nrow=default_params$n_dim,
                                   ncol=default_params$n_dim)
   l_params$K_progr_fast <- l_params$K_progr_slow
@@ -646,9 +646,11 @@ run_joint_alg_dde_model <- function(l_pop_params) {
     #      "CoB_dyn_sol"=CoB_dyn_sol, "Ls_preval"=Ls_preval,"Lf_preval"=Lf_preval,"df_dom"=df_dom)
     list("CoB_dyn_sol"=CoB_dyn_sol,"df_dom"=df_dom[seq.default(1,nrow(df_dom),1/t_step_uk),])
     } else {
-      list("CoB_dyn_sol"=matrix(NA,nrow = (1/t_step_CoB)*length(data_start_year:sim_end_yr), ncol=n_age*5),
-           "df_dom"=matrix(NA,ncol=2*n_dim,nrow=length(seq.default(data_start_year,sim_end_yr,by=t_step_uk))))
-      message(paste0("R0<1 (initial state) for ",eth_name))
+      list("CoB_dyn_sol"=NA, "df_dom"=NA )
+      # matrix(NA,nrow = (1/t_step_CoB)*length(data_start_year:sim_end_yr), ncol=n_age*5)
+      # matrix(NA,ncol=2*n_dim,nrow=length(seq.default(data_start_year,sim_end_yr,by=t_step_uk)))
+      #
+      # message(paste0("R0<1 (initial state) for ",eth_name))
     } # R0>1
     
   })
@@ -835,7 +837,7 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
     
     ##########################
     # create dataframe of incident cases
-    if (!is.null(list_sols)) {
+    if (!is.null(list_sols) & !is.null(dim(list_sols$df_dom))) {
       
     if (flag_reshape) {
     list_incid_age_tfrom_imm[[sel_eth_group]][["result"]]=fcn_matrix_to_df_incid_age_tfrom_imm(
@@ -870,6 +872,60 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
   
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### CAP some params to avoid nonsensical values ------------------
+
+fcn_cap_fit_pars <- function(joint_params,list_mcmc_loop,list_int_mcmc,slowprogr_max) {
+  
+  # p_F (cannot be <0 or >1)
+  if (list_int_mcmc$proposedx[names(list_int_mcmc$currentx) %in% "p_F"]>1) {
+    message("p_F exceeds 1, scale down")
+    list_int_mcmc$proposedx[names(list_int_mcmc$currentx) %in% "p_F"]=
+      list_mcmc_loop$priors$param_upper_lims["p_F"] 
+  }
+  
+  # slow_progr_expdep
+  if (list_int_mcmc$proposedx[names(list_int_mcmc$currentx) %in% "slow_progr_expdep"] >
+      list_mcmc_loop$priors$param_upper_lims["slow_progr_expdep"] ) {
+    list_int_mcmc$proposedx[names(list_int_mcmc$currentx) %in% "slow_progr_expdep"] = 
+      list_mcmc_loop$priors$param_upper_lims["slow_progr_expdep"]
+  }
+  
+  # foi_init
+  if ( any( list_int_mcmc$proposedx[grepl("foi_init",names(list_int_mcmc$currentx))] > 
+            list_mcmc_loop$priors$param_upper_lims["foi_init"] ) ) {
+    list_int_mcmc$proposedx[grepl("foi_init",names(list_int_mcmc$currentx))][
+      list_int_mcmc$proposedx[grepl("foi_init",names(list_int_mcmc$currentx))] > 
+        list_mcmc_loop$priors$param_upper_lims["foi_init"] ] = 
+      list_mcmc_loop$priors$param_upper_lims["foi_init"]
+  }
+  
+  # foi_exp_last_yrs
+  if ( any(list_int_mcmc$proposedx[grepl("foi_exp_last_yrs",names(list_int_mcmc$currentx))] > 
+           list_mcmc_loop$priors$param_upper_lims["foi_exp_last_yrs"]) ) {
+    list_int_mcmc$proposedx[grepl("foi_exp_last_yrs",names(list_int_mcmc$currentx))][
+      list_int_mcmc$proposedx[grepl("foi_exp_last_yrs",names(list_int_mcmc$currentx))] > 
+        list_mcmc_loop$priors$param_upper_lims["foi_exp_last_yrs"]] = 
+      list_mcmc_loop$priors$param_upper_lims["foi_exp_last_yrs"]
+  }
+  
+  # max of slow progression should not be larger than ...
+  if ( max(list_int_mcmc$proposedx["slowprogr_baseval"]*exp(
+    with(joint_params,(1:n_age)-1)*list_int_mcmc$proposedx["slow_progr_expdep"]) ) > slowprogr_max) {
+    message(paste0("scale down baseline sigma_S (",list_int_mcmc$k_iter,")"))
+    ### 
+    list_int_mcmc$proposedx["slowprogr_baseval"] = list_int_mcmc$proposedx["slowprogr_baseval"]*(
+      0.5/max(list_int_mcmc$proposedx["slowprogr_baseval"]*exp(
+        with(joint_params,(1:n_age)-1)*list_int_mcmc$proposedx["slow_progr_expdep"]) ) )
+  }
+  
+  return(list_int_mcmc)
+  
+}
+
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # name for file to store mcmc results
 
@@ -1065,7 +1121,7 @@ fcn_sample_poster_run_sims <- function(sample_size,
     ll_post <- list(
       p_F=list_post_sample$df_sel$p_F[k_par], 
       sigma_F=list_post_sample$df_sel$sigma_F[k_par], 
-      sigma_S_baseval=list_post_sample$df_sel$sigma_S_baseval[k_par], 
+      slowprogr_baseval=list_post_sample$df_sel$slowprogr_baseval[k_par], 
       slow_progr_expdep=list_post_sample$df_sel$slow_progr_expdep[k_par],
       foi_init=list( "India"=list_post_sample$df_sel$foi_init.India[k_par],
                      "Pakistan"=list_post_sample$df_sel$foi_init.Pakistan[k_par], 
@@ -1096,6 +1152,9 @@ fcn_sample_poster_run_sims <- function(sample_size,
 
 fnc_reshape_modeloutput_matrix <- function(model_output,param_list,row_inds) {
   
+  # message(param_list$sigma_S)
+  
+  if (!is.null(dim(model_output))) {
   mm = as.matrix(t(as.data.frame(
     lapply( row_inds, function(r_i) model_output[r_i,]) ) ) ) 
   
@@ -1116,7 +1175,8 @@ fnc_reshape_modeloutput_matrix <- function(model_output,param_list,row_inds) {
   yy = as.matrix(t(as.data.frame(
     lapply(1:(nrow(zz)/2), function(r_i)
       colSums(zz[r_i*2+c(-1,0),]) )) )); colnames(yy)=rownames(yy)=c()
-  yy
+  } else { yy = NA}
+  return(yy)
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -1178,9 +1238,9 @@ calc_prior_prob <- function(prop_par,prior_means,prior_SD,param_up_lims) {
     dnorm(x=log(prop_par["sigma_F"]),mean=log(prior_means["sigma_F"]),
           sd=abs(log(prior_means["sigma_F"])) ), # prior_SD["sigma_F"])
     # (3) sigma_S (baseline) ~ exp(-log(300)+rnorm(1,mean=0,sd=1/2))
-    dnorm(x=log(prop_par["sigma_S_baseval"]),
-                          mean=log(prior_means["sigma_S_baseval"]),
-                          sd=abs(log(prior_means["sigma_S_baseval"])) ),
+    dnorm(x=log(prop_par["slowprogr_baseval"]),
+                          mean=log(prior_means["slowprogr_baseval"]),
+                          sd=abs(log(prior_means["slowprogr_baseval"])) ),
     # (4) age dependence of slow progression over the age of 60
     dunif(prop_par["slow_progr_expdep"],
                             min=0,max=param_up_lims["slow_progr_expdep"]),
@@ -1200,6 +1260,7 @@ fcn_calc_log_llh <- function(list_sol,
                              list_ets,
                              default_params,
                              new_params) {
+  # print(new_params$sigma_S)
   
   matrix_model <- fnc_reshape_modeloutput_matrix(
     model_output=list_sol[["df_dom"]], 
@@ -1208,7 +1269,8 @@ fcn_calc_log_llh <- function(list_sol,
                      sigma_S=new_params$sigma_S,
                      sigma_F=new_params$sigma_F),
     row_inds=list_ets$ets_row_inds)
-  
+  # print(dim(matrix_model))
+  if (!is.null(dim(matrix_model))) {
   # LIKELIHOOD CALCULATION
   ets_array <- c(as.matrix(
     (list_ets$matr_ets %>% filter(n_t_since_imm<=default_params$max_t/5))[,-(1:2)] ) )
@@ -1218,14 +1280,19 @@ fcn_calc_log_llh <- function(list_sol,
   if (sum(valid_inds)>0) {
   LOG_LLH_VAL = dpois(x=ets_array[valid_inds], lambda=c(matrix_model)[valid_inds], log=T)
   } else {LOG_LLH_VAL = NA}
-  # sum(LOG_LLH_VAL[!is.infinite(LOG_LLH_VAL)],na.rm=T)
-  # print( which(!valid_inds) )
+  } else {
+    LOG_LLH_VAL = NA 
+    }
   return(sum(LOG_LLH_VAL))
-  
-  # return(list("ets_array"=ets_array[!is.na(ets_array)],
-  #             "model_array"=c(matrix_model)[!is.na(ets_array)],
-  #             "LOG_LLH_VAL"=LOG_LLH_VAL))
+
 }
+
+# sum(LOG_LLH_VAL[!is.infinite(LOG_LLH_VAL)],na.rm=T)
+# print( which(!valid_inds) )
+#
+# return(list("ets_array"=ets_array[!is.na(ets_array)],
+#             "model_array"=c(matrix_model)[!is.na(ets_array)],
+#             "LOG_LLH_VAL"=LOG_LLH_VAL))
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###

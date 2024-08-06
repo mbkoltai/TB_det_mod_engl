@@ -20,7 +20,7 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # assign the fitting params
 l_fit_params = list(p_F=0.7, sigma_F=0.04,
-                    sigma_S_baseval=5/1e4, slow_progr_expdep=0.08,
+                    slowprogr_baseval=5/1e4, slow_progr_expdep=0.08,
                     k_recov=1/4,
                     foi_init=list(
                       "India"=0.048,"Pakistan"=0.066,
@@ -28,11 +28,12 @@ l_fit_params = list(p_F=0.7, sigma_F=0.04,
 
 # OR load from MCMC sampling ...
 if (F) {
-  l_fit_params$foi_init <- as.list(tail(df_mcmc_params %>% filter(ACCEPT),1)[,
-                                         paste0("foi_init.",names(l_cntr_spec_params))])
-  names(l_fit_params$foi_init) <- gsub("foi_init.","",names(l_cntr_spec_params))
-  l_fit_params[setdiff(joint_CoB_UK_params$fit_param_names,"foi_init")] <- tail(
-            df_mcmc_params %>% filter(ACCEPT),1)[setdiff(joint_CoB_UK_params$fit_param_names,"foi_init")]
+  df_mcmc_sel <- tail(df_mcmc_params %>% filter(ACCEPT),1)
+  l_fit_params$foi_init <- as.list(df_mcmc_sel[,paste0("foi_init.",names(l_cntr_spec_params))])
+  names(l_fit_params$foi_init) <- names(l_cntr_spec_params)
+  l_fit_params[setdiff(joint_CoB_UK_params$fit_param_names,"foi_init")] <- df_mcmc_sel[
+                      setdiff(joint_CoB_UK_params$fit_param_names,"foi_init")]
+  rm(df_mcmc_sel); signif(unlist(l_fit_params[joint_CoB_UK_params$fit_param_names]),3)
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -125,6 +126,12 @@ l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
   joint_pars = joint_CoB_UK_params,
   list_cntr_spec_pars = l_cntr_spec_params)
 toc()
+
+fcn_calc_log_llh(list_sol = l_incid_age_tfrom_imm$l_sol,
+                 list_ets = l_data$l_ets_plot_multi_cntr$India,
+                 default_params = joint_CoB_UK_params,
+                 new_params = c( l_fit_params, list(sigma_S=l_fit_params$slowprogr_baseval*exp(
+                                (0:35)*l_fit_params$slow_progr_expdep)) ) )
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -295,7 +302,7 @@ ggplot(aes(x=year,y=value,)) + facet_wrap(~name,scales = "free_y") +
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # joint_CoB_UK_params[joint_CoB_UK_params$fit_params] <- list(p_F=0.4,
 #                                         sigma_F=1/3,
-#                                         sigma_S_baseval=5/1e4,
+#                                         slowprogr_baseval=5/1e4,
 #                                         slow_progr_expdep=0.12,
 #                                         foi_init=0.1, foi_exp_last_yrs=1)
 #

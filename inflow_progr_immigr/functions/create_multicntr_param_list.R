@@ -42,7 +42,7 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
   # years after immigration during which there is fast emigration
   joint_CoB_UK_params$val_fast_emigr_dur <- 5
   joint_CoB_UK_params$LT_emigr <- 1 # if set to 2 -> no LT emigration
-  joint_CoB_UK_params$fit_param_names <- c("p_F","sigma_F","sigma_S_baseval","slow_progr_expdep","k_recov",
+  joint_CoB_UK_params$fit_param_names <- c("p_F","sigma_F","slowprogr_baseval","slow_progr_expdep","k_recov",
                                            "foi_init") # 
   # DDE (discrete model) parameters
   joint_CoB_UK_params$t_step_CoB=1/8
@@ -51,14 +51,14 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
   
   # params in country of origin
   source("inflow_progr_immigr/functions/cntr_orig_age_struct_params.R")
-  assign_pars <- c("n_age","d_age","p_F","sigma_F","sigma_S_baseval","slow_progr_expdep",
+  assign_pars <- c("n_age","d_age","p_F","sigma_F","slowprogr_baseval","slow_progr_expdep",
                    "vect_foi","foi_init","foi_exp_last_yrs","k_recov","k_TB_death")
   for (k_par in 1:length(assign_pars)) {
     ll <- list(
       n_age=joint_CoB_UK_params$max_agelim/joint_CoB_UK_params$age_resol,
       d_age=joint_CoB_UK_params$age_resol,
       p_F=0.37,
-      sigma_F=2/5, sigma_S_baseval=11/1e4, slow_progr_expdep=0.12,
+      sigma_F=2/5, slowprogr_baseval=11/1e4, slow_progr_expdep=0.12,
       foi_init=7/100, foi_exp_last_yrs=1,
       vect_foi=l_foi_estimates[[joint_CoB_UK_params$sel_eth_group
       ]]/l_foi_estimates[[joint_CoB_UK_params$sel_eth_group]][1],
@@ -120,7 +120,7 @@ vars_to_rm <- setdiff(names(joint_CoB_UK_params), c("t_step_uk",
                                                     "data_start_year",
                                                     "p_F",
                                                     "sigma_S",
-                                                    "sigma_S_baseval",
+                                                    "slowprogr_baseval",
                                                     "sigma_F",
                                                     "K_age",
     "age_resol","flag_imm_scaling","max_agelim","n_init_infect",

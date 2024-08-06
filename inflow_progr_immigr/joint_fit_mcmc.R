@@ -13,21 +13,24 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 l_mcmc_loop$foi_sel_opt <-  "const"
 l_mcmc_loop$folder_path <- paste0("output/inflow_progr_immigr/mcmc/joint_fits/")
 l_mcmc_loop$CoB_model_type <- joint_CoB_UK_params$CoB_model_type
-l_mcmc_loop$fit_col_names <- names(unlist(l_mcmc_loop$priors$means))
+l_mcmc_loop$fit_col_names <- c(setdiff(joint_CoB_UK_params$fit_param_names,"foi_init"),
+                               paste0("foi_init.",names(l_cntr_spec_params)))
 
 # assign priors for the fitting params manually
 l_mcmc_loop$priors$means <- list(p_F=0.37, sigma_F=0.35,
-                                sigma_S_baseval=4/1e4, slow_progr_expdep=0.12,
+                                slowprogr_baseval=4/1e4, slow_progr_expdep=0.12,
                                 foi_init=list(
                                   "India"=0.069,"Pakistan"=0.067,
                                   "Bangladesh"=0.063,"Sub_Saharan_Africa"=0.068) )
 # ... OR from last iteration of MCMC
 if (F) {
-  tail(df_mcmc_params %>% filter(ACCEPT),1)$post_LLH
-  l_mcmc_loop$priors$means$foi_init <- as.list(tail(df_mcmc_params %>% filter(ACCEPT) %>% select(contains("foi")),1))
-  names(l_mcmc_loop$priors$means$foi_init) <- gsub("foi_init.","",names(l_mcmc_loop$priors$means$foi_init))
-  l_mcmc_loop$priors$means[setdiff(names(l_mcmc_loop$priors$means),"foi_init")] <- tail(
-    df_mcmc_params %>% filter(ACCEPT),1)[setdiff(names(l_mcmc_loop$priors$means),"foi_init")]
+  # tail(df_mcmc_params %>% filter(ACCEPT),1)$post_LLH
+  l_mcmc_sel<-list(); l_mcmc_sel$df <- tail(df_mcmc_params %>% filter(ACCEPT),1)
+  l_mcmc_sel$parnam <- setdiff(names(l_mcmc_loop$priors$means),"foi_init")
+  l_mcmc_loop$priors$means$foi_init <- as.list(l_mcmc_sel$df %>% select(contains("foi")))
+  names(l_mcmc_loop$priors$means$foi_init) <- names(l_cntr_spec_params)
+  l_mcmc_loop$priors$means[l_mcmc_sel$parnam] <- l_mcmc_sel$df[l_mcmc_sel$parnam]
+  rm(l_mcmc_sel)
 }
 
 # from l_fit_params
@@ -43,14 +46,16 @@ if (F) {
 # LLH: -23682.9 (params: 0.268,0.0734,2.18e-06,0.286,     0.0974,0.114,0.108,0.127)
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-l_mcmc_loop$niter=30e3
+# length of mcmc chain
+l_mcmc_loop$niter=1e3
+# print every nth rejected proposal
+l_mcmc_loop$print_freq=5
 # dataframe for results
 df_mcmc_params <- fcn_create_df_mcmc(list_mcmc_loop = l_mcmc_loop,list_data = l_data)
 
 # upper limits for (some) parameters
-l_mcmc_loop$priors$param_upper_lims = c("p_F"=1,"slow_progr_expdep"=1/3,
-                                        "foi_init"=0.65) # ,"foi_exp_last_yrs"=1.1
-#
+l_mcmc_loop$priors$param_upper_lims = c("p_F"=1,"slow_progr_expdep"=1/3,"foi_init"=0.65) 
+# "foi_exp_last_yrs"=1.1 #
 # standard deviations of the proposal distribution (using a lognorm!)
 l_mcmc_loop$rel_step_size <- 0.3/100
 l_mcmc_loop$priors$SD=with(l_mcmc_loop, lapply( priors$means, function(x) if (length(x)>1) { 

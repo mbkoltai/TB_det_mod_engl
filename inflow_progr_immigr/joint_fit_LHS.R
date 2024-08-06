@@ -9,7 +9,7 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # assign the fitting params
 l_fit_params = list(p_F=0.7, sigma_F=0.04,
-                    sigma_S_baseval=5/1e4, slow_progr_expdep=0.08,
+                    slowprogr_baseval=5/1e4, slow_progr_expdep=0.08,
                     k_recov=1/8,
                     foi_init=list( "India"=0.048,"Pakistan"=0.066,
                                    "Bangladesh"=0.05, "Sub_Saharan_Africa"=0.055) )
@@ -22,11 +22,11 @@ colnames(lhs_partable)[(ncol(lhs_partable)-4):ncol(lhs_partable)] <- c(paste0("L
       names(l_fit_params$foi_init)), "LLH_sum")
 
 # convert to relevant ranges, columns: 
-# 1) p_F 2) sigma_F 3) sigma_S_baseval 4) slow_progr_expdep 
+# 1) p_F 2) sigma_F 3) slowprogr_baseval 4) slow_progr_expdep 
 # 5) foi_init.India 6) foi_init.Pakistan 7) foi_init.Bangladesh 8) foi_init.Sub_Saharan_Africa
 lhs_partable[,1] <- qunif(lhs_partable[,1],min=1/4,max=0.999) # 1) p_F
 lhs_partable[,2] <- qunif(lhs_partable[,2],min=1/20,max=1) # 2) sigma_F
-lhs_partable[,3] <- 10^qunif(lhs_partable[,3],min=-6,max=-3) # 3) sigma_S_baseval
+lhs_partable[,3] <- 10^qunif(lhs_partable[,3],min=-6,max=-3) # 3) slowprogr_baseval
 lhs_partable[,4] <- qunif(lhs_partable[,4],min=1/20,max=1/3) # 4) slow_progr_expdep
 lhs_partable[,5] <- qunif(lhs_partable[,5],min=1/20,max=1/2) # 5) k_recov
 # 
@@ -44,9 +44,9 @@ for (k_lhs in 1:nrow(lhs_partable)) {
   ll_lhs$foi_init <- as.list(lhs_partable[k_lhs,grepl("foi",colnames(lhs_partable))])
   names(ll_lhs$foi_init) <- gsub("foi_init.","",names(ll_lhs$foi_init))
   
-   if (max( with(ll_lhs,sigma_S_baseval*exp(slow_progr_expdep*(0:35))) ) < 1) {
+   if (max( with(ll_lhs,slowprogr_baseval*exp(slow_progr_expdep*(0:35))) ) < 1) {
      
-     print( paste0("max(sigmaS)=",signif(max(with(ll_lhs,sigma_S_baseval*exp(slow_progr_expdep*(0:35)))),3))) 
+     print( paste0("max(sigmaS)=",signif(max(with(ll_lhs,slowprogr_baseval*exp(slow_progr_expdep*(0:35)))),3))) 
      
 # CALC
   # joint_CoB_UK_params$k_recov <- lhs_partable$k_recov[k_lhs]
@@ -84,8 +84,8 @@ write_csv(lhs_partable,
 
 lhs_partable %>% filter(if_all(everything(), ~ . !=0) & LLH_sum>(-30e3)) %>%
   rowid_to_column(var="n_iter") %>% 
-  mutate(log_sigma_S_baseval=log10(sigma_S_baseval)) %>% 
-  select(!sigma_S_baseval) %>%
+  mutate(log_slowprogr_baseval=log10(slowprogr_baseval)) %>% 
+  select(!slowprogr_baseval) %>%
   pivot_longer(!c(n_iter,contains("LLH")),names_to = "param_name") %>%
 ggplot(aes(x=value)) + # ,colour = LLH_sum
   facet_wrap(~param_name,nrow=2,scales="free_x") + 
