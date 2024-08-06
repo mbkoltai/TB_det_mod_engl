@@ -501,6 +501,17 @@ run_joint_ode_dde_model <- function(l_pop_params) {
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# generate proposal distrib 
+
+fcn_prop_distrib_covar <- function(list_mcmc_loop) {
+  prop_distr <- with(list_mcmc_loop,covar_def_weight*mvrnorm(1,mu=as.numeric(unlist(priors$means)),
+                                                          Sigma=scaling_fact*covar_matr_def ) +
+                       (1-covar_def_weight)*mvrnorm(1,mu=as.numeric(unlist(priors$means)),
+                                                    Sigma=scaling_fact*covar_matr_mcmc))
+  return(prop_distr)
+}
+
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # create dataframe for mcmc results
 

@@ -28,8 +28,8 @@ if (F) {
   l_mcmc_sel<-list(); l_mcmc_sel$df <- tail(df_mcmc_params %>% filter(ACCEPT),1)
   l_mcmc_sel$parnam <- setdiff(names(l_mcmc_loop$priors$means),"foi_init")
   l_mcmc_loop$priors$means$foi_init <- as.list(l_mcmc_sel$df %>% select(contains("foi")))
-  names(l_mcmc_loop$priors$means$foi_init) <- names(l_cntr_spec_params)
   l_mcmc_loop$priors$means[l_mcmc_sel$parnam] <- l_mcmc_sel$df[l_mcmc_sel$parnam]
+  names(l_mcmc_loop$priors$means$foi_init) <- names(l_cntr_spec_params)
   rm(l_mcmc_sel)
 }
 
@@ -50,6 +50,7 @@ if (F) {
 l_mcmc_loop$niter=1e3
 # print every nth rejected proposal
 l_mcmc_loop$print_freq=5
+
 # dataframe for results
 df_mcmc_params <- fcn_create_df_mcmc(list_mcmc_loop = l_mcmc_loop,list_data = l_data)
 
@@ -60,6 +61,15 @@ l_mcmc_loop$priors$param_upper_lims = c("p_F"=1,"slow_progr_expdep"=1/3,"foi_ini
 l_mcmc_loop$rel_step_size <- 0.3/100
 l_mcmc_loop$priors$SD=with(l_mcmc_loop, lapply( priors$means, function(x) if (length(x)>1) { 
   lapply(x, function(x_l) x_l*rel_step_size)} else { x*rel_step_size } ))
+# covariance matrix
+l_mcmc_loop$covar_def_weight <- 0.05
+l_mcmc_loop$covar_use_log <- T
+l_mcmc_loop$scaling_fact <- 0.65
+l_mcmc_loop$covar_matr_def <- diag(as.numeric(unlist(l_mcmc_loop$priors$SD)))
+l_mcmc_loop$covar_matr_mcmc <- matrix(0,ncol=length(l_mcmc_loop$fit_col_names),
+                                      nrow=length(l_mcmc_loop$fit_col_names))
+# generate from multivar normal
+# scaling_fact=0.63
 
 ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN THE LOOP

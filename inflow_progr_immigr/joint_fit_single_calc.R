@@ -28,12 +28,12 @@ l_fit_params = list(p_F=0.7, sigma_F=0.04,
 
 # OR load from MCMC sampling ...
 if (F) {
-  df_mcmc_sel <- tail(df_mcmc_params %>% filter(ACCEPT),1)
-  l_fit_params$foi_init <- as.list(df_mcmc_sel[,paste0("foi_init.",names(l_cntr_spec_params))])
+  l_mcmc_sel<-list(); l_mcmc_sel$df <- tail(df_mcmc_params %>% filter(ACCEPT),1)
+  l_mcmc_sel$parnam <- setdiff(joint_CoB_UK_params$fit_param_names,"foi_init")
+  l_fit_params$foi_init <- as.list(l_mcmc_sel$df[,paste0("foi_init.",names(l_cntr_spec_params))])
   names(l_fit_params$foi_init) <- names(l_cntr_spec_params)
-  l_fit_params[setdiff(joint_CoB_UK_params$fit_param_names,"foi_init")] <- df_mcmc_sel[
-                      setdiff(joint_CoB_UK_params$fit_param_names,"foi_init")]
-  rm(df_mcmc_sel); signif(unlist(l_fit_params[joint_CoB_UK_params$fit_param_names]),3)
+  l_fit_params[l_mcmc_sel$parnam] <- l_mcmc_sel$df[l_mcmc_sel$parnam]
+  rm(l_mcmc_sel); signif(unlist(l_fit_params[joint_CoB_UK_params$fit_param_names]),3)
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 

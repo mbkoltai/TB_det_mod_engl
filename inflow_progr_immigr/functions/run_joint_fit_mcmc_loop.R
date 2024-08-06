@@ -16,11 +16,18 @@ for (k_iter in 1:l_mcmc_loop$niter){
   # >1 ITERATIONS
     l_int_mcmc$currentx = l_int_mcmc$last_accepted_pars
     names(l_int_mcmc$currentx)=l_mcmc_loop$fit_col_names
+    # without covariance
+    if (l_mcmc_loop$covar_use_log) {
+      if (l_int_mcmc$k_acc>2) {
+      l_mcmc_loop$covar_matr_mcmc <- cov( df_mcmc_params[1:(l_int_mcmc$k_iter-1),] %>%
+                                           filter(ACCEPT) %>% select(l_mcmc_loop$fit_col_names) )
+      }
+      l_int_mcmc$proposedx <- fcn_prop_distrib_covar(list_mcmc_loop = l_mcmc_loop)
+    } else {
     l_int_mcmc$proposedx = rnorm(n=length(l_int_mcmc$currentx),
                            mean=l_int_mcmc$last_accepted_pars,
                            sd=unlist(l_mcmc_loop$priors$SD) )
-    # exp( rnorm(n=length(l_int_mcmc$currentx),
-    #     mean=log(l_int_mcmc$last_accepted_pars), sd=l_mcmc_loop$priors$SD ) )
+    }
     names(l_int_mcmc$proposedx)=l_mcmc_loop$fit_col_names
   }
   
@@ -154,3 +161,6 @@ rm(list = c("l_int_mcmc","k_iter"))
 #   foi_init=as.list(
 #     l_int_mcmc$proposedx[grepl("foi_init",names(l_int_mcmc$proposedx))]) )
 #
+#
+# exp( rnorm(n=length(l_int_mcmc$currentx),
+#     mean=log(l_int_mcmc$last_accepted_pars), sd=l_mcmc_loop$priors$SD ) )

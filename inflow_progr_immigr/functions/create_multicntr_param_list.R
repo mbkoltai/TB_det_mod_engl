@@ -145,3 +145,7 @@ l_data$l_ONS_data <- l_ONS_data; rm(l_ONS_data)
 
 rm(list = ls()[(nchar(ls())<6 & !grepl("=",ls())) | grepl("flag",ls()) | 
       grepl("fcn_CoB_death_rate_byage|vars_to_rm|url|dupl_col|k_multi|lbunch",ls())] )
+
+# package conflicts
+conflicted::conflict_prefer("select", "dplyr")
+conflicted::conflict_prefer("filter", "dplyr")
