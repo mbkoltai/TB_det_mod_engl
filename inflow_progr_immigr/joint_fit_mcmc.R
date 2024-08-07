@@ -30,7 +30,7 @@ if (F) {
   l_mcmc_loop$priors$means$foi_init <- as.list(l_mcmc_sel$df %>% select(contains("foi")))
   l_mcmc_loop$priors$means[l_mcmc_sel$parnam] <- l_mcmc_sel$df[l_mcmc_sel$parnam]
   names(l_mcmc_loop$priors$means$foi_init) <- names(l_cntr_spec_params)
-  rm(l_mcmc_sel)
+  rm(l_mcmc_sel); signif(unlist(l_mcmc_loop$priors$means),3)
 }
 
 # from l_fit_params
@@ -44,21 +44,25 @@ if (F) {
 # LLH: -24478.62 (params: 0.393,0.126, 0.000318,0.1186    0.0518,0.0586,0.0561,0.0627)
 # LLH: -24092.2 (params: 0.355,0.109, 5.52e-05,0.182,     0.0623,0.0706,0.067,0.0767)
 # LLH: -23682.9 (params: 0.268,0.0734,2.18e-06,0.286,     0.0974,0.114,0.108,0.127)
+# LLH: -23672.4 (params: 0.135,0.115,0.000166,0.123,0.162,0.158,0.39,0.238,0.29)
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # length of mcmc chain
-l_mcmc_loop$niter=1e3
+l_mcmc_loop$niter=2e4
 # print every nth rejected proposal
 l_mcmc_loop$print_freq=5
 
 # dataframe for results
 df_mcmc_params <- fcn_create_df_mcmc(list_mcmc_loop = l_mcmc_loop,list_data = l_data)
 
-# upper limits for (some) parameters
-l_mcmc_loop$priors$param_upper_lims = c("p_F"=1,"slow_progr_expdep"=1/3,"foi_init"=0.65) 
-# "foi_exp_last_yrs"=1.1 #
+# lower limits for parameters
+l_mcmc_loop <- fcn_set_par_lims(list_mcmc = l_mcmc_loop,
+                                upper_lim_pars = c("p_F"=1,"slow_progr_expdep"=1/3),
+                                lower_lim_pars = c("k_recov"=1/10),foi_vals = 0.65 )
+
 # standard deviations of the proposal distribution (using a lognorm!)
-l_mcmc_loop$rel_step_size <- 0.3/100
+l_mcmc_loop$rel_step_size <- 0.0001/2 # 5e-06
 l_mcmc_loop$priors$SD=with(l_mcmc_loop, lapply( priors$means, function(x) if (length(x)>1) { 
   lapply(x, function(x_l) x_l*rel_step_size)} else { x*rel_step_size } ))
 # covariance matrix
@@ -68,8 +72,6 @@ l_mcmc_loop$scaling_fact <- 0.65
 l_mcmc_loop$covar_matr_def <- diag(as.numeric(unlist(l_mcmc_loop$priors$SD)))
 l_mcmc_loop$covar_matr_mcmc <- matrix(0,ncol=length(l_mcmc_loop$fit_col_names),
                                       nrow=length(l_mcmc_loop$fit_col_names))
-# generate from multivar normal
-# scaling_fact=0.63
 
 ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN THE LOOP
@@ -159,9 +161,10 @@ l_mcmc_loop$l_post_sample_results = fcn_sample_poster_run_sims(
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by TIME SINCE ENTRY (facets by year, x-axis t since entry)
 # log_flag=F
-fcn_plot_multiple_joint_fits(sel_var="n_t_5yr", 
-                             list_mcmc_loop=l_mcmc_loop,
+fcn_plot_multiple_joint_fits(list_post_sample_results = l_mcmc_loop$l_post_sample_results,
                              list_ets_data=l_data$l_ets_plot_multi_cntr,
+                             sel_var="n_t_5yr", 
+                             list_mcmc_loop=l_mcmc_loop,
                              list_cntr_spec_params=l_cntr_spec_params,
                              plot_theme=joint_CoB_UK_params$standard_theme)
 # SAVE
@@ -173,9 +176,10 @@ if (F) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by AGE (facets by years, x-axis age)
 # log_flag=F
-fcn_plot_multiple_joint_fits(sel_var="age", flag_ets_line=T,
-                             list_mcmc_loop=l_mcmc_loop,
+fcn_plot_multiple_joint_fits(list_post_sample_results = l_mcmc_loop$l_post_sample_results,
                              list_ets_data=l_data$l_ets_plot_multi_cntr,
+                             sel_var="age", flag_ets_line=T,
+                             list_mcmc_loop=l_mcmc_loop,
                              list_cntr_spec_params=l_cntr_spec_params,
                              plot_theme=joint_CoB_UK_params$standard_theme)
 # SAVE
@@ -186,11 +190,12 @@ if (F) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by year & Age (facets by age, x-axis year)
-fcn_plot_multiple_joint_fits(list_mcmc_loop=l_mcmc_loop,
+fcn_plot_multiple_joint_fits(list_post_sample_results = l_mcmc_loop$l_post_sample_results,
+                             list_ets_data=l_data$l_ets_plot_multi_cntr,
                              sel_var="age", x_var="year",
                              facet_2nd_var="age",k_age=13,
                              flag_ets_line=T,flag_aggreg_age=T,
-                             list_ets_data=l_data$l_ets_plot_multi_cntr,
+                             list_mcmc_loop=l_mcmc_loop,
                              list_cntr_spec_params=l_cntr_spec_params,
                              plot_theme=joint_CoB_UK_params$standard_theme)
 # SAVE
@@ -202,11 +207,13 @@ if (F) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by year & Age (facets by age, x-axis year)
-fcn_plot_multiple_joint_fits(list_mcmc_loop=l_mcmc_loop,
-                    sel_var="n_t_5yr", x_var = "year",
+fcn_plot_multiple_joint_fits(
+                    list_post_sample_results = l_mcmc_loop$l_post_sample_results,
+                    list_ets_data=l_data$l_ets_plot_multi_cntr,
+                    sel_var="n_t_5yr", x_var="year",
                     facet_2nd_var="n_t_5yr",# flag_aggreg_age = T,k_age = 13,
                     flag_ets_line=T,
-                    list_ets_data=l_data$l_ets_plot_multi_cntr,
+                    list_mcmc_loop=l_mcmc_loop,
                     list_cntr_spec_params=l_cntr_spec_params,
                     plot_theme=joint_CoB_UK_params$standard_theme)
 # SAVE

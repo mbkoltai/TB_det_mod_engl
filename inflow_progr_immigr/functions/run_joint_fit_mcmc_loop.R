@@ -22,10 +22,11 @@ for (k_iter in 1:l_mcmc_loop$niter){
       l_mcmc_loop$covar_matr_mcmc <- cov( df_mcmc_params[1:(l_int_mcmc$k_iter-1),] %>%
                                            filter(ACCEPT) %>% select(l_mcmc_loop$fit_col_names) )
       }
-      l_int_mcmc$proposedx <- fcn_prop_distrib_covar(list_mcmc_loop = l_mcmc_loop)
+      l_int_mcmc$proposedx <- fcn_prop_distrib_covar(list_mcmc_loop = l_mcmc_loop,
+                                                     list_int_mcmc=l_int_mcmc)
     } else {
     l_int_mcmc$proposedx = rnorm(n=length(l_int_mcmc$currentx),
-                           mean=l_int_mcmc$last_accepted_pars,
+                           mean=l_int_mcmc$currentx,
                            sd=unlist(l_mcmc_loop$priors$SD) )
     }
     names(l_int_mcmc$proposedx)=l_mcmc_loop$fit_col_names
@@ -89,8 +90,8 @@ for (k_iter in 1:l_mcmc_loop$niter){
                            prior_SD=l_mcmc_loop$priors$SD,
                            param_up_lims=l_mcmc_loop$priors$param_upper_lims) ) )
     # sum of likelihoods
-    df_mcmc_params$LLH_sum[l_int_mcmc$k_iter] = sum(unlist(lapply(names(l_data$l_ets_plot_multi_cntr), 
-                             function(x) l_int_mcmc$l_incid_age_tfrom_imm[[x]]$LLH)))
+    df_mcmc_params$LLH_sum[l_int_mcmc$k_iter] = sum( unlist(lapply(names(l_data$l_ets_plot_multi_cntr), 
+                             function(x) l_int_mcmc$l_incid_age_tfrom_imm[[x]]$LLH)) )
     df_mcmc_params[l_int_mcmc$k_iter,"post_LLH"] = df_mcmc_params$LLH_sum[l_int_mcmc$k_iter] + 
                                                 df_mcmc_params$prior_LLH[l_int_mcmc$k_iter]
     # infinite LLH values
@@ -124,9 +125,11 @@ for (k_iter in 1:l_mcmc_loop$niter){
                      l_int_mcmc$k_iter-(l_int_mcmc$k_acc+l_int_mcmc$k_nan),"/",
                      l_int_mcmc$k_iter,"). LLH: ",
                      round(df_mcmc_params[l_int_mcmc$k_iter,"post_LLH"],1), l_int_mcmc$par_string_round ) )
-        }
-    }
-}
+        } # print reject (every nth)
+    } # proposal rejected
+    
+} # END of whole loop
+
 
 rm(list = c("l_int_mcmc","k_iter"))
 

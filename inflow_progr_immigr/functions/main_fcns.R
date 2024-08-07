@@ -1,7 +1,8 @@
 ### libraries --------------
 lapply(c("tidyverse","zoo",
          "deSolve","nleqslv","rootSolve","matlib","Matrix", # solvers/linalg
-         "lhs","socialmixr","httr","tictoc","wpp2019"), library, character.only=T)
+         "lhs","socialmixr","httr","tictoc","wpp2019",
+         "tmvtnorm","MASS"), library, character.only=T)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # Function to parse named arguments

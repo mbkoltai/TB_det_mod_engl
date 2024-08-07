@@ -501,17 +501,55 @@ run_joint_ode_dde_model <- function(l_pop_params) {
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# generate proposal distrib 
+# generate proposal distrib, using multivariate normal distr --------------
 
-fcn_prop_distrib_covar <- function(list_mcmc_loop) {
-  prop_distr <- with(list_mcmc_loop,covar_def_weight*mvrnorm(1,mu=as.numeric(unlist(priors$means)),
-                                                          Sigma=scaling_fact*covar_matr_def ) +
-                       (1-covar_def_weight)*mvrnorm(1,mu=as.numeric(unlist(priors$means)),
-                                                    Sigma=scaling_fact*covar_matr_mcmc))
+fcn_prop_distrib_covar <- function(list_mcmc_loop,list_int_mcmc) {
+  if (!list_mcmc_loop$TRUNC) {
+  prop_distr <- with(list_mcmc_loop,covar_def_weight*mvrnorm(1,mu=list_int_mcmc$currentx,
+                                       Sigma=scaling_fact*covar_matr_def ) +
+                       (1-covar_def_weight)*mvrnorm(1,mu=list_int_mcmc$currentx,
+                                       Sigma=scaling_fact*covar_matr_mcmc)) 
+  } else {
+  # truncated distrib
+    prop_distr <- with(list_mcmc_loop,
+                     covar_def_weight*rtmvnorm(n=1,mean=list_int_mcmc$currentx,
+                                                sigma=scaling_fact*covar_matr_def,
+                                                lower=list_mcmc_loop$priors$param_lower_lims,
+                                                upper=list_mcmc_loop$priors$param_upper_lims) +
+                                  (1-covar_def_weight)*rtmvnorm(1,mean=list_int_mcmc$currentx,
+                                    sigma=scaling_fact*covar_matr_mcmc,
+                                    lower=list_mcmc_loop$priors$param_lower_lims,
+                                    upper=list_mcmc_loop$priors$param_upper_lims))
+                                       }
   return(prop_distr)
 }
 
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# set limits for params
+fcn_set_par_lims <- function(list_mcmc,
+                             upper_lim_pars,
+                             lower_lim_pars,
+                             foi_vals) {
+  if (length(lower_lim_pars)>1) {  
+    search_pars_low <- paste0(names(lower_lim_pars),collapse="|") 
+  } else {search_pars_low <- names(lower_lim_pars)}
+  list_mcmc$priors$param_lower_lims <- c(rep(0,length(unlist(list_mcmc$priors$means))))
+  names(list_mcmc$priors$param_lower_lims)=names(unlist(list_mcmc$priors$means))
+  list_mcmc$priors$param_lower_lims[grepl(search_pars_low,names(unlist(list_mcmc$priors$means)))] <- lower_lim_pars
+  # upper limits for (some) parameters
+  list_mcmc$priors$param_upper_lims = c(rep(Inf,length(unlist(list_mcmc$priors$means))))
+  names(list_mcmc$priors$param_upper_lims)=names(unlist(list_mcmc$priors$means))
+  if (length(upper_lim_pars)>1) {
+    search_pars_up <- paste0(names(upper_lim_pars),collapse="|") } else {search_pars_up <- names(upper_lim_pars)}
+  list_mcmc$priors$param_upper_lims[grepl(search_pars_up,
+                                          names(unlist(list_mcmc$priors$means)))] <- upper_lim_pars
+  list_mcmc$priors$param_upper_lims[grepl("foi",names(unlist(list_mcmc$priors$means)))] <- foi_vals
+  return(list_mcmc)
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # create dataframe for mcmc results
 
@@ -931,6 +969,9 @@ fcn_cap_fit_pars <- function(joint_params,list_mcmc_loop,list_int_mcmc,slowprogr
         with(joint_params,(1:n_age)-1)*list_int_mcmc$proposedx["slow_progr_expdep"]) ) )
   }
   
+  # no parameter shld be <0
+  list_int_mcmc$proposedx[list_int_mcmc$proposedx<0] = 1/1e5
+  
   return(list_int_mcmc)
   
 }
@@ -1026,15 +1067,16 @@ if (log_flag) {p + scale_y_log10()} else {p}
 # PLOT MULTIPLE JOINT FITS by selected variable
 
 fcn_plot_multiple_joint_fits <- function(
-    list_mcmc_loop,  
+    list_post_sample_results,
+    list_ets_data,
     sel_var, x_var=NULL, facet_2nd_var="year",
     flag_aggreg_age=F,k_age=NA,
     flag_xlab=F, flag_ets_line=F,
-    list_ets_data,
+    list_mcmc_loop,  
     list_cntr_spec_params,
     plot_theme) {
   
-  list_post_sample_results=list_mcmc_loop$l_post_sample_results
+  # list_post_sample_results=list_mcmc_loop$l_post_sample_results
   
   if (is.null(x_var)) {x_var=sel_var}
   
@@ -1134,6 +1176,7 @@ fcn_sample_poster_run_sims <- function(sample_size,
       sigma_F=list_post_sample$df_sel$sigma_F[k_par], 
       slowprogr_baseval=list_post_sample$df_sel$slowprogr_baseval[k_par], 
       slow_progr_expdep=list_post_sample$df_sel$slow_progr_expdep[k_par],
+      k_recov=list_post_sample$df_sel$k_recov[k_par],
       foi_init=list( "India"=list_post_sample$df_sel$foi_init.India[k_par],
                      "Pakistan"=list_post_sample$df_sel$foi_init.Pakistan[k_par], 
                      "Bangladesh"=list_post_sample$df_sel$foi_init.Bangladesh[k_par],
