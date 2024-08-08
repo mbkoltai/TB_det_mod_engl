@@ -501,6 +501,19 @@ run_joint_ode_dde_model <- function(l_pop_params) {
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# generate mcmc arguments list from last accepted param set of last mcmc --------------
+fcn_lmcmc_from_last_acc_param_df_mcmc <- function(list_mcmc,df_mcmc,cntr_names) {
+  l_mcmc_sel<-list(); l_mcmc_sel$df <- tail(df_mcmc %>% filter(ACCEPT),1)
+  l_mcmc_sel$parnam <- setdiff(names(list_mcmc$priors$means),"foi_init")
+  list_mcmc$priors$means$foi_init <- as.list(l_mcmc_sel$df %>% select(contains("foi")))
+  list_mcmc$priors$means[l_mcmc_sel$parnam] <- l_mcmc_sel$df[l_mcmc_sel$parnam]
+  names(list_mcmc$priors$means$foi_init) <- cntr_names # names(l_cntr_spec_params)
+  rm(l_mcmc_sel)
+  message(signif(unlist(list_mcmc$priors$means),3))
+  return(list_mcmc)
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # create mcmc arguments list --------------
 
 fcn_create_l_mcmc <- function(joint_params,

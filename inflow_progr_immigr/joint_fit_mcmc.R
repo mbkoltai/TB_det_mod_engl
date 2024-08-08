@@ -25,18 +25,10 @@ l_mcmc_loop <- fcn_create_l_mcmc(joint_params = joint_CoB_UK_params,
 # ... OR from last iteration of MCMC
 if (F) {
   # tail(df_mcmc_params %>% filter(ACCEPT),1)$post_LLH
-  l_mcmc_sel<-list(); l_mcmc_sel$df <- tail(df_mcmc_params %>% filter(ACCEPT),1)
-  l_mcmc_sel$parnam <- setdiff(names(l_mcmc_loop$priors$means),"foi_init")
-  l_mcmc_loop$priors$means$foi_init <- as.list(l_mcmc_sel$df %>% select(contains("foi")))
-  l_mcmc_loop$priors$means[l_mcmc_sel$parnam] <- l_mcmc_sel$df[l_mcmc_sel$parnam]
-  names(l_mcmc_loop$priors$means$foi_init) <- names(l_cntr_spec_params)
-  rm(l_mcmc_sel); signif(unlist(l_mcmc_loop$priors$means),3)
+  fcn_lmcmc_from_last_acc_param_df_mcmc(list_mcmc=l_mcmc_loop,
+          df_mcmc=df_mcmc_params, cntr_names=names(l_cntr_spec_params))
 }
 
-# from l_fit_params
-# if (F) {
-#   l_mcmc_loop$priors$means <- l_fit_params[joint_CoB_UK_params$fit_param_names]
-# }
 
 # LLH: -24156.2 (params:  0.132,0.171,0.000267,0.0995,    0.391,0.425,0.268,0.385)
 # LLH: -25952.8 (params:  0.311,0.329,0.000446,0.11,      0.0859,0.0837,0.0817,0.0831)
