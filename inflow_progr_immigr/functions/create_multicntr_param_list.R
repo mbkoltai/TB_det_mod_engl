@@ -49,7 +49,7 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
   joint_CoB_UK_params$fit_param_names <- c("p_F","sigma_F","slowprogr_baseval","slow_progr_expdep","k_recov",
                                            "foi_init") # 
   # DDE (discrete model) parameters
-  joint_CoB_UK_params$t_step_CoB=1/8
+  joint_CoB_UK_params$t_step_CoB=1/4
   joint_CoB_UK_params$CoB_model_type=c("ode","dde")[2]
   joint_CoB_UK_params$scaling_fact_initguess=c(1,1/2,1/5,1/4,1/3)
   

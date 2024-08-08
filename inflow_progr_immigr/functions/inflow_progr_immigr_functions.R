@@ -508,8 +508,7 @@ fcn_lmcmc_from_last_acc_param_df_mcmc <- function(list_mcmc,df_mcmc,cntr_names) 
   list_mcmc$priors$means$foi_init <- as.list(l_mcmc_sel$df %>% select(contains("foi")))
   list_mcmc$priors$means[l_mcmc_sel$parnam] <- l_mcmc_sel$df[l_mcmc_sel$parnam]
   names(list_mcmc$priors$means$foi_init) <- cntr_names # names(l_cntr_spec_params)
-  rm(l_mcmc_sel)
-  message(signif(unlist(list_mcmc$priors$means),3))
+  # message(signif(unlist(list_mcmc$priors$means),3))
   return(list_mcmc)
 }
 
@@ -928,6 +927,8 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
                                                       joint_pars = joint_params,
                                                       list_cntr_spec_pars = list_cntr_spec_params,
                                                       l_vect_foi = NA)
+      # message(dim(list_sols$CoB_dyn_sol))
+      # message(dim(list_sols$df_dom))
       
       }
     
@@ -943,10 +944,12 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
                           sigma_F=fit_params$sigma_F) )
     } else {
       list_incid_age_tfrom_imm[[sel_eth_group]][["result"]]=list_sols$df_dom
-                        }
+            }
     
     ########################## 
     
+      # message(paste0(signif(fit_params$sigma_S_vals,2),collapse=","))
+      
     list_incid_age_tfrom_imm[[sel_eth_group]][["LLH"]] = fcn_calc_log_llh(
       list_sol = list_sols,
       list_ets = list_ets_all_cntrs[[sel_eth_group]],
@@ -1262,7 +1265,7 @@ fcn_sample_poster_run_sims <- function(sample_size,
 
 fnc_reshape_modeloutput_matrix <- function(model_output,param_list,row_inds) {
   
-  # message(param_list$sigma_S)
+  # message(paste0(dim(model_output),collapse = ","))
   
   if (!is.null(dim(model_output))) {
   mm = as.matrix(t(as.data.frame(
@@ -1360,14 +1363,14 @@ calc_prior_prob <- function(prop_par,prior_means,prior_SD,param_up_lims) {
   for (k_name in grep("foi",names(prop_par),value=T)) {
     probs[k_name] <- dunif(prop_par[k_name], min=0,max=param_up_lims[k_name]) 
     }
-  # dunif(prop_par["foi_init.India"], min=0,max=param_up_lims["foi_init"]),
-  # dunif(prop_par["foi_init.Pakistan"], min=0,max=param_up_lims["foi_init"]),
-  # dunif(prop_par["foi_init.Bangladesh"], min=0,max=param_up_lims["foi_init"]),
-  # dunif(prop_par["foi_init.Sub_Saharan_Africa"],
-  #       min=0,max=param_up_lims["foi_init"])
   return(probs)
 }
 
+
+# dunif(prop_par["foi_init.India"], min=0,max=param_up_lims["foi_init"]),
+# dunif(prop_par["foi_init.Pakistan"], min=0,max=param_up_lims["foi_init"]),
+# dunif(prop_par["foi_init.Bangladesh"], min=0,max=param_up_lims["foi_init"]),
+# dunif(prop_par["foi_init.Sub_Saharan_Africa"], min=0,max=param_up_lims["foi_init"])
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # list_sol=list_joint_sol, list_ets=l_ets_plot
@@ -1640,8 +1643,8 @@ fcn_df_ETS_plot <- function(ETS_tsince_aggr,sel_eth,cob_params,joint_params) {
   
   # row indices
   ets_row_inds <- seq.default(
-    ( min(ETS_tsince_aggr$year) - joint_params$data_start_year)/joint_params$t_step_uk,
-    (1/2+max(ETS_tsince_aggr$year) - joint_params$data_start_year)/joint_params$t_step_uk,
+    ( min(ETS_tsince_aggr$year) - joint_params$data_start_year), # /joint_params$t_step_uk
+    (1/2+max(ETS_tsince_aggr$year) - joint_params$data_start_year), # /joint_params$t_step_uk
     by=1)
   
   # ETS DATA in matrix format (has years 2006-2018)
