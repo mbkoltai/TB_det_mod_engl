@@ -52,7 +52,7 @@ l_mcmc_loop <- fcn_set_par_lims(list_mcmc = l_mcmc_loop,
                                 lower_lim_pars = c("p_F"=1/10, "sigma_F"=1/6,"k_recov"=1/10),
                                 foi_vals = 0.65 )
 # standard deviations of the proposal distribution (using a lognorm!)
-l_mcmc_loop = fcn_set_l_mcmc_params(list_mcmc = l_mcmc_loop,rel_step_size=1e-5,
+l_mcmc_loop = fcn_set_l_mcmc_params(list_mcmc = l_mcmc_loop,rel_step_size=1e-4,
                            covar_use_log=T,
                            covar_start=10,
                            covar_def_weight=0.05,
