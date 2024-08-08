@@ -10,21 +10,18 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # constant elements of mcmc param list
-l_mcmc_loop$foi_sel_opt <-  "const"
-l_mcmc_loop$folder_path <- paste0("output/inflow_progr_immigr/mcmc/joint_fits/")
-l_mcmc_loop$CoB_model_type <- joint_CoB_UK_params$CoB_model_type
-l_mcmc_loop$fit_col_names <- c(setdiff(joint_CoB_UK_params$fit_param_names,"foi_init"),
-                               paste0("foi_init.",names(l_cntr_spec_params)))
+l_mcmc_loop <- fcn_create_l_mcmc(joint_params = joint_CoB_UK_params, 
+                  folder_path = "output/inflow_progr_immigr/mcmc/joint_fits/",
+                  foi_sel_opt="const",
+                  CoB_model_type = joint_CoB_UK_params$CoB_model_type,
+                  cntr_names = names(l_cntr_spec_params),
+                  list_prior_means = list(p_F=0.37, sigma_F=0.35,slowprogr_baseval=4/1e4, 
+                                          slow_progr_expdep=0.12,k_recov=1/4,
+                                          foi_init=list("India"=0.069,"Pakistan"=0.067,
+                                                        "Bangladesh"=0.063,"Sub_Saharan_Africa"=0.068) ) )
 
-# REJECT (614/665). LLH: -24678.9 (params: 0.225,0.305,0.000396,0.096,0.332,0.135,0.206,0.232,0.212)
 
-# assign priors for the fitting params manually
-l_mcmc_loop$priors$means <- list(p_F=0.37, sigma_F=0.35,
-                                slowprogr_baseval=4/1e4, slow_progr_expdep=0.12,
-                                k_recov=1/4,
-                                foi_init=list(
-                                  "India"=0.069,"Pakistan"=0.067,
-                                  "Bangladesh"=0.063,"Sub_Saharan_Africa"=0.068) )
+
 # ... OR from last iteration of MCMC
 if (F) {
   # tail(df_mcmc_params %>% filter(ACCEPT),1)$post_LLH

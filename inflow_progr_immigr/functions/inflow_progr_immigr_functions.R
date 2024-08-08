@@ -501,6 +501,33 @@ run_joint_ode_dde_model <- function(l_pop_params) {
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# create mcmc arguments list --------------
+
+fcn_create_l_mcmc <- function(joint_params,
+                              folder_path, foi_sel_opt,
+                              CoB_model_type,cntr_names,
+                              list_prior_means) {
+  
+  list_mcmc <- list()
+  list_mcmc$folder_path <- folder_path # "output/inflow_progr_immigr/mcmc/joint_fits/"
+  list_mcmc$foi_sel_opt <-  foi_sel_opt # "const"
+  list_mcmc$CoB_model_type <- CoB_model_type # joint_params$CoB_model_type
+  list_mcmc$fit_col_names <- c(setdiff(joint_params$fit_param_names,"foi_init"),
+                               paste0("foi_init.",cntr_names)) # names(l_cntr_spec_params)
+  
+  # assign priors for the fitting params manually
+  list_mcmc$priors$means <- list_prior_means
+  # list(p_F=0.37, sigma_F=0.35,
+  #                                slowprogr_baseval=4/1e4, slow_progr_expdep=0.12,
+  #                                k_recov=1/4,
+  #                                foi_init=list(
+  #                                  "India"=0.069,"Pakistan"=0.067,
+  #                                  "Bangladesh"=0.063,"Sub_Saharan_Africa"=0.068) )
+  
+  return(list_mcmc)
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # generate proposal distrib, using multivariate normal distr --------------
 
 fcn_prop_distrib_covar <- function(list_mcmc_loop,list_int_mcmc) {
