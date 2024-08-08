@@ -64,8 +64,9 @@ df_mcmc_params <- fcn_create_df_mcmc(list_mcmc_loop = l_mcmc_loop,
 
 # lower limits for parameters
 l_mcmc_loop <- fcn_set_par_lims(list_mcmc = l_mcmc_loop,
-                                upper_lim_pars = c("p_F"=1,"slow_progr_expdep"=1/3),
-                                lower_lim_pars = c("k_recov"=1/10),foi_vals = 0.65 )
+                                upper_lim_pars = c("p_F"=1,"sigma_F"=1,"slow_progr_expdep"=1/3),
+                                lower_lim_pars = c("p_F"=1/10, "sigma_F"=1/10,"k_recov"=1/10),
+                                foi_vals = 0.65 )
 
 # standard deviations of the proposal distribution (using a lognorm!)
 l_mcmc_loop$rel_step_size <- 0.0001/2 # 5e-06
@@ -74,6 +75,7 @@ l_mcmc_loop$priors$SD=with(l_mcmc_loop, lapply( priors$means, function(x) if (le
 # covariance matrix: shld it be used?
 l_mcmc_loop$covar_use_log <- T
 # params
+l_mcmc_loop$covar_start <- 10
 l_mcmc_loop$covar_def_weight <- 0.05
 l_mcmc_loop$scaling_fact <- 0.65
 l_mcmc_loop$covar_matr_def <- diag(as.numeric(unlist(l_mcmc_loop$priors$SD)))

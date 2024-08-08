@@ -18,11 +18,12 @@ for (k_iter in 1:l_mcmc_loop$niter){
     names(l_int_mcmc$currentx)=l_mcmc_loop$fit_col_names
     # without covariance
     if (l_mcmc_loop$covar_use_log) {
-      if (l_int_mcmc$k_acc>20) {
-      l_mcmc_loop$covar_matr_mcmc <- cov( df_mcmc_params[1:(l_int_mcmc$k_iter-1),] %>%
-                                           filter(ACCEPT) %>% select(l_mcmc_loop$fit_col_names) )
+      if (l_int_mcmc$k_acc>l_mcmc_loop$covar_start) {
+        # message("use covar matr")
+      l_mcmc_loop$covar_matr_mcmc <- cov( df_mcmc_params %>% filter(ACCEPT) %>% #[1:(l_int_mcmc$k_iter-1),]
+                                            select(l_mcmc_loop$fit_col_names) )
       }
-      l_int_mcmc$proposedx <- fcn_prop_distrib_covar(list_mcmc_loop = l_mcmc_loop,
+      l_int_mcmc$proposedx <- fcn_prop_distrib_covar(list_mcmc_loop=l_mcmc_loop,
                                                      list_int_mcmc=l_int_mcmc)
     } else {
     l_int_mcmc$proposedx = rnorm(n=length(l_int_mcmc$currentx),
