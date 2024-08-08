@@ -18,7 +18,7 @@ for (k_iter in 1:l_mcmc_loop$niter){
     names(l_int_mcmc$currentx)=l_mcmc_loop$fit_col_names
     # without covariance
     if (l_mcmc_loop$covar_use_log) {
-      if (l_int_mcmc$k_acc>2) {
+      if (l_int_mcmc$k_acc>20) {
       l_mcmc_loop$covar_matr_mcmc <- cov( df_mcmc_params[1:(l_int_mcmc$k_iter-1),] %>%
                                            filter(ACCEPT) %>% select(l_mcmc_loop$fit_col_names) )
       }
@@ -28,10 +28,11 @@ for (k_iter in 1:l_mcmc_loop$niter){
     l_int_mcmc$proposedx = rnorm(n=length(l_int_mcmc$currentx),
                            mean=l_int_mcmc$currentx,
                            sd=unlist(l_mcmc_loop$priors$SD) )
-    }
     names(l_int_mcmc$proposedx)=l_mcmc_loop$fit_col_names
+    }
+    
   }
-  
+
   ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
   # CAP some params to avoid nonsensical values
   l_int_mcmc <- fcn_cap_fit_pars(joint_params = joint_CoB_UK_params,
@@ -41,7 +42,7 @@ for (k_iter in 1:l_mcmc_loop$niter){
   
   ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
   
-  # calculate for one set of parameters
+  # restruct as hierarch list
   l_int_mcmc$l_prop_distr = c(
     l_int_mcmc$proposedx[setdiff(joint_CoB_UK_params$fit_param_names,"foi_init") ],
     list(foi_init=as.list(l_int_mcmc$proposedx[grepl("foi_init",names(l_int_mcmc$proposedx))])) )
@@ -86,7 +87,8 @@ for (k_iter in 1:l_mcmc_loop$niter){
     
     # probability wrt priors
     df_mcmc_params$prior_LLH[l_int_mcmc$k_iter] = sum(
-      log( calc_prior_prob(l_int_mcmc$proposedx, prior_means=unlist(l_mcmc_loop$priors$means), 
+      log( calc_prior_prob(prop_par=l_int_mcmc$proposedx, 
+                           prior_means=unlist(l_mcmc_loop$priors$means), 
                            prior_SD=l_mcmc_loop$priors$SD,
                            param_up_lims=l_mcmc_loop$priors$param_upper_lims) ) )
     # sum of likelihoods
@@ -109,8 +111,9 @@ for (k_iter in 1:l_mcmc_loop$niter){
     # fill in current params
     df_mcmc_params[l_int_mcmc$k_iter,l_mcmc_loop$fit_col_names]=l_int_mcmc$proposedx
     # ACCEPT proposal?
-    if (runif(1)<l_int_mcmc$A & !is.na(l_int_mcmc$A)) {
+    if ( runif(1)<l_int_mcmc$A & !is.na(l_int_mcmc$A) ) {
       l_int_mcmc$k_acc=l_int_mcmc$k_acc+1
+      # record as accepted param
       l_int_mcmc$last_accepted_pars <- l_int_mcmc$proposedx
       l_int_mcmc$last_accepted_post_LLH = df_mcmc_params[l_int_mcmc$k_iter,"post_LLH"]
       df_mcmc_params$ACCEPT[l_int_mcmc$k_iter] = T
@@ -133,6 +136,8 @@ for (k_iter in 1:l_mcmc_loop$niter){
 
 rm(list = c("l_int_mcmc","k_iter"))
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # list(
 #   p_F=l_int_mcmc$proposedx["p_F"], 
 #   sigma_F=l_int_mcmc$proposedx["sigma_F"], 

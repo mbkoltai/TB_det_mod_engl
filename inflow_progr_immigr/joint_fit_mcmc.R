@@ -16,9 +16,12 @@ l_mcmc_loop$CoB_model_type <- joint_CoB_UK_params$CoB_model_type
 l_mcmc_loop$fit_col_names <- c(setdiff(joint_CoB_UK_params$fit_param_names,"foi_init"),
                                paste0("foi_init.",names(l_cntr_spec_params)))
 
+# REJECT (614/665). LLH: -24678.9 (params: 0.225,0.305,0.000396,0.096,0.332,0.135,0.206,0.232,0.212)
+
 # assign priors for the fitting params manually
 l_mcmc_loop$priors$means <- list(p_F=0.37, sigma_F=0.35,
                                 slowprogr_baseval=4/1e4, slow_progr_expdep=0.12,
+                                k_recov=1/4,
                                 foi_init=list(
                                   "India"=0.069,"Pakistan"=0.067,
                                   "Bangladesh"=0.063,"Sub_Saharan_Africa"=0.068) )
@@ -44,17 +47,20 @@ if (F) {
 # LLH: -24478.62 (params: 0.393,0.126, 0.000318,0.1186    0.0518,0.0586,0.0561,0.0627)
 # LLH: -24092.2 (params: 0.355,0.109, 5.52e-05,0.182,     0.0623,0.0706,0.067,0.0767)
 # LLH: -23682.9 (params: 0.268,0.0734,2.18e-06,0.286,     0.0974,0.114,0.108,0.127)
+# with k_recov
 # LLH: -23672.4 (params: 0.135,0.115,0.000166,0.123,0.162,0.158,0.39,0.238,0.29)
+# LLH: -23270.8 (params: 0.154,0.12,9.42e-05,0.148,0.193,0.145,0.177,0.32,0.426)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # length of mcmc chain
-l_mcmc_loop$niter=2e4
+l_mcmc_loop$niter=1e3
 # print every nth rejected proposal
 l_mcmc_loop$print_freq=5
 
 # dataframe for results
-df_mcmc_params <- fcn_create_df_mcmc(list_mcmc_loop = l_mcmc_loop,list_data = l_data)
+df_mcmc_params <- fcn_create_df_mcmc(list_mcmc_loop = l_mcmc_loop,
+                                     cntr_names = names(l_data$l_ets_plot_multi_cntr))
 
 # lower limits for parameters
 l_mcmc_loop <- fcn_set_par_lims(list_mcmc = l_mcmc_loop,
@@ -65,13 +71,16 @@ l_mcmc_loop <- fcn_set_par_lims(list_mcmc = l_mcmc_loop,
 l_mcmc_loop$rel_step_size <- 0.0001/2 # 5e-06
 l_mcmc_loop$priors$SD=with(l_mcmc_loop, lapply( priors$means, function(x) if (length(x)>1) { 
   lapply(x, function(x_l) x_l*rel_step_size)} else { x*rel_step_size } ))
-# covariance matrix
-l_mcmc_loop$covar_def_weight <- 0.05
+# covariance matrix: shld it be used?
 l_mcmc_loop$covar_use_log <- T
+# params
+l_mcmc_loop$covar_def_weight <- 0.05
 l_mcmc_loop$scaling_fact <- 0.65
 l_mcmc_loop$covar_matr_def <- diag(as.numeric(unlist(l_mcmc_loop$priors$SD)))
 l_mcmc_loop$covar_matr_mcmc <- matrix(0,ncol=length(l_mcmc_loop$fit_col_names),
                                       nrow=length(l_mcmc_loop$fit_col_names))
+# use truncated distrib?
+l_mcmc_loop$TRUNC<-T
 
 ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN THE LOOP

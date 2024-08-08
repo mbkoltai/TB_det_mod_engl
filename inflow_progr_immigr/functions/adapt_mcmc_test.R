@@ -34,3 +34,22 @@ if( (i %% l_adapt$thin)==0){
 
 plot(l_adapt$scaling_vect[1:(l_adapt$thinning_const/10)],ylim=c(0,1),cex=1/3,type="b")
 abline(h=c(0,1),col="red")
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# truncated distrib in mcmc
+
+m_prop_distr <- matrix(NA,ncol = length(unlist(l_mcmc_loop$priors$means)),nrow = 1e3)
+
+for (k_t in 1:nrow(m_prop_distr)) {
+  tic(); m_prop_distr[k_t,] <- fcn_prop_distrib_covar(list_mcmc_loop = l_mcmc_loop,list_int_mcmc=l_int_mcmc); toc()
+  print(k_t)
+}
+
+colnames(m_prop_distr) <- names(unlist(l_mcmc_loop$priors$means))
+# k_recov
+hist(m_prop_distr[,"k_recov"],breaks = 20)
+hist(df_mcmc_params$k_recov,breaks = 20)
+#
+hist(m_prop_distr[,"slowprogr_baseval"],breaks=20)
+hist(df_mcmc_params$slowprogr_baseval,breaks = 20)

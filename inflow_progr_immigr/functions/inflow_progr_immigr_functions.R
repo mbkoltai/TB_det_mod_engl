@@ -504,26 +504,33 @@ run_joint_ode_dde_model <- function(l_pop_params) {
 # generate proposal distrib, using multivariate normal distr --------------
 
 fcn_prop_distrib_covar <- function(list_mcmc_loop,list_int_mcmc) {
-  if (!list_mcmc_loop$TRUNC) {
-  prop_distr <- with(list_mcmc_loop,covar_def_weight*mvrnorm(1,mu=list_int_mcmc$currentx,
-                                       Sigma=scaling_fact*covar_matr_def ) +
-                       (1-covar_def_weight)*mvrnorm(1,mu=list_int_mcmc$currentx,
-                                       Sigma=scaling_fact*covar_matr_mcmc)) 
-  } else {
-  # truncated distrib
+  
+  # print(with(list_mcmc_loop,list_int_mcmc$currentx))
+  
+  if (list_mcmc_loop$TRUNC) {
+    cov_baseline <- ifelse(any(c(list_mcmc_loop$covar_matr_mcmc)>0),list_mcmc_loop$covar_def_weight,1)
+    if (!any(c(list_mcmc_loop$covar_matr_mcmc)>0)) {
+    list_mcmc_loop$covar_matr_mcmc <- list_mcmc_loop$covar_matr_def }
+    # truncated distrib
     prop_distr <- with(list_mcmc_loop,
-                     covar_def_weight*rtmvnorm(n=1,mean=list_int_mcmc$currentx,
-                                                sigma=scaling_fact*covar_matr_def,
-                                                lower=list_mcmc_loop$priors$param_lower_lims,
-                                                upper=list_mcmc_loop$priors$param_upper_lims) +
-                                  (1-covar_def_weight)*rtmvnorm(1,mean=list_int_mcmc$currentx,
-                                    sigma=scaling_fact*covar_matr_mcmc,
-                                    lower=list_mcmc_loop$priors$param_lower_lims,
-                                    upper=list_mcmc_loop$priors$param_upper_lims))
-                                       }
+                       cov_baseline*rtmvnorm(n=1,mean=list_int_mcmc$currentx,
+                                                 sigma=scaling_fact*covar_matr_def,
+                                                 lower=priors$param_lower_lims,
+                                                 upper=priors$param_upper_lims) +
+                         (1-cov_baseline)*rtmvnorm(1,mean=list_int_mcmc$currentx,
+                                                       sigma=scaling_fact*covar_matr_mcmc,
+                                                       lower=priors$param_lower_lims,
+                                                       upper=priors$param_upper_lims))
+  } else {
+    prop_distr <- with(list_mcmc_loop,covar_def_weight*mvrnorm(1,mu=list_int_mcmc$currentx,
+                                             Sigma=scaling_fact*covar_matr_def ) +
+                         (1-covar_def_weight)*mvrnorm(1,mu=list_int_mcmc$currentx,
+                                             Sigma=scaling_fact*covar_matr_mcmc))
+  }
+  prop_distr <- as.numeric(prop_distr)
+  names(prop_distr)=list_mcmc_loop$fit_col_names
   return(prop_distr)
 }
-
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -553,13 +560,13 @@ fcn_set_par_lims <- function(list_mcmc,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # create dataframe for mcmc results
 
-fcn_create_df_mcmc <- function(list_mcmc_loop,list_data) {
+fcn_create_df_mcmc <- function(list_mcmc_loop,cntr_names) {
   df_mcmc_params=data.frame(matrix(NA,nrow=list_mcmc_loop$niter,
                                    ncol=length(c(names(unlist(list_mcmc_loop$priors$means)),
-                                                 paste0("LLH.",names(list_data$l_ets_plot_multi_cntr)), 
+                                                 paste0("LLH.",cntr_names), # names(list_data$l_ets_plot_multi_cntr)
                                                  "prior_LLH","LLH_sum", "post_LLH","ACCEPT")) ) )
   colnames(df_mcmc_params) <- c(names(unlist(list_mcmc_loop$priors$means)),
-                                paste0("LLH.",names(list_data$l_ets_plot_multi_cntr)), 
+                                paste0("LLH.",cntr_names), 
                                 "prior_LLH","LLH_sum", "post_LLH","ACCEPT")
   # initial condition for parameters
   df_mcmc_params[1,names(unlist(list_mcmc_loop$priors$means))] <- c(unlist(list_mcmc_loop$priors$means))
@@ -937,17 +944,25 @@ fcn_cap_fit_pars <- function(joint_params,list_mcmc_loop,list_int_mcmc,slowprogr
   # slow_progr_expdep
   if (list_int_mcmc$proposedx[names(list_int_mcmc$currentx) %in% "slow_progr_expdep"] >
       list_mcmc_loop$priors$param_upper_lims["slow_progr_expdep"] ) {
+    message("slow_progr_expdep too high")
     list_int_mcmc$proposedx[names(list_int_mcmc$currentx) %in% "slow_progr_expdep"] = 
       list_mcmc_loop$priors$param_upper_lims["slow_progr_expdep"]
   }
   
   # foi_init
-  if ( any( list_int_mcmc$proposedx[grepl("foi_init",names(list_int_mcmc$currentx))] > 
-            list_mcmc_loop$priors$param_upper_lims["foi_init"] ) ) {
-    list_int_mcmc$proposedx[grepl("foi_init",names(list_int_mcmc$currentx))][
-      list_int_mcmc$proposedx[grepl("foi_init",names(list_int_mcmc$currentx))] > 
-        list_mcmc_loop$priors$param_upper_lims["foi_init"] ] = 
-      list_mcmc_loop$priors$param_upper_lims["foi_init"]
+  foi_crit_T <- list_int_mcmc$proposedx[grepl("foi_init",names(list_int_mcmc$currentx))] > 
+    list_mcmc_loop$priors$param_upper_lims[
+      grepl("foi_init",names(list_mcmc_loop$priors$param_upper_lims))]
+  if ( any( foi_crit_T ) ) {
+    
+    message( paste0("FOI too high: ",
+                   paste0(gsub("foi_init.","",grep("foi", list_mcmc_loop$fit_col_names, value = TRUE)),
+                          collapse = ",") )  )
+    
+    list_int_mcmc$proposedx[grep("foi_init", names(list_int_mcmc$proposedx))][
+      list_int_mcmc$proposedx[grep("foi_init", names(list_int_mcmc$proposedx))] > 
+        list_mcmc_loop$priors$param_upper_lims[grepl("foi_init",names(list_mcmc_loop$priors$param_upper_lims))] ] = 
+      list_mcmc_loop$priors$param_upper_lims[grepl("foi_init",names(list_mcmc_loop$priors$param_upper_lims))]
   }
   
   # foi_exp_last_yrs
@@ -962,6 +977,7 @@ fcn_cap_fit_pars <- function(joint_params,list_mcmc_loop,list_int_mcmc,slowprogr
   # max of slow progression should not be larger than ...
   if ( max(list_int_mcmc$proposedx["slowprogr_baseval"]*exp(
     with(joint_params,(1:n_age)-1)*list_int_mcmc$proposedx["slow_progr_expdep"]) ) > slowprogr_max) {
+    
     message(paste0("scale down baseline sigma_S (",list_int_mcmc$k_iter,")"))
     ### 
     list_int_mcmc$proposedx["slowprogr_baseval"] = list_int_mcmc$proposedx["slowprogr_baseval"]*(
@@ -970,7 +986,7 @@ fcn_cap_fit_pars <- function(joint_params,list_mcmc_loop,list_int_mcmc,slowprogr
   }
   
   # no parameter shld be <0
-  list_int_mcmc$proposedx[list_int_mcmc$proposedx<0] = 1/1e5
+  # list_int_mcmc$proposedx[list_int_mcmc$proposedx<0] = 1/1e5
   
   return(list_int_mcmc)
   
@@ -1284,7 +1300,7 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
 calc_prior_prob <- function(prop_par,prior_means,prior_SD,param_up_lims) {
   alpha_par=2
   # return probabilities
-  c(
+  probs <- c(
     # (1) p_F
     dbeta(x=prop_par["p_F"],shape1=alpha_par,
           shape2=alpha_par*(1-prior_means["p_F"])/prior_means["p_F"]),
@@ -1297,13 +1313,19 @@ calc_prior_prob <- function(prop_par,prior_means,prior_SD,param_up_lims) {
                           sd=abs(log(prior_means["slowprogr_baseval"])) ),
     # (4) age dependence of slow progression over the age of 60
     dunif(prop_par["slow_progr_expdep"],
-                            min=0,max=param_up_lims["slow_progr_expdep"]),
+                            min=0,max=param_up_lims["slow_progr_expdep"]) # ,
     # (5) initial foi_init
-    dunif(prop_par["foi_init.India"], min=0,max=param_up_lims["foi_init"]),
-    dunif(prop_par["foi_init.Pakistan"], min=0,max=param_up_lims["foi_init"]),
-    dunif(prop_par["foi_init.Bangladesh"], min=0,max=param_up_lims["foi_init"]),
-    dunif(prop_par["foi_init.Sub_Saharan_Africa"],
-                                      min=0,max=param_up_lims["foi_init"]) )
+     )
+  
+  for (k_name in grep("foi",names(prop_par),value=T)) {
+    probs[k_name] <- dunif(prop_par[k_name], min=0,max=param_up_lims[k_name]) 
+    }
+  # dunif(prop_par["foi_init.India"], min=0,max=param_up_lims["foi_init"]),
+  # dunif(prop_par["foi_init.Pakistan"], min=0,max=param_up_lims["foi_init"]),
+  # dunif(prop_par["foi_init.Bangladesh"], min=0,max=param_up_lims["foi_init"]),
+  # dunif(prop_par["foi_init.Sub_Saharan_Africa"],
+  #       min=0,max=param_up_lims["foi_init"])
+  return(probs)
 }
 
 
