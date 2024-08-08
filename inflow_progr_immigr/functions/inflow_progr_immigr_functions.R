@@ -1779,7 +1779,7 @@ fcn_wrangle_popdyn_to_df <- function(pop_dyn_matr,pop_dom_pars,age_max) {
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# ODE system for whole immigrant population
+# ODE system for whole immigrant population -----------------
 if (F) {
 deriv_pop_linear_age_timefromimmigr <- function(time, state_vars, parms) {
   with(parms,{
@@ -1795,6 +1795,24 @@ deriv_pop_linear_age_timefromimmigr <- function(time, state_vars, parms) {
   })
 }
 
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# annual change of popul in CoB
+deriv_pop_struct <- function(time, state_vars, pop_params) {
+# get params
+  with(pop_params,{
+    if (time>n_switch_yr){
+      death_rates <- m_CoB_deaths_by_age[time-n_switch_yr,]
+      n_birth_year_n <- ann_births_from_1950[time-n_switch_yr]
+    } else {
+      death_rates <- death_rate_1950
+      n_birth_year_n <- ann_births_before_1950[time]
+    }
+    
+    dN_dt <- c(n_birth_year_n,rep(0,n_age-1)) + (1/d_age)*c(0,state_vars[1:(n_age-1)]) -
+      (1/(d_age) + death_rates)*state_vars
+    return(c(dN_dt)) })
 }
 
 # -rep(1-m_forcing_LT_prop[time,]^(1/fast_emigr_dur),n_fast)
@@ -2013,18 +2031,6 @@ deriv_pop_linear_age_timefromimmigr <- function(time, state_vars, parms) {
 # # cntr_orig_params$death_rate_1950 <- c(v_death_stat)
 # # cntr_orig_params$ann_births_before_1950
 # 
-# deriv_pop_struct <- function(time, state_vars, pop_params) {
-#   with(pop_params,{
-#     if (time>n_switch_yr){
-#       death_rates <- m_CoB_deaths_by_age[time-n_switch_yr,] 
-#       n_birth_year_n <- ann_births[time-n_switch_yr] } else {
-#         death_rates <- death_rate_1950
-#         n_birth_year_n <- ann_births_before_1950[time]
-#       }
-#     dN_dt <- c(n_birth_year_n,rep(0,n_age-1)) + (1/d_age)*c(0,state_vars[1:(n_age-1)]) - 
-#       (1/(d_age) + death_rates)*state_vars
-#     return(c(dN_dt)) })
-# }
 # 
 # ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###

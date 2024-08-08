@@ -4,9 +4,9 @@ if (T) {
   
   # simple exponential
   joint_CoB_UK_params$sigma_S <- with(joint_CoB_UK_params,
-                                   sigma_S_baseval*exp(slow_progr_expdep*(0:(n_age-1))))
+                                   slowprogr_baseval*exp(slow_progr_expdep*(0:(n_age-1))))
   } else { 
-    joint_CoB_UK_params$sigma_S <- sigma_S_baseval 
+    joint_CoB_UK_params$sigma_S <- slowprogr_baseval 
 }
 
 # extra params
@@ -167,7 +167,7 @@ joint_CoB_UK_params$CoB_tot_pop_hist <- CoB_tot_pop_hist; rm(CoB_tot_pop_hist)
 
 
 # exponential starting at a given age, until then flat sigmaS
-# cntr_orig_params$sigma_S <- rep(cntr_orig_params$sigma_S_baseval, cntr_orig_params$n_age)
+# cntr_orig_params$sigma_S <- rep(cntr_orig_params$slowprogr_baseval, cntr_orig_params$n_age)
 # cntr_orig_params$sigma_S[with(cntr_orig_params,slow_progr_age:n_age)] <- with(
 #   cntr_orig_params,
-#   sigma_S_baseval*exp(slow_progr_expdep*((slow_progr_age:n_age)-slow_progr_age)) )
+#   slowprogr_baseval*exp(slow_progr_expdep*((slow_progr_age:n_age)-slow_progr_age)) )

@@ -1,5 +1,9 @@
 # load functions
 if (!exists("parse_args")) { source("inflow_progr_immigr/functions/main_fcns.R") }
+# package conflicts
+conflicted::conflict_prefer("select", "dplyr")
+conflicted::conflict_prefer("filter", "dplyr")
+
 source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 source("inflow_progr_immigr/functions/load_foi_estims.R")
 
@@ -77,7 +81,7 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
   joint_CoB_UK_params[["CoB_init_cond"]]=with(joint_CoB_UK_params,
                              CoB_pop_dyn[nrow(CoB_pop_dyn)-(sim_end_yr-sim_start_yr),])
   # time_step for UK model
-  joint_CoB_UK_params$t_step_uk=1/8
+  joint_CoB_UK_params$t_step_uk=1/4
   
   for (k_multicntr_par in names_cntr_spec_params) {
     l_cntr_spec_params[[joint_CoB_UK_params$sel_eth_group]] = 
@@ -146,6 +150,3 @@ l_data$l_ONS_data <- l_ONS_data; rm(l_ONS_data)
 rm(list = ls()[(nchar(ls())<6 & !grepl("=",ls())) | grepl("flag",ls()) | 
       grepl("fcn_CoB_death_rate_byage|vars_to_rm|url|dupl_col|k_multi|lbunch",ls())] )
 
-# package conflicts
-conflicted::conflict_prefer("select", "dplyr")
-conflicted::conflict_prefer("filter", "dplyr")
