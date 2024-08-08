@@ -24,7 +24,7 @@ l_mcmc_loop <- fcn_create_l_mcmc(joint_params = joint_CoB_UK_params,
 # ... OR from last accept par of previous MCMC
 if (F) {
   # tail(df_mcmc_params %>% filter(ACCEPT),1)$post_LLH
-  fcn_lmcmc_from_last_acc_param_df_mcmc(list_mcmc=l_mcmc_loop,
+  l_mcmc_loop <- fcn_lmcmc_from_last_acc_param_df_mcmc(list_mcmc=l_mcmc_loop,
           df_mcmc=df_mcmc_params, cntr_names=names(l_cntr_spec_params))
   # message(signif(unlist(list_mcmc$priors$means),3))
 }
@@ -43,29 +43,20 @@ if (F) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # length of mcmc chain
-l_mcmc_loop$niter=1e3
+l_mcmc_loop$niter=60e3
 # print every nth rejected proposal
-l_mcmc_loop$print_freq=5
+l_mcmc_loop$print_freq=1e4
 # lower limits for parameters
 l_mcmc_loop <- fcn_set_par_lims(list_mcmc = l_mcmc_loop,
                                 upper_lim_pars = c("p_F"=1,"sigma_F"=1,"slow_progr_expdep"=1/3),
                                 lower_lim_pars = c("p_F"=1/10, "sigma_F"=1/6,"k_recov"=1/10),
                                 foi_vals = 0.65 )
 # standard deviations of the proposal distribution (using a lognorm!)
-l_mcmc_loop$rel_step_size <- 0.0001/2 # 5e-06
-l_mcmc_loop$priors$SD <- with(l_mcmc_loop, lapply( priors$means, function(x) if (length(x)>1) { 
-  lapply(x, function(x_l) x_l*rel_step_size)} else { x*rel_step_size } ))
-# covariance matrix: shld it be used?
-l_mcmc_loop$covar_use_log <- T
-# params
-l_mcmc_loop$covar_start <- 10
-l_mcmc_loop$covar_def_weight <- 0.05
-l_mcmc_loop$scaling_fact <- 0.65
-l_mcmc_loop$covar_matr_def <- diag(as.numeric(unlist(l_mcmc_loop$priors$SD)))
-l_mcmc_loop$covar_matr_mcmc <- matrix(0,ncol=length(l_mcmc_loop$fit_col_names),
-                                      nrow=length(l_mcmc_loop$fit_col_names))
-# use truncated distrib?
-l_mcmc_loop$TRUNC<-T
+l_mcmc_loop = fcn_set_l_mcmc_params(list_mcmc = l_mcmc_loop,rel_step_size=1e-5,
+                           covar_use_log=T,
+                           covar_start=10,
+                           covar_def_weight=0.05,
+                           scaling_fact=0.65, TRUNC=T)
 
 # dataframe for results
 df_mcmc_params <- fcn_create_df_mcmc(list_mcmc_loop = l_mcmc_loop,
@@ -94,7 +85,7 @@ if (T) {
 # trace LLH of accepted parsets
 plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH")  # ,cex=1/5
 # select burn-in threshold
-l_mcmc_loop$n_burn_in=round(0.58*sum(df_mcmc_params$ACCEPT,na.rm=T))
+l_mcmc_loop$n_burn_in=round(0.78*sum(df_mcmc_params$ACCEPT,na.rm=T))
 abline(v=l_mcmc_loop$n_burn_in,col="red")
 # mean of accepted params, folder names...
 l_mcmc_loop <- fcn_appendto_l_mcmc_loop(list_mcmc_loop = l_mcmc_loop,
@@ -153,7 +144,6 @@ l_mcmc_loop$l_post_sample_results = fcn_sample_poster_run_sims(
   list_mcmc_loop = l_mcmc_loop,
   list_cntr_spec_params = l_cntr_spec_params,
   list_ets_data = l_data$l_ets_plot_multi_cntr )
-# list_foi_estimates = l_foi_estimates
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 

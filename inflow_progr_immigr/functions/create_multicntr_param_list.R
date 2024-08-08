@@ -104,8 +104,6 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
 # remove unused variables
 for (xx in names(l_cntr_spec_params)) {
   l_cntr_spec_params[[xx]][c("CoB_pop_age_struct","death_rate_1950")] = NULL
-  # l_cntr_spec_params[[xx]]["ann_births_from_1950_from_1950"] = l_cntr_spec_params[[xx]]["ann_births_from_1950"]
-  # l_cntr_spec_params[[xx]]["ann_births_from_1950"] = NULL
 }
 
 # clean param list
@@ -146,6 +144,10 @@ l_data <- list()
 l_data$l_ets_plot_multi_cntr <- l_ets_plot_multi_cntr; rm(l_ets_plot_multi_cntr)
 l_data$l_ONS_data <- l_ONS_data; rm(l_ONS_data)
 
-rm(list = ls()[(nchar(ls())<6 & !grepl("=",ls())) | grepl("flag",ls()) | 
+rm(list=ls()[(nchar(ls())<6 & !grepl("=",ls())) | grepl("flag",ls()) | 
       grepl("fcn_CoB_death_rate_byage|vars_to_rm|url|dupl_col|k_multi|lbunch",ls())] )
 
+
+### ### ### ### ### ### ### ### ### ### ### ### 
+# l_cntr_spec_params[[xx]]["ann_births_from_1950_from_1950"] = l_cntr_spec_params[[xx]]["ann_births_from_1950"]
+# l_cntr_spec_params[[xx]]["ann_births_from_1950"] = NULL

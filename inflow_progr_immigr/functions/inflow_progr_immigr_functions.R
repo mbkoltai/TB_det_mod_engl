@@ -540,6 +540,30 @@ fcn_create_l_mcmc <- function(joint_params,
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# add params to mcmc re covar matrix, step size --------------
+fcn_set_l_mcmc_params <- function(list_mcmc, rel_step_size, # SD_per_param,
+                                  covar_use_log,covar_start,covar_def_weight,scaling_fact,TRUNC) {
+  list_mcmc$rel_step_size <- rel_step_size# 0.0001/5 # 5e-06
+  list_mcmc$priors$SD <- with(list_mcmc, lapply( priors$means, function(x) if (length(x)>1) { 
+    lapply(x, function(x_l) x_l*rel_step_size)} else { x*rel_step_size } ))
+  # covariance matrix: shld it be used?
+  list_mcmc$covar_use_log <- covar_use_log # T
+  # params
+  list_mcmc$covar_start <- covar_start# 10
+  list_mcmc$covar_def_weight <- covar_def_weight # 0.05
+  list_mcmc$scaling_fact <- scaling_fact # 0.65
+  list_mcmc$covar_matr_def <- diag(as.numeric(unlist(list_mcmc$priors$SD)))
+  list_mcmc$covar_matr_mcmc <- matrix(0,ncol=length(list_mcmc$fit_col_names),
+                                      nrow=length(list_mcmc$fit_col_names))
+  # use truncated distrib?
+  list_mcmc$TRUNC <- TRUNC # T
+  
+  return(list_mcmc)
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # generate proposal distrib, using multivariate normal distr --------------
 
 fcn_prop_distrib_covar <- function(list_mcmc_loop,list_int_mcmc) {
