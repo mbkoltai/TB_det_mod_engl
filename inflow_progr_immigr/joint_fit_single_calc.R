@@ -118,7 +118,7 @@ if (F) {
 # simulate/plot ONE ETHNIC GROUP group -------------------
 
 l_fit_params$l_joint_fit_captions$x_sel=c("India","Pakistan",
-                             "Bangladesh","Sub_Saharan_Africa")[4]
+                             "Bangladesh","Sub_Saharan_Africa")[2]
 tic()
 l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
   sel_eth = l_fit_params$l_joint_fit_captions$x_sel,
@@ -130,8 +130,8 @@ toc()
 fcn_calc_log_llh(list_sol = l_incid_age_tfrom_imm$l_sol,
                  list_ets = l_data$l_ets_plot_multi_cntr$India,
                  default_params = joint_CoB_UK_params,
-                 new_params = c( l_fit_params, list(sigma_S=with(l_fit_params,slowprogr_baseval*exp(
-                                (0:35)*slow_progr_expdep)) ) ) )
+                 new_params = c(l_fit_params, list(sigma_S=with(l_fit_params,slowprogr_baseval*exp(
+                                ((1:joint_CoB_UK_params$n_age)-1)*slow_progr_expdep)) ) ) )
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 

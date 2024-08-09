@@ -14,11 +14,11 @@ for (k_iter in 1:l_mcmc_loop$niter){
     l_int_mcmc$proposedx=l_int_mcmc$currentx
   } else {
   # >1 ITERATIONS
-    l_int_mcmc$currentx = l_int_mcmc$last_accepted_pars
-    names(l_int_mcmc$currentx)=l_mcmc_loop$fit_col_names
+    l_int_mcmc$currentx = df_mcmc_params[l_int_mcmc$k_iter-1,l_mcmc_loop$fit_col_names] # l_int_mcmc$last_accepted_pars
+    # names(l_int_mcmc$currentx)=l_mcmc_loop$fit_col_names
     # without covariance
     if (l_mcmc_loop$covar_use_log) {
-      if (l_int_mcmc$k_acc>l_mcmc_loop$covar_start) {
+      if (l_int_mcmc$k_acc > l_mcmc_loop$covar_start) {
         # message("use covar matr")
       l_mcmc_loop$covar_matr_mcmc <- cov( df_mcmc_params %>% filter(ACCEPT) %>% #[1:(l_int_mcmc$k_iter-1),]
                                             select(l_mcmc_loop$fit_col_names) )
@@ -36,10 +36,12 @@ for (k_iter in 1:l_mcmc_loop$niter){
 
   ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
   # CAP some params to avoid nonsensical values
+  if (!l_mcmc_loop$TRUNC) {
   l_int_mcmc <- fcn_cap_fit_pars(joint_params = joint_CoB_UK_params,
                    list_mcmc_loop = l_mcmc_loop,
                    list_int_mcmc = l_int_mcmc,
                    slowprogr_max = 1/2)
+  }
   
   ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
   
@@ -93,7 +95,7 @@ for (k_iter in 1:l_mcmc_loop$niter){
                            prior_SD=l_mcmc_loop$priors$SD,
                            param_up_lims=l_mcmc_loop$priors$param_upper_lims) ) )
     # sum of likelihoods
-    df_mcmc_params$LLH_sum[l_int_mcmc$k_iter] = sum( unlist(lapply(names(l_data$l_ets_plot_multi_cntr), 
+    df_mcmc_params$LLH_sum[l_int_mcmc$k_iter] = sum( unlist(lapply(names(l_cntr_spec_params), 
                              function(x) l_int_mcmc$l_incid_age_tfrom_imm[[x]]$LLH)) )
     df_mcmc_params[l_int_mcmc$k_iter,"post_LLH"] = df_mcmc_params$LLH_sum[l_int_mcmc$k_iter] + 
                                                 df_mcmc_params$prior_LLH[l_int_mcmc$k_iter]
@@ -106,23 +108,26 @@ for (k_iter in 1:l_mcmc_loop$niter){
     
     # score
     if (l_int_mcmc$k_iter==1) { l_int_mcmc$A=1 } else {
-      l_int_mcmc$A = exp(df_mcmc_params[l_int_mcmc$k_iter,"post_LLH"] - l_int_mcmc$last_accepted_post_LLH) 
+      l_int_mcmc$A = exp(df_mcmc_params[l_int_mcmc$k_iter,"post_LLH"] - 
+                           df_mcmc_params[l_int_mcmc$k_iter-1,"post_LLH"] ) 
     }
     
     # fill in current params
-    df_mcmc_params[l_int_mcmc$k_iter,l_mcmc_loop$fit_col_names]=l_int_mcmc$proposedx
     # ACCEPT proposal?
-    if ( runif(1)<l_int_mcmc$A & !is.na(l_int_mcmc$A) ) {
+    if ( runif(1) < l_int_mcmc$A & !is.na(l_int_mcmc$A) ) {
       l_int_mcmc$k_acc=l_int_mcmc$k_acc+1
+      df_mcmc_params[l_int_mcmc$k_iter,l_mcmc_loop$fit_col_names]=l_int_mcmc$proposedx
       # record as accepted param
-      l_int_mcmc$last_accepted_pars <- l_int_mcmc$proposedx
-      l_int_mcmc$last_accepted_post_LLH = df_mcmc_params[l_int_mcmc$k_iter,"post_LLH"]
+      # l_int_mcmc$last_accepted_pars <- l_int_mcmc$proposedx
+      # l_int_mcmc$last_accepted_post_LLH = df_mcmc_params[l_int_mcmc$k_iter,"post_LLH"]
       df_mcmc_params$ACCEPT[l_int_mcmc$k_iter] = T
       # print accepter param values
       message(paste0("accept (",l_int_mcmc$k_acc,"/",l_int_mcmc$k_iter,"). LLH: ",
                      round(df_mcmc_params[l_int_mcmc$k_iter,"post_LLH"],1),
                      l_int_mcmc$par_string_round ) )
     } else {
+      # REJECTED
+      df_mcmc_params[l_int_mcmc$k_iter,] = df_mcmc_params[l_int_mcmc$k_iter-1,]
       df_mcmc_params$ACCEPT[l_int_mcmc$k_iter]=F
       if (l_int_mcmc$k_iter %% l_mcmc_loop$print_freq == 0) {
       message( paste0("REJECT (",

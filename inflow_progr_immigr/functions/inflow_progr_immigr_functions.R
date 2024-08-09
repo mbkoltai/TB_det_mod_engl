@@ -576,18 +576,18 @@ fcn_prop_distrib_covar <- function(list_mcmc_loop,list_int_mcmc) {
     list_mcmc_loop$covar_matr_mcmc <- list_mcmc_loop$covar_matr_def }
     # truncated distrib
     prop_distr <- with(list_mcmc_loop,
-                       cov_baseline*rtmvnorm(n=1,mean=list_int_mcmc$currentx,
+                       cov_baseline*rtmvnorm(n=1,mean=as.numeric(list_int_mcmc$currentx),
                                                  sigma=scaling_fact*covar_matr_def,
                                                  lower=priors$param_lower_lims,
                                                  upper=priors$param_upper_lims) +
-                         (1-cov_baseline)*rtmvnorm(1,mean=list_int_mcmc$currentx,
+                         (1-cov_baseline)*rtmvnorm(1,mean=as.numeric(list_int_mcmc$currentx),
                                                        sigma=scaling_fact*covar_matr_mcmc,
                                                        lower=priors$param_lower_lims,
                                                        upper=priors$param_upper_lims))
   } else {
-    prop_distr <- with(list_mcmc_loop,covar_def_weight*mvrnorm(1,mu=list_int_mcmc$currentx,
+    prop_distr <- with(list_mcmc_loop,covar_def_weight*mvrnorm(1,mu=as.numeric(list_int_mcmc$currentx),
                                              Sigma=scaling_fact*covar_matr_def ) +
-                         (1-covar_def_weight)*mvrnorm(1,mu=list_int_mcmc$currentx,
+                         (1-covar_def_weight)*mvrnorm(1,mu=as.numeric(list_int_mcmc$currentx),
                                              Sigma=scaling_fact*covar_matr_mcmc))
   }
   prop_distr <- as.numeric(prop_distr)
@@ -633,7 +633,7 @@ fcn_create_df_mcmc <- function(list_mcmc_loop,cntr_names) {
                                 "prior_LLH","LLH_sum", "post_LLH","ACCEPT")
   # initial condition for parameters
   df_mcmc_params[1,names(unlist(list_mcmc_loop$priors$means))] <- c(unlist(list_mcmc_loop$priors$means))
-  df_mcmc_params$ACCEPT[1]=T
+  # df_mcmc_params$ACCEPT[1]=T
   class(df_mcmc_params$ACCEPT)="logical"
   
   df_mcmc_params
@@ -1647,6 +1647,42 @@ ggplot(aes(x=year,y=value)) +
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# 
+
+fcn_joint_fit_caption_df_llh <- function(
+    list_fit_params,
+    list_incid_age_tfrom_imm,
+    list_cntr_spec_params,
+    joint_params,
+    l_ets_plot,
+    k_sel_fit_pars=NA) {
+
+  l_joint_fit <- list()
+  list_fit_params_caption <- list_fit_params[grep(pattern="foi",x=joint_params$fit_param_names,value=T,invert=T)]
+  l_joint_fit$caption_str=paste0( paste0(names(list_fit_params_caption),"=",
+              signif(unlist(list_fit_params_caption),digits=2),
+              collapse=","),
+              ",",ifelse(joint_params$flag_imm_scaling,
+              "scalefrom","noinflowscale"),
+              ifelse(joint_params$flag_imm_scaling,
+              joint_params$scale_start_yr,""), collapse=",")
+
+  l_joint_fit$df_llh_plot = data.frame(year=2006,n_t_5yr=30,
+              ethn=gsub("-Afr","\nAfr",
+              gsub("_","-",names(list_cntr_spec_params))),
+            LLH=paste0("LLH=",round(unlist(lapply(names(list_cntr_spec_params),
+                             function(xx) list_incid_age_tfrom_imm[[xx]]$LLH))),"\n",
+            "foi=",signif(unlist(list_fit_params$foi_init),3)),
+            value=0.8*unlist(lapply(names(l_ets_plot),
+            function(x)
+              max((l_ets_plot[[x]]$df_ets_plot %>%
+              group_by(year,n_t_5yr) %>%
+              summarise(value=sum(value)))$value) )))
+  l_joint_fit
+}
+
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # shape ETS data ---------------------------
 
 # ETS_time_since_entry_aggr,,levels(incid_age_tfrom_imm$age)
@@ -2101,38 +2137,6 @@ deriv_pop_struct <- function(time, state_vars, pop_params) {
 # 
 # ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# 
-# fcn_joint_fit_caption_df_llh <- function(
-#     list_fit_params,
-#     list_incid_age_tfrom_imm,
-#     list_cntr_spec_params,
-#     joint_params,
-#     l_ets_plot,
-#     k_sel_fit_pars=NA) {
-#   
-#   l_joint_fit <- list()
-#   list_fit_params_caption <- list_fit_params[joint_params$fit_param_names[!grepl("foi",joint_params$fit_param_names)]]
-#   l_joint_fit$caption_str=paste0( paste0(names(list_fit_params_caption),"=",
-#               signif(unlist(list_fit_params_caption),digits=2),
-#               collapse=","),
-#               ",",ifelse(joint_params$flag_imm_scaling,
-#               "scalefrom","noinflowscale"),
-#               ifelse(joint_params$flag_imm_scaling,
-#               joint_params$scale_start_yr,""), collapse=",")
-#   
-#   l_joint_fit$df_llh_plot = data.frame(year=2006,n_t_5yr=30,
-#               ethn=gsub("-Afr","\nAfr",
-#               gsub("_","-",names(list_cntr_spec_params))),
-#             LLH=paste0("LLH=",round(unlist(lapply(names(list_cntr_spec_params),
-#                              function(xx) list_incid_age_tfrom_imm[[xx]]$LLH))),"\n",
-#             "foi=",signif(unlist(list_fit_params$foi_init),3)),
-#             value=0.8*unlist(lapply(names(l_ets_plot), 
-#             function(x) 
-#               max((l_ets_plot[[x]]$df_ets_plot %>% 
-#               group_by(year,n_t_5yr) %>% 
-#               summarise(value=sum(value)))$value) )))
-#   l_joint_fit
-# }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###

@@ -43,16 +43,17 @@ if (F) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # length of mcmc chain
-l_mcmc_loop$niter=60e3
+l_mcmc_loop$niter=1e3
 # print every nth rejected proposal
-l_mcmc_loop$print_freq=1e4
+l_mcmc_loop$print_freq=l_mcmc_loop$niter/100
 # lower limits for parameters
 l_mcmc_loop <- fcn_set_par_lims(list_mcmc = l_mcmc_loop,
                                 upper_lim_pars = c("p_F"=1,"sigma_F"=1,"slow_progr_expdep"=1/3),
                                 lower_lim_pars = c("p_F"=1/10, "sigma_F"=1/6,"k_recov"=1/10),
                                 foi_vals = 0.65 )
 # standard deviations of the proposal distribution (using a lognorm!)
-l_mcmc_loop = fcn_set_l_mcmc_params(list_mcmc = l_mcmc_loop,rel_step_size=1e-4,
+l_mcmc_loop <- fcn_set_l_mcmc_params(list_mcmc = l_mcmc_loop,
+                          rel_step_size=1e-4,
                            covar_use_log=T,
                            covar_start=10,
                            covar_def_weight=0.05,
@@ -85,7 +86,7 @@ if (T) {
 # trace LLH of accepted parsets
 plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH")  # ,cex=1/5
 # select burn-in threshold
-l_mcmc_loop$n_burn_in=round(0.78*sum(df_mcmc_params$ACCEPT,na.rm=T))
+l_mcmc_loop$n_burn_in=round(0.68*sum(df_mcmc_params$ACCEPT,na.rm=T))
 abline(v=l_mcmc_loop$n_burn_in,col="red")
 # mean of accepted params, folder names...
 l_mcmc_loop <- fcn_appendto_l_mcmc_loop(list_mcmc_loop = l_mcmc_loop,
@@ -112,6 +113,21 @@ if(F) {
   dev.off()
 }
 
+# all iters (incl rejected)
+if (F) {
+df_mcmc_params[4e4:nrow(df_mcmc_params),] %>% 
+  filter(post_LLH>(-25e3)) %>%
+  select(contains(l_mcmc_loop$fit_col_names)) %>%
+  rownames_to_column(var="it") %>% 
+  mutate(it=as.numeric(it)) %>%
+  pivot_longer(!it) %>%
+ggplot(aes(x=it,y=value,group=1)) + facet_wrap(~name,scales = "free_y") +
+  geom_line(alpha=1/2) + 
+  geom_hline(data=data.frame(name=rep(l_mcmc_loop$fit_col_names,1),
+                    value=with(l_mcmc_loop$priors,c(param_lower_lims))) %>% # ,param_upper_lims
+               filter(!is.infinite(value)),aes(yintercept=value),color="red") +
+  theme_bw()
+}
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # caterpillar plot
 source("inflow_progr_immigr/functions/plot_mcmc_trace_caterpillar.R",print.eval=T)
@@ -120,6 +136,12 @@ if (F) {
          l_mcmc_loop$param_subfolder,"/param_traces.png") %>%
     ggsave(width=33,height=16,units="cm")
 }
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# cumul accept rate
+plot(100*((df_mcmc_params %>% rownames_to_column(var="it") %>% 
+    mutate(cumul_acc_rate=cumsum(ACCEPT)/as.numeric(it)))$cumul_acc_rate), # [1:2e3]
+    ylab="accept %",cex=1/4,type="b",log="y"); abline(h=c(1,0.1),col="red") #,ylim=c(0,1) 
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # correlations? scatter plots
