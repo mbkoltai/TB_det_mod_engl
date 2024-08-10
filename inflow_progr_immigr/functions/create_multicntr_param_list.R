@@ -3,6 +3,7 @@ if (!exists("parse_args")) { source("inflow_progr_immigr/functions/main_fcns.R")
 # package conflicts
 conflicted::conflict_prefer("select", "dplyr")
 conflicted::conflict_prefer("filter", "dplyr")
+conflicted::conflict_prefer("lag", "dplyr")
 
 source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 source("inflow_progr_immigr/functions/load_foi_estims.R")

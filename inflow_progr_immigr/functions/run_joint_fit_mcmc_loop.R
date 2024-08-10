@@ -14,15 +14,20 @@ for (k_iter in 1:l_mcmc_loop$niter){
     l_int_mcmc$proposedx=l_int_mcmc$currentx
   } else {
   # >1 ITERATIONS
-    l_int_mcmc$currentx = df_mcmc_params[l_int_mcmc$k_iter-1,l_mcmc_loop$fit_col_names] # l_int_mcmc$last_accepted_pars
-    # names(l_int_mcmc$currentx)=l_mcmc_loop$fit_col_names
+    l_int_mcmc$currentx = df_mcmc_params[l_int_mcmc$k_iter-1,l_mcmc_loop$fit_col_names] 
     # without covariance
-    if (l_mcmc_loop$covar_use_log) {
-      if (l_int_mcmc$k_acc > l_mcmc_loop$covar_start) {
+    if (l_mcmc_loop$covar_use_flag) {
+      if (l_int_mcmc$k_acc > l_mcmc_loop$covar_start*2) {
         # message("use covar matr")
-      l_mcmc_loop$covar_matr_mcmc <- cov( df_mcmc_params %>% filter(ACCEPT) %>% #[1:(l_int_mcmc$k_iter-1),]
-                                            select(l_mcmc_loop$fit_col_names) )
+        l_int_mcmc$covar_matr_mcmc <- cov( 
+                          df_mcmc_params[l_mcmc_loop$covar_start:nrow(df_mcmc_params),] %>% 
+                            filter(ACCEPT) %>% select(l_mcmc_loop$fit_col_names) )
+        # if (l_int_mcmc$k_acc %% 20==0) {
+        # message(paste0(signif(diag(l_int_mcmc$covar_matr_mcmc),2),collapse = ",")) }
+      } else {
+        l_int_mcmc$covar_matr_mcmc <- l_mcmc_loop$covar_matr_def; diag(l_int_mcmc$covar_matr_mcmc) <- 0
       }
+      
       l_int_mcmc$proposedx <- fcn_prop_distrib_covar(list_mcmc_loop=l_mcmc_loop,
                                                      list_int_mcmc=l_int_mcmc)
     } else {
@@ -60,7 +65,8 @@ for (k_iter in 1:l_mcmc_loop$niter){
     list_ets_all_cntrs=l_data$l_ets_plot_multi_cntr,
     flag_reshape=F)
 
-  l_int_mcmc$par_string_round <- paste0(" (params: ",paste0(signif(l_int_mcmc$proposedx,digits=3),collapse=","),
+  l_int_mcmc$par_string_round <- paste0(" (params: ",
+                                    paste0(signif(l_int_mcmc$proposedx,digits=3),collapse=","),
                                           ")",collapse = "")
   
   # Negative values in output
@@ -69,19 +75,20 @@ for (k_iter in 1:l_mcmc_loop$niter){
     message("Negative values in output!") 
     }
   
-  # NaNs/NAs in output
+  # NaNs in output
   if ( any( unlist(lapply( l_int_mcmc$l_incid_age_tfrom_imm, 
                 function(x) any(is.nan(x$result)) )) ) ) {
     l_int_mcmc$k_nan=l_int_mcmc$k_nan+1
     message( paste0("*** NaN in output! *** ", " (",l_int_mcmc$k_nan,"/",l_int_mcmc$k_iter,")", 
                     l_int_mcmc$par_string_round ) )
   }
+  
   # NA? (this usually if R0<1 so all inf classes 0 in 1975)
   if ( any( unlist(lapply( l_int_mcmc$l_incid_age_tfrom_imm, 
                            function(x) any(is.na(x$result)) )) ) ) {
     l_int_mcmc$k_NA=l_int_mcmc$k_NA+1
-    message( paste0("*** NA in output! *** ", " (",l_int_mcmc$k_NA,"/",l_int_mcmc$k_iter,")", 
-                    l_int_mcmc$par_string_round ) )
+    message( paste0("*** NA in output! *** ", " (",l_int_mcmc$k_NA,"/",l_int_mcmc$k_iter,")") )
+    # l_int_mcmc$par_string_round
   }
     
     # assign likelihoods by ethnicity
