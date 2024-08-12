@@ -88,10 +88,10 @@ fcn_plot_all_eth_ets_model_yearly_total(
   list_cntr_spec_params=l_cntr_spec_params)
 # SAVE
 if (F) {
-  paste0(c("output/inflow_progr_immigr/manual_fits/foi_",
-           l_fit_params$foi_opt,"/",
-           l_fit_params$l_joint_fit_captions$par_names,"/",
-           "all_eth_totals_fit_Ltypes.png"),collapse="") %>% 
+  paste0( l_fit_params$full_path,
+          # list(l_fit_params$full_path,
+          # paste0(l_mcmc_loop$folder_path,l_mcmc_loop$param_subfolder,"/"))[[2]],
+           "all_eth_totals_fit_Ltypes.png",collapse="") %>% 
     ggsave(width=44,height=22,units="cm")
 }
 
@@ -104,12 +104,12 @@ fcn_plot_joint_fit(sel_var="n_t_5yr",
     joint_params=joint_CoB_UK_params, fit_params=l_fit_params,
     list_ets_data=l_data$l_ets_plot_multi_cntr,
     list_cntr_spec_params=l_cntr_spec_params,
-    log_flag=T)
+    log_flag=F)
 # SAVE
 if (F) {
   with(l_fit_params,
-       paste0("output/inflow_progr_immigr/manual_fits/foi_", foi_opt,"/",
-          l_joint_fit_captions$par_names, "/joint_fit_TSINCE.png")) %>%
+       paste0(l_fit_params$full_path, 
+              "/joint_fit_TSINCE.png")) %>%
     ggsave(width=44,height=22,units="cm")
 }
 
@@ -134,12 +134,11 @@ fcn_calc_log_llh(list_sol = l_incid_age_tfrom_imm$l_sol,
                                 ((1:joint_CoB_UK_params$n_age)-1)*slow_progr_expdep)) ) ) )
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # prevalence (in CoB) in 1975 or its dynamics
 l_fit_params$l_plot_preval=list("plot_type"=c("stat","dyn")[2],
                                  "var_name"=c("Ls","Lf","I")[1],
-                                "y_scale"=c("fixed","free_y")[1],
-                                "min_year"=1980, "val_abline"=30)
+                                "y_scale"=c("fixed","free_y")[2],
+                                "min_year"=2000, "val_abline"=30)
 # plot
 fcn_CoB_prevalence_plot(list_joint_fit_captions=l_fit_params$l_joint_fit_captions, 
                         joint_sol=l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol,
@@ -147,9 +146,8 @@ fcn_CoB_prevalence_plot(list_joint_fit_captions=l_fit_params$l_joint_fit_caption
                         joint_params=joint_CoB_UK_params)
 
 if (F) {  
-  with(l_fit_params, paste0("output/inflow_progr_immigr/manual_fits/foi_",
-                           foi_opt,"/",l_joint_fit_captions$par_names,
-                           "/",l_joint_fit_captions$x_sel,"_",
+  with(l_fit_params, paste0(full_path, # l_mcmc_loop$full_path
+                           l_joint_fit_captions$x_sel,"_",
                            l_plot_preval$var_name,"_preval_", 
                            l_plot_preval$plot_type, ".png",collapse="")) %>%
     ggsave(width=44,height=22,units="cm")

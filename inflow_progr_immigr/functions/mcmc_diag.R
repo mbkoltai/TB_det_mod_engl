@@ -10,14 +10,18 @@ effectiveSize(mcmcTrace)
 
 # all iters (incl rejected)
 if (F) {
-  df_mcmc_params %>% 
+df_mcmc_params %>% 
     select(contains(l_mcmc_loop$fit_col_names)) %>%
     rownames_to_column(var="it") %>% 
     mutate(it=as.numeric(it)) %>%
     pivot_longer(!it) %>%
-    # filter(it>500) %>%
+    filter(it>1500) %>%
 ggplot(aes(x=it,y=value,group=1)) + facet_wrap(~name,scales = "free_y") +
     geom_line(alpha=1/2) + theme_bw()
+  # save
+  paste0(l_mcmc_loop$folder_path,
+         l_mcmc_loop$param_subfolder,"/mcmc_diagn_trace.png") %>%
+    ggsave(width=33,height=16,units="cm")
 }
 
 # geom_hline(data=data.frame(name=rep(l_mcmc_loop$fit_col_names,1),
@@ -26,7 +30,7 @@ ggplot(aes(x=it,y=value,group=1)) + facet_wrap(~name,scales = "free_y") +
 
 if (F) {
   # steps when mcmc moves
-  df_mcmc_params %>% # filter(ACCEPT) %>% 
+  df_mcmc_params %>% # filter(ACCEPT) %>%
     select(l_mcmc_loop$fit_col_names) %>%
     rownames_to_column(var = "it") %>%
     mutate(it=as.numeric(it)) %>%
@@ -36,8 +40,12 @@ if (F) {
            diff_val_prop=diff_val/lag(value)) %>%
   ggplot(aes(x=it,y=diff_val_prop,group=1)) + 
     facet_wrap(~name,scales = "free_y") +
-    geom_line(alpha=1/2) + theme_bw()
-  
+    geom_line(alpha=1/2) + 
+    ylab("") + theme_bw()
+  # save
+  paste0(l_mcmc_loop$folder_path,
+         l_mcmc_loop$param_subfolder,"/mcmc_diagn_parvalfractchange.png") %>%
+    ggsave(width=33,height=16,units="cm")
 }
   
 

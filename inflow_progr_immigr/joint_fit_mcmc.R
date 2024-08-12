@@ -43,32 +43,36 @@ if (F) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # length of mcmc chain
-l_mcmc_loop$niter=1e4
-# print every nth rejected proposal
-l_mcmc_loop$print_freq=l_mcmc_loop$niter/100
-# lower limits for parameters
-l_mcmc_loop <- fcn_set_par_lims(list_mcmc = l_mcmc_loop,
-                                upper_lim_pars = c("p_F"=1,"sigma_F"=1,"slow_progr_expdep"=1/3),
-                                lower_lim_pars = c("p_F"=1/10, "sigma_F"=1/6,"k_recov"=1/10),
-                                foi_upperlim_vals=0.65,
-                                foi_lowerlim_vals = 0.06)
-# standard deviations of the proposal distribution (using a lognorm!)
-l_mcmc_loop <- fcn_set_l_mcmc_params(list_mcmc = l_mcmc_loop,
-                          rel_step_size=1/6e8,
-                           covar_use_flag=T,
-                           covar_start=200,
-                           covar_def_weight=0.05,
-                           scaling_fact=0.65, TRUNC=T)
+# l_mcmc_loop$niter=2e3
+# # print every nth rejected proposal
+# l_mcmc_loop$print_freq=l_mcmc_loop$niter/100
+# SET MCMC params
+l_mcmc_loop <- fcn_set_l_mcmc_all_param(
+                    list_mcmc_loop=l_mcmc_loop,
+                    upper_lim_pars = c("p_F"=1,"sigma_F"=1,"slow_progr_expdep"=1/3),
+                    lower_lim_pars = c("p_F"=1/10, "sigma_F"=1/6,"k_recov"=1/10),
+                    foi_upperlim_vals=0.65,
+                    foi_lowerlim_vals = 0.06,
+                    rel_step_size=1/6e8,
+                    covar_use_flag=T,
+                    covar_start=400,
+                    covar_range=100,
+                    covar_def_weight=0.05,
+                    scaling_fact=0.65,
+                    TRUNC=T)
 # set default SD of prop distr to empirical covar matr
 # diag(l_mcmc_loop$covar_matr_def) = diag(l_mcmc_loop$covar_matr_mcmc)
 
-# dataframe for results
-df_mcmc_params <- fcn_create_df_mcmc(list_mcmc_loop = l_mcmc_loop,
-                                     cntr_names = names(l_cntr_spec_params))
-
 ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN THE LOOP
-tic(); source("inflow_progr_immigr/functions/run_joint_fit_mcmc_loop.R"); toc()
+# tic(); source("inflow_progr_immigr/functions/run_joint_fit_mcmc_loop.R"); toc()
+df_mcmc_params <- fcn_run_mcmc(
+                   list_mcmc_params = l_mcmc_loop,
+                   joint_params = joint_CoB_UK_params,
+                   list_ets_data=l_data$l_ets_plot_multi_cntr, 
+                   list_cntr_spec = l_cntr_spec_params, 
+                   niter=2e3,
+                   print_freq_every_nth = 100)
 
 ########################## ########################## ##########################
 ########################## ########################## ##########################
@@ -87,9 +91,9 @@ if (T) {
 # EVALUATE results
 
 # trace LLH of accepted parsets
-plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH")  # ,cex=1/5
+plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH",cex=1/3)  # 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in=round(0.87*sum(df_mcmc_params$ACCEPT,na.rm=T))
+l_mcmc_loop$n_burn_in=round(0.85*sum(df_mcmc_params$ACCEPT,na.rm=T))
 abline(v=l_mcmc_loop$n_burn_in,col="red")
 # mean of accepted params, folder names...
 l_mcmc_loop <- fcn_appendto_l_mcmc_loop(list_mcmc_loop = l_mcmc_loop,
@@ -100,16 +104,14 @@ l_mcmc_loop <- fcn_appendto_l_mcmc_loop(list_mcmc_loop = l_mcmc_loop,
 # histograms of parameters (what logLLH cutoff?)
 source("inflow_progr_immigr/functions/plot_mcmc_posterior_histogr.R",print.eval=T)
 if (F) {
-  paste0(l_mcmc_loop$folder_path,
-         l_mcmc_loop$param_subfolder,"/param_histograms.png") %>%
+  paste0(l_mcmc_loop$full_path,"/param_histograms.png") %>%
     ggsave(width=33,height=16,units="cm")
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # save mcmc evolution
 if (F) {
-  png(paste0(l_mcmc_loop$folder_path,
-             l_mcmc_loop$param_subfolder,"/mcmc_thread_llh.png"),
+  png(paste0(l_mcmc_loop$full_path,"/mcmc_thread_llh.png"),
       width=33,height=23,units="cm",res = 100)
   plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH",cex=1/3)
   abline(v=l_mcmc_loop$n_burn_in,col="red")
@@ -120,23 +122,23 @@ if (F) {
 # caterpillar plot
 source("inflow_progr_immigr/functions/plot_mcmc_trace_caterpillar.R",print.eval=T)
 if (F) {
-  paste0(l_mcmc_loop$folder_path,
-         l_mcmc_loop$param_subfolder,"/param_traces.png") %>%
+  paste0(l_mcmc_loop$full_path,"param_traces.png") %>%
     ggsave(width=33,height=16,units="cm")
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # cumul accept rate
-plot(100*((df_mcmc_params %>% rownames_to_column(var="it") %>% 
-    mutate(cumul_acc_rate=cumsum(ACCEPT)/as.numeric(it)))$cumul_acc_rate), # [1:2e3]
-    ylab="accept %",cex=1/4,type="b",log="y"); abline(h=c(1,0.1),col="red") #,ylim=c(0,1) 
+plot(100*(
+    (df_mcmc_params %>% rownames_to_column(var="it") %>% 
+            mutate(cumul_acc_rate=cumsum(ACCEPT)/as.numeric(it)))$cumul_acc_rate),
+    ylab="accept %",cex=1/4,type="l",log="y"); abline(h=c(1,0.1),col="red") #,ylim=c(0,1) 
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # correlations? scatter plots
 
 if (F) {
   ifelse( loadedNamespaces() %in% "psych", "",  library(psych) )
-  png(paste0(l_mcmc_loop$folder_path,l_mcmc_loop$param_subfolder,"/corr_plots.png"),
+  png(paste0(l_mcmc_loop$full_path,"corr_plots.png"),
       width=44,height=22,units="cm",res=150) 
   pairs.panels( (df_mcmc_params %>% 
                    filter(ACCEPT))[-(1:l_mcmc_loop$n_burn_in),l_mcmc_loop$fit_col_names], 
@@ -167,8 +169,8 @@ fcn_plot_multiple_joint_fits(list_post_sample_results = l_mcmc_loop$l_post_sampl
                              plot_theme=joint_CoB_UK_params$standard_theme)
 # SAVE
 if (F) {
-  paste0(l_mcmc_loop$folder_path,l_mcmc_loop$param_subfolder,
-         "/sampling_from_post_TSINCE.png") %>% ggsave(width=33,height=16,units="cm")
+  paste0(l_mcmc_loop$full_path,"sampling_from_post_TSINCE.png") %>% 
+    ggsave(width=33,height=16,units="cm")
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -182,8 +184,8 @@ fcn_plot_multiple_joint_fits(list_post_sample_results = l_mcmc_loop$l_post_sampl
                              plot_theme=joint_CoB_UK_params$standard_theme)
 # SAVE
 if (F) {
-  paste0(l_mcmc_loop$folder_path,l_mcmc_loop$param_subfolder,
-         "/sampling_from_post_AGE.png") %>% ggsave(width=33,height=16,units="cm")
+  paste0(l_mcmc_loop$full_path, "sampling_from_post_AGE.png") %>% 
+    ggsave(width=33,height=16,units="cm")
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -198,8 +200,7 @@ fcn_plot_multiple_joint_fits(list_post_sample_results = l_mcmc_loop$l_post_sampl
                              plot_theme=joint_CoB_UK_params$standard_theme)
 # SAVE
 if (F) {
-  paste0(with(l_mcmc_loop,folder_path,param_subfolder),
-         "sampling_from_post_YEAR_AGE.png",collapse="") %>%
+  paste0(l_mcmc_loop$full_path,"sampling_from_post_YEAR_AGE.png",collapse="") %>%
   ggsave(width=33,height=16,units="cm")
 }
 
@@ -216,8 +217,7 @@ fcn_plot_multiple_joint_fits(
                     plot_theme=joint_CoB_UK_params$standard_theme)
 # SAVE
 if (F) {
-  with(l_mcmc_loop,paste0(folder_path,param_subfolder,
-      "/sampling_from_post_YEAR_TSINCE.png",collapse="")) %>%
+  paste0(l_mcmc_loop$full_path, "sampling_from_post_YEAR_TSINCE.png",collapse="") %>%
   ggsave(width=33,height=22,units="cm")
 }
 
@@ -237,6 +237,10 @@ if (F) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # dustbin of history
+# dataframe for results
+# df_mcmc_params <- fcn_create_df_mcmc(list_mcmc_loop = l_mcmc_loop,
+#                                      cntr_names = names(l_cntr_spec_params))
+#
 # ,foi_exp_last_yrs=list("India"=1, "Pakistan"=1, 
 #                      "Bangladesh"=1, "Sub_Saharan_Africa"=1)  
 #
