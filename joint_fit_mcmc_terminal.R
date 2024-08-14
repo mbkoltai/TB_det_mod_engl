@@ -2,6 +2,12 @@
 # load main functions
 source("inflow_progr_immigr/functions/main_fcns.R")
 
+# nohup Rscript --vanilla joint_fit_mcmc_terminal.R \
+# p_F=0.23 \
+# sigma_F=0.17 \
+# # ... rest of command ... \
+# print_freq_every_nth=100 > output.log 2>&1 &
+
 # CMD LINE ARGS
 # 1) p_F=command_arg_vals[1], # 0.13
 # 2) sigma_F=command_arg_vals[2], # 0.26
@@ -15,14 +21,14 @@ source("inflow_progr_immigr/functions/main_fcns.R")
 # 9) "Sub_Saharan_Africa"=command_arg_vals[9]
 #
 # 10)	foi_sel_opt=1
-# 11)	p_F_upperlim=1
-# 12)	sigmaF_upperlim=1
-# 13)	slowprogrexpdep_upplim=0.33
+# 11)	p_F_uplim=1
+# 12)	sigmaF_uplim=1
+# 13)	slowprogrexpdep_uplim=0.33
 # 14)	pF_lowlim=0.1
 # 15)	sigmaF_lowlim=0.16
 # 16)	krecov_lowlim=0.1
-# 17)	foi_upperlim_vals=0.6
-# 18)	foi_lowerlim_vals=0.06
+# 17)	foi_uplim_vals=0.6
+# 18)	foi_lowlim_vals=0.06
 # 19)	rel_step_size=0.00001
 # 20)	covar_use_flag=1
 # 21)	covar_start=201
