@@ -8,60 +8,66 @@
 source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# constant elements of mcmc param list
-l_mcmc_loop <- fcn_create_l_mcmc(joint_params = joint_CoB_UK_params, 
-                  folder_path = "output/inflow_progr_immigr/mcmc/joint_fits/",
-                  foi_sel_opt="const",
-                  CoB_model_type = joint_CoB_UK_params$CoB_model_type,
-                  cntr_names = names(l_cntr_spec_params),
-                  list_prior_means = list(p_F=0.37, sigma_F=0.35,slowprogr_baseval=1/3000, 
-                                          slow_progr_expdep=0.11,k_recov=1/4,
-                                          foi_init=list("India"=0.09,"Pakistan"=0.09,
-                                                        "Bangladesh"=0.09,"Sub_Saharan_Africa"=0.09) ) )
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# ... OR from last accept par of previous MCMC
+# set mcmc starting values from last accept par of previous MCMC
 if (F) {
   # tail(df_mcmc_params %>% filter(ACCEPT),1)$post_LLH
-  l_mcmc_loop <- fcn_lmcmc_from_last_acc_param_df_mcmc(list_mcmc=l_mcmc_loop,
-          df_mcmc=df_mcmc_params, cntr_names=names(l_cntr_spec_params))
-  # message(signif(unlist(list_mcmc$priors$means),3))
+  l_mcmc_loop <- fcn_lmcmc_from_last_acc_param_df_mcmc(
+          fit_param_names = joint_CoB_UK_params$fit_param_names, 
+          cntr_names=names(l_cntr_spec_params),
+          df_mcmc=df_mcmc_params) # 
+  # message(paste0(signif(unlist(l_mcmc_loop$priors$means),3),collapse=","))
 }
 
-
-# LLH: -24156.2 (params:  0.132,0.171,0.000267,0.0995,    0.391,0.425,0.268,0.385)
-# LLH: -25952.8 (params:  0.311,0.329,0.000446,0.11,      0.0859,0.0837,0.0817,0.0831)
-# LLH: -24110.2 (params:  0.325,0.117, 7.97e-05,0.164,    0.07,0.0802,0.0744,0.0873)
-# LLH: -24478.62 (params: 0.393,0.126, 0.000318,0.1186    0.0518,0.0586,0.0561,0.0627)
-# LLH: -24092.2 (params: 0.355,0.109, 5.52e-05,0.182,     0.0623,0.0706,0.067,0.0767)
-# LLH: -23682.9 (params: 0.268,0.0734,2.18e-06,0.286,     0.0974,0.114,0.108,0.127)
 # with k_recov
 # LLH: -23672.4 (params: 0.135,0.115,0.000166,0.123,0.162,0.158,0.39,0.238,0.29)
 # LLH: -23270.8 (params: 0.154,0.12,9.42e-05,0.148,0.193,0.145,0.177,0.32,0.426)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# length of mcmc chain
-# l_mcmc_loop$niter=2e3
-# # print every nth rejected proposal
-# l_mcmc_loop$print_freq=l_mcmc_loop$niter/100
+# list(p_F=0.37, sigma_F=0.35,slowprogr_baseval=1/3000,slow_progr_expdep=0.11,k_recov=1/4,
+#      foi_init=list("India"=0.09,"Pakistan"=0.09,"Bangladesh"=0.09,"Sub_Saharan_Africa"=0.09) )
+#
 # SET MCMC params
+if (exists("df_mcmc_params")) {
+  # last accepted iter from mcmc
+l_mcmc_loop$init_guess <- fcn_lmcmc_from_last_acc_param_df_mcmc(
+    fit_param_names = joint_CoB_UK_params$fit_param_names, 
+    cntr_names=names(l_cntr_spec_params),
+    df_mcmc=df_mcmc_params)$priors$means 
+} else {
+# set manually
+  l_mcmc_loop <- list()
+  l_mcmc_loop$init_guess <- list(p_F=0.6, sigma_F=1/3,slowprogr_baseval=1/2e4,
+       slow_progr_expdep=0.1,k_recov=1/3,
+       foi_init=list("India"=0.155,"Pakistan"=0.19,
+                     "Bangladesh"=0.18,"Sub_Saharan_Africa"=0.15) )
+    }
+
+# set up list of mcmc parameters
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
-                    list_mcmc_loop=l_mcmc_loop,
+  l_prior_means=l_mcmc_loop$init_guess,
+                    fit_param_names = joint_CoB_UK_params$fit_param_names,
+                    folder_path = "output/inflow_progr_immigr/mcmc/joint_fits/",
+                    foi_sel_opt="const",
+                    CoB_model_type = joint_CoB_UK_params$CoB_model_type,
+                    cntr_names = names(l_cntr_spec_params),
                     upper_lim_pars = c("p_F"=1,"sigma_F"=1,"slow_progr_expdep"=1/3),
                     lower_lim_pars = c("p_F"=1/10, "sigma_F"=1/6,"k_recov"=1/10),
                     foi_upperlim_vals=0.65,
                     foi_lowerlim_vals = 0.06,
-                    rel_step_size=1/6e8,
+                    rel_step_size=1/1e5, # 1/3.5e6 # 1/6e8
                     covar_use_flag=T,
-                    covar_start=400,
+                    covar_start=200,
                     covar_range=100,
                     covar_def_weight=0.05,
                     scaling_fact=0.65,
-                    TRUNC=T)
+                    use_trunc_distrib=T)
 # set default SD of prop distr to empirical covar matr
 # diag(l_mcmc_loop$covar_matr_def) = diag(l_mcmc_loop$covar_matr_mcmc)
+
+# remove cases with t_since_entr > n_t_since*5 yrs
+l_ets_truncated <- fcn_trunc_ets_by_t_since_entry(n_t_since=3,
+                            list_ets=l_data$l_ets_plot_multi_cntr)
 
 ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN THE LOOP
@@ -69,10 +75,11 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
 df_mcmc_params <- fcn_run_mcmc(
                    list_mcmc_params = l_mcmc_loop,
                    joint_params = joint_CoB_UK_params,
-                   list_ets_data=l_data$l_ets_plot_multi_cntr, 
+                   # !!!! FULL DATASET OR TRUNCATED?
+                   list_ets_data=list(l_data$l_ets_plot_multi_cntr,l_ets_truncated)[[1]], 
                    list_cntr_spec = l_cntr_spec_params, 
-                   niter=2e3,
-                   print_freq_every_nth = 100)
+                   niter=5e3,
+                   print_freq_every_nth = 50)
 
 ########################## ########################## ##########################
 ########################## ########################## ##########################
@@ -93,7 +100,7 @@ if (T) {
 # trace LLH of accepted parsets
 plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH",cex=1/3)  # 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in=round(0.85*sum(df_mcmc_params$ACCEPT,na.rm=T))
+l_mcmc_loop$n_burn_in=round(0.9*sum(df_mcmc_params$ACCEPT,na.rm=T))
 abline(v=l_mcmc_loop$n_burn_in,col="red")
 # mean of accepted params, folder names...
 l_mcmc_loop <- fcn_appendto_l_mcmc_loop(list_mcmc_loop = l_mcmc_loop,
@@ -237,6 +244,19 @@ if (F) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # dustbin of history
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# constant elements of mcmc param list
+# l_mcmc_loop <- fcn_create_l_mcmc(joint_params = joint_CoB_UK_params, 
+#                   folder_path = "output/inflow_progr_immigr/mcmc/joint_fits/",
+#                   foi_sel_opt="const",
+#                   CoB_model_type = joint_CoB_UK_params$CoB_model_type,
+#                   cntr_names = names(l_cntr_spec_params),
+#                   list_prior_means = list(p_F=0.37, sigma_F=0.35,slowprogr_baseval=1/3000, 
+#                                           slow_progr_expdep=0.11,k_recov=1/4,
+#                                           foi_init=list("India"=0.09,"Pakistan"=0.09,
+#                                                         "Bangladesh"=0.09,"Sub_Saharan_Africa"=0.09) ) )
+#
 # dataframe for results
 # df_mcmc_params <- fcn_create_df_mcmc(list_mcmc_loop = l_mcmc_loop,
 #                                      cntr_names = names(l_cntr_spec_params))

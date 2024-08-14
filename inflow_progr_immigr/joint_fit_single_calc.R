@@ -18,15 +18,7 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 # LLH: -22589.79 (0.1373,0.05297,1.327e-06  0.2934,0.337, 0.467, 0.6426387)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# assign the fitting params
-l_fit_params = list(p_F=0.7, sigma_F=0.04,
-                    slowprogr_baseval=5/1e4, slow_progr_expdep=0.08,
-                    k_recov=1/4,
-                    foi_init=list(
-                      "India"=0.048,"Pakistan"=0.066,
-                      "Bangladesh"=0.05, "Sub_Saharan_Africa"=0.055) )
-
-# OR load from MCMC sampling ...
+# assign the fitting params from MCMC sampling ...
 if (F) {
   l_mcmc_sel<-list(); l_mcmc_sel$df <- tail(df_mcmc_params %>% filter(ACCEPT),1)
   l_mcmc_sel$parnam <- setdiff(joint_CoB_UK_params$fit_param_names,"foi_init")
@@ -51,6 +43,19 @@ if (F) {
   rm(list = c("df_sel_lhs","k_sel_lhs")); signif(unlist(l_fit_params),3)
 }
 
+# or from `l_mcmc_loop`
+if (F) {
+l_fit_params <- l_mcmc_loop$priors$means[joint_CoB_UK_params$fit_param_names]
+}
+
+# OR assign manually
+l_fit_params <- list(p_F=0.7, sigma_F=1/3,slowprogr_baseval=1/2e4,
+                    slow_progr_expdep=0.04,k_recov=1/3,
+                    foi_init=list("India"=0.12,"Pakistan"=0.18,
+                                  "Bangladesh"=0.14,"Sub_Saharan_Africa"=0.15) )
+# l_fit_params <- list(0.196,0.173,0.000174,0.111,0.326, list(0.144,0.162,0.165,0.304))
+# names(l_fit_params) <- joint_CoB_UK_params$fit_param_names; 
+# names(l_fit_params$foi_init) <- names(l_cntr_spec_params)
 # foldername, CAPTION
 l_fit_params <- fcn_add_caption_l_fit_param(
                       list_fit_param = l_fit_params,
@@ -58,6 +63,10 @@ l_fit_params <- fcn_add_caption_l_fit_param(
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# remove cases with t_since_entr > n_t_since*5 yrs
+l_ets_truncated <- fcn_trunc_ets_by_t_since_entry(n_t_since=3,
+                      list_ets=l_data$l_ets_plot_multi_cntr)
+
 # RUN SIMUL
 # (progression matrices internally regenerated from progression parameters)
 tic()
@@ -66,7 +75,7 @@ l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
   fit_params=l_fit_params[joint_CoB_UK_params$fit_param_names],
   model_type=joint_CoB_UK_params$CoB_model_type,
   list_cntr_spec_params=l_cntr_spec_params,
-  list_ets_all_cntrs=l_data$l_ets_plot_multi_cntr,
+  list_ets_all_cntrs=l_ets_truncated, # l_data$l_ets_plot_multi_cntr
   flag_reshape=T)
 toc()
 
@@ -81,16 +90,16 @@ unlist(lapply(names(l_cntr_spec_params),
 
 # plot total numbers in ETS vs model
 fcn_plot_all_eth_ets_model_yearly_total(
-  list_ets = l_data$l_ets_plot_multi_cntr,
+  list_ets = l_ets_truncated, # l_data$l_ets_plot_multi_cntr
   list_model_incid = l_incid_age_tfrom_imm,
-  fit_params = l_fit_params, 
+  fit_params = l_fit_params,
+  colnames_df_result=c("time","year","n_t_5yr","age_5yr","L_type","value","age"),
   joint_params=joint_CoB_UK_params,
   list_cntr_spec_params=l_cntr_spec_params)
 # SAVE
 if (F) {
   paste0( l_fit_params$full_path,
-          # list(l_fit_params$full_path,
-          # paste0(l_mcmc_loop$folder_path,l_mcmc_loop$param_subfolder,"/"))[[2]],
+          # list(l_fit_params$full_path, l_mcmc_loop$full_path)[[2]],
            "all_eth_totals_fit_Ltypes.png",collapse="") %>% 
     ggsave(width=44,height=22,units="cm")
 }
@@ -101,10 +110,12 @@ if (F) {
 # PLOT case numbers for ALL ETHNs: years on sep panels, x-axis time since entry
 fcn_plot_joint_fit(sel_var="n_t_5yr",
     list_incid_age_tfrom_imm=l_incid_age_tfrom_imm[names(l_cntr_spec_params)],
-    joint_params=joint_CoB_UK_params, fit_params=l_fit_params,
-    list_ets_data=l_data$l_ets_plot_multi_cntr,
+    joint_params=joint_CoB_UK_params, 
+    fit_params=l_fit_params,
+    colnames_df_result=c("time","year","n_t_5yr","age_5yr","L_type","value","age"),
+    list_ets_data=l_ets_truncated, # l_data$l_ets_plot_multi_cntr
     list_cntr_spec_params=l_cntr_spec_params,
-    log_flag=F)
+    log_flag=T)
 # SAVE
 if (F) {
   with(l_fit_params,

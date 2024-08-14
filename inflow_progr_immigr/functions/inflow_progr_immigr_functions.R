@@ -502,20 +502,25 @@ run_joint_ode_dde_model <- function(l_pop_params) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # generate mcmc arguments list from last accepted param set of last mcmc --------------
-fcn_lmcmc_from_last_acc_param_df_mcmc <- function(list_mcmc,df_mcmc,cntr_names) {
+fcn_lmcmc_from_last_acc_param_df_mcmc <- function(list_mcmc=NULL,
+                                                  fit_param_names,
+                                                  df_mcmc,
+                                                  cntr_names) {
+  
   l_mcmc_sel<-list(); l_mcmc_sel$df <- tail(df_mcmc %>% filter(ACCEPT),1)
-  l_mcmc_sel$parnam <- setdiff(names(list_mcmc$priors$means),"foi_init")
-  list_mcmc$priors$means$foi_init <- as.list(l_mcmc_sel$df %>% select(contains("foi")))
+  l_mcmc_sel$parnam <- setdiff(fit_param_names,"foi_init")
+  list_mcmc <- list() # 
   list_mcmc$priors$means[l_mcmc_sel$parnam] <- l_mcmc_sel$df[l_mcmc_sel$parnam]
+  list_mcmc$priors$means$foi_init <- as.list(l_mcmc_sel$df %>% select(contains("foi")))
   names(list_mcmc$priors$means$foi_init) <- cntr_names # names(l_cntr_spec_params)
-  # message(signif(unlist(list_mcmc$priors$means),3))
+  
   return(list_mcmc)
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # create mcmc arguments list --------------
 
-fcn_create_l_mcmc <- function(joint_params,
+fcn_create_l_mcmc <- function(fit_param_names,
                               folder_path, foi_sel_opt,
                               CoB_model_type,cntr_names,
                               list_prior_means) {
@@ -524,17 +529,11 @@ fcn_create_l_mcmc <- function(joint_params,
   list_mcmc$folder_path <- folder_path # "output/inflow_progr_immigr/mcmc/joint_fits/"
   list_mcmc$foi_sel_opt <-  foi_sel_opt # "const"
   list_mcmc$CoB_model_type <- CoB_model_type # joint_params$CoB_model_type
-  list_mcmc$fit_col_names <- c(setdiff(joint_params$fit_param_names,"foi_init"),
+  list_mcmc$fit_col_names <- c(setdiff(fit_param_names,"foi_init"),
                                paste0("foi_init.",cntr_names)) # names(l_cntr_spec_params)
   
   # assign priors for the fitting params manually
   list_mcmc$priors$means <- list_prior_means
-  # list(p_F=0.37, sigma_F=0.35,
-  #                                slowprogr_baseval=4/1e4, slow_progr_expdep=0.12,
-  #                                k_recov=1/4,
-  #                                foi_init=list(
-  #                                  "India"=0.069,"Pakistan"=0.067,
-  #                                  "Bangladesh"=0.063,"Sub_Saharan_Africa"=0.068) )
   
   return(list_mcmc)
 }
@@ -542,9 +541,11 @@ fcn_create_l_mcmc <- function(joint_params,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # add params to mcmc re covar matrix, step size --------------
-fcn_set_l_mcmc_covar_params <- function(list_mcmc, rel_step_size, # SD_per_param,
+fcn_set_l_mcmc_covar_params <- function(list_mcmc,
+                                        rel_step_size, # SD_per_param,
                                   covar_use_flag,covar_start,covar_range,
-                                  covar_def_weight,scaling_fact,TRUNC) {
+                                  covar_def_weight,scaling_fact,use_trunc_distrib) {
+  # list_mcmc <- list()
   list_mcmc$rel_step_size <- rel_step_size# 0.0001/5 # 5e-06
   list_mcmc$priors$SD <- with(list_mcmc, lapply( priors$means, function(x) if (length(x)>1) { 
     lapply(x, function(x_l) x_l*rel_step_size)} else { x*rel_step_size } ))
@@ -559,12 +560,63 @@ fcn_set_l_mcmc_covar_params <- function(list_mcmc, rel_step_size, # SD_per_param
   # list_mcmc$covar_matr_mcmc <- matrix(0,ncol=length(list_mcmc$fit_col_names),
   #                                     nrow=length(list_mcmc$fit_col_names))
   # use truncated distrib?
-  list_mcmc$TRUNC <- TRUNC # T
+  list_mcmc$use_trunc_distrib <- use_trunc_distrib # T
   
   return(list_mcmc)
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### set all mcmc params ------------------------
+
+fcn_set_l_mcmc_all_param <- function(l_prior_means,
+                                     fit_param_names,
+                                     folder_path,
+                                     foi_sel_opt="const",
+                                     CoB_model_type="dde",
+                                     cntr_names,
+                                     rel_step_size, # SD_per_param,
+                                     covar_use_flag,
+                                     covar_start,covar_range,
+                                     covar_def_weight,
+                                     scaling_fact,
+                                     use_trunc_distrib,
+                                     upper_lim_pars,
+                                     lower_lim_pars,
+                                     foi_lowerlim_vals,
+                                     foi_upperlim_vals) {
+  
+  # list_mcmc_loop <- list()
+  # list_mcmc_loop$priors$means <- l_prior_means
+  
+  # create basic struct of list
+  list_mcmc_loop <- fcn_create_l_mcmc(fit_param_names = fit_param_names, 
+                    folder_path = folder_path,
+                    foi_sel_opt=foi_sel_opt,
+                    CoB_model_type = CoB_model_type,
+                    cntr_names = cntr_names, # names(l_cntr_spec_params),
+                    list_prior_means = l_prior_means )
+  
+  list_mcmc_loop <- fcn_set_par_lims(list_mcmc=list_mcmc_loop,
+                                     upper_lim_pars = upper_lim_pars,
+                                     lower_lim_pars = lower_lim_pars,
+                                     foi_upperlim_vals=foi_upperlim_vals,
+                                     foi_lowerlim_vals = foi_lowerlim_vals)
+  
+  list_mcmc_loop <- fcn_set_l_mcmc_covar_params(list_mcmc_loop,
+                            rel_step_size=rel_step_size,
+                            covar_use_flag=covar_use_flag,
+                            covar_start=covar_start,
+                            covar_range=covar_range,
+                            covar_def_weight=covar_def_weight,
+                            scaling_fact=scaling_fact,
+                            use_trunc_distrib=use_trunc_distrib)
+  
+  
+  return(list_mcmc_loop)
+  
+}
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # generate proposal distrib, using multivariate normal distr --------------
 
@@ -572,12 +624,15 @@ fcn_prop_distrib_covar <- function(list_mcmc_loop,list_int_mcmc) {
   
   # print(with(list_mcmc_loop,list_int_mcmc$currentx))
   
-  if (list_mcmc_loop$TRUNC) {
+  if (list_mcmc_loop$use_trunc_distrib) {
     # truncated distrib
-    if (!any(c(list_int_mcmc$covar_matr_mcmc)>0)) {
+    if ( any(c(list_int_mcmc$covar_matr_mcmc)<0) | all(c(list_int_mcmc$covar_matr_mcmc)==0) ) {
       # if covariance matrix hasnt been calc yet (bc it's too early in the chain)
       list_int_mcmc$covar_matr_mcmc <- list_mcmc_loop$covar_matr_def 
       cov_baseline <- 1 
+      if (any(c(list_int_mcmc$covar_matr_mcmc)<0)) {
+      message("negat values in covar matr") }
+      
     } else {
       cov_baseline <- list_mcmc_loop$covar_def_weight 
     }
@@ -610,6 +665,8 @@ fcn_set_par_lims <- function(list_mcmc,
                              lower_lim_pars,
                              foi_lowerlim_vals,
                              foi_upperlim_vals) {
+  # list_mcmc <- list()
+  
   if (length(lower_lim_pars)>1) {  
     search_pars_low <- paste0(names(lower_lim_pars),collapse="|") 
   } else {search_pars_low <- names(lower_lim_pars)}
@@ -1102,9 +1159,11 @@ fcn_plot_joint_fit <- function(sel_var,
                                list_incid_age_tfrom_imm,
                                joint_params,
                                fit_params,
+                               colnames_df_result,
                                list_ets_data,
                                list_cntr_spec_params,
-                               log_flag=F,plot_theme=NA) {
+                               log_flag=F,
+                               plot_theme=NA) {
   # list_foi_estimates=NA
   
   if (is.na(plot_theme)) { plot_theme <- joint_params$standard_theme }
@@ -1121,9 +1180,9 @@ fcn_plot_joint_fit <- function(sel_var,
   
   for (k_ets in names(list_ets_data)) {
     if (!is.data.frame(list_incid_age_tfrom_imm[[k_ets]]$result)) {
-      list_incid_age_tfrom_imm[[k_ets]]$result <- data.frame(matrix(NA,ncol=7,
+      list_incid_age_tfrom_imm[[k_ets]]$result <- data.frame(matrix(NA,ncol=length(colnames_df_result),
             nrow=with(joint_params,n_age*max_t/d_age*2*(sim_end_yr-data_start_year+1)/4)))
-      colnames() <- c("time","year","n_t_5yr","age_5yr","L_type","value","age")
+      colnames(list_incid_age_tfrom_imm[[k_ets]]$result) <- colnames_df_result
     }
   }
   
@@ -1138,9 +1197,9 @@ fcn_plot_joint_fit <- function(sel_var,
 p <- df_plot %>%
 ggplot(aes(x=get(sel_var),y=value)) + facet_grid(ethn~year,scales="free_y") + # 
     geom_line() + 
-    geom_point(data=fcn_ets_reshape_plot(sel_plot_var=sel_var, list_ets_plot = list_ets_data), 
+    geom_point(data=fcn_ets_reshape_plot(sel_plot_var=sel_var, list_ets_plot=list_ets_data), 
       color="red",alpha=1/2) +
-    geom_line(data=fcn_ets_reshape_plot(sel_plot_var=sel_var, list_ets_plot = list_ets_data), 
+    geom_line(data=fcn_ets_reshape_plot(sel_plot_var=sel_var, list_ets_plot=list_ets_data), 
              color="red",alpha=1/2,linetype="dashed",linewidth=1/3) +
     geom_text(data=l_caption$df_llh_plot,aes(label=LLH),size=3) +
     xlab("time since entry") + ylab("# cases") + 
@@ -1386,15 +1445,21 @@ fcn_run_mcmc <- function(list_mcmc_params,
   # print every nth rejected proposal
   list_mcmc_params$print_freq=list_mcmc_params$niter/print_freq_every_nth
   
-  l_int_mcmc <- list()
-  
+  # create empty dataframe
   mcmc_dataframe <- fcn_create_df_mcmc(list_mcmc_loop = list_mcmc_params,
                                        cntr_names = names(list_cntr_spec) )
-  # print(head(mcmc_dataframe,1))
+  l_int_mcmc <- list()
+  
+  message("### ### ### ### ### ###")
+  message(colnames(mcmc_dataframe))
+  message("### ### ### ### ### ###")
+  message(list_mcmc_params$fit_col_names)
+  
   # LOOP
   for (k_iter in 1:list_mcmc_params$niter){
     l_int_mcmc$k_iter=k_iter
     
+    # print(l_int_mcmc)
     # propose new params
     # FIRST ITERATION
     if (l_int_mcmc$k_iter==1) {
@@ -1405,7 +1470,7 @@ fcn_run_mcmc <- function(list_mcmc_params,
     } else {
       # >1 ITERATIONS
       l_int_mcmc$currentx = mcmc_dataframe[l_int_mcmc$k_iter-1,list_mcmc_params$fit_col_names] 
-      # without covariance
+      # with covariance matr
       if (list_mcmc_params$covar_use_flag) {
         if (l_int_mcmc$k_acc > with(list_mcmc_params,covar_start+covar_range)) {
           # message("use covar matr")
@@ -1432,7 +1497,8 @@ fcn_run_mcmc <- function(list_mcmc_params,
     
     ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
     # CAP some params to avoid nonsensical values
-    if (!list_mcmc_params$TRUNC) {
+    # (this only needed if not using truncated distributions)
+    if (!list_mcmc_params$use_trunc_distrib) {
       l_int_mcmc <- fcn_cap_fit_pars(joint_params = joint_params,
                                      list_mcmc_loop = list_mcmc_params,
                                      list_int_mcmc = l_int_mcmc,
@@ -1446,6 +1512,8 @@ fcn_run_mcmc <- function(list_mcmc_params,
       l_int_mcmc$proposedx[setdiff(joint_params$fit_param_names,"foi_init") ],
       list(foi_init=as.list(l_int_mcmc$proposedx[grepl("foi_init",names(l_int_mcmc$proposedx))])) )
     names(l_int_mcmc$l_prop_distr$foi_init) = gsub("foi_init.","",names(l_int_mcmc$l_prop_distr$foi_init))
+    
+    
     
     # SOLVE
     l_int_mcmc$l_incid_age_tfrom_imm <- fcn_calc_joint_params_all_groups(
@@ -1771,6 +1839,7 @@ fcn_plot_all_eth_ets_model_yearly_total <- function(list_ets,
                                                     list_model_incid,
                                                     list_cntr_spec_params,
                                                     fit_params,
+                                                    colnames_df_result,
                                                     joint_params,
                                                     plot_theme=NA) {
   # ,  log_flag=F
@@ -1785,46 +1854,49 @@ fcn_plot_all_eth_ets_model_yearly_total <- function(list_ets,
   # NAs should be developed into a dataframe
   for (k_ets in names(list_ets)) {
     if (!is.data.frame(list_model_incid[[k_ets]]$result)) {
-      list_model_incid[[k_ets]]$result <- data.frame(matrix(NA,ncol=7,
+      list_model_incid[[k_ets]]$result <- data.frame(matrix(NA,ncol=length(colnames_df_result),
                   nrow=with(joint_params,n_age*max_t/d_age*2*(sim_end_yr-data_start_year+1)/4)))
-      colnames(list_model_incid[[k_ets]]$result) <- c("time","year","n_t_5yr","age_5yr","L_type","value","age")
+      colnames(list_model_incid[[k_ets]]$result) <- colnames_df_result
     }
   }
   
   df_comb = bind_rows(
     bind_rows(lapply(names(list_ets), function(x) 
       list_ets[[x]]$df_ets_plot %>% mutate(eth=x))) %>% 
-      group_by(year,eth) %>% summarise(value=sum(value)) %>% 
-      mutate(type="data",L_type="all"),
+      group_by(year,eth) %>% summarise(value=sum(value,na.rm = T)) %>% 
+      mutate(type="data",L_type="total"),
     bind_rows(lapply( intersect(names(list_model_incid),names(list_ets)), function(x) 
       list_model_incid[[x]]$result %>% mutate(eth=x))) %>% 
       filter(year %in% unique(list_ets$India$matr_ets$year) ) %>%
       group_by(year,eth,L_type) %>% 
       summarise(value=sum(value)) %>% mutate(type="model") %>%
-      group_by(year,eth) %>% mutate(L_all=sum(value)) %>%
-      pivot_longer(cols = c(value,L_all)) %>%
-      mutate(name=ifelse(name %in% "L_all",name,L_type)) %>%
+      group_by(year,eth) %>% mutate(L_total=sum(value)) %>%
+      pivot_longer(cols = c(value,L_total)) %>%
+      mutate(name=ifelse(name %in% "L_total",name,L_type)) %>%
       select(!L_type) %>% rename(L_type=name) %>% unique() ) 
 
+  LLH_vals <- unlist(lapply(names(list_cntr_spec_params),
+                            function(xx) list_model_incid[[xx]]$LLH))
   df_foi = left_join(
     data.frame(foi=signif(unlist(fit_params$foi_init),3) ) %>% 
-        rownames_to_column(var="eth"),
-    df_comb %>% group_by(eth) %>% summarise(max_val=max(value)) )
-
+      rownames_to_column(var="eth"),
+    df_comb %>% group_by(eth) %>% summarise(max_val=max(value)) ) %>%
+    mutate(llh=LLH_vals)
+  
 df_comb %>%
 ggplot(aes(x=year,y=value)) + 
     geom_line(aes(color=type,linewidth=type,group=L_type,linetype=L_type)) + 
     geom_point(aes(color=type)) +
     facet_wrap(~eth,scales="free_y") +
-    geom_text(data=df_foi,aes(x=2006,y=max_val,label=paste0("FOI=",foi)),hjust=0) +
+    geom_text(data=df_foi,aes(x=min(list_ets$India$df_ets_plot$year),y=max_val,
+                              label=paste0("FOI=",foi,", LLH=",round(llh))),hjust=0) +
     scale_color_manual(values = c("red","black")) +
     scale_linewidth_manual(values=c(1/6,1/2)) +
-    scale_linetype_manual(values = c("solid","solid","dotted","dashed")) +
+    scale_linetype_manual(values = c("dotted","dashed","solid","solid")) +
     scale_x_continuous(breaks=unique(list_ets$India$matr_ets$year)) +
-    labs(caption = paste0(l_caption$caption_str,",FOI:",fit_params$foi_opt)) + 
-    ggtitle(label=paste0("LLH=",
-                         round(sum(unlist(lapply(names(list_cntr_spec_params),
-                                                 function(xx) list_model_incid[[xx]]$LLH))))) ) +
+    ylab("# cases in ETS") +
+    labs(caption=paste0(l_caption$caption_str,",FOI:",fit_params$foi_opt)) + 
+    ggtitle(label=paste0("LLH=",round(sum(LLH_vals ))) ) +
     xlab("") + ylim(c(0,NA)) + theme_bw() + plot_theme  
   
  # if (log_flag==T) { p <- p + scale_y_log10(); p } else { p }
@@ -1867,7 +1939,24 @@ fcn_joint_fit_caption_df_llh <- function(
   l_joint_fit
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# truncate ETS data ---------------------------
 
+fcn_trunc_ets_by_t_since_entry <- function(n_t_since,list_ets) {
+  
+  l_ets_truncated <- list_ets # ; n_t_since <- 3
+  for (k_cntr in names(list_ets)) {
+    l_ets_truncated[[k_cntr]]$matr_ets[
+      l_ets_truncated[[k_cntr]]$matr_ets$n_t_since_imm>n_t_since,-(1:2)] <- NA
+    l_ets_truncated[[k_cntr]]$df_ets_plot$value[
+      l_ets_truncated[[k_cntr]]$df_ets_plot$n_t_5yr>n_t_since*5] <- NA
+  } 
+  
+  return(l_ets_truncated)
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # shape ETS data ---------------------------
 

@@ -15,7 +15,7 @@ df_mcmc_params %>%
     rownames_to_column(var="it") %>% 
     mutate(it=as.numeric(it)) %>%
     pivot_longer(!it) %>%
-    filter(it>1500) %>%
+    # filter(it>1500) %>%
 ggplot(aes(x=it,y=value,group=1)) + facet_wrap(~name,scales = "free_y") +
     geom_line(alpha=1/2) + theme_bw()
   # save

@@ -1,17 +1,5 @@
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# Country specific parameters that do not change with fitting parameters 
-# need to be pre-generated and stored:
-# contact_matr=joint_CoB_UK_params$cont_matr,
-# death_rate_1950=joint_CoB_UK_params$death_rate_1950,
-# K_death=joint_CoB_UK_params$K_death,
-# m_CoB_deaths_by_age=joint_CoB_UK_params$m_CoB_deaths_by_age,
-# birth_rate_pre1950=joint_CoB_UK_params$birth_rate_pre1950,
-# ann_births=joint_CoB_UK_params$ann_births,
-# m_inflow_total_volumes=joint_CoB_UK_params$m_inflow_total_volumes,
-# CoB_init_cond=with(joint_CoB_UK_params,CoB_pop_dyn[nrow(CoB_pop_dyn)-(sim_end_yr-sim_start_yr),]),
-# K_emigr=joint_CoB_UK_params$K_emigr
-
-# load main function
+# load main functions
 source("inflow_progr_immigr/functions/main_fcns.R")
 
 # CMD LINE ARGS
@@ -19,26 +7,63 @@ source("inflow_progr_immigr/functions/main_fcns.R")
 # 2) sigma_F=command_arg_vals[2], # 0.26
 # 3) sigma_S_baseval=command_arg_vals[3], # 5/1e4
 # 4) slow_progr_expdep=command_arg_vals[4], # 0.05
+# 5) k_recov=command_arg_vals[5]
 # foi_init=list(
-# 5) "India"=command_arg_vals[5], # 0.3
-# 6) "Pakistan"=command_arg_vals[6], # 0.33
-# 7) "Bangladesh"=command_arg_vals[7]
-# 8) "Sub_Saharan_Africa"=command_arg_vals[8]
-# 9) l_foi_estimates$sel_opt = c("estims","exp_fits","const")[command_arg_vals[9]]
-# 10) l_mcmc_loop$niter=command_arg_vals[10]
-# 11) l_mcmc_loop$priors$SD=l_mcmc_loop$priors$means/command_arg_vals[11]
-# 12) l_mcmc_loop$adj_foi_last_yrs=c(T,F)[command_arg_vals[12]]
-# 13) l_mcmc_loop$priors$SD[grepl("foi_exp",names(l_mcmc_loop$priors$SD))]=command_arg_vals[13] # 0.5/100
-# 14) l_mcmc_loop$priors$param_upper_lims = c("p_F"=command_arg_vals[14],
-# 15)                                        "slow_progr_expdep"=command_arg_vals[15],
-# 16)                                         "foi_init"=command_arg_vals[16])
+# 6) "India"=command_arg_vals[6], # 0.3
+# 7) "Pakistan"=command_arg_vals[7], # 0.33
+# 8) "Bangladesh"=command_arg_vals[8]
+# 9) "Sub_Saharan_Africa"=command_arg_vals[9]
+#
+# 10)	foi_sel_opt=1
+# 11)	p_F_upperlim=1
+# 12)	sigmaF_upperlim=1
+# 13)	slowprogrexpdep_upplim=0.33
+# 14)	pF_lowlim=0.1
+# 15)	sigmaF_lowlim=0.16
+# 16)	krecov_lowlim=0.1
+# 17)	foi_upperlim_vals=0.6
+# 18)	foi_lowerlim_vals=0.06
+# 19)	rel_step_size=0.00001
+# 20)	covar_use_flag=1
+# 21)	covar_start=201
+# 22)	covar_range=200
+# 23)	covar_def_weight=101
+# 24)	scaling_fact=1
+# 25)	use_trunc_distrib=1
+# 26)	niter=5000
+# 27)	print_freq_every_nth=100
 
 #
 # COMMAND:
-# Rscript --vanilla joint_fit_mcmc_terminal.R 
-# p_F=0.23 sigma_F=0.17 sigma_S_baseval=0.00027 slow_progr_expdep=0.1 
-# foi_init_India=0.39 foi_init_Pak=0.41 foi_init_Bangl=0.27 foi_init_SSAfr=0.38
-# foi_sel_opt=3 niter=50000 priors_SD_prop_mean=0.01 adj_foi_last_yrs=2 # foi_exp_SD=0.005
+# Rscript --vanilla joint_fit_mcmc_terminal.R \
+# p_F=0.23 \
+# sigma_F=0.17 \
+# sigma_S_baseval=0.00027 \
+# slow_progr_expdep=0.1 \
+# k_recov=0.25 \
+# foi_init_India=0.16 \
+# foi_init_Pak=0.19 \
+# foi_init_Bangl=0.18 \
+# foi_init_SSAfr=0.25 \
+# foi_sel_opt=1 \
+# p_F_uplim=1 \
+# sigmaF_uplim=1 \
+# slowprogrexpdep_uplim=0.33 \
+# pF_lowlim=0.1 \
+# sigmaF_lowlim=0.16 \
+# krecov_lowlim=0.1 \
+# foi_uplim_vals=0.6 \
+# foi_lowlim_vals=0.06 \
+# rel_step_size=0.00001 \
+# covar_use_flag=1 \
+# covar_start=201 \
+# covar_range=200 \
+# covar_def_weight=101 \
+# scaling_fact=1 \
+# use_trunc_distrib=1 \
+# niter=5000 \
+# print_freq_every_nth=100
+# 
 #
 # print arguments
 print("# cmd line arguments:"); print(length(commandArgs(trailingOnly=TRUE)))
@@ -46,69 +71,71 @@ print("# cmd line arguments:"); print(length(commandArgs(trailingOnly=TRUE)))
 command_arg_vals <- as.numeric(parse_args(commandArgs(trailingOnly = TRUE)))
 print("# cmd line arguments:"); print(paste0(command_arg_vals,collapse = " | "))
 
+if (T) {
 # load country-specific params into the list `l_cntr_spec_params`
 source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 
+  # message("global params loaded")
+  
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # assign the fitting params
-l_mcmc_loop$priors$means = list(p_F=command_arg_vals[1], # 0.23
+l_mcmc_loop <- list()
+l_mcmc_loop$init_guess = list(p_F=command_arg_vals[1], # 0.23
                     sigma_F=command_arg_vals[2], # 0.26
-                    sigma_S_baseval=command_arg_vals[3], # 5/1e4
-                    slow_progr_expdep=command_arg_vals[4], # 0.05
-                    foi_init=list("India"=command_arg_vals[5], # 0.3
-                                  "Pakistan"=command_arg_vals[6], # 0.33
-                                  "Bangladesh"=command_arg_vals[7], # 0.08
-                                  "Sub_Saharan_Africa"=command_arg_vals[8]) # 0.25
+                    sigma_S_baseval=command_arg_vals[3], # 1/1e4
+                    slow_progr_expdep=command_arg_vals[4], # 0.1
+                    k_recov=command_arg_vals[5],
+                    foi_init=list("India"=command_arg_vals[6], # 0.3
+                                  "Pakistan"=command_arg_vals[7], # 0.33
+                                  "Bangladesh"=command_arg_vals[8], # 0.08
+                                  "Sub_Saharan_Africa"=command_arg_vals[9]) # 0.25
                     )
-# select if FoI in CoB is time-dep, exponential or constant
-l_foi_estimates$sel_opt = c("estims","exp_fits","const")[command_arg_vals[9]]
 
-paste0(paste0(names(l_mcmc_loop$priors$means),"=",
-              unlist(l_mcmc_loop$priors$means)),collapse=", ")
+# message("l_mcmc_loop$init_guess created")
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# l_mcmc_loop <- list()
-l_mcmc_loop$niter=command_arg_vals[10]
-# dataframe for results
-df_mcmc_params=data.frame(matrix(NA,nrow=l_mcmc_loop$niter,
-                                 ncol=length(c(names(unlist(l_mcmc_loop$priors$means)),
-                                               paste0("LLH.",names(l_ets_plot_multi_cntr)),
-                                               "prior_LLH","LLH_sum", "post_LLH","ACCEPT")) ) )
-colnames(df_mcmc_params) <- c(names(unlist(l_mcmc_loop$priors$means)),
-                              paste0("LLH.",names(l_ets_plot_multi_cntr)),
-                              "prior_LLH","LLH_sum", "post_LLH","ACCEPT")
-# initial condition for parameters
-df_mcmc_params[1,names(unlist(l_mcmc_loop$priors$means))] <- c(unlist(l_mcmc_loop$priors$means))
-df_mcmc_params$ACCEPT[1]=T
-class(df_mcmc_params$ACCEPT)="logical"
-
-# standard deviations of the proposal distribution (using a lognorm!)
-l_mcmc_loop$priors$SD=lapply(l_mcmc_loop$priors$means, 
-                             function(x) if (length(x)>1) {
-          lapply(x, function(x_l) x_l*command_arg_vals[11]) } else { x*command_arg_vals[11] } )
+# paste0(paste0(names(l_mcmc_loop$priors$means),"=",
+#               unlist(l_mcmc_loop$priors$means)),collapse=", ")
 
 
-l_mcmc_loop$adj_foi_last_yrs=c(T,F)[command_arg_vals[12]]
-if (l_mcmc_loop$adj_foi_last_yrs){
-  l_mcmc_loop$priors$SD[grepl("foi_exp",names(l_mcmc_loop$priors$SD))]=command_arg_vals[13] # 0.5/100
-} else {
-  l_mcmc_loop$priors$SD[grepl("foi_exp",names(l_mcmc_loop$priors$SD))]=0
-}
-# upper limits for some parameters
-l_mcmc_loop$priors$param_upper_lims = c("p_F"=command_arg_vals[14],
-                        "slow_progr_expdep"=command_arg_vals[15],
-                        "foi_init"=command_arg_vals[16]) 
-# "foi_exp_last_yrs"=1.1
+# set up all MCMC params
+l_mcmc_loop <- fcn_set_l_mcmc_all_param(
+  l_prior_means=l_mcmc_loop$init_guess,
+  fit_param_names = joint_CoB_UK_params$fit_param_names,
+  folder_path = "output/inflow_progr_immigr/mcmc/joint_fits/",
+  foi_sel_opt=c("const")[command_arg_vals[10]],
+  CoB_model_type = joint_CoB_UK_params$CoB_model_type,
+  cntr_names = names(l_cntr_spec_params),
+  upper_lim_pars = c("p_F"=command_arg_vals[11], # 1
+                     "sigma_F"=command_arg_vals[12], # 1
+                     "slow_progr_expdep"=command_arg_vals[13]), # 1/3
+  lower_lim_pars = c("p_F"=command_arg_vals[14], # 1/10
+                     "sigma_F"=command_arg_vals[15], # 1/6
+                     "k_recov"=command_arg_vals[16]), # 1/10
+  foi_upperlim_vals=command_arg_vals[17], # 0.65
+  foi_lowerlim_vals = command_arg_vals[18], # 0.06
+  rel_step_size=command_arg_vals[19], #  1e-05 # 1/3.5e6 # 1/6e8
+  covar_use_flag=c(T,F)[command_arg_vals[20]],
+  covar_start=command_arg_vals[21], # 100,200
+  covar_range=command_arg_vals[22], # 50,100
+  covar_def_weight=command_arg_vals[23], # 0.05
+  scaling_fact=command_arg_vals[24], # 0.65
+  use_trunc_distrib=c(T,F)[command_arg_vals[25]])
 
-### ### ### ### ### ### ### ### ### ### ### ###
+# message("l_mcmc_loop created")
 
-# col names
-l_mcmc_loop$fit_col_names <- colnames(df_mcmc_params %>% select(contains(names(l_mcmc_loop$priors$means))))
-message(paste0(l_mcmc_loop$fit_col_names,collapse=", "))
-# RUN THE LOOP
-source("inflow_progr_immigr/functions/run_joint_fit_mcmc_loop.R")
+# message("### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###")
+# message(paste0(names(l_mcmc_loop),", "))
+
+# RUN
+df_mcmc_params <- fcn_run_mcmc(
+  list_mcmc_params = l_mcmc_loop,
+  joint_params = joint_CoB_UK_params,
+  # full dataset or truncated?
+  list_ets_data=l_data$l_ets_plot_multi_cntr, 
+  list_cntr_spec = l_cntr_spec_params, 
+  niter=command_arg_vals[26],
+  print_freq_every_nth = command_arg_vals[27])
 
 ########################## ########################## ##########################
 ########################## ########################## ##########################
@@ -121,4 +148,6 @@ if (T) {
                        joint_pars=joint_CoB_UK_params)
   message(mcmc_filename)
     write_csv(file = mcmc_filename, df_mcmc_params )
+}
+
 }
