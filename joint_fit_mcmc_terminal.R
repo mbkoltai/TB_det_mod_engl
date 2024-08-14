@@ -5,7 +5,7 @@ source("inflow_progr_immigr/functions/main_fcns.R")
 # CMD LINE ARGS
 # 1) p_F=command_arg_vals[1], # 0.13
 # 2) sigma_F=command_arg_vals[2], # 0.26
-# 3) sigma_S_baseval=command_arg_vals[3], # 5/1e4
+# 3) slowprogr_baseval=command_arg_vals[3], # 5/1e4
 # 4) slow_progr_expdep=command_arg_vals[4], # 0.05
 # 5) k_recov=command_arg_vals[5]
 # foi_init=list(
@@ -38,7 +38,7 @@ source("inflow_progr_immigr/functions/main_fcns.R")
 # Rscript --vanilla joint_fit_mcmc_terminal.R \
 # p_F=0.23 \
 # sigma_F=0.17 \
-# sigma_S_baseval=0.00027 \
+# slowprogr_baseval=0.00027 \
 # slow_progr_expdep=0.1 \
 # k_recov=0.25 \
 # foi_init_India=0.16 \
@@ -58,7 +58,7 @@ source("inflow_progr_immigr/functions/main_fcns.R")
 # covar_use_flag=1 \
 # covar_start=201 \
 # covar_range=200 \
-# covar_def_weight=101 \
+# covar_def_weight=0.05 \
 # scaling_fact=1 \
 # use_trunc_distrib=1 \
 # niter=5000 \
@@ -83,7 +83,7 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 l_mcmc_loop <- list()
 l_mcmc_loop$init_guess = list(p_F=command_arg_vals[1], # 0.23
                     sigma_F=command_arg_vals[2], # 0.26
-                    sigma_S_baseval=command_arg_vals[3], # 1/1e4
+                    slowprogr_baseval=command_arg_vals[3], # 1/1e4
                     slow_progr_expdep=command_arg_vals[4], # 0.1
                     k_recov=command_arg_vals[5],
                     foi_init=list("India"=command_arg_vals[6], # 0.3

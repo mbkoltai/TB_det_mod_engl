@@ -690,11 +690,11 @@ fcn_set_par_lims <- function(list_mcmc,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # create dataframe for mcmc results
 
-fcn_create_df_mcmc <- function(list_mcmc_loop,cntr_names) {
-  df_mcmc_params=data.frame(matrix(NA,nrow=list_mcmc_loop$niter,
-                                   ncol=length(c(names(unlist(list_mcmc_loop$priors$means)),
-                                                 paste0("LLH.",cntr_names), # names(list_data$l_ets_plot_multi_cntr)
-                                                 "prior_LLH","LLH_sum", "post_LLH","ACCEPT")) ) )
+fcn_create_df_mcmc <- function(list_mcmc_loop,niter,cntr_names) {
+  df_mcmc_params=data.frame(matrix(NA,nrow=niter,
+          ncol=length(c(names(unlist(list_mcmc_loop$priors$means)),paste0("LLH.",cntr_names), 
+                  "prior_LLH","LLH_sum", "post_LLH","ACCEPT")) ) )
+  # names(list_data$l_ets_plot_multi_cntr)
   colnames(df_mcmc_params) <- c(names(unlist(list_mcmc_loop$priors$means)),
                                 paste0("LLH.",cntr_names), 
                                 "prior_LLH","LLH_sum", "post_LLH","ACCEPT")
@@ -1441,41 +1441,44 @@ fcn_run_mcmc <- function(list_mcmc_params,
                          niter,
                          print_freq_every_nth) {
   
-  list_mcmc_params$niter=niter
+  # niter=niter
   # print every nth rejected proposal
-  list_mcmc_params$print_freq=list_mcmc_params$niter/print_freq_every_nth
+  print_freq=niter/print_freq_every_nth
   
   # create empty dataframe
   mcmc_dataframe <- fcn_create_df_mcmc(list_mcmc_loop = list_mcmc_params,
+                                       niter=niter,
                                        cntr_names = names(list_cntr_spec) )
   l_int_mcmc <- list()
   
   message("### ### ### ### ### ###")
-  message(colnames(mcmc_dataframe))
-  message("### ### ### ### ### ###")
-  message(list_mcmc_params$fit_col_names)
+  # print("mcmc colnames")
+  # print(colnames(mcmc_dataframe))
+  # message("### ### ### ### ### ###")
+  # print("fit_col_names")  
+  # print(list_mcmc_params$fit_col_names)
+  print(mcmc_dataframe[1, ])
   
   # LOOP
-  for (k_iter in 1:list_mcmc_params$niter){
-    l_int_mcmc$k_iter=k_iter
+  for (k_iter in 1:niter){
+    # k_iter=k_iter
     
     # print(l_int_mcmc)
     # propose new params
     # FIRST ITERATION
-    if (l_int_mcmc$k_iter==1) {
+    if (k_iter==1) {
       l_int_mcmc$k_acc=0; l_int_mcmc$k_nan=0; l_int_mcmc$k_NA=0
-      l_int_mcmc$currentx = unlist(c(mcmc_dataframe[l_int_mcmc$k_iter, 
-                                                    list_mcmc_params$fit_col_names]))
+      l_int_mcmc$currentx = unlist(c(mcmc_dataframe[k_iter, list_mcmc_params$fit_col_names]))
       l_int_mcmc$proposedx=l_int_mcmc$currentx
     } else {
       # >1 ITERATIONS
-      l_int_mcmc$currentx = mcmc_dataframe[l_int_mcmc$k_iter-1,list_mcmc_params$fit_col_names] 
+      l_int_mcmc$currentx = mcmc_dataframe[k_iter-1,list_mcmc_params$fit_col_names] 
       # with covariance matr
       if (list_mcmc_params$covar_use_flag) {
         if (l_int_mcmc$k_acc > with(list_mcmc_params,covar_start+covar_range)) {
           # message("use covar matr")
           l_int_mcmc$covar_rows <- c(max(list_mcmc_params$covar_start,
-                                         l_int_mcmc$k_iter-list_mcmc_params$covar_range):l_int_mcmc$k_iter)
+                                         k_iter-list_mcmc_params$covar_range):k_iter)
           l_int_mcmc$covar_matr_mcmc <- cov( mcmc_dataframe[l_int_mcmc$covar_rows,] %>% 
                                                filter(ACCEPT) %>% select(list_mcmc_params$fit_col_names) )
           # if (l_int_mcmc$k_acc %% 20==0) {
@@ -1538,7 +1541,7 @@ fcn_run_mcmc <- function(list_mcmc_params,
     if ( any( unlist(lapply( l_int_mcmc$l_incid_age_tfrom_imm, 
                              function(x) any(is.nan(x$result)) )) ) ) {
       l_int_mcmc$k_nan=l_int_mcmc$k_nan+1
-      message( paste0("*** NaN in output! *** ", " (",l_int_mcmc$k_nan,"/",l_int_mcmc$k_iter,")", 
+      message( paste0("*** NaN in output! *** ", " (",l_int_mcmc$k_nan,"/",k_iter,")", 
                       l_int_mcmc$par_string_round ) )
     }
     
@@ -1546,60 +1549,60 @@ fcn_run_mcmc <- function(list_mcmc_params,
     if ( any( unlist(lapply( l_int_mcmc$l_incid_age_tfrom_imm, 
                              function(x) any(is.na(x$result)) )) ) ) {
       l_int_mcmc$k_NA=l_int_mcmc$k_NA+1
-      message( paste0("*** NA in output! *** ", " (",l_int_mcmc$k_NA,"/",l_int_mcmc$k_iter,")") )
+      message( paste0("*** NA in output! *** ", " (",l_int_mcmc$k_NA,"/",k_iter,")") )
       # l_int_mcmc$par_string_round
     }
     
     # assign likelihoods by ethnicity
-    mcmc_dataframe[l_int_mcmc$k_iter,paste0("LLH.",names(list_ets_data))] = unlist(
+    mcmc_dataframe[k_iter,paste0("LLH.",names(list_ets_data))] = unlist(
       lapply(l_int_mcmc$l_incid_age_tfrom_imm, function(x) x$LLH))
     
     # probability wrt priors
-    mcmc_dataframe$prior_LLH[l_int_mcmc$k_iter] = sum(
+    mcmc_dataframe$prior_LLH[k_iter] = sum(
       log( calc_prior_prob(prop_par=l_int_mcmc$proposedx, 
                            prior_means=unlist(list_mcmc_params$priors$means), 
                            prior_SD=list_mcmc_params$priors$SD,
                            param_up_lims=list_mcmc_params$priors$param_upper_lims) ) )
     # sum of likelihoods
-    mcmc_dataframe$LLH_sum[l_int_mcmc$k_iter] = sum( unlist(lapply(names(list_cntr_spec), 
+    mcmc_dataframe$LLH_sum[k_iter] = sum( unlist(lapply(names(list_cntr_spec), 
                                       function(x) l_int_mcmc$l_incid_age_tfrom_imm[[x]]$LLH)) )
-    mcmc_dataframe[l_int_mcmc$k_iter,"post_LLH"] = mcmc_dataframe$LLH_sum[l_int_mcmc$k_iter] + 
-      mcmc_dataframe$prior_LLH[l_int_mcmc$k_iter]
+    mcmc_dataframe[k_iter,"post_LLH"] = mcmc_dataframe$LLH_sum[k_iter] + 
+      mcmc_dataframe$prior_LLH[k_iter]
     # infinite LLH values
-    if ( is.infinite(mcmc_dataframe$prior_LLH[l_int_mcmc$k_iter]) | 
-         is.na(mcmc_dataframe$prior_LLH[l_int_mcmc$k_iter]) | 
-         is.nan(mcmc_dataframe$prior_LLH[l_int_mcmc$k_iter]) ) {
+    if ( is.infinite(mcmc_dataframe$prior_LLH[k_iter]) | 
+         is.na(mcmc_dataframe$prior_LLH[k_iter]) | 
+         is.nan(mcmc_dataframe$prior_LLH[k_iter]) ) {
       message("parameter likelihood wrt prior non-numeric!") 
     }
     
     # score
-    if (l_int_mcmc$k_iter==1) { l_int_mcmc$A=1 } else {
-      l_int_mcmc$A = exp(mcmc_dataframe[l_int_mcmc$k_iter,"post_LLH"] - 
-                           mcmc_dataframe[l_int_mcmc$k_iter-1,"post_LLH"] ) 
+    if (k_iter==1) { l_int_mcmc$A=1 } else {
+      l_int_mcmc$A = exp(mcmc_dataframe[k_iter,"post_LLH"] - 
+                           mcmc_dataframe[k_iter-1,"post_LLH"] ) 
     }
     
     # fill in current params
     # ACCEPT proposal?
     if ( runif(1) < l_int_mcmc$A & !is.na(l_int_mcmc$A) ) {
       l_int_mcmc$k_acc=l_int_mcmc$k_acc+1
-      mcmc_dataframe[l_int_mcmc$k_iter,list_mcmc_params$fit_col_names]=l_int_mcmc$proposedx
+      mcmc_dataframe[k_iter,list_mcmc_params$fit_col_names]=l_int_mcmc$proposedx
       # record as accepted param
       # l_int_mcmc$last_accepted_pars <- l_int_mcmc$proposedx
-      # l_int_mcmc$last_accepted_post_LLH = mcmc_dataframe[l_int_mcmc$k_iter,"post_LLH"]
-      mcmc_dataframe$ACCEPT[l_int_mcmc$k_iter] = T
+      # l_int_mcmc$last_accepted_post_LLH = mcmc_dataframe[k_iter,"post_LLH"]
+      mcmc_dataframe$ACCEPT[k_iter] = T
       # print accepter param values
-      message(paste0("accept (",l_int_mcmc$k_acc,"/",l_int_mcmc$k_iter,"). LLH: ",
-                     round(mcmc_dataframe[l_int_mcmc$k_iter,"post_LLH"],1),
+      message(paste0("accept (",l_int_mcmc$k_acc,"/",k_iter,"). LLH: ",
+                     round(mcmc_dataframe[k_iter,"post_LLH"],1),
                      l_int_mcmc$par_string_round ) )
     } else {
       # REJECTED
-      mcmc_dataframe[l_int_mcmc$k_iter,] = mcmc_dataframe[l_int_mcmc$k_iter-1,]
-      mcmc_dataframe$ACCEPT[l_int_mcmc$k_iter]=F
-      if (l_int_mcmc$k_iter %% list_mcmc_params$print_freq == 0) {
+      mcmc_dataframe[k_iter,] = mcmc_dataframe[k_iter-1,]
+      mcmc_dataframe$ACCEPT[k_iter]=F
+      if (k_iter %% print_freq == 0) {
         message( paste0("REJECT (",
-                        l_int_mcmc$k_iter-(l_int_mcmc$k_acc+l_int_mcmc$k_nan),"/",
-                        l_int_mcmc$k_iter,"). LLH: ",
-                        round(mcmc_dataframe[l_int_mcmc$k_iter,"post_LLH"],1), l_int_mcmc$par_string_round ) )
+                        k_iter-(l_int_mcmc$k_acc+l_int_mcmc$k_nan),"/",
+                        k_iter,"). LLH: ",
+                        round(mcmc_dataframe[k_iter,"post_LLH"],1), l_int_mcmc$par_string_round ) )
       } # print reject (every nth)
     } # proposal rejected
     
