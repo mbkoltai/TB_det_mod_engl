@@ -49,10 +49,23 @@ l_fit_params <- l_mcmc_loop$priors$means[joint_CoB_UK_params$fit_param_names]
 }
 
 # OR assign manually
+if (F) {
 l_fit_params <- list(p_F=0.7, sigma_F=1/3,slowprogr_baseval=1/2e4,
                     slow_progr_expdep=0.04,k_recov=1/3,
                     foi_init=list("India"=0.12,"Pakistan"=0.18,
-                                  "Bangladesh"=0.14,"Sub_Saharan_Africa"=0.15) )
+                                  "Bangladesh"=0.14,"Sub_Saharan_Africa"=0.15) ) 
+}
+# from unstructured array
+if (F) {
+input_array <- c(0.16,0.16,0.000189,0.121,0.1,0.123,0.144,0.199,0.353)
+l_fit_params<-list(); names(l_fit_params) <- joint_CoB_UK_params$fit_param_names
+l_fit_params$foi_init <- list()
+l_fit_params$foi_init[names(l_cntr_spec_params)] <- with(joint_CoB_UK_params, 
+                    input_array[length(fit_param_names):(length(fit_param_names)+3)])
+l_fit_params[with(joint_CoB_UK_params,fit_param_names[1:(length(fit_param_names)-1)])] <- with(joint_CoB_UK_params,
+                     input_array[1:(length(fit_param_names)-1)])
+}
+
 # l_fit_params <- list(0.196,0.173,0.000174,0.111,0.326, list(0.144,0.162,0.165,0.304))
 # names(l_fit_params) <- joint_CoB_UK_params$fit_param_names; 
 # names(l_fit_params$foi_init) <- names(l_cntr_spec_params)

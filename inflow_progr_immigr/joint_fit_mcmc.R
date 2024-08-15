@@ -97,6 +97,11 @@ if (T) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # EVALUATE results
 
+# read in CSV
+if (F){
+  df_mcmc_params <- read_csv("output/inflow_progr_immigr/mcmc/joint_fits/foi_const/df_mcmc_priors_pF0.23_sigmaF0.17_slowprogr0.00027_expdep0.1_krecov0.25_IND0.16_PAK0.19_BGD0.18_SSAfr0.25_noscaleinflow.csv")
+}
+
 # trace LLH of accepted parsets
 plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH",cex=1/3)  # 
 # select burn-in threshold
