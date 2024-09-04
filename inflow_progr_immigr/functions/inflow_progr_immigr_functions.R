@@ -480,7 +480,7 @@ run_joint_ode_dde_model <- function(l_pop_params) {
     
     if (flag_init_cond) {
       # Ls, Lf
-      df_dom[1,1:(2*n_age)] <- c(Ls_preval[1,]*init_cond,Lf_preval[1,]*init_cond)
+      df_dom[1,1:n_age] <- Ls_preval[1,]*init_cond
     }
     
     # RUN discrete time-step model for England (Cntr of immigration/arrival)
@@ -817,7 +817,7 @@ run_joint_alg_dde_model <- function(l_pop_params) {
     
     if (flag_init_cond) {
       # Ls, Lf
-      df_dom[1,1:(2*n_age)] <- c(Ls_preval[1,]*init_cond,Lf_preval[1,]*init_cond)
+      df_dom[1,1:n_age] <- Ls_preval[1,]*init_cond
     }
     
     # RUN

@@ -57,7 +57,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
                     lower_lim_pars = c("p_F"=1/10, "sigma_F"=1/6,"k_recov"=1/10),
                     foi_upperlim_vals=0.65,
                     foi_lowerlim_vals = 0.06,
-                    rel_step_size=1/4e5, # 1/3.5e6 # 1/6e8
+                    rel_step_size=1/1e6, # 1/3.5e6 # 1/6e8
                     covar_use_flag=T,
                     covar_start=200,
                     covar_range=100,
