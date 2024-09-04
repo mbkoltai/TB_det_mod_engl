@@ -478,6 +478,11 @@ run_joint_ode_dde_model <- function(l_pop_params) {
                     nrow=length(seq.default(data_start_year,sim_end_yr,by=t_step_uk)))
     # message(dim(df_dom))
     
+    if (flag_init_cond) {
+      # Ls, Lf
+      df_dom[1,1:(2*n_age)] <- c(Ls_preval[1,]*init_cond,Lf_preval[1,]*init_cond)
+    }
+    
     # RUN discrete time-step model for England (Cntr of immigration/arrival)
     for (t_k in 2:nrow(df_dom) ) {
       # t_val <- floor(t_k/(1/t_step))
@@ -710,7 +715,7 @@ fcn_create_df_mcmc <- function(list_mcmc_loop,niter,cntr_names) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN JOINT ALGEBR+DDE MODEL for ONE ETHN GROUP ---------------------
-# CoB solved algebraically in 1975, then as DDE, domestic dynamics as DDE
+# CoB solved algebraically in 1975, then as DDE. Domestic (England) dynamics as DDE
 
 run_joint_alg_dde_model <- function(l_pop_params) {
   
@@ -808,7 +813,12 @@ run_joint_alg_dde_model <- function(l_pop_params) {
     Lf_preval = CoB_dyn_sol[,2*n_age+(1:n_age)]/m_cob_pop_age_struct # 1+
     
     # discrete time-step model for England (Cntr of immigration/arrival)
-    df_dom = matrix(0,ncol=2*n_dim,nrow=length(seq.default(data_start_year,sim_end_yr,by=t_step_uk)))
+    df_dom = matrix(0,nrow=length(seq.default(data_start_year,sim_end_yr,by=t_step_uk)),ncol=2*n_dim )
+    
+    if (flag_init_cond) {
+      # Ls, Lf
+      df_dom[1,1:(2*n_age)] <- c(Ls_preval[1,]*init_cond,Lf_preval[1,]*init_cond)
+    }
     
     # RUN
     for (t_k in 2:nrow(df_dom) ) {
@@ -895,7 +905,10 @@ fcn_single_run_joint_alg_dde_model <- function(fit_params,
     m_CoB_deaths_by_age=list_cntr_spec_pars[[sel_eth]]$m_CoB_deaths_by_age,
     ann_births_from1950=list_cntr_spec_pars[[sel_eth]]$ann_births_from_1950,
     # parameters for domestic (UK) pop
-    m_inflow_total_volumes=list_cntr_spec_pars[[sel_eth]]$m_inflow_total_volumes
+    m_inflow_total_volumes=list_cntr_spec_pars[[sel_eth]]$m_inflow_total_volumes,
+    # use an initial value for 1975 in the UK?
+    flag_init_cond=joint_pars$flag_init_cond,
+    init_cond=list_cntr_spec_pars[[sel_eth]]$init_cond_1975
     )
   # sparse matrices
   ll_pop_params$K_sum_fast <- Matrix(fit_params$K_progr_fast + 
@@ -958,7 +971,10 @@ fcn_single_run_joint_ode_dde_model <- function(fit_params,sel_eth,joint_pars,
     K_progr_slow=fcn_create_progr_vect_matr(l_params = fit_params,
                                 default_params=joint_pars)$K_progr_slow,
     K_progr_fast=fcn_create_progr_vect_matr(l_params = fit_params,
-                                default_params = joint_pars)$K_progr_fast)  )
+                                default_params = joint_pars)$K_progr_fast,
+    # use an initial value for 1975 in the UK?
+    flag_init_cond=joint_pars$init_cond,
+    init_cond=list_cntr_spec_pars[[sel_eth]]$init_cond_1975)  )
   
 }
 

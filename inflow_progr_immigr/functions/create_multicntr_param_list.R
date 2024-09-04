@@ -193,6 +193,9 @@ for (k_cntr in names(l_cntr_spec_params)) {
   l_cntr_spec_params[[k_cntr]]$init_cond_1975 <- ll[[k_cntr]] 
 }
 
+# should the initial conditions be used?
+joint_CoB_UK_params$flag_init_cond=T
+
 ### ### ### ### ### ### ### ### ### ### ### ### 
 
 rm(list=ls()[(nchar(ls())<6 & !grepl("=",ls())) | grepl("flag",ls()) | 
