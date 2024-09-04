@@ -37,11 +37,12 @@ l_mcmc_loop$init_guess <- fcn_lmcmc_from_last_acc_param_df_mcmc(
 } else {
 # set manually
   l_mcmc_loop <- list()
-  l_mcmc_loop$init_guess <- list(p_F=0.6, sigma_F=1/3,slowprogr_baseval=1/2e4,
+  l_mcmc_loop$init_guess <- list(
+       p_F=0.6, sigma_F=1/3,slowprogr_baseval=1/2e4,
        slow_progr_expdep=0.1,k_recov=1/3,
        foi_init=list("India"=0.155,"Pakistan"=0.19,
                      "Bangladesh"=0.18,"Sub_Saharan_Africa"=0.15) )
-    }
+}
 
 # set up list of mcmc parameters
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
@@ -99,7 +100,9 @@ if (T) {
 
 # read in CSV
 if (F){
-  df_mcmc_params <- read_csv("output/inflow_progr_immigr/mcmc/joint_fits/foi_const/df_mcmc_priors_pF0.23_sigmaF0.17_slowprogr0.00027_expdep0.1_krecov0.25_IND0.16_PAK0.19_BGD0.18_SSAfr0.25_noscaleinflow.csv")
+  df_mcmc_params <- read_csv( paste0("output/inflow_progr_immigr/mcmc/joint_fits/foi_const/",
+    "df_mcmc_priors_pF0.23_sigmaF0.17_slowprogr0.00027_expdep0.1_krecov0.25_",
+    "IND0.16_PAK0.19_BGD0.18_SSAfr0.25_noscaleinflow.csv") )
 }
 
 # trace LLH of accepted parsets
