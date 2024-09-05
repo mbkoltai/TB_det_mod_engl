@@ -40,12 +40,11 @@ l_mcmc_loop$init_guess <- fcn_lmcmc_from_last_acc_param_df_mcmc(
 } else {
 # set manually
   # 0.135,0.184,0.00115,0.0183,0.1, 0.13,0.148,0.324,0.339
-  l_mcmc_loop <- list()
-  l_mcmc_loop$init_guess <- list(
-       p_F=2/7, sigma_F=1/6,slowprogr_baseval=1/1e3,
-       slow_progr_expdep=1/50,k_recov=1/10,
-       foi_init=list("India"=0.13,"Pakistan"=0.15,
-                     "Bangladesh"=0.15,"Sub_Saharan_Africa"=0.15) )
+  l_mcmc_loop <- list();  l_mcmc_loop$init_guess <- list(
+       p_F=0.18, sigma_F=0.17,slowprogr_baseval=1/1e3,
+       slow_progr_expdep=1/45,k_recov=1/9,
+       foi_init=list("India"=0.1,"Pakistan"=0.12,
+                     "Bangladesh"=0.14,"Sub_Saharan_Africa"=0.15) )
 }
 
 # set up list of mcmc parameters
@@ -60,7 +59,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
                     lower_lim_pars = c("p_F"=1/15, "sigma_F"=1/6,"k_recov"=1/10),
                     foi_upperlim_vals=0.65,
                     foi_lowerlim_vals = 0.06,
-                    rel_step_size=1/1e5, # 1/3.5e6 # 1/6e8
+                    rel_step_size=1/5e5, # 1/3.5e6 # 1/6e8
                     covar_use_flag=T,
                     covar_start=200,
                     covar_range=100,

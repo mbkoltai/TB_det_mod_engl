@@ -1,13 +1,15 @@
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 
 # should we use an initial condition for 1975?
-joint_CoB_UK_params$flag_init_cond=T
+if (!exists("joint_CoB_UK_params")) {
+flag_init_cond=T
 # should census data of 1981 be adjusted by subtracting 1975-1980 immigration
-joint_CoB_UK_params$flag_init_cond_corr=F
+flag_init_cond_corr=F
 # load country-specific params into the list `l_cntr_spec_params`
 # generic params into `joint_CoB_UK_params`
 # this loads ETS data as well
 source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
+}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -48,7 +50,7 @@ if (F) {
   rm(list = c("df_sel_lhs","k_sel_lhs")); signif(unlist(l_fit_params),3)
 }
 
-# or from `l_mcmc_loop`
+# or from initial param estim values of the MCMC
 if (F) {
 l_fit_params <- l_mcmc_loop$priors$means[joint_CoB_UK_params$fit_param_names]
 }
@@ -62,7 +64,8 @@ l_fit_params <- list(p_F=0.7, sigma_F=1/3,slowprogr_baseval=1/2e4,
 }
 # from unstructured array
 if (F) {
-input_array <- c(0.16,0.16,0.000189,0.121,0.1,0.123,0.144,0.199,0.353)
+input_array <- c(p_F=0.16,sigma_F=0.16,slowprogr_baseval=0.000189,slow_progr_expdep=0.121,k_recov=0.1,
+                 foi_init.IND=0.123,foi_init.PAK=0.144,foi_init.BAN=0.199,foi_init.SSA=0.353)
 l_fit_params<-list(); names(l_fit_params) <- joint_CoB_UK_params$fit_param_names
 l_fit_params$foi_init <- list()
 l_fit_params$foi_init[names(l_cntr_spec_params)] <- with(joint_CoB_UK_params, 
@@ -82,11 +85,12 @@ l_fit_params <- fcn_add_caption_l_fit_param(
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # remove cases with t_since_entr > n_t_since*5 yrs
+if (F) {
 l_ets_truncated <- fcn_trunc_ets_by_t_since_entry(n_t_since=3,
                       list_ets=l_data$l_ets_plot_multi_cntr)
+}
 
-# RUN SIMUL
-# (progression matrices internally regenerated from progression parameters)
+# RUN SIMUL (progression matrices re-generated from progression parameters)
 tic()
 l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
   joint_params=joint_CoB_UK_params,
@@ -147,7 +151,7 @@ if (F) {
 # simulate/plot ONE ETHNIC GROUP group -------------------
 
 l_fit_params$l_joint_fit_captions$x_sel=c("India","Pakistan",
-                             "Bangladesh","Sub_Saharan_Africa")[1]
+                             "Bangladesh","Sub_Saharan_Africa")[4]
 tic()
 l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
   sel_eth = l_fit_params$l_joint_fit_captions$x_sel,
