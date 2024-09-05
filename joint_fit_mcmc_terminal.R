@@ -87,9 +87,9 @@ print("# cmd line arguments:"); print(paste0(command_arg_vals,collapse = " | "))
 if (T) {
   
   # should we use an initial condition for 1975?
-  joint_CoB_UK_params$flag_init_cond <- (command_arg_vals[28]==1)
+  flag_init_cond <- (command_arg_vals[28]==1)
   # should census data of 1981 be adjusted by subtracting 1975-1980 immigration
-  joint_CoB_UK_params$flag_init_cond_corr <- (command_arg_vals[29]==1)
+  flag_init_cond_corr <- (command_arg_vals[29]==1)
 # load country-specific params into the list `l_cntr_spec_params`
 source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 

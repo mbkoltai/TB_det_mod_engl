@@ -150,8 +150,9 @@ l_data$l_ONS_data <- l_ONS_data; rm(l_ONS_data)
 # immigration in the years 1975-80
 
 # should the initial conditions be used?
-# joint_CoB_UK_params$flag_init_cond=T
-# joint_CoB_UK_params$flag_init_cond_corr=F
+joint_CoB_UK_params$flag_init_cond=flag_init_cond
+# should census data of 1981 be adjusted by subtracting 1975-1980 immigration
+joint_CoB_UK_params$flag_init_cond_corr=flag_init_cond_corr
 
 if (joint_CoB_UK_params$flag_init_cond) {
 l_data$l_ONS_data$init_cond_1975$cumul_imm_1975_1980 <- data.frame(CoB=names(l_cntr_spec_params),
@@ -214,7 +215,7 @@ for (k_cntr in names(l_cntr_spec_params)) {
 ### ### ### ### ### ### ### ### ### ### ### ### 
 
 rm(list=ls()[(nchar(ls())<6 & !grepl("=",ls())) | grepl("flag",ls()) | 
-      grepl("fcn_CoB_death_rate_byage|k_cntr|vars_to_rm|url|dupl_col|k_multi|lbunch",ls())] )
+      grepl("flag_init_cond|fcn_CoB_death_rate_byage|k_cntr|vars_to_rm|url|dupl_col|k_multi|lbunch",ls())] )
 
 
 ### ### ### ### ### ### ### ### ### ### ### ### 

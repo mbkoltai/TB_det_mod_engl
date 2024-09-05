@@ -6,13 +6,12 @@
 
 # load country-specific params into the list `l_cntr_spec_params`
 # should we use an initial condition for 1975?
-joint_CoB_UK_params$flag_init_cond=T
 # should census data of 1981 be adjusted by subtracting 1975-1980 immigration
-joint_CoB_UK_params$flag_init_cond_corr=F
+flag_init_cond=T; flag_init_cond_corr=F
 source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# set mcmc starting values from last accept par of previous MCMC
+# set mcmc starting values from last accept set of params of previous MCMC
 if (F) {
   # tail(df_mcmc_params %>% filter(ACCEPT),1)$post_LLH
   l_mcmc_loop <- fcn_lmcmc_from_last_acc_param_df_mcmc(
