@@ -148,6 +148,12 @@ l_data$l_ONS_data <- l_ONS_data; rm(l_ONS_data)
 ### ### ### ### ### ### ### ### ### ### ### ### 
 # imputed initial conditions in 1975
 # immigration in the years 1975-80
+
+# should the initial conditions be used?
+# joint_CoB_UK_params$flag_init_cond=T
+# joint_CoB_UK_params$flag_init_cond_corr=F
+
+if (joint_CoB_UK_params$flag_init_cond) {
 l_data$l_ONS_data$init_cond_1975$cumul_imm_1975_1980 <- data.frame(CoB=names(l_cntr_spec_params),
              tot_imm_1975_1980=unlist(lapply(names(l_cntr_spec_params), 
              function(x) sum(rowSums(l_cntr_spec_params[[x]]$m_inflow_total_volumes)[1:6]) )))
@@ -170,8 +176,8 @@ l_data$l_ONS_data$init_cond_1975$init_cond_1975_estim <- with(l_data$l_ONS_data$
                  mutate(prop=value/sum(value),
                  CoB=ifelse(grepl("Africa",CoB),"Sub_Saharan_Africa",CoB)),
                  cumul_imm_1975_1980 ) %>% ungroup() %>%
-                 mutate(tot_by_age=tot_imm_1975_1980*prop,
-                        value_corr=value-tot_by_age,
+                 mutate(tot_imm_by_age=tot_imm_1975_1980*prop,
+                        value_corr=value-tot_imm_by_age,
                         n_age_brs=case_when(grepl("Aged 0-4",age) ~ 2,
                               grepl("5-15",age) ~ 4,
                               grepl("16-29",age) ~ 6,
@@ -180,12 +186,22 @@ l_data$l_ONS_data$init_cond_1975$init_cond_1975_estim <- with(l_data$l_ONS_data$
                               grepl("and over",age) ~ 10) ) )
 # distribute to age brackets
 
+if (joint_CoB_UK_params$flag_init_cond_corr) { 
 ll <- lapply(lapply(names(l_cntr_spec_params), function(x)
   list(val=(l_data$l_ONS_data$init_cond_1975$init_cond_1975_estim %>%
               filter(CoB %in% x) %>% mutate(age_br_val=value_corr/n_age_brs))$age_br_val,
        n_rep=(l_data$l_ONS_data$init_cond_1975$init_cond_1975_estim %>%
                 filter(CoB %in% x) %>% mutate(age_br_val=value_corr/n_age_brs))$n_age_brs)  ), 
   function(x) rep(x$val, x$n_rep) )
+} else {
+  ll <- lapply(lapply(names(l_cntr_spec_params), function(x)
+    list(val=(l_data$l_ONS_data$init_cond_1975$init_cond_1975_estim %>%
+                filter(CoB %in% x) %>% mutate(age_br_val=value/n_age_brs))$age_br_val,
+         n_rep=(l_data$l_ONS_data$init_cond_1975$init_cond_1975_estim %>%
+                  filter(CoB %in% x) %>% mutate(age_br_val=value/n_age_brs))$n_age_brs)  ), 
+    function(x) rep(x$val, x$n_rep) )
+    
+  }
 
 names(ll) <- names(l_cntr_spec_params)
 
@@ -193,8 +209,7 @@ for (k_cntr in names(l_cntr_spec_params)) {
   l_cntr_spec_params[[k_cntr]]$init_cond_1975 <- ll[[k_cntr]] 
 }
 
-# should the initial conditions be used?
-joint_CoB_UK_params$flag_init_cond=T
+}
 
 ### ### ### ### ### ### ### ### ### ### ### ### 
 
