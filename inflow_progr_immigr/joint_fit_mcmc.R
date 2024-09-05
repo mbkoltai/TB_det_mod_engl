@@ -5,6 +5,10 @@
 # "ann_births", "m_inflow_total_volumes", "K_emigr"
 
 # load country-specific params into the list `l_cntr_spec_params`
+# should we use an initial condition for 1975?
+joint_CoB_UK_params$flag_init_cond=T
+# should census data of 1981 be adjusted by subtracting 1975-1980 immigration
+joint_CoB_UK_params$flag_init_cond_corr=F
 source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 

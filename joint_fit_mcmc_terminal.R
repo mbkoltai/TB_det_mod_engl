@@ -38,6 +38,11 @@ source("inflow_progr_immigr/functions/main_fcns.R")
 # 25)	use_trunc_distrib=1
 # 26)	niter=5000
 # 27)	print_freq_every_nth=100
+# 
+# shld there be a non-zero initial condition for 1975 population in UK
+# 28) flag_init_cond=1 # TRUE
+# should census data of 1981 be adjusted by subtracting 1975-1980 immigration
+# 29) flag_init_cond_corr=1 # TRUE
 
 #
 # COMMAND:
@@ -68,7 +73,9 @@ source("inflow_progr_immigr/functions/main_fcns.R")
 # scaling_fact=1 \
 # use_trunc_distrib=1 \
 # niter=5000 \
-# print_freq_every_nth=100
+# print_freq_every_nth=100 \
+# flag_init_cond=1 \
+# flag_init_cond_corr=1
 # 
 #
 # print arguments
@@ -78,6 +85,11 @@ command_arg_vals <- as.numeric(parse_args(commandArgs(trailingOnly = TRUE)))
 print("# cmd line arguments:"); print(paste0(command_arg_vals,collapse = " | "))
 
 if (T) {
+  
+  # should we use an initial condition for 1975?
+  joint_CoB_UK_params$flag_init_cond <- (command_arg_vals[28]==1)
+  # should census data of 1981 be adjusted by subtracting 1975-1980 immigration
+  joint_CoB_UK_params$flag_init_cond_corr <- (command_arg_vals[29]==1)
 # load country-specific params into the list `l_cntr_spec_params`
 source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 
