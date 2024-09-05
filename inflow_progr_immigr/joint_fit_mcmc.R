@@ -43,10 +43,10 @@ l_mcmc_loop$init_guess <- fcn_lmcmc_from_last_acc_param_df_mcmc(
   # 0.135,0.184,0.00115,0.0183,0.1, 0.13,0.148,0.324,0.339
   l_mcmc_loop <- list()
   l_mcmc_loop$init_guess <- list(
-       p_F=1/7, sigma_F=1/5.5,slowprogr_baseval=1/900,
-       slow_progr_expdep=1/55,k_recov=1/10,
+       p_F=2/7, sigma_F=1/6,slowprogr_baseval=1/1e3,
+       slow_progr_expdep=1/50,k_recov=1/10,
        foi_init=list("India"=0.13,"Pakistan"=0.15,
-                     "Bangladesh"=0.32,"Sub_Saharan_Africa"=0.34) )
+                     "Bangladesh"=0.15,"Sub_Saharan_Africa"=0.15) )
 }
 
 # set up list of mcmc parameters
@@ -58,10 +58,10 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
                     CoB_model_type = joint_CoB_UK_params$CoB_model_type,
                     cntr_names = names(l_cntr_spec_params),
                     upper_lim_pars = c("p_F"=1,"sigma_F"=1,"slow_progr_expdep"=1/3),
-                    lower_lim_pars = c("p_F"=1/10, "sigma_F"=1/6,"k_recov"=1/10),
+                    lower_lim_pars = c("p_F"=1/15, "sigma_F"=1/6,"k_recov"=1/10),
                     foi_upperlim_vals=0.65,
                     foi_lowerlim_vals = 0.06,
-                    rel_step_size=1/1e6, # 1/3.5e6 # 1/6e8
+                    rel_step_size=1/1e5, # 1/3.5e6 # 1/6e8
                     covar_use_flag=T,
                     covar_start=200,
                     covar_range=100,
@@ -72,8 +72,10 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
 # diag(l_mcmc_loop$covar_matr_def) = diag(l_mcmc_loop$covar_matr_mcmc)
 
 # remove cases with t_since_entr > n_t_since*5 yrs
+if (F){
 l_ets_truncated <- fcn_trunc_ets_by_t_since_entry(n_t_since=3,
                             list_ets=l_data$l_ets_plot_multi_cntr)
+}
 
 ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN THE LOOP
@@ -82,9 +84,9 @@ df_mcmc_params <- fcn_run_mcmc(
                    list_mcmc_params = l_mcmc_loop,
                    joint_params = joint_CoB_UK_params,
                    # !!!! FULL DATASET OR TRUNCATED?
-                   list_ets_data=list(l_data$l_ets_plot_multi_cntr,l_ets_truncated)[[1]], 
+                   list_ets_data=l_data$l_ets_plot_multi_cntr, # l_ets_truncated 
                    list_cntr_spec = l_cntr_spec_params, 
-                   niter=5e3,
+                   niter=1e3,
                    print_freq_every_nth = 50)
 
 ########################## ########################## ##########################
@@ -113,7 +115,7 @@ if (F){
 # trace LLH of accepted parsets
 plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH",cex=1/3)  # 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in=round(0.9*sum(df_mcmc_params$ACCEPT,na.rm=T))
+l_mcmc_loop$n_burn_in=round(0.65*sum(df_mcmc_params$ACCEPT,na.rm=T))
 abline(v=l_mcmc_loop$n_burn_in,col="red")
 # mean of accepted params, folder names...
 l_mcmc_loop <- fcn_appendto_l_mcmc_loop(list_mcmc_loop = l_mcmc_loop,
@@ -151,7 +153,7 @@ if (F) {
 plot(100*(
     (df_mcmc_params %>% rownames_to_column(var="it") %>% 
             mutate(cumul_acc_rate=cumsum(ACCEPT)/as.numeric(it)))$cumul_acc_rate),
-    ylab="accept %",cex=1/4,type="l",log="y"); abline(h=c(1,0.1),col="red") #,ylim=c(0,1) 
+    ylab="accept %",cex=1/4,type="l",ylim=c(0,100)); # abline(h=c(1,0.1),col="red") #,ylim=c(0,1)  ,log="y"
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # correlations? scatter plots

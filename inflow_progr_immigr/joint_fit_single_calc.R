@@ -11,7 +11,7 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# for the record, some relat good fits:
+# some relat good fits:
 # ODE
 # LLH: -24156.2 (params: 0.132,0.171,0.000267,0.0995,0.391,0.425,0.268,0.385)
 # LLH: -23237.5 (params: 0.12,0.0839,3.84e-05,0.174,      0.38,0.513,0.447,0.631)
@@ -24,6 +24,7 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # assign the fitting params from MCMC sampling ...
 if (F) {
+  if (!exists("l_fit_params")) { l_fit_params <- list() }
   l_mcmc_sel<-list(); l_mcmc_sel$df <- tail(df_mcmc_params %>% filter(ACCEPT),1)
   l_mcmc_sel$parnam <- setdiff(joint_CoB_UK_params$fit_param_names,"foi_init")
   l_fit_params$foi_init <- as.list(l_mcmc_sel$df[,paste0("foi_init.",names(l_cntr_spec_params))])
@@ -92,7 +93,7 @@ l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
   fit_params=l_fit_params[joint_CoB_UK_params$fit_param_names],
   model_type=joint_CoB_UK_params$CoB_model_type,
   list_cntr_spec_params=l_cntr_spec_params,
-  list_ets_all_cntrs=l_ets_truncated, # l_data$l_ets_plot_multi_cntr
+  list_ets_all_cntrs=l_data$l_ets_plot_multi_cntr, # l_ets_truncated, l_data$l_ets_plot_multi_cntr
   flag_reshape=T)
 toc()
 
@@ -107,7 +108,7 @@ unlist(lapply(names(l_cntr_spec_params),
 
 # plot total numbers in ETS vs model
 fcn_plot_all_eth_ets_model_yearly_total(
-  list_ets = l_ets_truncated, # l_data$l_ets_plot_multi_cntr
+  list_ets = l_data$l_ets_plot_multi_cntr, # l_ets_truncated
   list_model_incid = l_incid_age_tfrom_imm,
   fit_params = l_fit_params,
   colnames_df_result=c("time","year","n_t_5yr","age_5yr","L_type","value","age"),
@@ -130,7 +131,7 @@ fcn_plot_joint_fit(sel_var="n_t_5yr",
     joint_params=joint_CoB_UK_params, 
     fit_params=l_fit_params,
     colnames_df_result=c("time","year","n_t_5yr","age_5yr","L_type","value","age"),
-    list_ets_data=l_ets_truncated, # l_data$l_ets_plot_multi_cntr
+    list_ets_data=l_data$l_ets_plot_multi_cntr, # l_ets_truncated # l_data$l_ets_plot_multi_cntr
     list_cntr_spec_params=l_cntr_spec_params,
     log_flag=T)
 # SAVE
@@ -146,7 +147,7 @@ if (F) {
 # simulate/plot ONE ETHNIC GROUP group -------------------
 
 l_fit_params$l_joint_fit_captions$x_sel=c("India","Pakistan",
-                             "Bangladesh","Sub_Saharan_Africa")[2]
+                             "Bangladesh","Sub_Saharan_Africa")[1]
 tic()
 l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
   sel_eth = l_fit_params$l_joint_fit_captions$x_sel,
