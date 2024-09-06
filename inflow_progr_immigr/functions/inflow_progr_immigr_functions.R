@@ -1609,9 +1609,12 @@ fcn_run_mcmc <- function(list_mcmc_params,
       mcmc_dataframe$ACCEPT[k_iter] = T
       # print accepted param values
       if (print_flags_acc_rej[1]) {
+        if (k_iter %% print_freq_every_nth == 0) {
       message(paste0("accept (",l_int_mcmc$k_acc,"/",k_iter,"). LLH: ",
                      round(mcmc_dataframe[k_iter,"post_LLH"],1),
-                     l_int_mcmc$par_string_round ) ) }
+                     l_int_mcmc$par_string_round ) ) 
+            } 
+        }
     } else {
       # REJECTED
       mcmc_dataframe[k_iter,] = mcmc_dataframe[k_iter-1,]
