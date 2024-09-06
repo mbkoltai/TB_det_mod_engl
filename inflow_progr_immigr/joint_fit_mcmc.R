@@ -85,7 +85,8 @@ df_mcmc_params <- fcn_run_mcmc(
                    list_ets_data=l_data$l_ets_plot_multi_cntr, # l_ets_truncated 
                    list_cntr_spec = l_cntr_spec_params, 
                    niter=1e3,
-                   print_freq_every_nth = 50)
+                   print_freq_every_nth = 50, # rejected parsets
+                   print_flags_acc_rej=c(T,F))
 
 ########################## ########################## ##########################
 ########################## ########################## ##########################
@@ -100,15 +101,15 @@ if (T) {
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# EVALUATE results
-
-# read in CSV
+# read in results from CSV
 if (F){
   df_mcmc_params <- read_csv( paste0("output/inflow_progr_immigr/mcmc/joint_fits/foi_const/",
-    "df_mcmc_priors_pF0.23_sigmaF0.17_slowprogr0.00027_expdep0.1_krecov0.25_",
-    "IND0.16_PAK0.19_BGD0.18_SSAfr0.25_noscaleinflow.csv") )
+                       "df_mcmc_priors_pF0.23_sigmaF0.17_slowprogr0.00027_expdep0.1_krecov0.25_",
+                       "IND0.16_PAK0.19_BGD0.18_SSAfr0.25_noscaleinflow.csv") )
 }
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# EVALUATE results
 
 # trace LLH of accepted parsets
 plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH",cex=1/3)  # 
@@ -148,10 +149,10 @@ if (F) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # cumul accept rate
-plot(100*(
-    (df_mcmc_params %>% rownames_to_column(var="it") %>% 
+plot(100*( (df_mcmc_params %>% rownames_to_column(var="it") %>% 
             mutate(cumul_acc_rate=cumsum(ACCEPT)/as.numeric(it)))$cumul_acc_rate),
-    ylab="accept %",cex=1/4,type="l",ylim=c(0,100)); # abline(h=c(1,0.1),col="red") #,ylim=c(0,1)  ,log="y"
+    ylab="accept %",cex=1/4,type="l",ylim=c(0,100)); # 
+abline(h=c(0,5),col="red") #,ylim=c(0,1)  ,log="y"
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # correlations? scatter plots
@@ -231,7 +232,7 @@ fcn_plot_multiple_joint_fits(
                     list_ets_data=l_data$l_ets_plot_multi_cntr,
                     sel_var="n_t_5yr", x_var="year",
                     facet_2nd_var="n_t_5yr",# flag_aggreg_age = T,k_age = 13,
-                    flag_ets_line=T,
+                    flag_ets_line=T, 
                     list_mcmc_loop=l_mcmc_loop,
                     list_cntr_spec_params=l_cntr_spec_params,
                     plot_theme=joint_CoB_UK_params$standard_theme)

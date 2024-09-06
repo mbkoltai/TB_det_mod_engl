@@ -142,7 +142,7 @@ fcn_plot_joint_fit(sel_var="n_t_5yr",
 if (F) {
   with(l_fit_params,
        paste0(l_fit_params$full_path, 
-              "/joint_fit_TSINCE.png")) %>%
+              "/joint_fit_TSINCE_LOG.png")) %>%
     ggsave(width=44,height=22,units="cm")
 }
 

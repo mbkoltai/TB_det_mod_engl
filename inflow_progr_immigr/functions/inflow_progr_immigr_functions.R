@@ -1455,11 +1455,12 @@ fcn_run_mcmc <- function(list_mcmc_params,
                          list_ets_data,
                          list_cntr_spec,
                          niter,
-                         print_freq_every_nth) {
+                         print_freq_every_nth,
+                         print_flags_acc_rej) {
   
   # niter=niter
   # print every nth rejected proposal
-  print_freq=niter/print_freq_every_nth
+  # print_freq=niter/print_freq_every_nth
   
   # create empty dataframe
   mcmc_dataframe <- fcn_create_df_mcmc(list_mcmc_loop = list_mcmc_params,
@@ -1606,20 +1607,23 @@ fcn_run_mcmc <- function(list_mcmc_params,
       # l_int_mcmc$last_accepted_pars <- l_int_mcmc$proposedx
       # l_int_mcmc$last_accepted_post_LLH = mcmc_dataframe[k_iter,"post_LLH"]
       mcmc_dataframe$ACCEPT[k_iter] = T
-      # print accepter param values
+      # print accepted param values
+      if (print_flags_acc_rej[1]) {
       message(paste0("accept (",l_int_mcmc$k_acc,"/",k_iter,"). LLH: ",
                      round(mcmc_dataframe[k_iter,"post_LLH"],1),
-                     l_int_mcmc$par_string_round ) )
+                     l_int_mcmc$par_string_round ) ) }
     } else {
       # REJECTED
       mcmc_dataframe[k_iter,] = mcmc_dataframe[k_iter-1,]
       mcmc_dataframe$ACCEPT[k_iter]=F
-      if (k_iter %% print_freq == 0) {
+      if (print_flags_acc_rej[2]) {
+      if (k_iter %% print_freq_every_nth == 0) {
         message( paste0("REJECT (",
                         k_iter-(l_int_mcmc$k_acc+l_int_mcmc$k_nan),"/",
                         k_iter,"). LLH: ",
                         round(mcmc_dataframe[k_iter,"post_LLH"],1), l_int_mcmc$par_string_round ) )
       } # print reject (every nth)
+      } # print ANY rejected parset?
     } # proposal rejected
     
   } # END of whole loop

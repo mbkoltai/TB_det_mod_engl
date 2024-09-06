@@ -1,44 +1,74 @@
 #!/usr/bin/bash
 # qsub -V -cwd -M lshmk17@lshtm.ac.uk -m ea -N batch1 -l mem_free=1G,h_vmem=8G -q short.q batch1.sh
 module load R/3.6.3
-# arguments are: 
+
 # CMD LINE ARGS
 # 1) p_F=command_arg_vals[1], # 0.13
 # 2) sigma_F=command_arg_vals[2], # 0.26
-# 3) sigma_S_baseval=command_arg_vals[3], # 5/1e4
+# 3) slowprogr_baseval=command_arg_vals[3], # 5/1e4
 # 4) slow_progr_expdep=command_arg_vals[4], # 0.05
+# 5) k_recov=command_arg_vals[5]
 # foi_init=list(
-# 5) "India"=command_arg_vals[5], # 0.3
-# 6) "Pakistan"=command_arg_vals[6], # 0.33
-# 7) "Bangladesh"=command_arg_vals[7]
-# 8) "Sub_Saharan_Africa"=command_arg_vals[8]
-# 9) l_foi_estimates$sel_opt = c("estims","exp_fits","const")[command_arg_vals[9]]
-# 10) l_mcmc_loop$niter=command_arg_vals[10]
-# 11) l_mcmc_loop$priors$SD=l_mcmc_loop$priors$means/command_arg_vals[11]
-# 12) l_mcmc_loop$adj_foi_last_yrs=c(T,F)[command_arg_vals[12]]
-# 13) l_mcmc_loop$priors$SD[grepl("foi_exp",names(l_mcmc_loop$priors$SD))]=command_arg_vals[13] # 0.5/100
-# 14) pF_max=1 (l_mcmc_loop$priors$param_upper_lims$p_F)
-# 15) slowprogrexpdep_max=0.33 (l_mcmc_loop$priors$param_upper_lims$slow_progr_expdep)
-# 16) FOI_max=0.65 (l_mcmc_loop$priors$param_upper_lims$foi_init)
+# 6) "India"=command_arg_vals[6], # 0.3
+# 7) "Pakistan"=command_arg_vals[7], # 0.33
+# 8) "Bangladesh"=command_arg_vals[8]
+# 9) "Sub_Saharan_Africa"=command_arg_vals[9]
+#
+# 10)	foi_sel_opt=1
+# 11)	p_F_uplim=1
+# 12)	sigmaF_uplim=1
+# 13)	slowprogrexpdep_uplim=0.33
+# 14)	pF_lowlim=0.1
+# 15)	sigmaF_lowlim=0.16
+# 16)	krecov_lowlim=0.1
+# 17)	foi_uplim_vals=0.6
+# 18)	foi_lowlim_vals=0.06
+# 19)	rel_step_size=0.00001
+# 20)	covar_use_flag=1
+# 21)	covar_start=201
+# 22)	covar_range=200
+# 23)	covar_def_weight=101
+# 24)	scaling_fact=1
+# 25)	use_trunc_distrib=1
+# 26)	niter=5000
+# 27)	print_freq_every_nth=100
+# 28) flag_init_cond=1 # TRUE
+# 29) flag_init_cond_corr=1 # TRUE
+# 30) print_flags_acc=1 \
+# 31) print_flags_rej=1
+
 #
 # COMMAND:
-Rscript --vanilla joint_fit_mcmc_terminal.R p_F=0.23 sigma_F=0.17 sigma_S_baseval=0.00027 slow_progr_expdep=0.1 foi_init_India=0.39 foi_init_Pak=0.41 foi_init_Bangl=0.27 foi_init_SSAfr=0.38 foi_sel_opt=3 niter=50000 priors_SD_prop_mean=0.01 adj_foi_last_yrs=2 FOI_EXP=0 pF_max=1 slowprogrexpdep=0.33 FOI_MAX=0.65
+nohup Rscript --vanilla joint_fit_mcmc_terminal.R \
+p_F=0.23 \
+sigma_F=0.17 \
+slowprogr_baseval=0.00027 \
+slow_progr_expdep=0.1 \
+k_recov=0.25 \
+foi_init_India=0.16 \
+foi_init_Pak=0.19 \
+foi_init_Bangl=0.18 \
+foi_init_SSAfr=0.25 \
+foi_sel_opt=1 \
+p_F_uplim=1 \
+sigmaF_uplim=1 \
+slowprogrexpdep_uplim=0.33 \
+pF_lowlim=0.1 \
+sigmaF_lowlim=0.16 \
+krecov_lowlim=0.1 \
+foi_uplim_vals=0.6 \
+foi_lowlim_vals=0.06 \
+rel_step_size=0.00001 \
+covar_use_flag=1 \
+covar_start=201 \
+covar_range=200 \
+covar_def_weight=0.05 \
+scaling_fact=1 \
+use_trunc_distrib=1 \
+niter=5000 \
+print_freq_every_nth=100 \
+flag_init_cond=1 \
+flag_init_cond_corr=1 \
+print_flags_acc=1 \
+print_flags_rej=1 > output.log 2>&1 &
 
-# foi_exp_SD=0.005
-# 
-# p_F=0.126 
-# sigma_F=0.08 
-# sigma_S_baseval=0.00003 
-# slow_progr_expdep=0.18 
-# foi_init_India=0.38
-# foi_init_Pak=0.53
-# foi_init_Bangl=0.44
-# foi_init_SSAfr=0.64
-# foi_sel_opt=3
-# niter=500
-# priors_SD_prop_mean=0.04
-# adj_foi_last_yrs=2
-# FOIEXP=0
-# pF_max=1
-# slowprogrexpdep_max=0.33
-# FOI_max=0.65

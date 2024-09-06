@@ -46,7 +46,7 @@ source("inflow_progr_immigr/functions/main_fcns.R")
 
 #
 # COMMAND:
-# Rscript --vanilla joint_fit_mcmc_terminal.R \
+# nohup Rscript --vanilla joint_fit_mcmc_terminal.R \
 # p_F=0.23 \
 # sigma_F=0.17 \
 # slowprogr_baseval=0.00027 \
@@ -75,8 +75,9 @@ source("inflow_progr_immigr/functions/main_fcns.R")
 # niter=5000 \
 # print_freq_every_nth=100 \
 # flag_init_cond=1 \
-# flag_init_cond_corr=1
-# 
+# flag_init_cond_corr=1 \
+# print_flags_acc=1 \
+# print_flags_rej=1 > output.log 2>&1 &
 #
 # print arguments
 print("# cmd line arguments:"); print(length(commandArgs(trailingOnly=TRUE)))
@@ -153,7 +154,9 @@ df_mcmc_params <- fcn_run_mcmc(
   list_ets_data=l_data$l_ets_plot_multi_cntr, 
   list_cntr_spec = l_cntr_spec_params, 
   niter=command_arg_vals[26],
-  print_freq_every_nth = command_arg_vals[27])
+  print_freq_every_nth = command_arg_vals[27],
+  print_flags_acc_rej=c(ifelse(command_arg_vals[30]==1,T,F),
+                        ifelse(command_arg_vals[31]==1,T,F)))
 
 ########################## ########################## ##########################
 ########################## ########################## ##########################
