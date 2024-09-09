@@ -57,26 +57,13 @@ l_fit_params <- l_mcmc_loop$priors$means[joint_CoB_UK_params$fit_param_names]
 
 # OR assign manually
 if (F) {
-l_fit_params <- list(p_F=0.7, sigma_F=1/3,slowprogr_baseval=1/2e4,
+l_fit_params <- list(p_F=0.95, sigma_F=1/3,slowprogr_baseval=1/1e3,
                     slow_progr_expdep=0.04,k_recov=1/3,
                     foi_init=list("India"=0.12,"Pakistan"=0.18,
                                   "Bangladesh"=0.14,"Sub_Saharan_Africa"=0.15) ) 
 }
-# from unstructured array
-if (F) {
-input_array <- c(p_F=0.16,sigma_F=0.16,slowprogr_baseval=0.000189,slow_progr_expdep=0.121,k_recov=0.1,
-                 foi_init.IND=0.123,foi_init.PAK=0.144,foi_init.BAN=0.199,foi_init.SSA=0.353)
-l_fit_params<-list(); names(l_fit_params) <- joint_CoB_UK_params$fit_param_names
-l_fit_params$foi_init <- list()
-l_fit_params$foi_init[names(l_cntr_spec_params)] <- with(joint_CoB_UK_params, 
-                    input_array[length(fit_param_names):(length(fit_param_names)+3)])
-l_fit_params[with(joint_CoB_UK_params,fit_param_names[1:(length(fit_param_names)-1)])] <- with(joint_CoB_UK_params,
-                     input_array[1:(length(fit_param_names)-1)])
-}
 
-# l_fit_params <- list(0.196,0.173,0.000174,0.111,0.326, list(0.144,0.162,0.165,0.304))
-# names(l_fit_params) <- joint_CoB_UK_params$fit_param_names; 
-# names(l_fit_params$foi_init) <- names(l_cntr_spec_params)
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # foldername, CAPTION
 l_fit_params <- fcn_add_caption_l_fit_param(
                       list_fit_param = l_fit_params,
@@ -151,7 +138,7 @@ if (F) {
 # simulate/plot ONE ETHNIC GROUP group -------------------
 
 l_fit_params$l_joint_fit_captions$x_sel=c("India","Pakistan",
-                             "Bangladesh","Sub_Saharan_Africa")[4]
+                             "Bangladesh","Sub_Saharan_Africa")[1]
 tic()
 l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
   sel_eth = l_fit_params$l_joint_fit_captions$x_sel,
@@ -360,11 +347,27 @@ ggplot(aes(x=year,y=value,)) + facet_wrap(~name,scales = "free_y") +
 # # Perform the interpolation for each column
 # for (i in 1:nrow(l_cntr_spec_params$India$m_inflow_total_volumes)) {
 #   interpolated_matrix[i/joint_CoB_UK_params$t_step_uk+c(-1,0),] <- matrix(
-#                           rep(l_cntr_spec_params$India$m_inflow_total_volumes[i,],1/joint_CoB_UK_params$t_step_uk),
-#                               nrow=1/joint_CoB_UK_params$t_step_uk)*joint_CoB_UK_params$t_step_uk
+#             rep(l_cntr_spec_params$India$m_inflow_total_volumes[i,],1/joint_CoB_UK_params$t_step_uk),
+#                   nrow=1/joint_CoB_UK_params$t_step_uk)*joint_CoB_UK_params$t_step_uk
 # }
 # 
 # # check
 # plot((1:nrow(interpolated_matrix))/2,rowSums(interpolated_matrix),type = "b")
 # lines(rowSums(l_cntr_spec_params$India$m_inflow_total_volumes)/2,col="blue",type="p",cex=2)
 # abline(v = 51)
+#
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# from unstructured array
+# if (F) {
+#   input_array <- c(p_F=0.16,sigma_F=0.16,slowprogr_baseval=0.000189,
+#                    slow_progr_expdep=0.121,k_recov=0.1,
+#                    foi_init.IND=0.123,foi_init.PAK=0.144,foi_init.BAN=0.199,foi_init.SSA=0.353)
+#   l_fit_params<-list(); names(l_fit_params) <- joint_CoB_UK_params$fit_param_names
+#   l_fit_params$foi_init <- list()
+#   l_fit_params$foi_init[names(l_cntr_spec_params)] <- with(joint_CoB_UK_params, 
+#                     input_array[length(fit_param_names):(length(fit_param_names)+3)])
+#   l_fit_params[with(joint_CoB_UK_params,
+#      fit_param_names[1:(length(fit_param_names)-1)])] <- with(joint_CoB_UK_params,
+#                     input_array[1:(length(fit_param_names)-1)])
+# }

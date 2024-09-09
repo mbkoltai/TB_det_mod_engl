@@ -1239,7 +1239,8 @@ fcn_plot_multiple_joint_fits <- function(
     list_ets_data,
     sel_var, x_var=NULL, facet_2nd_var="year",
     flag_aggreg_age=F,k_age=NA,
-    flag_xlab=F, flag_ets_line=F,
+    llh_label_y=0.75,hjust_val=-0.002,
+    flag_xlab="", flag_ets_line=F,
     list_mcmc_loop,  
     list_cntr_spec_params,
     plot_theme) {
@@ -1278,20 +1279,36 @@ fcn_plot_multiple_joint_fits <- function(
     df_model <- df_model %>%
       mutate(age=factor(ifelse(age_5yr>k_age,age_lim,as.character(age)),
           levels=c(levels(list_ets_data$India$df_ets_plot$age)[1:k_age],age_lim))) %>%
-      group_by(ethn,year,age,k_it) %>%      summarise(value=sum(value))
+      group_by(ethn,year,age,k_it) %>% summarise(value=sum(value))
     }
   
-  # message(paste0(colnames(df_ets),collapse = ", "))
+  # datafr with likelihoods
+  df_llh_labels <- left_join(
+    data.frame(ethn=names(list_post_sample_results$l_incid_age_tfrom_imm),
+               year=min(list_ets_data$India$df_ets_plot$year),
+    llh=round(unlist( with(list_post_sample_results,lapply(names(l_incid_age_tfrom_imm), function(x)
+      l_incid_age_tfrom_imm[[x]]$LLH ) ))) ) %>% 
+    mutate(!!sym(x_var):=sort(unlist(unique(df_model[,x_var])))[2] ), # 
+    df_ets %>% group_by(ethn) %>% #  df_model
+      summarise(value=max(value)*llh_label_y) %>%
+      mutate(ethn_orig=ethn,ethn=gsub("-|\n","_",ethn_orig))) %>%
+    select(!ethn) %>% rename(ethn=ethn_orig)
+  if (!facet_2nd_var %in% "year") {
+    df_llh_labels <- df_llh_labels %>% mutate(!!sym(facet_2nd_var):=unlist(unique(df_model[,facet_2nd_var]))[1])
+  }
+  
+  # print(df_llh_labels)
   
 p <- df_model %>%
 ggplot(aes(x=get(x_var),y=value)) + 
     facet_grid(ethn~get(facet_2nd_var),scales="free_y") +
     geom_line(aes(group=k_it),alpha=1/3) + # color="darkgrey",
     geom_point(data=df_ets,aes(x=get(x_var),y=value,group=1),color="red",alpha=1/2) +
-    xlab(ifelse(flag_xlab,x_var,"")) + ylab("# cases") + 
+    xlab(ifelse(nchar(flag_xlab)>0,flag_xlab,"")) + ylab("# cases") + 
     ggtitle(label=paste0("LLH=",round(mean(list_post_sample_results$df_sel$post_LLH[
       unique((list_post_sample_results$sols %>% bind_rows())$k_it)])),
       " (by ",ifelse(grepl("n_t_",facet_2nd_var),"time since entry",facet_2nd_var),")") ) +
+    geom_text(data=df_llh_labels,aes(label=paste0("LLH=",llh)),hjust=hjust_val) + # 
     labs(caption=gsub("foi_init.India=","\nfoi_init.India=",
                       gsub("foi_exp_last_yrs.India","\nfoi_exp_last_yrs.India",
                            list_mcmc_loop$param_caption))) +
