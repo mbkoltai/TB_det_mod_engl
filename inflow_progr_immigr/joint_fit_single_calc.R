@@ -57,7 +57,7 @@ l_fit_params <- l_mcmc_loop$priors$means[joint_CoB_UK_params$fit_param_names]
 
 # OR assign manually
 if (F) {
-l_fit_params <- list(p_F=0.95, sigma_F=1/3,slowprogr_baseval=1/1e3,
+l_fit_params <- list(p_F=0.95, sigma_F=1/2,slowprogr_baseval=1.7/1e3,
                     slow_progr_expdep=0.04,k_recov=1/3,
                     foi_init=list("India"=0.12,"Pakistan"=0.18,
                                   "Bangladesh"=0.14,"Sub_Saharan_Africa"=0.15) ) 
@@ -116,20 +116,32 @@ if (F) {
 ########################## ########################## ##########################
 ########################## ########################## ##########################
 
-# PLOT case numbers for ALL ETHNs: years on sep panels, x-axis time since entry
+# PLOT case numbers for ALL ETHNs by years-since-entry
 fcn_plot_joint_fit(sel_var="n_t_5yr",
     list_incid_age_tfrom_imm=l_incid_age_tfrom_imm[names(l_cntr_spec_params)],
-    joint_params=joint_CoB_UK_params, 
-    fit_params=l_fit_params,
-    colnames_df_result=c("time","year","n_t_5yr","age_5yr","L_type","value","age"),
-    list_ets_data=l_data$l_ets_plot_multi_cntr, # l_ets_truncated # l_data$l_ets_plot_multi_cntr
-    list_cntr_spec_params=l_cntr_spec_params,
-    log_flag=T)
+    joint_params=joint_CoB_UK_params,     fit_params=l_fit_params,
+    list_ets_data=l_data$l_ets_plot_multi_cntr, # l_ets_truncated
+    list_cntr_spec_params=l_cntr_spec_params) # , log_flag=T
+# SAVE
+if (F) {
+  with(l_fit_params, paste0(l_fit_params$full_path, 
+              "/joint_fit_TSINCE_LOG.png")) %>%
+    ggsave(width=44,height=22,units="cm")
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# PLOT case numbers for ALL ETHNs by AGE
+
+fcn_plot_joint_fit(sel_var="age",
+                   list_incid_age_tfrom_imm=l_incid_age_tfrom_imm[names(l_cntr_spec_params)],
+                   joint_params=joint_CoB_UK_params, 
+                   fit_params=l_fit_params,
+                   list_ets_data=l_data$l_ets_plot_multi_cntr, # l_ets_truncated
+                   list_cntr_spec_params=l_cntr_spec_params)
 # SAVE
 if (F) {
   with(l_fit_params,
-       paste0(l_fit_params$full_path, 
-              "/joint_fit_TSINCE_LOG.png")) %>%
+       paste0(l_fit_params$full_path,"/joint_fit_AGE_LOG.png")) %>%
     ggsave(width=44,height=22,units="cm")
 }
 
@@ -138,7 +150,7 @@ if (F) {
 # simulate/plot ONE ETHNIC GROUP group -------------------
 
 l_fit_params$l_joint_fit_captions$x_sel=c("India","Pakistan",
-                             "Bangladesh","Sub_Saharan_Africa")[1]
+                             "Bangladesh","Sub_Saharan_Africa")[2]
 tic()
 l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
   sel_eth = l_fit_params$l_joint_fit_captions$x_sel,
@@ -148,7 +160,7 @@ l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
 toc()
 
 fcn_calc_log_llh(list_sol = l_incid_age_tfrom_imm$l_sol,
-                 list_ets = l_data$l_ets_plot_multi_cntr$India,
+                 list_ets = l_data$l_ets_plot_multi_cntr[[l_fit_params$l_joint_fit_captions$x_sel]],
                  default_params = joint_CoB_UK_params,
                  new_params = c(l_fit_params, list(sigma_S=with(l_fit_params,slowprogr_baseval*exp(
                                 ((1:joint_CoB_UK_params$n_age)-1)*slow_progr_expdep)) ) ) )
@@ -156,7 +168,7 @@ fcn_calc_log_llh(list_sol = l_incid_age_tfrom_imm$l_sol,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # prevalence (in CoB) in 1975 or its dynamics
 l_fit_params$l_plot_preval=list("plot_type"=c("stat","dyn")[2],
-                                 "var_name"=c("Ls","Lf","I")[1],
+                                "var_name"=c("Ls","Lf","I")[2],
                                 "y_scale"=c("fixed","free_y")[2],
                                 "min_year"=2000, "val_abline"=30)
 # plot

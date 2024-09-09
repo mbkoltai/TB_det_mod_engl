@@ -184,6 +184,8 @@ l_mcmc_loop$l_post_sample_results = fcn_sample_poster_run_sims(
 # log_flag=F
 fcn_plot_multiple_joint_fits(list_post_sample_results = l_mcmc_loop$l_post_sample_results,
                              list_ets_data=l_data$l_ets_plot_multi_cntr,
+                             llh_label_y=0.9,flag_xlab = "yrs-since-entry",
+                             hjust_val=0.12,geomtext_size=3,flag_log_y = T,flag_ets_line = T,
                              sel_var="n_t_5yr", 
                              list_mcmc_loop=l_mcmc_loop,
                              list_cntr_spec_params=l_cntr_spec_params,
@@ -214,7 +216,7 @@ if (F) {
 # PLOT by year & Age (facets by age, x-axis year)
 fcn_plot_multiple_joint_fits(list_post_sample_results = l_mcmc_loop$l_post_sample_results,
                              list_ets_data=l_data$l_ets_plot_multi_cntr,
-                             llh_label_y=1,hjust_val = 0.05,
+                             llh_label_y=0.9,hjust_val = 0.05,
                              sel_var="age", x_var="year",
                              facet_2nd_var="age",k_age=13,
                              flag_ets_line=T,flag_aggreg_age=T,
