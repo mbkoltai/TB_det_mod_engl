@@ -1223,7 +1223,7 @@ ggplot(aes(x=get(sel_var),y=value,group=1)) +
     geom_line(data=fcn_ets_reshape_plot(sel_plot_var=sel_var, list_ets_plot=list_ets_data), 
              color="red",alpha=1/2,linetype="dashed",linewidth=1/3) +
     geom_text(data=l_caption$df_llh_plot,
-              aes(label=LLH,y=value*geomtext_yval),size=3,hjust=hjust_val) +
+              aes(label=LLH,y=max_ETS_value*geomtext_yval),size=3,hjust=hjust_val) +
     xlab("time since entry") + ylab("# cases") + 
     ggtitle(label=paste0("LLH=",
                round(sum(unlist(lapply(names(list_cntr_spec_params),
@@ -1895,21 +1895,23 @@ ggplot(aes(x=age,y=value,color=type,group=type)) + facet_wrap(~year) +
 fcn_plot_all_eth_ets_model_yearly_total <- function(list_ets,
                                                     list_model_incid,
                                                     list_cntr_spec_params,
-                                                    fit_params,
-                                                    # colnames_df_result,
-                                                    joint_params,
+                                                    fit_params, joint_params,
+                                                    hjust_val=0,y_text_adj=1,
                                                     plot_theme=NA) {
+  
   colnames_df_result <- colnames(list_model_incid[[1]]$result)
   plot_theme <- joint_params$standard_theme
-  l_caption <- fcn_joint_fit_caption_df_llh(
-    # x_axis_var=sel_var,
+  
+  l_caption <- fcn_joint_fit_caption_df_llh( # x_axis_var=sel_var,
     list_fit_params = fit_params[joint_params$fit_param_names],
     list_incid_age_tfrom_imm = list_model_incid,
     list_cntr_spec_params = list_cntr_spec_params,
     joint_params = joint_params,
     l_ets_plot = list_ets)  
-  # dataframe for plotting
-  # NAs should be developed into a dataframe
+  
+  # print(l_caption$df_llh_plot)
+  
+  # dataframe for plotting (NAs -> dataframe)
   for (k_ets in names(list_ets)) {
     if (!is.data.frame(list_model_incid[[k_ets]]$result)) {
       list_model_incid[[k_ets]]$result <- data.frame(matrix(NA,ncol=length(colnames_df_result),
@@ -1919,10 +1921,12 @@ fcn_plot_all_eth_ets_model_yearly_total <- function(list_ets,
   }
   
   df_comb = bind_rows(
+    # ETS data
     bind_rows(lapply(names(list_ets), function(x) 
       list_ets[[x]]$df_ets_plot %>% mutate(eth=x))) %>% 
       group_by(year,eth) %>% summarise(value=sum(value,na.rm = T)) %>% 
       mutate(type="data",L_type="total"),
+    # model
     bind_rows(lapply( intersect(names(list_model_incid),names(list_ets)), function(x) 
       list_model_incid[[x]]$result %>% mutate(eth=x))) %>% 
       filter(year %in% unique(list_ets$India$matr_ets$year) ) %>%
@@ -1930,31 +1934,29 @@ fcn_plot_all_eth_ets_model_yearly_total <- function(list_ets,
       summarise(value=sum(value)) %>% mutate(type="model") %>%
       group_by(year,eth) %>% mutate(L_total=sum(value)) %>%
       pivot_longer(cols = c(value,L_total)) %>%
-      mutate(name=ifelse(name %in% "L_total",name,L_type)) %>%
-      select(!L_type) %>% rename(L_type=name) %>% unique() ) 
+      mutate(name=ifelse(name %in% "L_total",name,L_type)) %>% 
+      select(!L_type) %>% rename(L_type=name) %>% unique()  ) 
 
-  LLH_vals <- unlist(lapply(names(list_cntr_spec_params),
-                            function(xx) list_model_incid[[xx]]$LLH))
-  df_foi = left_join(
-    data.frame(foi=signif(unlist(fit_params$foi_init),3) ) %>% 
-      rownames_to_column(var="eth"),
-    df_comb %>% group_by(eth) %>% summarise(max_val=max(value)) ) %>%
-    mutate(llh=LLH_vals)
+  l_caption$df_llh_plot <- left_join(df_comb %>% filter(type %in% "data" & year %in% 2006 ) %>%
+                    rename(ets_initial=value),
+                  l_caption$df_llh_plot %>% rename(eth=ethn) %>%
+                    mutate(eth=gsub("-|\n","_",eth)) )
   
 df_comb %>%
 ggplot(aes(x=year,y=value)) + 
     geom_line(aes(color=type,linewidth=type,group=L_type,linetype=L_type)) + 
     geom_point(aes(color=type)) +
     facet_wrap(~eth,scales="free_y") +
-    geom_text(data=df_foi,aes(x=min(list_ets$India$df_ets_plot$year),y=max_val,
-                              label=paste0("FOI=",foi,", LLH=",round(llh))),hjust=0) +
+    geom_text(data=l_caption$df_llh_plot,
+              aes(x=min(list_ets$India$df_ets_plot$year), y=ets_initial*y_text_adj, label=LLH),
+              hjust=hjust_val) +
     scale_color_manual(values = c("red","black")) +
     scale_linewidth_manual(values=c(1/6,1/2)) +
     scale_linetype_manual(values = c("dotted","dashed","solid","solid")) +
     scale_x_continuous(breaks=unique(list_ets$India$matr_ets$year)) +
     ylab("# cases in ETS") +
     labs(caption=paste0(l_caption$caption_str,",FOI:",fit_params$foi_opt)) + 
-    ggtitle(label=paste0("LLH=",round(sum(LLH_vals ))) ) +
+    ggtitle(label=paste0("LLH=",sum(l_caption$df_llh_plot$LLH_val) ) ) +
     xlab("") + ylim(c(0,NA)) + theme_bw() + plot_theme  
   
  # if (log_flag==T) { p <- p + scale_y_log10(); p } else { p }
@@ -1963,7 +1965,7 @@ ggplot(aes(x=year,y=value)) +
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# 
+# dataframe with LLHs and FOI
 
 fcn_joint_fit_caption_df_llh <- function(
     x_axis_var="n_t_5yr",
@@ -1988,13 +1990,14 @@ fcn_joint_fit_caption_df_llh <- function(
   l_joint_fit$df_llh_plot = data.frame(year=2006,
               ethn=gsub("-Afr","\nAfr",
               gsub("_","-",names(list_cntr_spec_params))),
-            LLH=paste0("LLH=",round(unlist(lapply(names(list_cntr_spec_params),
-                             function(xx) list_incid_age_tfrom_imm[[xx]]$LLH))),"\n",
-            "  foi=",signif(unlist(list_fit_params$foi_init),3)) ) %>%
-    mutate(!!sym(x_axis_var):=unique(unlist(l_incid_age_tfrom_imm$India$result[,x_axis_var]))[1],
-           value=0.8*unlist(lapply(names(l_ets_plot),
+            LLH_val=round(unlist(lapply(names(list_cntr_spec_params),
+                                        function(xx) list_incid_age_tfrom_imm[[xx]]$LLH))))  %>%
+    mutate(LLH=paste0("LLH=",LLH_val,"\n","  foi=",
+                  signif(unlist(list_fit_params$foi_init),3)),
+      !!sym(x_axis_var):=unique(unlist(l_incid_age_tfrom_imm$India$result[,x_axis_var]))[1],
+           max_ETS_value=unlist(lapply(names(l_ets_plot),
                                    function(x)
-                                     max((l_ets_plot[[x]]$df_ets_plot %>%
+                                     max( (l_ets_plot[[x]]$df_ets_plot %>%
                                             group_by(year,!!sym(x_axis_var)) %>%
                                             summarise(value=sum(value)))$value) )))
   l_joint_fit

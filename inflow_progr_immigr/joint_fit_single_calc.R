@@ -99,16 +99,14 @@ unlist(lapply(names(l_cntr_spec_params),
 
 # plot total numbers in ETS vs model
 fcn_plot_all_eth_ets_model_yearly_total(
-  list_ets = l_data$l_ets_plot_multi_cntr, # l_ets_truncated
   list_model_incid = l_incid_age_tfrom_imm,
-  fit_params = l_fit_params,
-  colnames_df_result=c("time","year","n_t_5yr","age_5yr","L_type","value","age"),
-  joint_params=joint_CoB_UK_params,
+  y_text_adj = 0.1,
+  list_ets = l_data$l_ets_plot_multi_cntr, # l_ets_truncated
+  fit_params = l_fit_params, joint_params=joint_CoB_UK_params,
   list_cntr_spec_params=l_cntr_spec_params)
 # SAVE
 if (F) {
   paste0( l_fit_params$full_path,
-          # list(l_fit_params$full_path, l_mcmc_loop$full_path)[[2]],
            "all_eth_totals_fit_Ltypes.png",collapse="") %>% 
     ggsave(width=44,height=22,units="cm")
 }
@@ -118,10 +116,12 @@ if (F) {
 
 # PLOT case numbers for ALL ETHNs by years-since-entry
 fcn_plot_joint_fit(sel_var="n_t_5yr",
-    list_incid_age_tfrom_imm=l_incid_age_tfrom_imm[names(l_cntr_spec_params)],
-    joint_params=joint_CoB_UK_params,     fit_params=l_fit_params,
-    list_ets_data=l_data$l_ets_plot_multi_cntr, # l_ets_truncated
-    list_cntr_spec_params=l_cntr_spec_params) # , log_flag=T
+                   list_incid_age_tfrom_imm=l_incid_age_tfrom_imm[names(l_cntr_spec_params)],
+                   joint_params=joint_CoB_UK_params,  fit_params=l_fit_params,
+                   geomtext_yval = 0.7,hjust_val = -0.2,
+                   list_ets_data=l_data$l_ets_plot_multi_cntr,
+                   list_cntr_spec_params=l_cntr_spec_params,
+                   log_flag=T)
 # SAVE
 if (F) {
   with(l_fit_params, paste0(l_fit_params$full_path, 
@@ -133,6 +133,7 @@ if (F) {
 # PLOT case numbers for ALL ETHNs by AGE
 
 fcn_plot_joint_fit(sel_var="age",
+                   hjust_val=-0.4, geomtext_yval=4/5,
                    list_incid_age_tfrom_imm=l_incid_age_tfrom_imm[names(l_cntr_spec_params)],
                    joint_params=joint_CoB_UK_params, 
                    fit_params=l_fit_params,
@@ -168,7 +169,7 @@ fcn_calc_log_llh(list_sol = l_incid_age_tfrom_imm$l_sol,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # prevalence (in CoB) in 1975 or its dynamics
 l_fit_params$l_plot_preval=list("plot_type"=c("stat","dyn")[2],
-                                "var_name"=c("Ls","Lf","I")[2],
+                                "var_name"=c("Ls","Lf","I")[1],
                                 "y_scale"=c("fixed","free_y")[2],
                                 "min_year"=2000, "val_abline"=30)
 # plot
