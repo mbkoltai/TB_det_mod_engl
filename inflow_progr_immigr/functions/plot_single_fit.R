@@ -1,8 +1,8 @@
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-l_fit_params <- list(p_F=0.8, sigma_F=1/5,slowprogr_baseval=1/1e3,
-                     slow_progr_expdep=0.03,k_recov=1/6,
-                     foi_init=list("Bangladesh"=0.18,"India"=0.15,
-                                   "Pakistan"=0.18,"Sub_Saharan_Africa"=0.15) ) 
+l_fit_params <- list(p_F=0.6, sigma_F=1/5,slowprogr_baseval=1/1e3,
+                     slow_progr_expdep=0.03,k_recov=1/7,
+                     foi_init=list("Bangladesh"=0.18,"India"=0.18,
+                                   "Pakistan"=0.18,"Sub_Saharan_Africa"=0.16) ) 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # foldername, CAPTION
 l_fit_params <- fcn_add_caption_l_fit_param(
@@ -26,7 +26,7 @@ if (F) {
 fcn_plot_all_eth_ets_model_yearly_total(
   list_ets = l_data$l_ets_plot_multi_cntr, # l_ets_truncated
   list_model_incid = l_incid_age_tfrom_imm,
-  hjust_val = 0, y_text_adj = 0.4,
+  hjust_val = 0, y_text_adj = 0.55,
   fit_params = l_fit_params,
   joint_params=joint_CoB_UK_params,
   list_cntr_spec_params=l_cntr_spec_params)
@@ -49,7 +49,8 @@ fcn_plot_joint_fit(sel_var="n_t_5yr",
                    geomtext_yval = 0.7,hjust_val = -0.2,
                    list_ets_data=l_data$l_ets_plot_multi_cntr,
                    list_cntr_spec_params=l_cntr_spec_params,
-                   log_flag=T)
+                   # log_flag=T
+                   )
   if (F) {
     with(l_fit_params, paste0(l_fit_params$full_path,"/joint_fit_TSINCE_LOG.png")) %>%
       ggsave(width=44,height=22,units="cm")
@@ -63,10 +64,11 @@ if (F) {
 l_incid_age_tfrom_imm$Pakistan$result %>%
   filter(year>=2006 & year<2019) %>%
   group_by(year,age) %>%
-  summarise(value=sum(value)) }
+  summarise(value=sum(value)) 
+  }
 
 fcn_plot_joint_fit(sel_var="age",
-                   hjust_val=-0.4, geomtext_yval=4/5,
+                   hjust_val=-0.3, geomtext_yval=1,
                    list_incid_age_tfrom_imm=l_incid_age_tfrom_imm[names(l_cntr_spec_params)],
                    joint_params=joint_CoB_UK_params, 
                    fit_params=l_fit_params,
@@ -74,7 +76,7 @@ fcn_plot_joint_fit(sel_var="age",
                    list_cntr_spec_params=l_cntr_spec_params)
 if (F) {
   with(l_fit_params,
-       paste0(l_fit_params$full_path,"/joint_fit_AGE_LOG.png")) %>%
+       paste0(l_fit_params$full_path,"/joint_fit_AGE.png")) %>%
     ggsave(width=44,height=22,units="cm")
 }
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 

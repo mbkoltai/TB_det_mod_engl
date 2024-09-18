@@ -67,7 +67,8 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
       foi_init=7/100, foi_exp_last_yrs=1,
       vect_foi=l_foi_estimates[[joint_CoB_UK_params$sel_eth_group
       ]]/l_foi_estimates[[joint_CoB_UK_params$sel_eth_group]][1],
-      k_recov=1/3,k_TB_death=1/4)
+      k_recov=1/3, # recovery from TB
+      k_TB_death=0) # TB deaths
     joint_CoB_UK_params[[assign_pars[k_par]]] <- ll[[assign_pars[k_par] ]]
     if (k_par==length(assign_pars)) {rm(assign_pars); rm(ll)}
   }
@@ -150,6 +151,8 @@ l_data$l_ONS_data <- l_ONS_data; rm(l_ONS_data)
 # immigration in the years 1975-80
 
 # should the initial conditions be used?
+if (!exists("flag_init_cond")) {flag_init_cond=T}
+if (!exists("flag_init_cond_corr")) {flag_init_cond_corr=F}
 joint_CoB_UK_params$flag_init_cond=flag_init_cond
 # should census data of 1981 be adjusted by subtracting 1975-1980 immigration
 joint_CoB_UK_params$flag_init_cond_corr=flag_init_cond_corr

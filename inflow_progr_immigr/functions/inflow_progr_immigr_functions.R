@@ -730,7 +730,7 @@ run_joint_alg_dde_model <- function(l_pop_params) {
       rep(foi_init*scaling_fact_initguess[4],n_age), # I
       1 - exp(-(0:(n_age-1))*foi_init*scaling_fact_initguess[5])) # R
     # proportions should sum to 1 for all age groups
-    k_pop_norm <- unlist(lapply(1:36, function(k) sum(unlist(lapply(init_guess_exp, function(x) x[k]))  )))
+    k_pop_norm <- unlist(lapply(1:n_age, function(k) sum(unlist(lapply(init_guess_exp, function(x) x[k]))  )))
     # print(unlist(lapply(1:n_age, function(k) sum(unlist(lapply(init_guess_exp, function(x) x[k]))))))
     init_guess_exp <- lapply(init_guess_exp, function(x) x/k_pop_norm)
     # print(unlist(lapply(1:n_age, function(k) sum(unlist(lapply(init_guess_exp, function(x) x[k]))))))
@@ -857,9 +857,8 @@ run_joint_alg_dde_model <- function(l_pop_params) {
 # run JOINT ALGEBR+DISCRETE MODEL for a selected ethnic group ------ 
 # (no need to specify list explicitly)
 
-fcn_single_run_joint_alg_dde_model <- function(fit_params,
-                                               sel_eth,
-                                               joint_pars,
+fcn_single_run_joint_alg_dde_model <- function(sel_eth,
+                                               joint_pars, fit_params,
                                                list_cntr_spec_pars,
                                                l_vect_foi) {
   
@@ -985,12 +984,13 @@ fcn_single_run_joint_ode_dde_model <- function(fit_params,sel_eth,joint_pars,
 
 fcn_calc_joint_params_all_groups <- function(joint_params,
                                              fit_params,
-                                             model_type,
+                                             model_type=NA,
                                              list_foi_estimates=NA,
                                              list_cntr_spec_params,
                                              list_ets_all_cntrs,
                                              flag_reshape) {
-  
+  if (is.na(model_type)) {
+  model_type=joint_params$CoB_model_type }
   ethn_names <- names(list_ets_all_cntrs)
   
   # reassign progr matrices
@@ -1079,6 +1079,31 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# function to use metrop algorithm to get posterior probabilities
+
+fcn_calc_joint_all_groups_LLH <- function(joint_params,
+                                          list_cntr_spec_params,
+                                          list_ets_all_cntrs,
+                                          fit_params_array,
+                                          names_fit_params_array,
+                                          flag_reshape=F) {
+  
+  names(fit_params_array) <- names_fit_params_array
+  ll = c( fit_params_array[setdiff(names_fit_params_array,names(list_cntr_spec_params))],
+          foi_init=list(fit_params_array[names(list_cntr_spec_params)]) )
+  ll$foi_init = as.list(ll$foi_init)
+  
+  # CALC
+  xx = fcn_calc_joint_params_all_groups(
+    joint_params=joint_params,
+    fit_params=ll,
+    list_cntr_spec_params=list_cntr_spec_params,
+    list_ets_all_cntrs=list_ets_all_cntrs,
+    flag_reshape=F)
+  
+  sum(unlist(lapply(names(xx), function(x_n) xx[[x_n]]$LLH)))
+}
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### CAP some params to avoid nonsensical values ------------------
 
@@ -1479,6 +1504,35 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### calculate param LLHs from priors
+calc_prior_prob <- function(prop_par,prior_means,
+         prior_SD,param_up_lims,
+         alpha_par=2) {
+  # return probabilities
+  probs <- c(
+    # (1) p_F
+    dbeta(x=prop_par["p_F"],shape1=alpha_par,
+          shape2=alpha_par*(1-prior_means["p_F"])/prior_means["p_F"]),
+    # (2) sigma_F ~ exp(log(1/5) + rnorm(1,mean=0,sd=1/3))
+    dnorm(x=log(prop_par["sigma_F"]),mean=log(prior_means["sigma_F"]),
+          sd=abs(log(prior_means["sigma_F"])) ), # prior_SD["sigma_F"])
+    # (3) sigma_S (baseline) ~ exp(-log(300)+rnorm(1,mean=0,sd=1/2))
+    dnorm(x=log(prop_par["slowprogr_baseval"]),
+          mean=log(prior_means["slowprogr_baseval"]),
+          sd=abs(log(prior_means["slowprogr_baseval"])) ),
+    # (4) age dependence of slow progression over the age of 60
+    dunif(prop_par["slow_progr_expdep"],
+          min=0,max=param_up_lims["slow_progr_expdep"]) # ,
+    # (5) initial foi_init
+  )
+  
+  for (k_name in grep("foi",names(prop_par),value=T)) {
+    probs[k_name] <- dunif(prop_par[k_name], min=0,max=param_up_lims[k_name]) 
+  }
+  return(probs)
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### RUN MCMC LOOP -------------------------
 
 fcn_run_mcmc <- function(list_mcmc_params,
@@ -1667,40 +1721,6 @@ fcn_run_mcmc <- function(list_mcmc_params,
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-
-# probability calc from prior
-calc_prior_prob <- function(prop_par,prior_means,prior_SD,param_up_lims) {
-  alpha_par=2
-  # return probabilities
-  probs <- c(
-    # (1) p_F
-    dbeta(x=prop_par["p_F"],shape1=alpha_par,
-          shape2=alpha_par*(1-prior_means["p_F"])/prior_means["p_F"]),
-    # (2) sigma_F ~ exp(log(1/5) + rnorm(1,mean=0,sd=1/3))
-    dnorm(x=log(prop_par["sigma_F"]),mean=log(prior_means["sigma_F"]),
-          sd=abs(log(prior_means["sigma_F"])) ), # prior_SD["sigma_F"])
-    # (3) sigma_S (baseline) ~ exp(-log(300)+rnorm(1,mean=0,sd=1/2))
-    dnorm(x=log(prop_par["slowprogr_baseval"]),
-                          mean=log(prior_means["slowprogr_baseval"]),
-                          sd=abs(log(prior_means["slowprogr_baseval"])) ),
-    # (4) age dependence of slow progression over the age of 60
-    dunif(prop_par["slow_progr_expdep"],
-                            min=0,max=param_up_lims["slow_progr_expdep"]) # ,
-    # (5) initial foi_init
-     )
-  
-  for (k_name in grep("foi",names(prop_par),value=T)) {
-    probs[k_name] <- dunif(prop_par[k_name], min=0,max=param_up_lims[k_name]) 
-    }
-  return(probs)
-}
-
-
-# dunif(prop_par["foi_init.India"], min=0,max=param_up_lims["foi_init"]),
-# dunif(prop_par["foi_init.Pakistan"], min=0,max=param_up_lims["foi_init"]),
-# dunif(prop_par["foi_init.Bangladesh"], min=0,max=param_up_lims["foi_init"]),
-# dunif(prop_par["foi_init.Sub_Saharan_Africa"], min=0,max=param_up_lims["foi_init"])
-
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # list_sol=list_joint_sol, list_ets=l_ets_plot
 
@@ -2091,7 +2111,7 @@ fcn_CoB_prevalence_plot <- function(list_joint_fit_captions,
     # prevalence dynamics  
     l_dyn_preval = lapply(1:3, function(x) # seq.default(1,nrow(joint_sol),by=2)
       (joint_sol[,(1:joint_params$n_age)+x*joint_params$n_age]/cob_matr_pop_dyn) %>% 
-        as.data.frame() %>% 
+        as.data.frame() %>%
         mutate(year=with(joint_params,data_start_year:sim_end_yr)) %>%
         pivot_longer(!year) %>% 
         mutate(varname=c("Ls","Lf","I")[x],

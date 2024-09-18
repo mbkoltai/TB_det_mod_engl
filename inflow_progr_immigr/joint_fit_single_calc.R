@@ -24,7 +24,16 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 # LLH: -22589.79 (0.1373,0.05297,1.327e-06  0.2934,0.337, 0.467, 0.6426387)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# assign the fitting params from MCMC sampling ...
+
+# assign fitting params manually
+if (F) {
+  l_fit_params <- list(p_F=0.95, sigma_F=1/2,slowprogr_baseval=1.7/1e3,
+                       slow_progr_expdep=0.04,k_recov=1/3,
+                       foi_init=list("India"=0.12,"Pakistan"=0.18,
+                                     "Bangladesh"=0.14,"Sub_Saharan_Africa"=0.15) ) 
+}
+
+# assign fitting params from MCMC sampling ...
 if (F) {
   if (!exists("l_fit_params")) { l_fit_params <- list() }
   l_mcmc_sel<-list(); l_mcmc_sel$df <- tail(df_mcmc_params %>% filter(ACCEPT),1)
@@ -55,13 +64,6 @@ if (F) {
 l_fit_params <- l_mcmc_loop$priors$means[joint_CoB_UK_params$fit_param_names]
 }
 
-# OR assign manually
-if (F) {
-l_fit_params <- list(p_F=0.95, sigma_F=1/2,slowprogr_baseval=1.7/1e3,
-                    slow_progr_expdep=0.04,k_recov=1/3,
-                    foi_init=list("India"=0.12,"Pakistan"=0.18,
-                                  "Bangladesh"=0.14,"Sub_Saharan_Africa"=0.15) ) 
-}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # foldername, CAPTION
@@ -82,7 +84,7 @@ tic()
 l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
   joint_params=joint_CoB_UK_params,
   fit_params=l_fit_params[joint_CoB_UK_params$fit_param_names],
-  model_type=joint_CoB_UK_params$CoB_model_type,
+  # model_type=joint_CoB_UK_params$CoB_model_type,
   list_cntr_spec_params=l_cntr_spec_params,
   list_ets_all_cntrs=l_data$l_ets_plot_multi_cntr, # l_ets_truncated, l_data$l_ets_plot_multi_cntr
   flag_reshape=T)
@@ -151,7 +153,7 @@ if (F) {
 # simulate/plot ONE ETHNIC GROUP group -------------------
 
 l_fit_params$l_joint_fit_captions$x_sel=c("India","Pakistan",
-                             "Bangladesh","Sub_Saharan_Africa")[2]
+                             "Bangladesh","Sub_Saharan_Africa")[1]
 tic()
 l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
   sel_eth = l_fit_params$l_joint_fit_captions$x_sel,
@@ -160,11 +162,14 @@ l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
   list_cntr_spec_pars = l_cntr_spec_params)
 toc()
 
-fcn_calc_log_llh(list_sol = l_incid_age_tfrom_imm$l_sol,
-                 list_ets = l_data$l_ets_plot_multi_cntr[[l_fit_params$l_joint_fit_captions$x_sel]],
-                 default_params = joint_CoB_UK_params,
-                 new_params = c(l_fit_params, list(sigma_S=with(l_fit_params,slowprogr_baseval*exp(
+if (F) {
+fcn_calc_log_llh(
+    list_sol = l_incid_age_tfrom_imm$l_sol,
+    list_ets = l_data$l_ets_plot_multi_cntr[[l_fit_params$l_joint_fit_captions$x_sel]],
+    default_params = joint_CoB_UK_params,
+    new_params = c(l_fit_params, list(sigma_S=with(l_fit_params,slowprogr_baseval*exp(
                                 ((1:joint_CoB_UK_params$n_age)-1)*slow_progr_expdep)) ) ) )
+}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # prevalence (in CoB) in 1975 or its dynamics
