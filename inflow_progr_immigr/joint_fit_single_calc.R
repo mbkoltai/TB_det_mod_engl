@@ -35,47 +35,33 @@ if (F) {
 
 # assign fitting params from MCMC sampling ...
 if (F) {
-  if (!exists("l_fit_params")) { l_fit_params <- list() }
-  l_mcmc_sel<-list(); l_mcmc_sel$df <- tail(df_mcmc_params %>% filter(ACCEPT),1)
-  l_mcmc_sel$parnam <- setdiff(joint_CoB_UK_params$fit_param_names,"foi_init")
-  l_fit_params$foi_init <- as.list(l_mcmc_sel$df[,paste0("foi_init.",names(l_cntr_spec_params))])
-  names(l_fit_params$foi_init) <- names(l_cntr_spec_params)
-  l_fit_params[l_mcmc_sel$parnam] <- l_mcmc_sel$df[l_mcmc_sel$parnam]
-  rm(l_mcmc_sel); signif(unlist(l_fit_params[joint_CoB_UK_params$fit_param_names]),3)
+  l_fit_params <- fcn_assign_single_paramvect_from_mcmc(datafr_mcmc = df_mcmc_params,
+                                        joint_param = joint_CoB_UK_params,
+                                        cntr_names = names(l_cntr_spec_params))
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # OR load from LatHypCube sampling ...
 
 if (F) {
-  k_sel_lhs <- as.numeric(
-    c( (lhs_partable %>% rownames_to_column() %>% filter(if_all(contains("LLH"), ~ . !=0)) %>% 
-                filter(LLH_sum==max(LLH_sum,na.rm=T)) )$rowname, 
-       2950)[2] )
-  df_sel_lhs <- lhs_partable[k_sel_lhs,]
-  l_fit_params <- as.list(df_sel_lhs[,joint_CoB_UK_params$fit_param_names[1:5]])
-  l_fit_params$foi_init <- as.list( df_sel_lhs[,paste0("foi_init.",names(l_cntr_spec_params))] )
-  names(l_fit_params$foi_init) <- gsub("foi_init.","",names(l_cntr_spec_params))
-  rm(list = c("df_sel_lhs","k_sel_lhs")); signif(unlist(l_fit_params),3)
+  fcn_assign_single_paramvect_from_LHS(df_lhs = lhs_partable, sel_type = "max",
+                                       joint_params = joint_CoB_UK_params,
+                                       cntr_name = names(l_cntr_spec_params))
 }
 
 # or from initial param estim values of the MCMC
 if (F) {
 l_fit_params <- l_mcmc_loop$priors$means[joint_CoB_UK_params$fit_param_names]
-}
-
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# foldername, CAPTION
 l_fit_params <- fcn_add_caption_l_fit_param(
                       list_fit_param = l_fit_params,
                       joint_pars = joint_CoB_UK_params)
+}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # remove cases with t_since_entr > n_t_since*5 yrs
 if (F) {
-l_ets_truncated <- fcn_trunc_ets_by_t_since_entry(n_t_since=3,
+l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type = "age",n_age = 20,
                       list_ets=l_data$l_ets_plot_multi_cntr)
 }
 
@@ -84,9 +70,8 @@ tic()
 l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
   joint_params=joint_CoB_UK_params,
   fit_params=l_fit_params[joint_CoB_UK_params$fit_param_names],
-  # model_type=joint_CoB_UK_params$CoB_model_type,
   list_cntr_spec_params=l_cntr_spec_params,
-  list_ets_all_cntrs=l_data$l_ets_plot_multi_cntr, # l_ets_truncated, l_data$l_ets_plot_multi_cntr
+  list_ets_all_cntrs=l_ets_truncated, # l_ets_truncated, l_data$l_ets_plot_multi_cntr
   flag_reshape=T)
 toc()
 
@@ -121,13 +106,13 @@ fcn_plot_joint_fit(sel_var="n_t_5yr",
                    list_incid_age_tfrom_imm=l_incid_age_tfrom_imm[names(l_cntr_spec_params)],
                    joint_params=joint_CoB_UK_params,  fit_params=l_fit_params,
                    geomtext_yval = 0.7,hjust_val = -0.2,
-                   list_ets_data=l_data$l_ets_plot_multi_cntr,
+                   list_ets_data=l_ets_truncated, # l_ets_truncated l_data$l_ets_plot_multi_cntr
                    list_cntr_spec_params=l_cntr_spec_params,
-                   log_flag=T)
+                   log_flag=F)
 # SAVE
 if (F) {
   with(l_fit_params, paste0(l_fit_params$full_path, 
-              "/joint_fit_TSINCE_LOG.png")) %>%
+              "/joint_fit_TSINCE.png")) %>% # _LOG
     ggsave(width=44,height=22,units="cm")
 }
 
@@ -139,7 +124,7 @@ fcn_plot_joint_fit(sel_var="age",
                    list_incid_age_tfrom_imm=l_incid_age_tfrom_imm[names(l_cntr_spec_params)],
                    joint_params=joint_CoB_UK_params, 
                    fit_params=l_fit_params,
-                   list_ets_data=l_data$l_ets_plot_multi_cntr, # l_ets_truncated
+                   list_ets_data=l_ets_truncated, # l_ets_truncated # l_data$l_ets_plot_multi_cntr
                    list_cntr_spec_params=l_cntr_spec_params)
 # SAVE
 if (F) {
@@ -165,7 +150,7 @@ toc()
 if (F) {
 fcn_calc_log_llh(
     list_sol = l_incid_age_tfrom_imm$l_sol,
-    list_ets = l_data$l_ets_plot_multi_cntr[[l_fit_params$l_joint_fit_captions$x_sel]],
+    list_ets = l_ets_truncated[[l_fit_params$l_joint_fit_captions$x_sel]], # l_data$l_ets_plot_multi_cntr
     default_params = joint_CoB_UK_params,
     new_params = c(l_fit_params, list(sigma_S=with(l_fit_params,slowprogr_baseval*exp(
                                 ((1:joint_CoB_UK_params$n_age)-1)*slow_progr_expdep)) ) ) )
@@ -173,8 +158,8 @@ fcn_calc_log_llh(
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # prevalence (in CoB) in 1975 or its dynamics
-l_fit_params$l_plot_preval=list("plot_type"=c("stat","dyn")[2],
-                                "var_name"=c("Ls","Lf","I")[1],
+l_fit_params$l_plot_preval=list("plot_type"=c("stat","dyn")[1],
+                                "var_name"=c("Ls","Lf","I")[2],
                                 "y_scale"=c("fixed","free_y")[2],
                                 "min_year"=2000, "val_abline"=30)
 # plot

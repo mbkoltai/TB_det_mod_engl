@@ -298,6 +298,104 @@ out_drjacob <- run_mcmc(
               "joint_params"=joint_CoB_UK_params) )
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+
+# 2016-18 prevalences
+
+lapply(c(2011,2021), function(flag_ons)
+lapply(names(l_cntr_spec_params), function(x)
+left_join(l_data$l_ets_plot_multi_cntr[[x]]$df_ets_plot %>% 
+  filter(year %in% as.numeric(ifelse.zoo(flag_ons==2011,2009:2011,2016:2018))) %>%
+  group_by(year,age) %>%
+  summarise(value=sum(value)) %>%
+  mutate(age_num=as.numeric(age)) %>%
+    rename(case=value),
+l_data$l_ONS_data[[ifelse(flag_ons==2011,"ons_2021_ethn_age_ROB","ons_2021_ethn_age_ROB")]] %>%
+  filter(Ethnicity %in% gsub("_","-",x) & grepl("foreign",ROB)) %>%
+  mutate(age_num=as.numeric(agegroup)) %>%
+  rename(pop=value) ) %>%
+  mutate(rate=100*case/pop) ) ) %>%
+  bind_rows() %>%
+ggplot(aes(x=age,y=rate,group=year,color=year)) + facet_wrap(~Ethnicity) +
+  geom_line() + geom_point(shape=21) +
+  xlab("") + ylab("% of popul") + 
+  ggtitle( paste0("2009-2011/2016-2018",
+                 " case numbers per 2011/2021 census popul") ) +
+  theme_bw() + joint_CoB_UK_params$standard_theme
+# save
+paste0("output/ETS_plots/","prevalence_forborn_2011_2021_census.png") %>%
+  ggsave(width=33,height=22,units="cm")
+
+# normalise by inflows
+lapply(c(1,3,5,10,15), function(n_yr_lag) 
+  lapply(names(l_cntr_spec_params), function(x)
+left_join(
+  l_data$l_ets_plot_multi_cntr[[x]]$df_ets_plot %>%
+    group_by(year,age) %>%
+    summarise(value=sum(value)) %>%
+    complete(age) %>% rename(year_ets=year) %>%
+    mutate(age_num=as.numeric(age)),
+  data.frame(sapply(seq(1,ncol(l_cntr_spec_params[[x]]$m_inflow_total_volumes),by=2), 
+           function(i) rowSums(l_cntr_spec_params[[x]]$m_inflow_total_volumes[,i:(i+1)]))) %>% 
+            mutate(year=1975:2025) %>% # filter(year %in% 1996:2018) %>%
+      pivot_longer(!year,names_to = "age_num") %>% 
+      mutate(age_num=as.numeric(gsub("X","",age_num)),
+             year_ets=year+n_yr_lag) %>%
+      rename(year_imm_data=year,n_imm=value) ) %>%
+  mutate(Ethnicity=x,rate=value/n_imm,lag_yrs=n_yr_lag) ) ) %>% 
+  bind_rows() %>% # filter(age_num<=9) %>%
+ggplot(aes(x=age,y=rate,group=year_ets,color=year_ets)) + 
+  facet_grid(lag_yrs~Ethnicity) + # scales = "free_y"
+  geom_line() + geom_point(shape=21) +
+  xlab("") + ylab("cases / imm inflow") + 
+  geom_hline(yintercept = c(1/100,1/10,1),color="red",linewidth=1/2,alpha=1/2) +
+  scale_x_discrete(breaks=show_every_nth(n=2)) + scale_y_log10() +
+  ggtitle( paste0("2006-2018 case numbers per immigrant inflow N yrs ago") ) +
+  theme_bw() + joint_CoB_UK_params$standard_theme
+
+# ETS cases
+lapply(names(l_cntr_spec_params), function(x) 
+  l_data$l_ets_plot_multi_cntr[[x]]$df_ets_plot %>%
+    group_by(year,age) %>%
+    summarise(value=sum(value)) %>%
+    complete(age) %>% 
+    mutate(Ethnicity=x) ) %>%
+  bind_rows() %>%
+  group_by(Ethnicity,year) %>%
+  mutate(prop=value/sum(value,na.rm=T)) %>%
+ggplot(aes(x=age,y=value,group=year,color=year)) + 
+  facet_wrap(~Ethnicity,scales="free_y") + # 
+  geom_line() + geom_point(shape=21) +
+  xlab("") + ylab("# cases") + 
+  scale_y_log10() + #scale_x_discrete(breaks=show_every_nth(n=2)) + # 
+  ggtitle( paste0("2006-2018 case numbers (foreign_born)") ) +
+  theme_bw() + joint_CoB_UK_params$standard_theme
+# save
+paste0("output/ETS_plots/","foreign_born_case_numbers.png") %>%
+  ggsave(width=33,height=25,units="cm")
+
+# PLOT
+lapply(names(l_cntr_spec_params), function(x) 
+data.frame(sapply(
+  seq(1,ncol(l_cntr_spec_params[[x]]$m_inflow_total_volumes),by=2), 
+        function(i) rowSums(l_cntr_spec_params[[x]]$m_inflow_total_volumes[,i:(i+1)]))) %>% 
+  mutate(year=1975:2025) %>% # filter(year %in% 1996:2018) %>%
+  pivot_longer(!year,names_to="age_num") %>%
+  mutate(age_num=as.numeric(gsub("X","",age_num)),
+         age=unique(l_data$l_ets_plot_multi_cntr$India$df_ets_plot$age)[age_num],
+         Ethnicity=x) ) %>%
+  bind_rows() %>%
+  filter(year %in% 1991:2018 & year %% 3 == 2) %>%
+ggplot(aes(x=age,y=value,group=year,color=year)) + 
+  facet_wrap(~Ethnicity,scales="free_y") + # 
+  geom_line() + geom_point(shape=21) +
+  xlab("") + ylab("# immigrants") + 
+  scale_y_log10() + # scale_x_discrete(breaks=show_every_nth(n=2)) + # 
+  ggtitle( paste0("2006-2018 immigration") ) +
+  theme_bw() + joint_CoB_UK_params$standard_theme
+# save
+paste0("output/ETS_plots/","immigr_inflows_byage_2006_2018.png") %>%
+  ggsave(width=33,height=22,units="cm")
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # mcmc diagnost with coda
 # install.packages("coda"); library(coda)

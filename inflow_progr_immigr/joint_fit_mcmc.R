@@ -36,7 +36,7 @@ if (exists("df_mcmc_params")) {
 l_mcmc_loop$init_guess <- fcn_lmcmc_from_last_acc_param_df_mcmc(
     fit_param_names = joint_CoB_UK_params$fit_param_names, 
     cntr_names=names(l_cntr_spec_params),
-    df_mcmc=df_mcmc_params)$priors$means 
+    df_mcmc=df_mcmc_params)$priors$means
 } else {
 # set manually
   # 0.135,0.184,0.00115,0.0183,0.1, 0.13,0.148,0.324,0.339
@@ -56,9 +56,9 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
                     CoB_model_type = joint_CoB_UK_params$CoB_model_type,
                     cntr_names = names(l_cntr_spec_params),
                     upper_lim_pars = c("p_F"=1,"sigma_F"=1,"slow_progr_expdep"=1/3),
-                    lower_lim_pars = c("p_F"=1/15, "sigma_F"=1/6,"k_recov"=1/10),
+                    lower_lim_pars = c("p_F"=0, "sigma_F"=0,"k_recov"=0),
                     foi_upperlim_vals=0.65,
-                    foi_lowerlim_vals = 0.06,
+                    foi_lowerlim_vals = 0,
                     rel_step_size=1/5e5, # 1/3.5e6 # 1/6e8
                     covar_use_flag=T,
                     covar_start=200,
@@ -71,7 +71,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
 
 # remove cases with t_since_entr > n_t_since*5 yrs
 if (F){
-l_ets_truncated <- fcn_trunc_ets_by_t_since_entry(n_t_since=3,
+l_ets_truncated <- fcn_trunc_ets_by_tsince_age(n_t_since=3,
                             list_ets=l_data$l_ets_plot_multi_cntr)
 }
 
@@ -82,11 +82,11 @@ df_mcmc_params <- fcn_run_mcmc(
                    list_mcmc_params = l_mcmc_loop,
                    joint_params = joint_CoB_UK_params,
                    # !!!! FULL DATASET OR TRUNCATED?
-                   list_ets_data=l_data$l_ets_plot_multi_cntr, # l_ets_truncated 
+                   list_ets_data=l_ets_truncated, #  l_data$l_ets_plot_multi_cntr
                    list_cntr_spec = l_cntr_spec_params, 
                    niter=1e3,
-                   print_freq_every_nth = 50, # rejected parsets
-                   print_flags_acc_rej=c(T,F))
+                   print_freq_every_nth = 10, # rejected parsets
+                   print_flags_acc_rej=c(T,F) )
 
 ########################## ########################## ##########################
 ########################## ########################## ##########################
@@ -114,20 +114,12 @@ if (F){
 # trace LLH of accepted parsets
 plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH",cex=1/3)  # 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in=round(0.65*sum(df_mcmc_params$ACCEPT,na.rm=T))
+l_mcmc_loop$n_burn_in=round(0.9*sum(df_mcmc_params$ACCEPT,na.rm=T))
 abline(v=l_mcmc_loop$n_burn_in,col="red")
 # mean of accepted params, folder names...
 l_mcmc_loop <- fcn_appendto_l_mcmc_loop(list_mcmc_loop = l_mcmc_loop,
                                         df_mcmc_results = df_mcmc_params,
                                         joint_par=joint_CoB_UK_params)
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# histograms of parameters (what logLLH cutoff?)
-source("inflow_progr_immigr/functions/plot_mcmc_posterior_histogr.R",print.eval=T)
-if (F) {
-  paste0(l_mcmc_loop$full_path,"/param_histograms.png") %>%
-    ggsave(width=33,height=16,units="cm")
-}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # save mcmc evolution
@@ -140,19 +132,48 @@ if (F) {
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# histograms of parameters (what logLLH cutoff?)
+fcn_plot_mcmc_posterior_histogr(datafr_mcmc = df_mcmc_params,
+                                list_mcmc = l_mcmc_loop,
+                                joint_params = joint_CoB_UK_params)
+if (F) {
+  paste0(l_mcmc_loop$full_path,"/param_histograms.png") %>%
+    ggsave(width=33,height=16,units="cm")
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # caterpillar plot
-source("inflow_progr_immigr/functions/plot_mcmc_trace_caterpillar.R",print.eval=T)
+fcn_caterpillar_plot(datafr_mcmc = df_mcmc_params,
+                     list_mcmc = l_mcmc_loop,
+                     joint_params = joint_CoB_UK_params,
+                     cntr_names = names(l_cntr_spec_params))
 if (F) {
   paste0(l_mcmc_loop$full_path,"param_traces.png") %>%
     ggsave(width=33,height=16,units="cm")
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# FOI separately
+df_mcmc_params %>% filter(ACCEPT) %>%
+  select(contains("foi")) %>% 
+  rownames_to_column(var = "n_it") %>% mutate(n_it=as.numeric(n_it)) %>%
+  pivot_longer(!n_it) %>%
+ggplot(aes(x=n_it,y=value,group=1)) + facet_wrap(~name,scales="free_y") +
+  geom_line() + theme_bw()
+if (F) {
+  paste0(l_mcmc_loop$full_path,"FoI_evolution.png") %>%
+    ggsave(width=33,height=16,units="cm")
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # cumul accept rate
+png(paste0(l_mcmc_loop$full_path,"/cumul_accept_rate.png"),
+    width=33,height=23,units="cm",res = 100)
 plot(100*( (df_mcmc_params %>% rownames_to_column(var="it") %>% 
             mutate(cumul_acc_rate=cumsum(ACCEPT)/as.numeric(it)))$cumul_acc_rate),
-    ylab="accept %",cex=1/4,type="l",ylim=c(0,100)); # 
-abline(h=c(0,5),col="red") #,ylim=c(0,1)  ,log="y"
+    ylab="accept %",cex=1/4,type="l",ylim=c(0,100))
+abline(h=c(0,25),col="red") #,ylim=c(0,1)  ,log="y"
+dev.off()
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # correlations? scatter plots
@@ -182,11 +203,11 @@ l_mcmc_loop$l_post_sample_results = fcn_sample_poster_run_sims(
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by TIME SINCE ENTRY (facets by year, x-axis t since entry)
 # log_flag=F
-fcn_plot_multiple_joint_fits(list_post_sample_results = l_mcmc_loop$l_post_sample_results,
-                             list_ets_data=l_data$l_ets_plot_multi_cntr,
+fcn_plot_multiple_joint_fits(sel_var="n_t_5yr", 
+                             list_post_sample_results = l_mcmc_loop$l_post_sample_results,
+                             list_ets_data=l_ets_truncated, # l_data$l_ets_plot_multi_cntr, # 
                              llh_label_y=0.9,flag_xlab = "yrs-since-entry",
                              hjust_val=0.12,geomtext_size=3,flag_log_y = T,flag_ets_line = T,
-                             sel_var="n_t_5yr", 
                              list_mcmc_loop=l_mcmc_loop,
                              list_cntr_spec_params=l_cntr_spec_params,
                              plot_theme=joint_CoB_UK_params$standard_theme)
@@ -200,7 +221,7 @@ if (F) {
 # PLOT by AGE (facets by years, x-axis age)
 # log_flag=F
 fcn_plot_multiple_joint_fits(list_post_sample_results = l_mcmc_loop$l_post_sample_results,
-                             list_ets_data=l_data$l_ets_plot_multi_cntr,
+                             list_ets_data=l_ets_truncated, # l_data$l_ets_plot_multi_cntr,
                              llh_label_y=1,
                              sel_var="age", flag_ets_line=T,
                              list_mcmc_loop=l_mcmc_loop,

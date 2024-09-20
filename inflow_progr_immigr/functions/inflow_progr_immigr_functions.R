@@ -1194,6 +1194,86 @@ fcn_df_mcmc_filename <- function(foldername,
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# PLOT
+fcn_caterpillar_plot <- function(datafr_mcmc,list_mcmc,joint_params,cntr_names) {
+  
+  (datafr_mcmc %>% filter(ACCEPT))[-(1:list_mcmc$n_burn_in),] %>%
+    mutate(n_it=row_number()) %>% # filter(ACCEPT) %>%
+    # select(!contains("exp_last")) %>% 
+    select(!contains("LLH_sum")) %>% select(!contains("prior")) %>%
+    pivot_longer(!c(n_it,post_LLH,ACCEPT)) %>% # post_LLH,
+    filter(name %in% c("1/σ_F","1/σ_S",list_mcmc$fit_col_names,
+                       paste0("LLH.",cntr_names))) %>%
+    mutate(type=ifelse(grepl("LLH",name),"LLH",name),
+           # type=ifelse(grepl("foi_init",type),"foi_init",type),
+           type=factor(type,levels=c("LLH", # "foi_init",
+                                     list_mcmc$fit_col_names) ), # [!grepl("foi_init",list_mcmc$fit_col_names)]
+           ethn=factor(ifelse(grepl("LLH",type),gsub(".*\\.", "", name),"JOINT"), # foi_init|
+                       levels=c("JOINT",cntr_names )) ) %>% 
+    ggplot(aes(x=n_it,y=value,group=name,color=ethn)) + 
+    facet_wrap(~type,scales="free_y") +
+    geom_line(linewidth=1/3) + 
+    xlab("") + labs(caption=gsub("foi_init.India","\nfoi_init.India",
+                                 gsub("foi_exp_last_yrs.India","\nfoi_exp_last_yrs.India",
+                                      list_mcmc$param_caption)),color="") +
+    scale_size_manual(values=c(0,1)) + 
+    scale_color_manual(values=c("JOINT"="black",
+                                "India"="red","Pakistan"="darkorange",
+                                "Bangladesh"="violet","Sub_Saharan_Africa"="blue")) + 
+    ylab("") + theme_bw() + 
+    joint_params$standard_theme + theme(legend.position="top")
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# plot posterior param distribs
+
+fcn_plot_mcmc_posterior_histogr <- function(datafr_mcmc,
+                                            list_mcmc,
+                                            joint_params) {
+  
+  df_vline_post <- (datafr_mcmc %>% filter(ACCEPT))[
+    -(1:list_mcmc$n_burn_in),c(list_mcmc$fit_col_names,"ACCEPT")] %>%
+    select(!contains("LLH")) %>% 
+    mutate(`1/σ_S`=1/slowprogr_baseval,`1/σ_F`=1/sigma_F) %>% 
+    select(!c(slowprogr_baseval,sigma_F)) %>%
+    pivot_longer(!ACCEPT) %>% 
+    group_by(name) %>% summarise(mean=mean(value)) %>%
+    mutate(name=factor(name,levels=c("1/σ_F","1/σ_S",
+                                     setdiff(list_mcmc$fit_col_names,"slowprogr_baseval"))))
+  
+  df_vline_prior <- datafr_mcmc[1,list_mcmc$fit_col_names] %>% 
+    mutate(n=1,`1/σ_S`=1/slowprogr_baseval,`1/σ_F`=1/sigma_F) %>% 
+    select(!c(slowprogr_baseval,sigma_F)) %>% # select(!contains("sigma")) %>% 
+    pivot_longer(!n) %>%
+    mutate(name=factor(name,levels=c("1/σ_F","1/σ_S",
+                                     setdiff(list_mcmc$fit_col_names,"slowprogr_baseval"))))
+  
+  # PLOT
+  (datafr_mcmc %>% filter(ACCEPT))[-(1:list_mcmc$n_burn_in),] %>% 
+    select(!c(LLH_sum,post_LLH,ACCEPT)) %>%
+    mutate(`1/σ_S`=1/slowprogr_baseval,
+           `1/σ_F`=1/sigma_F,
+           n_it=row_number()) %>% 
+    select(!c(slowprogr_baseval,sigma_F)) %>%
+    # select(!contains("exp_last")) %>%
+    select(!contains("LLH")) %>%
+    pivot_longer(!n_it) %>%
+    filter(name %in% c("1/σ_F","1/σ_S",
+                       setdiff(list_mcmc$fit_col_names,"slowprogr_baseval"))) %>%
+    mutate(name=factor(name,levels=c("1/σ_F","1/σ_S",
+                                     setdiff(list_mcmc$fit_col_names,"slowprogr_baseval") ))) %>%
+    ggplot() + facet_wrap(~name,scales="free_x",ncol = 4) +
+    geom_histogram(aes(x=value),fill="lightgrey",color="black",linewidth=1/3) +
+    geom_vline(data=df_vline_prior,aes(xintercept=value,color="prior")) +
+    geom_vline(data=df_vline_post,aes(xintercept=mean,color="mean of \nposterior")) +
+    scale_y_continuous(expand=expansion(mult=c(1/100,1/20))) +
+    scale_color_manual(values=c("prior"="blue","mean of \nposterior"="red")) + labs(color="") +
+    xlab("") + theme_bw() + joint_params$standard_theme + theme(legend.position = "top")
+  
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # PLOT A JOINT FIT by selected variable
 
 fcn_plot_joint_fit <- function(sel_var,
@@ -1285,6 +1365,8 @@ fcn_plot_multiple_joint_fits <- function(
   
   df_ets <- fcn_ets_reshape_plot(sel_plot_var=sel_var,
                                  list_ets_plot = list_ets_data) 
+  
+  # print(df_ets)
   
   if (!grepl("age",sel_var)) {
   message(sel_var)
@@ -1722,7 +1804,58 @@ fcn_run_mcmc <- function(list_mcmc_params,
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# list_sol=list_joint_sol, list_ets=l_ets_plot
+# assign last acc iter from MCMC to a single param vector (stored as a list)
+
+fcn_assign_single_paramvect_from_mcmc <- function(datafr_mcmc,
+                                                  joint_param,cntr_names) {
+  
+  # if (!exists("list_fit_param")) { list_fit_param <- list() }
+  list_fit_param <- list()
+  l_mcmc_sel<-list(); l_mcmc_sel$df <- tail(df_mcmc_params %>% filter(ACCEPT),1)
+  l_mcmc_sel$parnam <- setdiff(joint_param$fit_param_names,"foi_init")
+  list_fit_param$foi_init <- as.list(l_mcmc_sel$df[,paste0("foi_init.",cntr_names)])
+  names(list_fit_param$foi_init) <- cntr_names
+  list_fit_param[l_mcmc_sel$parnam] <- l_mcmc_sel$df[l_mcmc_sel$parnam]
+  print( signif(unlist(list_fit_param[joint_param$fit_param_names]),3))
+  
+  list_fit_param <- fcn_add_caption_l_fit_param(
+    list_fit_param = list_fit_param,
+    joint_pars = joint_param)
+  
+  return(list_fit_param)
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# assign best LLH iter from LHS to a single param vector (stored as a list)
+
+fcn_assign_single_paramvect_from_LHS <- function(df_lhs,sel_type="max",row_num_manual=NA,
+                                                 joint_params,cntr_name) {
+  
+  list_fit_param <- list()
+  if (grepl("max",sel_type)) {
+    k_sel_lhs <- as.numeric(
+      (df_lhs %>% rownames_to_column() %>% filter(if_all(contains("LLH"), ~ . !=0)) %>% 
+         filter(LLH_sum==max(LLH_sum,na.rm=T)) )$rowname ) } else {
+           k_sel_lhs <- row_num_manual
+         }
+  df_sel_lhs <- df_lhs[k_sel_lhs,]
+  list_fit_param <- as.list(df_sel_lhs[,joint_params$fit_param_names[1:5]])
+  list_fit_param$foi_init <- as.list( df_sel_lhs[,paste0("foi_init.",cntr_names)] )
+  names(list_fit_param$foi_init) <- gsub("foi_init.","",cntr_names)
+  # rm(list = c("df_sel_lhs","k_sel_lhs")); 
+  print(signif(unlist(list_fit_param),3))
+  
+  list_fit_param <- fcn_add_caption_l_fit_param(
+    list_fit_param = list_fit_param,
+    joint_pars = joint_param)
+  
+  return(list_fit_param)
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# calculate log-likelihood
 
 fcn_calc_log_llh <- function(list_sol,
                              list_ets,
@@ -1770,7 +1903,7 @@ fcn_ets_reshape_plot <- function(sel_plot_var,list_ets_plot) {
     data.frame(list_ets_plot[[xx]]$df_ets_plot,ethn=xx)) %>%
     bind_rows() %>% 
     group_by(ethn,year,!!sym(sel_plot_var)) %>%
-    summarise(value=sum(value)) %>%
+    summarise(value=ifelse(all(is.na(value)),NA, sum(value,na.rm=T))) %>%
     mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn)) )
   
   if (grepl("n_t_5",sel_plot_var) ) {
@@ -2027,17 +2160,27 @@ fcn_joint_fit_caption_df_llh <- function(
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # truncate ETS data ---------------------------
 
-fcn_trunc_ets_by_t_since_entry <- function(n_t_since,list_ets) {
+fcn_trunc_ets_by_tsince_age <- function(type,n_t_since=NA,n_age=NA,
+                                           list_ets) {
+  if (grepl("age",type)) {
   
-  l_ets_truncated <- list_ets # ; n_t_since <- 3
-  for (k_cntr in names(list_ets)) {
-    l_ets_truncated[[k_cntr]]$matr_ets[
-      l_ets_truncated[[k_cntr]]$matr_ets$n_t_since_imm>n_t_since,-(1:2)] <- NA
-    l_ets_truncated[[k_cntr]]$df_ets_plot$value[
-      l_ets_truncated[[k_cntr]]$df_ets_plot$n_t_5yr>n_t_since*5] <- NA
-  } 
+    for (k_cntr in names(list_ets)) {
+      list_ets[[k_cntr]]$matr_ets[,(2+n_age+1):ncol(list_ets[[k_cntr]]$matr_ets)] <- NA
+      list_ets[[k_cntr]]$df_ets_plot$value[
+        as.numeric(list_ets[[k_cntr]]$df_ets_plot$age)>n_age] <- NA
+    }
+
+  } else {
+    for (k_cntr in names(list_ets)) {
+      list_ets[[k_cntr]]$matr_ets[
+        list_ets[[k_cntr]]$matr_ets$n_t_since_imm>n_t_since,-(1:2)] <- NA
+      list_ets[[k_cntr]]$df_ets_plot$value[
+        list_ets[[k_cntr]]$df_ets_plot$n_t_5yr>n_t_since*5] <- NA
+    }
+    
+  }
   
-  return(l_ets_truncated)
+  return(list_ets)
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
