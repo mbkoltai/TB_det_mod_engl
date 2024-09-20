@@ -43,6 +43,11 @@ source("inflow_progr_immigr/functions/main_fcns.R")
 # 28) flag_init_cond=1 # TRUE
 # should census data of 1981 be adjusted by subtracting 1975-1980 immigration
 # 29) flag_init_cond_corr=1 # TRUE
+# 30) print_flags_acc_rej=c(ifelse(command_arg_vals[30]==1,T,F),
+# 31)                      ifelse(command_arg_vals[31]==1,T,F))
+# 32) command_arg_vals[32] # if >0 truncate ETS data
+# 33) command_arg_vals[33] # by age (=1) or n_t_since (=2)
+# 34) command_arg_vals[34] # value of age (5 yr brackets) or n_t_since index after which to truncate
 
 #
 # COMMAND:
@@ -77,7 +82,10 @@ source("inflow_progr_immigr/functions/main_fcns.R")
 # flag_init_cond=1 \
 # flag_init_cond_corr=1 \
 # print_flags_acc=1 \
-# print_flags_rej=1 > output.log 2>&1 &
+# print_flags_rej=1 
+# truncate_ETS_data=1 \
+# truncate_by_age_ntsince=1 \
+# truncate_index=10 > output.log 2>&1 &
 #
 # print arguments
 print("# cmd line arguments:"); print(length(commandArgs(trailingOnly=TRUE)))
@@ -146,17 +154,30 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
 # message("### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###")
 # message(paste0(names(l_mcmc_loop),", "))
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# TRUNCATE the data? 
+if (command_arg_vals[32]>0){
+  l_ets_data <- fcn_trunc_ets_by_tsince_age(type = c("age","n_t_since")[command_arg_vals[33]], 
+                                            n_age = c(command_arg_vals[34],NA)[command_arg_vals[33]], 
+                                            n_t_since=c(NA,command_arg_vals[34])[command_arg_vals[33]],
+                                                 list_ets=l_data$l_ets_plot_multi_cntr)
+} else {
+  l_ets_data <- l_data$l_ets_plot_multi_cntr
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # RUN
 df_mcmc_params <- fcn_run_mcmc(
   list_mcmc_params = l_mcmc_loop,
   joint_params = joint_CoB_UK_params,
   # full dataset or truncated?
-  list_ets_data=l_data$l_ets_plot_multi_cntr, 
+  list_ets_data=l_ets_data, 
   list_cntr_spec = l_cntr_spec_params, 
   niter=command_arg_vals[26],
   print_freq_every_nth = command_arg_vals[27],
   print_flags_acc_rej=c(ifelse(command_arg_vals[30]==1,T,F),
-                        ifelse(command_arg_vals[31]==1,T,F)))
+                        ifelse(command_arg_vals[31]==1,T,F)) 
+  )
 
 ########################## ########################## ##########################
 ########################## ########################## ##########################

@@ -71,7 +71,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
 
 # remove cases with t_since_entr > n_t_since*5 yrs
 if (F){
-l_ets_truncated <- fcn_trunc_ets_by_tsince_age(n_t_since=3,
+l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type = "age", n_age = 10, # n_t_since=3,
                             list_ets=l_data$l_ets_plot_multi_cntr)
 }
 
