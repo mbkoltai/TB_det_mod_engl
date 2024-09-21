@@ -33,45 +33,56 @@ if (F) {
 # SET MCMC params
 if (exists("df_mcmc_params")) {
   # last accepted iter from mcmc
-l_mcmc_loop$init_guess <- fcn_lmcmc_from_last_acc_param_df_mcmc(
-    fit_param_names = joint_CoB_UK_params$fit_param_names, 
-    cntr_names=names(l_cntr_spec_params),
-    df_mcmc=df_mcmc_params)$priors$means
+  l_mcmc_loop <- fcn_set_l_mcmc_all_param(
+    df_mcmc = df_mcmc_params,
+    fit_param_names = joint_CoB_UK_params$fit_param_names,
+    folder_path = "output/inflow_progr_immigr/mcmc/joint_fits/",
+    cntr_names = names(l_cntr_spec_params),
+    upper_lim_pars = c("p_F"=1,"sigma_F"=1,"slow_progr_expdep"=1/3),
+    lower_lim_pars = c("p_F"=0, "sigma_F"=0,"k_recov"=0),
+    foi_upperlim_vals=0.65,
+    foi_lowerlim_vals = 0,
+    rel_step_size=1/5e4, # 1/3.5e6 # 1/6e8
+    covar_use_flag=T,
+    covar_start=200,
+    covar_range=100,
+    covar_def_weight=0.05,
+    scaling_fact=0.65,
+    use_trunc_distrib=T)
 } else {
 # set manually
   # 0.135,0.184,0.00115,0.0183,0.1, 0.13,0.148,0.324,0.339
-  l_mcmc_loop <- list();  l_mcmc_loop$init_guess <- list(
-       p_F=0.18, sigma_F=0.17,slowprogr_baseval=1/1e3,
-       slow_progr_expdep=1/45,k_recov=1/9,
-       foi_init=list("India"=0.1,"Pakistan"=0.12,
-                     "Bangladesh"=0.14,"Sub_Saharan_Africa"=0.15) )
+  # set up list of mcmc parameters
+  l_mcmc_loop <- fcn_set_l_mcmc_all_param(
+    l_prior_means=list(
+      p_F=0.18, sigma_F=0.17,slowprogr_baseval=1/1e3,
+      slow_progr_expdep=1/45,k_recov=1/9,
+      foi_init=list("India"=0.1,"Pakistan"=0.12,
+                    "Bangladesh"=0.14,"Sub_Saharan_Africa"=0.15) ),
+    ### ### other params
+    fit_param_names = joint_CoB_UK_params$fit_param_names,
+    folder_path = "output/inflow_progr_immigr/mcmc/joint_fits/",
+    foi_sel_opt="const",
+    CoB_model_type = joint_CoB_UK_params$CoB_model_type,
+    cntr_names = names(l_cntr_spec_params),
+    upper_lim_pars = c("p_F"=1,"sigma_F"=1,"slow_progr_expdep"=1/3),
+    lower_lim_pars = c("p_F"=0, "sigma_F"=0,"k_recov"=0),
+    foi_upperlim_vals=0.65,
+    foi_lowerlim_vals = 0,
+    rel_step_size=1/1e4, # 1/3.5e6 # 1/6e8
+    covar_use_flag=T,
+    covar_start=200,
+    covar_range=100,
+    covar_def_weight=0.05,
+    scaling_fact=1,
+    use_trunc_distrib=T)
 }
 
-# set up list of mcmc parameters
-l_mcmc_loop <- fcn_set_l_mcmc_all_param(
-  l_prior_means=l_mcmc_loop$init_guess,
-                    fit_param_names = joint_CoB_UK_params$fit_param_names,
-                    folder_path = "output/inflow_progr_immigr/mcmc/joint_fits/",
-                    foi_sel_opt="const",
-                    CoB_model_type = joint_CoB_UK_params$CoB_model_type,
-                    cntr_names = names(l_cntr_spec_params),
-                    upper_lim_pars = c("p_F"=1,"sigma_F"=1,"slow_progr_expdep"=1/3),
-                    lower_lim_pars = c("p_F"=0, "sigma_F"=0,"k_recov"=0),
-                    foi_upperlim_vals=0.65,
-                    foi_lowerlim_vals = 0,
-                    rel_step_size=1/5e5, # 1/3.5e6 # 1/6e8
-                    covar_use_flag=T,
-                    covar_start=200,
-                    covar_range=100,
-                    covar_def_weight=0.05,
-                    scaling_fact=0.65,
-                    use_trunc_distrib=T)
-# set default SD of prop distr to empirical covar matr
-# diag(l_mcmc_loop$covar_matr_def) = diag(l_mcmc_loop$covar_matr_mcmc)
-
+# TRUNCATE DATA?
 # remove cases with t_since_entr > n_t_since*5 yrs
 if (F){
-l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type = "age", n_age = 10, # n_t_since=3,
+l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type="age", 
+                            n_age = 10, # n_t_since=3,
                             list_ets=l_data$l_ets_plot_multi_cntr)
 }
 
@@ -85,7 +96,7 @@ df_mcmc_params <- fcn_run_mcmc(
                    list_ets_data=l_ets_truncated, #  l_data$l_ets_plot_multi_cntr
                    list_cntr_spec = l_cntr_spec_params, 
                    niter=1e3,
-                   print_freq_every_nth = 10, # rejected parsets
+                   print_freq_every_nth = c(1,10), # display every nth acc / rejected parsets
                    print_flags_acc_rej=c(T,F) )
 
 ########################## ########################## ##########################
@@ -104,8 +115,8 @@ if (T) {
 # read in results from CSV
 if (F){
   df_mcmc_params <- read_csv( paste0("output/inflow_progr_immigr/mcmc/joint_fits/foi_const/",
-                       "df_mcmc_priors_pF0.23_sigmaF0.17_slowprogr0.00027_expdep0.1_krecov0.25_",
-                       "IND0.16_PAK0.19_BGD0.18_SSAfr0.25_noscaleinflow.csv") )
+                       "df_mcmc_priors_pF0.091_sigmaF0.14_slowprogr0.0015_expdep0.00014_krecov0.09_",
+                       "IND0.068_PAK0.089_BGD0.62_SSAfr0.24_noscaleinflow.csv") )
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -114,7 +125,7 @@ if (F){
 # trace LLH of accepted parsets
 plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH",cex=1/3)  # 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in=round(0.9*sum(df_mcmc_params$ACCEPT,na.rm=T))
+l_mcmc_loop$n_burn_in=round(0.8*sum(df_mcmc_params$ACCEPT,na.rm=T))
 abline(v=l_mcmc_loop$n_burn_in,col="red")
 # mean of accepted params, folder names...
 l_mcmc_loop <- fcn_appendto_l_mcmc_loop(list_mcmc_loop = l_mcmc_loop,
@@ -124,6 +135,7 @@ l_mcmc_loop <- fcn_appendto_l_mcmc_loop(list_mcmc_loop = l_mcmc_loop,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # save mcmc evolution
 if (F) {
+  dir.create(path = l_mcmc_loop$full_path)
   png(paste0(l_mcmc_loop$full_path,"/mcmc_thread_llh.png"),
       width=33,height=23,units="cm",res = 100)
   plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH",cex=1/3)

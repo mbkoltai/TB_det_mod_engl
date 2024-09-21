@@ -82,7 +82,7 @@ source("inflow_progr_immigr/functions/main_fcns.R")
 # flag_init_cond=1 \
 # flag_init_cond_corr=1 \
 # print_flags_acc=1 \
-# print_flags_rej=1 
+# print_flags_rej=1 \
 # truncate_ETS_data=1 \
 # truncate_by_age_ntsince=1 \
 # truncate_index=10 > output.log 2>&1 &

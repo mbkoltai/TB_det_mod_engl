@@ -574,12 +574,13 @@ fcn_set_l_mcmc_covar_params <- function(list_mcmc,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### set all mcmc params ------------------------
 
-fcn_set_l_mcmc_all_param <- function(l_prior_means,
+fcn_set_l_mcmc_all_param <- function(df_mcmc=NA,
+                                     l_prior_means=NA,
                                      fit_param_names,
                                      folder_path,
                                      foi_sel_opt="const",
                                      CoB_model_type="dde",
-                                     cntr_names,
+                                     cntr_names=NA,
                                      rel_step_size, # SD_per_param,
                                      covar_use_flag,
                                      covar_start,covar_range,
@@ -591,16 +592,20 @@ fcn_set_l_mcmc_all_param <- function(l_prior_means,
                                      foi_lowerlim_vals,
                                      foi_upperlim_vals) {
   
-  # list_mcmc_loop <- list()
-  # list_mcmc_loop$priors$means <- l_prior_means
+  if (any(!is.na(df_mcmc))) {
+    l_prior_means <- fcn_lmcmc_from_last_acc_param_df_mcmc(
+      fit_param_names = fit_param_names, 
+      cntr_names=cntr_names,
+      df_mcmc=df_mcmc)$priors$means
+  }
   
   # create basic struct of list
   list_mcmc_loop <- fcn_create_l_mcmc(fit_param_names = fit_param_names, 
-                    folder_path = folder_path,
-                    foi_sel_opt=foi_sel_opt,
-                    CoB_model_type = CoB_model_type,
-                    cntr_names = cntr_names, # names(l_cntr_spec_params),
-                    list_prior_means = l_prior_means )
+                                      folder_path = folder_path,
+                                      foi_sel_opt=foi_sel_opt,
+                                      CoB_model_type = CoB_model_type,
+                                      cntr_names = cntr_names, # names(l_cntr_spec_params),
+                                      list_prior_means = l_prior_means )
   
   list_mcmc_loop <- fcn_set_par_lims(list_mcmc=list_mcmc_loop,
                                      upper_lim_pars = upper_lim_pars,
@@ -609,13 +614,13 @@ fcn_set_l_mcmc_all_param <- function(l_prior_means,
                                      foi_lowerlim_vals = foi_lowerlim_vals)
   
   list_mcmc_loop <- fcn_set_l_mcmc_covar_params(list_mcmc_loop,
-                            rel_step_size=rel_step_size,
-                            covar_use_flag=covar_use_flag,
-                            covar_start=covar_start,
-                            covar_range=covar_range,
-                            covar_def_weight=covar_def_weight,
-                            scaling_fact=scaling_fact,
-                            use_trunc_distrib=use_trunc_distrib)
+                                                rel_step_size=rel_step_size,
+                                                covar_use_flag=covar_use_flag,
+                                                covar_start=covar_start,
+                                                covar_range=covar_range,
+                                                covar_def_weight=covar_def_weight,
+                                                scaling_fact=scaling_fact,
+                                                use_trunc_distrib=use_trunc_distrib)
   
   
   return(list_mcmc_loop)
@@ -1629,6 +1634,8 @@ fcn_run_mcmc <- function(list_mcmc_params,
   # print every nth rejected proposal
   # print_freq=niter/print_freq_every_nth
   
+  if (length(print_freq_every_nth)==1) {print_freq_every_nth=rep(print_freq_every_nth,2)}
+  
   # create empty dataframe
   mcmc_dataframe <- fcn_create_df_mcmc(list_mcmc_loop = list_mcmc_params,
                                        niter=niter,
@@ -1776,7 +1783,7 @@ fcn_run_mcmc <- function(list_mcmc_params,
       mcmc_dataframe$ACCEPT[k_iter] = T
       # print accepted param values
       if (print_flags_acc_rej[1]) {
-        if (k_iter %% print_freq_every_nth == 0) {
+        if (l_int_mcmc$k_acc %% print_freq_every_nth[1] == 0) {
       message(paste0("accept (",l_int_mcmc$k_acc,"/",k_iter,"). LLH: ",
                      round(mcmc_dataframe[k_iter,"post_LLH"],1),
                      l_int_mcmc$par_string_round ) ) 
@@ -1787,7 +1794,7 @@ fcn_run_mcmc <- function(list_mcmc_params,
       mcmc_dataframe[k_iter,] = mcmc_dataframe[k_iter-1,]
       mcmc_dataframe$ACCEPT[k_iter]=F
       if (print_flags_acc_rej[2]) {
-      if (k_iter %% print_freq_every_nth == 0) {
+      if ( (k_iter-(l_int_mcmc$k_acc+l_int_mcmc$k_nan)) %% print_freq_every_nth[2] == 0) {
         message( paste0("REJECT (",
                         k_iter-(l_int_mcmc$k_acc+l_int_mcmc$k_nan),"/",
                         k_iter,"). LLH: ",
