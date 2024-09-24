@@ -20,6 +20,253 @@ library(mcmc)
 # plot(out$batch[,1])
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# ETS full data
+ETS_time_since_entry <- read_csv("data/ETS files/ETS_time_since_entry.csv") %>%
+  filter(ethgrp %in% c("Bangladeshi","Black_African","Indian","Pakistani")) %>%
+  group_by(ethgrp,year,age,timesinceent) %>%
+  summarise(n=sum(n)) 
+
+# by age
+ETS_time_since_entry %>%
+  filter(year %% 2 == 0) %>%
+  group_by(ethgrp,year,age) %>%
+  summarise(n=sum(n)) %>%
+  group_by(ethgrp,year) %>%
+  mutate(roll_aver=rollmean(n,3,fill=NA)) %>%
+ggplot(aes(x=age,group=1)) + # year,color=year
+  facet_grid(ethgrp~year,scales="free_y") +
+  geom_point(aes(y=n),alpha=1/5) +  geom_line(aes(y=roll_aver)) +  #  
+  scale_x_continuous(limits = c(0,92)) + scale_y_continuous(limits = c(0,NA)) + 
+  ggtitle("rolling average (n_age=3) of cases by age 2006-2018") + ylab("n") +
+  theme_bw() + joint_CoB_UK_params$standard_theme
+# SAVE
+paste0("output/ETS_plots/ETS_time_since_entry/ethns_by_age_year.png") %>%
+  ggsave(width=32,height=24,units="cm")
+
+# by t since entry
+ETS_time_since_entry %>%
+  filter(year %% 2 == 0 & !is.na(timesinceent)) %>%
+  group_by(ethgrp,year,timesinceent) %>%
+  summarise(n=sum(n)) %>%
+  group_by(ethgrp,year) %>%
+  mutate(roll_aver=rollmean(n,3,fill=NA)) %>%
+ggplot(aes(x=timesinceent,group=1)) + # year,color=factor(year)
+  facet_grid(ethgrp~year,scales="free_y") +
+  geom_point(aes(y=n),alpha=1/5) +  geom_line(aes(y=roll_aver)) +  #  
+  scale_x_continuous(limits = c(0,NA)) + scale_y_continuous(limits = c(0,NA)) + 
+  # scale_color_manual(values=gradient_n_pal(c("#132B43", "#56B1F7"))(
+  #     seq(0,1,length.out=length(seq.default(2006,2018,2))))) +
+  ggtitle("# cases 2006-2018 (raw+n_age=3 rolling aver), by time-since-entry") + #
+  xlab("yrs since entry") + ylab("n") +
+  theme_bw() + joint_CoB_UK_params$standard_theme
+# SAVE
+paste0("output/ETS_plots/ETS_time_since_entry/ethns_by_t_since_entry_year.png") %>%
+  ggsave(width=32,height=24,units="cm")
+
+
+# what is earliest year of entry?
+# xx <- 
+
+plot(1975:2019,rowSums(l_cntr_spec_params$India$m_inflow_total_volumes)[1:45]/1e3,ylim=c(0,100),type="b")
+abline(h=c(0,5),col="red")
+
+# logistic fcn for Ls
+plot((1:36)*2.5, (l_seir_params$df_ode_sol %>% filter(time==max(l_seir_params$df_ode_sol$time) &
+         vartype %in% "Ls"))$prop_pop,ylim=c(0,0.3))
+lines((1:36)*2.5, 0.28942740/(1+exp(-0.3*((1:36)-6) )),col="blue")
+
+# gamma fcn for Lf
+plot((1:36)*2.5, (l_seir_params$df_ode_sol %>% filter(time==max(l_seir_params$df_ode_sol$time) &
+          vartype %in% "Lf"))$prop_pop,ylim=c(0,0.1),ylab="Lf")
+lines((1:36)*2.5, 0.12*dgamma(x = (1:36)/5,shape = 5,rate = 4) ,col="blue" )
+
+xx <- ETS_time_since_entry %>%
+  filter(!is.na(timesinceent) & !is.na(age)) %>%
+  mutate(year_entry=year-timesinceent,
+         age_entry=age-timesinceent) %>%
+  arrange(ethgrp,year_entry,age_entry) %>%
+  mutate(year_age_entry=paste0(year_entry,"-",age_entry)) %>% ungroup() %>%
+  mutate(eth=case_when(grepl("Bangl",ethgrp) ~ "Bangladesh",
+                            grepl("India",ethgrp) ~ "India",
+                            grepl("Afric",ethgrp) ~ "Sub_Saharan_Africa",
+                            grepl("Pak",ethgrp) ~ "Pakistan"),
+  model_Ls_preval=0.3/(1+exp(-0.3*(age_entry/2.5-6) )), 
+  model_Lf_preval=0.1*dgamma(x = age_entry/12.5,shape = 5,rate = 4) ) %>%
+  rowwise() %>%
+  mutate(imm_vol=l_cntr_spec_params[[eth]]$m_inflow_total_volumes[max(1,age_entry-1975),
+                      min(c(36,1+ceiling(age_entry/2.5)))],
+         sigma_S_val=l_fit_params$slowprogr_baseval*exp(l_fit_params$slow_progr_expdep*min(c(36,1+ceiling(age/2.5)))),
+         sigma_F=0.35,
+         modeled_cases=imm_vol*(model_Ls_preval*exp(-sigma_S_val*timesinceent)*(exp(sigma_S_val)-1) + 
+                                  model_Lf_preval*exp(-sigma_F*timesinceent)*(exp(sigma_F)-1) ),
+         log_LLH=dpois(x=n,lambda=modeled_cases,log=T) )
+
+xx %>% group_by(eth) %>%
+  summarise(log_LLH=sum(log_LLH))
+
+xx %>% 
+  filter( !is.na(timesinceent)) %>% # year %% 2 == 0 &
+  group_by(ethgrp,year,timesinceent) %>%
+  summarise(n=sum(n),n_mod=sum(modeled_cases)) %>%
+  group_by(ethgrp,year) %>%
+  mutate(roll_aver=rollmean(n_mod,3,fill=NA)) %>%
+ggplot(aes(x=timesinceent,group=1)) + # year,color=factor(year)
+  facet_grid(ethgrp~year,scales="free_y") +
+  geom_point(aes(y=n),alpha=1/5) +  geom_line(aes(y=roll_aver)) +  #  
+  scale_x_continuous(limits = c(0,NA)) + scale_y_continuous(limits = c(0,NA)) + 
+  ggtitle("MODELED # cases 2006-2018 (raw+n_age=3 rolling aver), by time-since-entry") + #
+  xlab("yrs since entry") + ylab("n") +
+  theme_bw() + joint_CoB_UK_params$standard_theme
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# ODE sols
+
+# how does age distrib depend on FOI and other params?
+
+# create param list
+l_seir_params <- c(list(sel_cntr=names(l_cntr_spec_params)[4],
+                        start_yr_ind=with(joint_CoB_UK_params,data_start_year-sim_start_yr)+1),
+                   with(joint_CoB_UK_params, 
+                      list(n_age=n_age,d_age=d_age,foi_init=0.04, sigma_F=1/3,
+                    sigma_S=(4e-4)*exp(((1:joint_CoB_UK_params$n_age)-1)*0.11),
+                    p_F=0.32,
+                    k_recov=1/5,
+                    death_rate=l_cntr_spec_params[[l_seir_params$sel_cntr]]$m_CoB_deaths_by_age[
+                                             with(joint_CoB_UK_params,data_start_year-agestr_data_start_yr),],
+                    birth_rate=l_cntr_spec_params[[l_seir_params$sel_cntr]]$ann_births_from_1950[
+                                             with(joint_CoB_UK_params,data_start_year-agestr_data_start_yr)],
+                    cont_matr=l_cntr_spec_params[[l_seir_params$sel_cntr]]$cont_matr,
+                    # initial cond in 1975
+                    init_cond=with(l_seir_params,l_cntr_spec_params[[sel_cntr]]$CoB_pop_dyn[start_yr_ind,]) )) )
+
+### ### ### ### ### 
+# population data
+# 1881:2020 (simulated)
+plot(1881:2020, with(l_cntr_spec_params[[l_seir_params$sel_cntr]],rowSums(CoB_pop_dyn))/1e6,
+     ylab="pop size (millions)",type = "b")
+# 1950:2020 ( every 5 year)
+# lines(seq.default(1950,2020,by=5), with(l_cntr_spec_params[[l_seir_params$sel_cntr]], CoB_pop_dyn %>% 
+#      group_by(year) %>% summarise(value=sum(value)))$value/1e3, col="blue",type="b")
+# values in 1975
+round(l_cntr_spec_params[[l_seir_params$sel_cntr]]$CoB_pop_dyn[
+  with(joint_CoB_UK_params,data_start_year-sim_start_yr)+1,])
+
+
+for (k_foi in 1:50) {
+l_seir_params$foi_init=k_foi/200
+# 0.1-0.2s for 500y simul -> 1/3000 sec per yr of simul
+# tic()
+l_seir_params$ode_sol <- ode(y=c(l_seir_params$init_cond-1e3,
+                                 unlist(lapply(c(0,0,1e3,0),rep,l_seir_params$n_age)) ),
+                             times=1:150, func=deriv_seir_CoB_static_pop,
+                             parms=l_seir_params )
+# toc()
+print((k_foi))
+l_seir_params$l_foi_scan[[k_foi]] <- data.frame(age=(1:36)*2.5,
+           foi=l_seir_params$foi_init,
+           Ls_preval=c(tail(l_seir_params$ode_sol[,-1],1))[(1:36)+36] / 
+             colSums(matrix(c(tail(l_seir_params$ode_sol[,-1],1)),nrow=5,byrow=T)),
+           Lf_preval=c(tail(l_seir_params$ode_sol[,-1],1))[(1:36)+36*2] / 
+             colSums(matrix(c(tail(l_seir_params$ode_sol[,-1],1)),nrow=5,byrow=T)))
+}
+ 
+# PLOT SCAN
+l_seir_params$l_foi_scan %>% bind_rows() %>%
+  filter((foi/0.02) %% 1 == 0) %>%
+  pivot_longer(!c(age,foi)) %>%
+ggplot(aes(x=age,y=value,group=foi,color=foi)) + 
+  facet_wrap(~name,scales = "free_y") +
+  geom_line() + geom_point() +
+  theme_bw()
+
+# # plot age distr last time point
+# plot((1:36)*2.5, 100*c(tail(l_seir_params$ode_sol[,-1],1))[(1:36)+36] / 
+#   colSums(matrix(c(tail(l_seir_params$ode_sol[,-1],1)),nrow=5,byrow=T)),
+#   xlab="age",ylab="Ls prev %",type="b")
+# # Lf
+# plot( (1:36)*2.5, 100*c(tail(l_seir_params$ode_sol[,-1],1))[(1:36)+36*2] / 
+#         colSums(matrix(c(tail(l_seir_params$ode_sol[,-1],1)),nrow=5,byrow=T)),
+#       xlab="age",ylab="Ls prev %",type="b" )
+
+
+l_seir_params$foi_init=0.03
+l_seir_params$sigma_S=(1/1e4)*exp(0.03*((1:joint_CoB_UK_params$n_age)-1))
+l_seir_params$p_F=0.7
+l_seir_params$k_recov=1/5
+# 0.1-0.2s for 500y simul -> 1/3000 sec per yr of simul
+# tic()
+l_seir_params$ode_sol <- ode(y=c(l_seir_params$init_cond-1e3,
+                                 unlist(lapply(c(0,0,1e3,0),rep,l_seir_params$n_age)) ),
+                             times=1:200, func=deriv_seir_CoB_static_pop,
+                             parms=l_seir_params )
+
+# dataframe with var names
+l_seir_params$df_ode_sol <- data.frame(l_seir_params$ode_sol) %>% pivot_longer(!time) %>%
+  mutate(vartype=c("S","Ls","Lf","I","R")[
+    ceiling(as.numeric(gsub("X","",name))/joint_CoB_UK_params$n_age)],
+    age=as.numeric(gsub("X","",name))-
+      (ceiling(as.numeric(gsub("X","",name))/joint_CoB_UK_params$n_age)-1
+      )*joint_CoB_UK_params$n_age) %>% rename(x_name=name) %>%
+  relocate(value,.after=last_col()) %>%
+  group_by(time,age) %>%
+  mutate(pop_size_agegr=sum(value)) %>% # ,prop_pop=value/pop_size_agegr
+  pivot_longer(cols=c(pop_size_agegr,value)) %>%
+  mutate(vartype=ifelse(name %in% "pop_size_agegr",name,vartype)) %>%
+  select(!c(x_name,name)) %>% unique() %>%
+  mutate(vartype=factor(vartype,levels=c("S","Ls","Lf","I","R","pop_size_agegr"))) %>%
+  group_by(time,age) %>% 
+  mutate(prop_pop=value/value[grepl("pop_size",vartype)]) 
+
+# % of agegroup pop size
+l_seir_params$df_ode_sol %>% 
+  filter(vartype %in% c("Ls","Lf") & time>170 ) %>%
+ggplot(aes(x=age*2.5,y=(prop_pop)*100,group=time,color=time)) +
+  facet_wrap(~vartype,scales = "free_y") + 
+  geom_line() + 
+  ylab("% prevalence") + theme_bw()
+
+# PLOT absolute numbers
+if (F) {
+  l_seir_params$df_ode_sol %>%
+    ggplot(aes(x=time,y=value/1e6,group=age,color=age)) + 
+    facet_wrap(~vartype,scales = "free_y") + 
+    geom_line() + 
+    ylab("million ppl") + theme_bw()   }
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# ALGEBRAIC SOLVER
+
+l_seir_params$foi_init=0.3
+l_seir_params$K_age = -diag(rep(1/l_seir_params$d_age,l_seir_params$n_age))
+l_seir_params$K_age[row(l_seir_params$K_age) == col(l_seir_params$K_age) + 1] <- 1/l_seir_params$d_age
+l_seir_params$stat_pop_size = with(l_seir_params,
+                                   c(-solve(K_age + diag(-death_rate)) %*% c(birth_rate, rep(0,n_age-1))))
+# initial guess (S,Ls,Lf,I,R)
+l_seir_params$init_guess_exp <- with(joint_CoB_UK_params, list(
+  exp(-((1:n_age)-1)*l_seir_params$foi_init/2),
+  (1-exp(-((1:n_age)-1)*l_seir_params$foi_init/4)),
+  rep(l_seir_params$foi_init/10,n_age),
+  rep(l_seir_params$foi_init/8,n_age),
+  (1-exp(-((1:n_age)-1)*7/1e3))) )
+# 
+# l_seir_params$init_guess_coeffs <- c(1,1,0,0,1)
+# l_seir_params$n_age <- joint_CoB_UK_params$n_age
+l_seir_params$init_guess <- unlist( with(l_seir_params,lapply(1:length(init_guess_exp), function(x)
+  stat_pop_size*init_guess_exp[[x]]) ))
+
+# solve algebraically: ~0.02 sec
+tic()
+l_seir_params$x_sol_alg <- nleqslv(x=l_seir_params$init_guess, 
+                                   fn=solve_algebr_CoB_static_pop,
+                                   jac=NULL, l_seir_params)
+toc()
+
+# prevalence
+plot( (l_seir_params$x_sol_alg$x / 
+        rep(colSums(matrix(l_seir_params$x_sol_alg$x,nrow = 5,byrow = T)),5))[1:36] )
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # example
 
 data(logit)

@@ -10,17 +10,6 @@
 flag_init_cond=T; flag_init_cond_corr=F
 source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# set mcmc starting values from last accept set of params of previous MCMC
-if (F) {
-  # tail(df_mcmc_params %>% filter(ACCEPT),1)$post_LLH
-  l_mcmc_loop <- fcn_lmcmc_from_last_acc_param_df_mcmc(
-          fit_param_names = joint_CoB_UK_params$fit_param_names, 
-          cntr_names=names(l_cntr_spec_params),
-          df_mcmc=df_mcmc_params) # 
-  # message(paste0(signif(unlist(l_mcmc_loop$priors$means),3),collapse=","))
-}
-
 # with k_recov
 # LLH: -23672.4 (params: 0.135,0.115,0.000166,0.123,0.162,0.158,0.39,0.238,0.29)
 # LLH: -23270.8 (params: 0.154,0.12,9.42e-05,0.148,0.193,0.145,0.177,0.32,0.426)
