@@ -21,13 +21,27 @@ library(mcmc)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # ETS full data
-ETS_time_since_entry <- read_csv("data/ETS files/ETS_time_since_entry.csv") %>%
+ETS_time_since_entry_imm <- read_csv("data/ETS files/ETS_time_since_entry.csv") %>%
   filter(ethgrp %in% c("Bangladeshi","Black_African","Indian","Pakistani")) %>%
   group_by(ethgrp,year,age,timesinceent) %>%
-  summarise(n=sum(n)) 
+  summarise(n=sum(n)) %>%
+  mutate(year_entry=year-timesinceent,
+         age_entry=age-timesinceent,
+         # year_age_entry=paste0(year_entry,"-",age_entry),
+         eth=case_when(grepl("Bangl",ethgrp) ~ "Bangladesh",
+                       grepl("India",ethgrp) ~ "India",
+                       grepl("Afric",ethgrp) ~ "Sub_Saharan_Africa",
+                       grepl("Pak",ethgrp) ~ "Pakistan")) %>%
+  filter(!is.na(timesinceent) & !is.na(age)) %>% # ungroup() %>%
+  rowwise() %>%
+  mutate(year_index=max(1,year_entry-joint_CoB_UK_params$data_start_year),
+         age_index_trunc=min(c(joint_CoB_UK_params$n_age, 
+                               max(c(1,ceiling(age_entry/joint_CoB_UK_params$d_age))) )),
+         imm_vol=l_cntr_spec_params[[eth]]$m_inflow_total_volumes[year_index,age_index_trunc]) %>%
+  ungroup() %>% select(!ethgrp) %>% relocate(eth,.before = year)
 
 # by age
-ETS_time_since_entry %>%
+ETS_time_since_entry_imm %>%
   filter(year %% 2 == 0) %>%
   group_by(ethgrp,year,age) %>%
   summarise(n=sum(n)) %>%
@@ -44,7 +58,7 @@ paste0("output/ETS_plots/ETS_time_since_entry/ethns_by_age_year.png") %>%
   ggsave(width=32,height=24,units="cm")
 
 # by t since entry
-ETS_time_since_entry %>%
+ETS_time_since_entry_imm %>%
   filter(year %% 2 == 0 & !is.na(timesinceent)) %>%
   group_by(ethgrp,year,timesinceent) %>%
   summarise(n=sum(n)) %>%
@@ -64,9 +78,7 @@ paste0("output/ETS_plots/ETS_time_since_entry/ethns_by_t_since_entry_year.png") 
   ggsave(width=32,height=24,units="cm")
 
 
-# what is earliest year of entry?
-# xx <- 
-
+# total immigr level
 plot(1975:2019,rowSums(l_cntr_spec_params$India$m_inflow_total_volumes)[1:45]/1e3,ylim=c(0,100),type="b")
 abline(h=c(0,5),col="red")
 
@@ -74,48 +86,124 @@ abline(h=c(0,5),col="red")
 plot((1:36)*2.5, (l_seir_params$df_ode_sol %>% filter(time==max(l_seir_params$df_ode_sol$time) &
          vartype %in% "Ls"))$prop_pop,ylim=c(0,0.3))
 lines((1:36)*2.5, 0.28942740/(1+exp(-0.3*((1:36)-6) )),col="blue")
-
+### ### ### ### ### 
 # gamma fcn for Lf
 plot((1:36)*2.5, (l_seir_params$df_ode_sol %>% filter(time==max(l_seir_params$df_ode_sol$time) &
-          vartype %in% "Lf"))$prop_pop,ylim=c(0,0.1),ylab="Lf")
-lines((1:36)*2.5, 0.12*dgamma(x = (1:36)/5,shape = 5,rate = 4) ,col="blue" )
+          vartype %in% "Lf"))$prop_pop,ylim=c(0,0.1),ylab="Lf",type="b")
+lines((1:36)*2.5, 0.8*dgamma(x = (1:36),shape = 3.5,rate = 0.5) ,col="blue" )
 
-xx <- ETS_time_since_entry %>%
-  filter(!is.na(timesinceent) & !is.na(age)) %>%
-  mutate(year_entry=year-timesinceent,
-         age_entry=age-timesinceent) %>%
-  arrange(ethgrp,year_entry,age_entry) %>%
-  mutate(year_age_entry=paste0(year_entry,"-",age_entry)) %>% ungroup() %>%
-  mutate(eth=case_when(grepl("Bangl",ethgrp) ~ "Bangladesh",
-                            grepl("India",ethgrp) ~ "India",
-                            grepl("Afric",ethgrp) ~ "Sub_Saharan_Africa",
-                            grepl("Pak",ethgrp) ~ "Pakistan"),
-  model_Ls_preval=0.3/(1+exp(-0.3*(age_entry/2.5-6) )), 
-  model_Lf_preval=0.1*dgamma(x = age_entry/12.5,shape = 5,rate = 4) ) %>%
-  rowwise() %>%
-  mutate(imm_vol=l_cntr_spec_params[[eth]]$m_inflow_total_volumes[max(1,age_entry-1975),
-                      min(c(36,1+ceiling(age_entry/2.5)))],
-         sigma_S_val=l_fit_params$slowprogr_baseval*exp(l_fit_params$slow_progr_expdep*min(c(36,1+ceiling(age/2.5)))),
-         sigma_F=0.35,
-         modeled_cases=imm_vol*(model_Ls_preval*exp(-sigma_S_val*timesinceent)*(exp(sigma_S_val)-1) + 
-                                  model_Lf_preval*exp(-sigma_F*timesinceent)*(exp(sigma_F)-1) ),
-         log_LLH=dpois(x=n,lambda=modeled_cases,log=T) )
+# fitting array (needs to be numerical)
+fitting_array <- c("max_Ls"=c(0.4,0.2,0.35,0.3),
+                   "max_Lf"=c(0.8,0.8,0.8,0.8)/10,
+                   "logist_fcn_slope_S"=c(0.3,0.3,0.3,0.3),
+                   "logist_fcn_midpoint_S"=c(6,6,6,6),
+                   "gamma_fcn_shape_F"=c(3.5,3.5,3.5,3.5),
+                   "gamma_fcn_rate_F"=c(1/2,1/2,1/2,1/2),
+                   "sigma_F"=1/3,
+                   "slowprogr_baseval"=1/600,
+                   "slow_progr_expdep"=0.04)
 
-xx %>% group_by(eth) %>%
-  summarise(log_LLH=sum(log_LLH))
+tic()
+fcn_exp_mod_LLH(fit_array = fitting_array,
+                names_fit_array=names(fitting_array),
+                cntr_names = names(l_cntr_spec_params),
+                ets_data = ETS_time_since_entry_imm, 
+                joint_params = joint_CoB_UK_params)
+toc() 
 
+#
+# l_exp_model <- fcn_exp_mod_paramlist_from_array(fit_array=fitting_array,
+#            year_range = joint_CoB_UK_params$data_start_year:max(ETS_time_since_entry_imm$year),
+#                           names_fit_array=names(fitting_array),
+#                           cntr_names=names(l_cntr_spec_params))
+
+
+xx <- fcn_exp_mod_LLH(fit_array = as.numeric(fitting_array),
+                names_fit_array=names(fitting_array),
+                cntr_names = names(l_cntr_spec_params),
+                ets_data = ETS_time_since_entry_imm, 
+                joint_params = joint_CoB_UK_params,
+                type_out = "output")
+cor(xx$n,xx$modeled_cases)
+
+# plot by time since entrance
 xx %>% 
-  filter( !is.na(timesinceent)) %>% # year %% 2 == 0 &
-  group_by(ethgrp,year,timesinceent) %>%
+  filter( !is.na(timesinceent) & timesinceent<=60) %>% # year %% 2 == 0 &
+  group_by(eth,year,timesinceent) %>%
   summarise(n=sum(n),n_mod=sum(modeled_cases)) %>%
-  group_by(ethgrp,year) %>%
+  group_by(eth,year) %>%
   mutate(roll_aver=rollmean(n_mod,3,fill=NA)) %>%
 ggplot(aes(x=timesinceent,group=1)) + # year,color=factor(year)
-  facet_grid(ethgrp~year,scales="free_y") +
-  geom_point(aes(y=n),alpha=1/5) +  geom_line(aes(y=roll_aver)) +  #  
+  facet_grid(eth~year,scales="free_y") +
+  geom_point(aes(y=n),alpha=1/5) + geom_line(aes(y=n_mod)) +  #  
   scale_x_continuous(limits = c(0,NA)) + scale_y_continuous(limits = c(0,NA)) + 
-  ggtitle("MODELED # cases 2006-2018 (raw+n_age=3 rolling aver), by time-since-entry") + #
+  ggtitle("MODELED # cases 2006-2018 vs data, by time-since-entry") + #
   xlab("yrs since entry") + ylab("n") +
+  theme_bw() + joint_CoB_UK_params$standard_theme
+
+# MCMC with metrop
+# metrop
+if (F) {
+out_metrop <- metrop(obj = fcn_exp_mod_LLH,
+                     initial = as.numeric(fitting_array),
+                     nbatch = 100, scale = 1/1e5,
+                     names_fit_array=names(fitting_array),
+                     cntr_names=names(l_cntr_spec_params),
+                     ets_data = ETS_time_since_entry_imm,
+                     joint_params = joint_CoB_UK_params,
+                     debug=T)
+
+plot(ts(out_metrop$batch[,1:10])) # [1e3:2e3,]
+
+data.frame(out_metrop$batch) %>%
+  setNames(names(fitting_array)) %>%
+  rownames_to_column(var = "n_it") %>%
+  pivot_longer(!n_it) %>%
+  mutate(n_it=as.numeric(n_it),
+         name=case_when(grepl("1",name) ~ paste0(gsub("1","",name),".IND"),
+                        grepl("2",name) ~ paste0(gsub("2","",name),".PAK"),
+                        grepl("3",name) ~ paste0(gsub("3","",name),".BGD"),
+                        grepl("4",name) ~ paste0(gsub("4","",name),".SSAFR"),
+                        .default = name)) %>%
+ggplot(aes(x=n_it,y=value,group=1)) + 
+  geom_line() + facet_wrap(~name,scales = "free_y") +
+  theme_bw() + joint_CoB_UK_params$standard_theme
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# simple mcmc
+df_array_acc <- fcn_exp_mod_simple_mcmc(list_all_inputs=list(
+                        "fitting_array"=fitting_array,
+                        "l_cntr_spec_params"=l_cntr_spec_params,
+                        "ETS_time_since_entry_imm"=ETS_time_since_entry_imm,
+                        "joint_CoB_UK_params"=joint_CoB_UK_params),
+                        l_cov=list(cov_weight=0.95,cov_matr_start=100,cov_shift=200),
+                        lower_bounds=unlist(lapply(names(fitting_array), 
+                                                   function(x) ifelse(grepl("midpoint",x),-Inf,0) )),
+                        n_length=2e4,
+                        step_size_vect = as.numeric(fitting_array)/50, # sd_scale_factor=1/6, 
+                        # rep(1/1e4,length(fitting_array))
+                        print_every_nth=list(all_T_F=T,all=50,
+                                             accept_T_F=T,accept_n=10,
+                                             acc_val=F) )
+# 
+
+# PLOT
+df_array_acc %>%
+  mutate(n_it=as.numeric(n_it)) %>%
+  filter(n_it>300) %>%
+  pivot_longer(!n_it) %>%
+  mutate(n_it=as.numeric(n_it),
+         vartype=gsub("[0-9]","",name),
+         eth=case_when(grepl("1",name) ~ "IND",
+                       grepl("2",name) ~ "PAK",
+                       grepl("3",name) ~ "BGD",
+                       grepl("4",name) ~ "SSAFR"),
+         full_name=ifelse(!is.na(eth),paste0(vartype,".",eth),vartype) ) %>%
+ggplot(aes(x=n_it,y=value,group=eth,color=eth)) + 
+  facet_wrap(~vartype,scales = "free_y") +
+  geom_line() + 
+  # scale_color_manual(values = c("black")) +
   theme_bw() + joint_CoB_UK_params$standard_theme
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -269,6 +357,7 @@ plot( (l_seir_params$x_sol_alg$x /
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # example
 
+library(mcmc)
 data(logit)
 out_glm <- glm(y ~ x1 + x2 + x3 + x4, data = logit, family = binomial, x = TRUE)
 
@@ -292,15 +381,6 @@ lupost_multivar <- function(x, y, beta) {
 
 # to get reproducible results
 set.seed(42) 
-# with factory
-# out <- metrop(obj = lupost_factory(out_glm$x, out_glm$y), 
-#               initial = as.numeric(coefficients(out_glm)), 
-#               nbatch = 1e3)
-# names(out)
-# # acceptance rate
-# out$accept
-
-### ### ### ### ### ### 
 # with multivar fcn
 out_multivar <- metrop(obj = lupost_multivar,
               initial = as.numeric(coefficients(out_glm)), 
