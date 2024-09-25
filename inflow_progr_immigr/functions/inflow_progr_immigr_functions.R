@@ -1228,8 +1228,14 @@ fcn_exp_mod_simple_mcmc <- function(list_all_inputs,
       # proposal distrib
       if (k_acc<=l_cov$cov_matr_start+l_cov$cov_shift) {
         # from normal distrib only (no covariance)
+        if (all(is.na(lower_bounds))) {
         fitting_array_prop <- rnorm(n=length(fitting_array_acc),
-                                    mean = fitting_array_acc, sd = step_size_vect) 
+                                    mean = fitting_array_acc, sd = step_size_vect) } else {
+        fitting_array_prop <- as.numeric(rtmvnorm(n=1, mean=as.numeric(fitting_array_acc),
+                                       sigma=diag((step_size_vect)^2),
+                                       lower = lower_bounds ))
+        # print(fitting_array_prop); print(k_acc)
+                                      }
       } else {
         # use covariance matrix
         if (all(is.na(lower_bounds))) {

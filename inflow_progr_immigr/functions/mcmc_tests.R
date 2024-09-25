@@ -181,7 +181,7 @@ df_array_acc <- fcn_exp_mod_simple_mcmc(list_all_inputs=list(
                         lower_bounds=unlist(lapply(names(fitting_array), 
                                                    function(x) ifelse(grepl("midpoint",x),-Inf,0) )),
                         n_length=2e4,
-                        step_size_vect = as.numeric(fitting_array)/50, # sd_scale_factor=1/6, 
+                        step_size_vect = as.numeric(fitting_array)/20, # sd_scale_factor=1/6, 
                         # rep(1/1e4,length(fitting_array))
                         print_every_nth=list(all_T_F=T,all=50,
                                              accept_T_F=T,accept_n=10,
