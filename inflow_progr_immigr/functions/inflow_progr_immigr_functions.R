@@ -1201,6 +1201,7 @@ fcn_exp_mod_simple_mcmc <- function(list_all_inputs,
                                     n_length,
                                     l_cov,
                                     lower_bounds=NA,
+                                    upper_bounds=NA,
                                     sd_scale_factor=NA,
                                     step_size_vect=NA,
                                     print_every_nth=list(all_T_F=F,all=100,
@@ -1233,7 +1234,8 @@ fcn_exp_mod_simple_mcmc <- function(list_all_inputs,
                                     mean = fitting_array_acc, sd = step_size_vect) } else {
         fitting_array_prop <- as.numeric(rtmvnorm(n=1, mean=as.numeric(fitting_array_acc),
                                        sigma=diag((step_size_vect)^2),
-                                       lower = lower_bounds ))
+                                       lower = lower_bounds,
+                                       upper = upper_bounds))
         # print(fitting_array_prop); print(k_acc)
                                       }
       } else {
@@ -1245,9 +1247,10 @@ fcn_exp_mod_simple_mcmc <- function(list_all_inputs,
           
         } else {
           cov_term <- as.numeric(rtmvnorm(n=1,mean=fitting_array_acc,
-                                          sigma = cov(datafr_array_acc[(k_acc-l_cov$cov_shift+1):k_acc,]),
-                                          lower = lower_bounds))
-        }        
+                                          sigma=cov(datafr_array_acc[(k_acc-l_cov$cov_shift+1):k_acc,]),
+                                          lower=lower_bounds,
+                                          upper=upper_bounds))
+        }
         fitting_array_prop <- (1-l_cov$cov_weight)*rnorm(n=length(fitting_array_acc),
                                     mean=fitting_array_acc, sd=step_size_vect) + 
           l_cov$cov_weight*cov_term
@@ -1274,8 +1277,8 @@ fcn_exp_mod_simple_mcmc <- function(list_all_inputs,
           
           if (print_every_nth$accept_T_F) {
             if (k_acc %% print_every_nth$accept_n == 0) { 
-              print(paste0(k_acc,"/",k_mcmc))
-              print(paste0("LLH=",signif(llh_k))) 
+              print(paste0(k_acc,"/",k_mcmc,"|","LLH=",signif(llh_k)))
+              # print(paste0("LLH=",signif(llh_k))) 
               if (print_every_nth$acc_val) {print(signif(fitting_array_acc,3))}
             }
           } # print
