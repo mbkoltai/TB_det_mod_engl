@@ -61,20 +61,39 @@ ggplot(aes(x=timesinceent,group=1)) + # year,color=factor(year)
 paste0("output/ETS_plots/ETS_time_since_entry/ethns_by_t_since_entry_year.png") %>%
   ggsave(width=32,height=24,units="cm")
 
-
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # total immigr level
 plot(1975:2019,rowSums(l_cntr_spec_params$India$m_inflow_total_volumes)[1:45]/1e3,ylim=c(0,100),type="b")
 abline(h=c(0,5),col="red")
 
-# logistic fcn for Ls
-# plot((1:36)*2.5, (l_seir_params$df_ode_sol %>% filter(time==max(l_seir_params$df_ode_sol$time) &
-#          vartype %in% "Ls"))$prop_pop,ylim=c(0,0.3))
-# lines((1:36)*2.5, 0.28942740/(1+exp(-0.3*((1:36)-6) )),col="blue")
-# ### ### ### ### ### 
-# # gamma fcn for Lf
-# plot((1:36)*2.5, (l_seir_params$df_ode_sol %>% filter(time==max(l_seir_params$df_ode_sol$time) &
-#           vartype %in% "Lf"))$prop_pop,ylim=c(0,0.1),ylab="Lf",type="b")
-# lines((1:36)*2.5, 0.8*dgamma(x = (1:36),shape = 3.5,rate = 0.5) ,col="blue" )
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# fits for mortality rates
+
+# l_cntr_spec_params$India$K_death are the UK death rates
+plot( (0:35)*2.5+1.25,abs(diag(l_cntr_spec_params$India$K_death)[1:36]),ylim=c(0,0.2))
+lines((0:35)*2.5+1.25, abs(diag(l_cntr_spec_params$India$K_death)[(1:36)+36]),col="red")
+lines(x=(0:35)*2.5+1.25, (0.0004681449)*exp(((0:35)*2.5+1.25)*0.06231),col="blue")
+
+for (k_cntr in names(l_cntr_spec_params) ) {
+l_cntr_spec_params[[k_cntr]]$uk_death_expfit <- coef(nls(formula = y ~ a_base*exp(b_exp*x), start=list(
+        a_base=abs(diag(l_cntr_spec_params[[k_cntr]]$K_death)[1]),
+        b_exp=log(tail(scaled_result(
+    abs(diag(l_cntr_spec_params[[k_cntr]]$K_death)[1:joint_CoB_UK_params$n_age]) ),1))/
+                    with(joint_CoB_UK_params,max_agelim-d_age/2) ),
+    data = with(joint_CoB_UK_params,
+                data.frame(x=seq.default(age_resol,max_agelim,by=age_resol)-age_resol/2,
+                           y=abs(diag(l_cntr_spec_params[[k_cntr]]$K_death)[1:n_age]) ) ) ) )
+}
+
+# PLOT FIT
+k_cntr <- names(l_cntr_spec_params)[4]
+plot( (0:35)*2.5+1.25,abs(diag(l_cntr_spec_params[[k_cntr]]$K_death)[1:36]),ylim=c(0,0.2),main=k_cntr)
+lines(x=(0:35)*2.5+1.25, y=with(as.list(l_cntr_spec_params[[k_cntr]]$uk_death_expfit), 
+                                a_base*exp(b_exp*((0:35)*2.5+1.25)) ),col="darkgreen")
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# simple mcmc for progression model w/o CoB dynamics (preval age struct fitting parameter)
 
 # Ls solution
 # x0*exp( - (exp(gamma*t)-1)*sigma*exp(a*gamma)/gamma )
@@ -85,13 +104,10 @@ abline(h=c(0,5),col="red")
 # definite integral of incidence:
 # -x0*exp( -( (exp(a*gamma)*sigma/gamma)*(exp(gamma*t)-1) ) ) 
 # incident cases in the period [t-1,t] (definite integral of incidence over [t-1,t])
-# x0*(exp( -(exp(a*gamma)*sigma/gamma)*(exp(gamma*(t-1))) ) - exp( -(exp(a*gamma)*sigma/gamma)*(exp(gamma*t)) ) )
+# x0*(exp( -(exp(a*gamma)*sigma/gamma)*(exp(gamma*(t-1))) ) - 
+#       exp( -(exp(a*gamma)*sigma/gamma)*(exp(gamma*t)) ) )
 # denoting (exp(a*gamma)*sigma/gamma) -> C
 # x0*(exp( -C*(exp(gamma*(t-1))) ) - exp( -C*(exp(gamma*t)) ) )
-
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# simple mcmc
 
 # fitting array (needs to be numerical)
 l_fitting<-list()
@@ -405,6 +421,16 @@ paste0("output/inflow_progr_immigr/mcmc/exp_model/","n_by_age.png") %>%
 #   theme_bw()
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# logistic fcn for Ls
+# plot((1:36)*2.5, (l_seir_params$df_ode_sol %>% filter(time==max(l_seir_params$df_ode_sol$time) &
+#          vartype %in% "Ls"))$prop_pop,ylim=c(0,0.3))
+# lines((1:36)*2.5, 0.28942740/(1+exp(-0.3*((1:36)-6) )),col="blue")
+# ### ### ### ### ### 
+# # gamma fcn for Lf
+# plot((1:36)*2.5, (l_seir_params$df_ode_sol %>% filter(time==max(l_seir_params$df_ode_sol$time) &
+#           vartype %in% "Lf"))$prop_pop,ylim=c(0,0.1),ylab="Lf",type="b")
+# lines((1:36)*2.5, 0.8*dgamma(x = (1:36),shape = 3.5,rate = 0.5) ,col="blue" )
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # ODE sols
 
