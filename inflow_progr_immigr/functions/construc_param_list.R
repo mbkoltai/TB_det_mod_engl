@@ -50,7 +50,8 @@ joint_CoB_UK_params <- c(joint_CoB_UK_params,
       with(joint_CoB_UK_params,rep(0,max_agelim/age_resol)) )[[joint_CoB_UK_params$LT_emigr]],
     fast=unlist(lapply(1:length(joint_CoB_UK_params$immigr_agedistrib_aggr$lt_prop), function(x)
       rep( 1-joint_CoB_UK_params$immigr_agedistrib_aggr$lt_prop[x]^(1/joint_CoB_UK_params$val_fast_emigr_dur),
-           joint_CoB_UK_params$age_rep_struct[x]))) ),
+           joint_CoB_UK_params$age_rep_struct[x]))) 
+    ),
   # deaths/yr/person
   death_rates=(left_join(
     joint_CoB_UK_params$death_rate_per_yr %>% 

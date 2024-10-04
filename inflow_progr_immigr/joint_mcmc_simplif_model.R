@@ -1,25 +1,9 @@
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-library(mcmc)
-
-# h <- function(x) if (all(x >= 0) && sum(x) <= 1) return(1) else return(-Inf)
-# out <- metrop(obj=h, initial = rep(0, 5),nbatch = 1000)
-# # acceptance rate too low
-# out <- metrop(out, scale = 0.1)
-# out$accept
-# t.test(out$accept.batch)$conf.int
-# plot(out$batch[ , 1])
-# # but run length too short (few excursions from end to end of range)
-# out <- metrop(out, nbatch = 1e4)
-# out$accept
-# out <- metrop(out, blen = 250, nbatch = 100)
-# apply(out$batch, 2, mean) 
-# apply(out$batch, 2, sd) / sqrt(out$nbatch) # Monte Carlo standard errors
-# t.test(out$accept.batch)$conf.int
-# acf(out$batch[ , 1]) # appears that blen is long enough
-# 
-# plot(out$batch[,1])
-
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# below is mcmc param inference for a simpler model,
+# where the country of origin is not modelled mechanistically,
+# instead the age distribution of prevalence is a fitting parameter (vector of params)
+
 # ETS full data
 ETS_time_since_entry_imm <- read_csv("data/ETS files/ETS_time_since_entry.csv") %>%
   filter(ethgrp %in% c("Bangladeshi","Black_African","Indian","Pakistani")) %>%
@@ -83,43 +67,14 @@ plot(1975:2019,rowSums(l_cntr_spec_params$India$m_inflow_total_volumes)[1:45]/1e
 abline(h=c(0,5),col="red")
 
 # logistic fcn for Ls
-plot((1:36)*2.5, (l_seir_params$df_ode_sol %>% filter(time==max(l_seir_params$df_ode_sol$time) &
-         vartype %in% "Ls"))$prop_pop,ylim=c(0,0.3))
-lines((1:36)*2.5, 0.28942740/(1+exp(-0.3*((1:36)-6) )),col="blue")
-### ### ### ### ### 
-# gamma fcn for Lf
-plot((1:36)*2.5, (l_seir_params$df_ode_sol %>% filter(time==max(l_seir_params$df_ode_sol$time) &
-          vartype %in% "Lf"))$prop_pop,ylim=c(0,0.1),ylab="Lf",type="b")
-lines((1:36)*2.5, 0.8*dgamma(x = (1:36),shape = 3.5,rate = 0.5) ,col="blue" )
-
-# MCMC with metrop
-# metrop
-# if (F) {
-# out_metrop <- metrop(obj = fcn_exp_mod_LLH,
-#                      initial = as.numeric(fitting_array),
-#                      nbatch = 100, scale = 1/1e5,
-#                      names_fit_array=names(fitting_array),
-#                      cntr_names=names(l_cntr_spec_params),
-#                      ets_data = ETS_time_since_entry_imm,
-#                      joint_params = joint_CoB_UK_params,
-#                      debug=T)
-# 
-# plot(ts(out_metrop$batch[,1:10])) # [1e3:2e3,]
-# 
-# data.frame(out_metrop$batch) %>%
-#   setNames(names(fitting_array)) %>%
-#   rownames_to_column(var = "n_it") %>%
-#   pivot_longer(!n_it) %>%
-#   mutate(n_it=as.numeric(n_it),
-#          name=case_when(grepl("1",name) ~ paste0(gsub("1","",name),".IND"),
-#                         grepl("2",name) ~ paste0(gsub("2","",name),".PAK"),
-#                         grepl("3",name) ~ paste0(gsub("3","",name),".BGD"),
-#                         grepl("4",name) ~ paste0(gsub("4","",name),".SSAFR"),
-#                         .default = name)) %>%
-# ggplot(aes(x=n_it,y=value,group=1)) + 
-#   geom_line() + facet_wrap(~name,scales = "free_y") +
-#   theme_bw() + joint_CoB_UK_params$standard_theme
-# }
+# plot((1:36)*2.5, (l_seir_params$df_ode_sol %>% filter(time==max(l_seir_params$df_ode_sol$time) &
+#          vartype %in% "Ls"))$prop_pop,ylim=c(0,0.3))
+# lines((1:36)*2.5, 0.28942740/(1+exp(-0.3*((1:36)-6) )),col="blue")
+# ### ### ### ### ### 
+# # gamma fcn for Lf
+# plot((1:36)*2.5, (l_seir_params$df_ode_sol %>% filter(time==max(l_seir_params$df_ode_sol$time) &
+#           vartype %in% "Lf"))$prop_pop,ylim=c(0,0.1),ylab="Lf",type="b")
+# lines((1:36)*2.5, 0.8*dgamma(x = (1:36),shape = 3.5,rate = 0.5) ,col="blue" )
 
 # Ls solution
 # x0*exp( - (exp(gamma*t)-1)*sigma*exp(a*gamma)/gamma )
@@ -141,25 +96,28 @@ lines((1:36)*2.5, 0.8*dgamma(x = (1:36),shape = 3.5,rate = 0.5) ,col="blue" )
 # fitting array (needs to be numerical)
 l_fitting<-list()
 l_fitting$fitting_array <- c(
-                  "max_Ls"=c(0.4,0.2,0.35,0.3)+(-1.5:1.5)/50,
-                   "max_Lf"=c(0.8,0.8,0.8,0.8)/10+(-1.5:1.5)/50,
-                   "logist_fcn_slope_S"=c(0.3,0.3,0.3,0.3)+(-1.5:1.5)/50,
-                   "logist_fcn_midpoint_S"=c(30,30,30,30)+(-1.5:1.5)/5,
-                   "gamma_fcn_shape_F"=c(3.5,3.5,3.5,3.5)+(-1.5:1.5)/5,
-                   "gamma_fcn_rate_F"=c(1/2,1/2,1/2,1/2)+(-1.5:1.5)/5,
+                   # "max_Ls"=rep(0.2,4)+(-1.5:1.5)/50,
+                   # "max_Lf"=rep(0.01,4)+(-1.5:1.5)/5e3,
+                   "betadistr_Ls_alpha"=rep(2,4)+(-1.5:1.5)/5,
+                   "betadistr_Ls_beta"=rep(5,4)+(-1.5:1.5)/5,
+                   "betadistr_Lf_alpha"=rep(3,4)+(-1.5:1.5)/5,
+                   "betadistr_Lf_beta"=rep(12,4)+(-1.5:1.5)/5,
                    "foi_decl_start_yr"=rep(2000,4)+(-1.5:1.5)*2, # 
                    "foi_coeff"=rep(1/1000,4)+(-1.5:1.5)/5000,
-                   "sigma_F"=1/5,
+                   "sigma_F"=1/3,
                    "slowprogr_baseval"=1/600,
                    "slow_progr_expdep"=0.04)
-l_fitting$lower_bounds <- unlist(lapply(names(l_fitting$fitting_array), function(x) ifelse(grepl("shape",x),1,0) ))
-l_fitting$lower_bounds[grepl("foi_decl",names(l_fitting$fitting_array) )] <- (ETS_time_since_entry_imm %>% 
-            group_by(eth) %>% summarise(year_entry=min(year_entry)) %>% 
-            mutate(eth=factor(eth,levels=names(l_cntr_spec_params))) %>% 
-            arrange(eth))$year_entry
+l_fitting$lower_bounds <- unlist(lapply(names(l_fitting$fitting_array), 
+                                        function(x) ifelse(grepl("alpha",x),1,0) ))
+l_fitting$lower_bounds[grepl("foi_decl",names(l_fitting$fitting_array) )] <- (
+            ETS_time_since_entry_imm %>% 
+              group_by(eth) %>%
+              summarise(year_entry=min(year_entry)) %>% 
+              mutate(eth=factor(eth,levels=names(l_cntr_spec_params))) %>% 
+              arrange(eth))$year_entry
 l_fitting$upper_bounds <- unlist(lapply(names(l_fitting$fitting_array), 
-                           function(x) ifelse(grepl("max",x),1,
-                                ifelse(grepl("foi_decl",x),max(ETS_time_since_entry_imm$year),Inf) ) ))
+              function(x) ifelse(grepl("max",x),0.4,
+                  ifelse(grepl("foi_decl",x),max(ETS_time_since_entry_imm$year),Inf) ) ))
 
 # dataframe of parameters
 xx <- fcn_exp_model_list_to_df(
@@ -171,15 +129,18 @@ xx <- fcn_exp_model_list_to_df(
 # left_join(ETS_time_since_entry_imm, xx, by=c("eth","year_index"))
 
 # change one parameter
-l_fitting$fitting_array[grepl("foi_coeff",names(l_fitting$fitting_array))][1] <- 1/10
-l_fitting$fitting_array[grepl("foi_decl",names(l_fitting$fitting_array))]
+# l_fitting$fitting_array[grepl("foi_coeff",names(l_fitting$fitting_array))][1] <- 1/10
+# l_fitting$fitting_array[grepl("foi_decl",names(l_fitting$fitting_array))]
+
 # single simulation
 x_out_last_it <- fcn_exp_mod_LLH(
   fit_array=l_fitting$fitting_array,
   names_fit_array=names(l_fitting$fitting_array),
   cntr_names = names(l_cntr_spec_params),
   ets_data = ETS_time_since_entry_imm,
-  joint_params = joint_CoB_UK_params,
+  joint_params = joint_CoB_UK_params, 
+  fixed_pars = list("Ls_age_scale"=2,"Lf_age_scale"=1,
+                    "max_Ls"=0.22,"max_Lf"=0.009),
   type_out = "output")
 # PLOT
 x_out_last_it %>%
@@ -197,55 +158,34 @@ ggplot(aes(x=timesinceent)) + facet_grid(eth~year,scales="free_y") +
 
 # launch MCMC
 tic()
-df_array_acc <- fcn_exp_mod_simple_mcmc(list_all_inputs=list(
-                    # unlist(c(tail(df_array_acc[,-c(1,ncol(df_array_acc))],1)))                      
-                    "fitting_array"=l_fitting$fitting_array,
-                    "l_cntr_spec_params"=l_cntr_spec_params,
-                    "ETS_time_since_entry_imm"=ETS_time_since_entry_imm,
-                    "joint_CoB_UK_params"=joint_CoB_UK_params),
-                    l_cov=list(cov_weight=0.95,cov_matr_start=50,cov_shift=20),
-                    lower_bounds=l_fitting$lower_bounds,
-                    upper_bounds=l_fitting$upper_bounds,
-                    n_length=3e3,
-                    step_size_vect = as.numeric(l_fitting$fitting_array)/15,
-                    print_every_nth=list(all_T_F=T,all=50,accept_T_F=T,accept_n=5,acc_val=F),
-                    trunc_alg="gibbs")
+df_array_acc <- fcn_exp_mod_simple_mcmc( 
+        list_all_inputs=list(
+            "fitting_array"=l_fitting$fitting_array,
+              # unlist(c(tail(df_array_acc[,-c(1,ncol(df_array_acc)+c(-1,0))],1))), 
+            "l_cntr_spec_params"=l_cntr_spec_params,
+            "ETS_time_since_entry_imm"=ETS_time_since_entry_imm,
+            "joint_CoB_UK_params"=joint_CoB_UK_params,
+            "fixed_pars"=list("Ls_age_scale"=2,"Lf_age_scale"=1,
+                              "max_Ls"=0.22,"max_Lf"=0.009),
+            "l_adapt"=list("adapt_T_F"=T,"epsilon"=1/1e4,
+                           "exp_acc_rate"=1/3,"start"=50,"max_scaling"=3) ),
+        l_cov=list(cov_weight=0.95,cov_matr_start=50,cov_shift=50,
+                   l_vartypes = c("1","2","3","4","sigma|slow")), # diag_corr_term=1/3
+        lower_bounds=l_fitting$lower_bounds,
+        upper_bounds=l_fitting$upper_bounds,
+        n_length=2e3,
+        step_size_vect = as.numeric(l_fitting$fitting_array)/25,
+        print_every_nth=list(all_T_F=T,all=10,accept_T_F=T,accept_n=1,acc_val=F),
+                    trunc_alg=c("gibbs","rejection")[2]) #
 toc()
 
-# covariance matrix
-x_cov <- cov(df_array_acc[,-c(1,ncol(df_array_acc))])
-x_cov[lower.tri(x_cov)] <- NA
-heatmap(x_cov, Colv = NA, Rowv = NA,revC = T,)
-
-as.data.frame(x_cov) %>% rownames_to_column(var = "var1") %>%
-  mutate(n_it=as.numeric(row_number())) %>% 
-  pivot_longer(!c(var1,n_it),names_to = "var2") %>%
-  select(!n_it) %>%
- # filter(!is.na(value)) %>%
-ggplot(aes(var1, var2, fill = value)) + geom_tile() + # Exclude NA values na.rm = TRUE
-  scale_fill_gradient2(low="blue",high="red",mid="white",midpoint=0,na.value = "grey") +
-  theme_bw() + theme(axis.text.x = element_text(angle=90, hjust=1)) +
-  labs(x="",y="") # theme(axis.text.x = element_text(angle = 90, hjust = 1))
-
-# plot negative values
-as.data.frame(x_cov) %>% rownames_to_column(var="var1") %>%
-  mutate(n_it=as.numeric(row_number())) %>% 
-  pivot_longer(!c(var1,n_it),names_to = "var2") %>%
-  filter(!is.na(value) & value<0) %>%
-  arrange(value) %>%
-ggplot(aes(var1, var2, fill = value)) + geom_tile() + # Exclude NA values na.rm = TRUE
-  scale_fill_gradient2(low="blue",high="red",mid="white",midpoint=0,na.value = "grey") +
-  theme_bw() + theme(axis.text.x = element_text(angle=90, hjust=1)) +
-  labs(x="",y="")
-
-data.frame(x = df_array_acc$foi_decl_start_yr2, y = df_array_acc$foi_decl_start_yr4) %>%
-  arrange(x) %>%
-ggplot(aes(x=x,y=y)) + geom_point() + theme_bw()
+# unlist(c(tail(df_array_acc[,-c(1,ncol(df_array_acc))],1)))                      
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 
 # PLOT mcmc evol
 df_array_acc %>%
   mutate(n_it=as.numeric(n_it)) %>%
-  # filter(n_it>300) %>%
+  filter(n_it>250 ) %>%
   pivot_longer(!n_it) %>%
   mutate(n_it=as.numeric(n_it),
          vartype=gsub("[0-9]","",name),
@@ -254,6 +194,8 @@ df_array_acc %>%
                        grepl("3",name) ~ "BGD",
                        grepl("4",name) ~ "SSAFR"),
          full_name=ifelse(!is.na(eth),paste0(vartype,".",eth),vartype) ) %>%
+  group_by(full_name,eth) %>%
+  mutate(norm_val=ifelse(grepl("LLH",full_name),value,value/mean(value))) %>%
 ggplot(aes(x=n_it,y=value,group=eth,color=eth)) + 
   facet_wrap(~vartype,scales="free_y") + # vartype full_name
   geom_line() + # scale_color_manual(values = c("black")) +
@@ -276,20 +218,22 @@ x_out_last_it <- fcn_exp_mod_LLH(
 cor(x_out_last_it$modeled_cases,ETS_time_since_entry_imm$n)
 
 # plot cases by AGE, faceted by t-since-entry
-x_out_last_it %>% filter(grepl("India",eth) & year==2010) %>%
-ggplot(aes(x=age)) + facet_wrap(~timesinceent,scales = "free_y") + 
-  geom_point(aes(y=n),alpha=1/4) + geom_line(aes(y=modeled_cases,group=1)) + 
-  theme_bw() # + joint_CoB_UK_params$standard_theme
+# x_out_last_it %>% filter(grepl("India",eth) & year==2010) %>%
+# ggplot(aes(x=age)) + facet_wrap(~timesinceent,scales = "free_y") + 
+#   geom_point(aes(y=n),alpha=1/4) + geom_line(aes(y=modeled_cases,group=1)) + 
+#   theme_bw() # + joint_CoB_UK_params$standard_theme
 
 # sample multiple param sets
 x_out_sample <- lapply(
-  sample(round(nrow(df_array_acc)/2):nrow(df_array_acc),size = 20), function(x)
-  fcn_exp_mod_LLH(fit_array = as.numeric(df_array_acc[x,-c(1,ncol(df_array_acc))]),
+  sample(round(0.75*nrow(df_array_acc)):nrow(df_array_acc),size = 20), function(x)
+  fcn_exp_mod_LLH(fit_array = as.numeric(df_array_acc[x,-c(1,ncol(df_array_acc)+c(-1,0))]),
                 names_fit_array=names(l_fitting$fitting_array),
                 cntr_names = names(l_cntr_spec_params),
                 ets_data = ETS_time_since_entry_imm, 
                 joint_params = joint_CoB_UK_params,
-                type_out = "output") %>% 
+                fixed_pars=list("Ls_age_scale"=2,"Lf_age_scale"=1,
+                                "max_Ls"=0.22,"max_Lf"=0.009),
+                type_out="output") %>% 
   select(eth,year,year_entry,timesinceent,age,
          model_Ls_preval,model_Lf_preval,modeled_cases,log_LLH) %>%
   mutate(n_it=x) ) %>% bind_rows()
@@ -300,7 +244,11 @@ x_out_sample %>% mutate(age_entry=age-timesinceent) %>%
   summarise(model_Ls_preval=unique(model_Ls_preval),
             model_Lf_preval=unique(model_Lf_preval)) %>%
   pivot_longer(!c(eth,age_entry,year_entry,n_it)) %>%
-ggplot(aes(x=age_entry,y=100*value,group=interaction(n_it,year_entry),color=year_entry)) + 
+  # filter(n_it %in% min(x_out_sample$n_it)) %>%
+  group_by(n_it,eth,year_entry,name) %>% 
+  complete(age_entry=full_seq(age_entry,1),fill=list(value=NA)) %>%
+ggplot(aes(x=age_entry,y=100*value,
+           group=interaction(n_it,year_entry),color=year_entry)) + 
   facet_grid(name~eth,scales = "free_y") + geom_line() + 
   ylab("% preval") + scale_y_continuous(limits=c(0,NA)) + # scale_y_log10() + 
   theme_bw()
@@ -341,7 +289,7 @@ ggplot() + facet_grid(eth~year,scales="free_y") +
   geom_point(data=ETS_time_since_entry_imm %>% 
                filter( timesinceent<=70 & year %% 2 == 0) %>% # year %% 2 == 0 &
                group_by(eth,year,age) %>%
-               summarise(n=sum(n)), aes(x=age,y=n),alpha=1/5,color="blue") + 
+               summarise(n=sum(n)), aes(x=age,y=n),alpha=1/5,color="blue") +
   scale_x_continuous(limits=c(0,NA)) + scale_y_continuous(limits=c(0,NA)) + 
   ggtitle("# cases 2006-2018: modelled vs data, by age",
           subtitle=paste0("LLH=",round(median((x_out_sample %>% group_by(n_it) %>% 
@@ -352,6 +300,88 @@ ggplot() + facet_grid(eth~year,scales="free_y") +
 paste0("output/inflow_progr_immigr/mcmc/exp_model/","n_by_age.png") %>%
   ggsave(width=33,height=16,units="cm")
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# library(mcmc)
+# MCMC with metrop
+# metrop
+# if (F) {
+# out_metrop <- metrop(obj = fcn_exp_mod_LLH,
+#                      initial = as.numeric(fitting_array),
+#                      nbatch = 100, scale = 1/1e5,
+#                      names_fit_array=names(fitting_array),
+#                      cntr_names=names(l_cntr_spec_params),
+#                      ets_data = ETS_time_since_entry_imm,
+#                      joint_params = joint_CoB_UK_params,
+#                      debug=T)
+# 
+# plot(ts(out_metrop$batch[,1:10])) # [1e3:2e3,]
+# 
+# data.frame(out_metrop$batch) %>%
+#   setNames(names(fitting_array)) %>%
+#   rownames_to_column(var = "n_it") %>%
+#   pivot_longer(!n_it) %>%
+#   mutate(n_it=as.numeric(n_it),
+#          name=case_when(grepl("1",name) ~ paste0(gsub("1","",name),".IND"),
+#                         grepl("2",name) ~ paste0(gsub("2","",name),".PAK"),
+#                         grepl("3",name) ~ paste0(gsub("3","",name),".BGD"),
+#                         grepl("4",name) ~ paste0(gsub("4","",name),".SSAFR"),
+#                         .default = name)) %>%
+# ggplot(aes(x=n_it,y=value,group=1)) + 
+#   geom_line() + facet_wrap(~name,scales = "free_y") +
+#   theme_bw() + joint_CoB_UK_params$standard_theme
+# }
+
+# h <- function(x) if (all(x >= 0) && sum(x) <= 1) return(1) else return(-Inf)
+# out <- metrop(obj=h, initial = rep(0, 5),nbatch = 1000)
+# # acceptance rate too low
+# out <- metrop(out, scale = 0.1)
+# out$accept
+# t.test(out$accept.batch)$conf.int
+# plot(out$batch[ , 1])
+# # but run length too short (few excursions from end to end of range)
+# out <- metrop(out, nbatch = 1e4)
+# out$accept
+# out <- metrop(out, blen = 250, nbatch = 100)
+# apply(out$batch, 2, mean) 
+# apply(out$batch, 2, sd) / sqrt(out$nbatch) # Monte Carlo standard errors
+# t.test(out$accept.batch)$conf.int
+# acf(out$batch[ , 1]) # appears that blen is long enough
+# 
+# plot(out$batch[,1])
+
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# if (F) {
+#   # covariance matrix
+#   x_cov <- cov(df_array_acc[,-c(1,ncol(df_array_acc))])
+#   #
+#   x_cov[lower.tri(x_cov)] <- NA
+#   heatmap(x_cov, Colv = NA, Rowv = NA,revC = T,)
+#   
+#   as.data.frame(x_cov) %>% rownames_to_column(var = "var1") %>%
+#     mutate(n_it=as.numeric(row_number())) %>% 
+#     pivot_longer(!c(var1,n_it),names_to = "var2") %>%
+#     select(!n_it) %>%
+#     # filter(!is.na(value)) %>%
+#     ggplot(aes(var1, var2, fill = value)) + geom_tile() + # Exclude NA values na.rm = TRUE
+#     scale_fill_gradient2(low="blue",high="red",mid="white",midpoint=0,na.value = "grey") +
+#     theme_bw() + theme(axis.text.x = element_text(angle=90, hjust=1)) +
+#     labs(x="",y="") # theme(axis.text.x = element_text(angle = 90, hjust = 1))
+#   
+#   # plot negative values
+#   as.data.frame(x_cov) %>% rownames_to_column(var="var1") %>%
+#     mutate(n_it=as.numeric(row_number())) %>% 
+#     pivot_longer(!c(var1,n_it),names_to = "var2") %>%
+#     filter(!is.na(value) & value<0) %>%
+#     arrange(value) %>%
+#     ggplot(aes(var1, var2, fill = value)) + geom_tile() + # Exclude NA values na.rm = TRUE
+#     scale_fill_gradient2(low="blue",high="red",mid="white",midpoint=0,na.value = "grey") +
+#     theme_bw() + theme(axis.text.x = element_text(angle=90, hjust=1)) +
+#     labs(x="",y="")
+#   # data.frame(x = df_array_acc$foi_decl_start_yr2, y = df_array_acc$foi_decl_start_yr4) %>%
+#   #   arrange(x) %>%
+#   # ggplot(aes(x=x,y=y)) + geom_point() + theme_bw()
+# }
 
 # df_fitted <- data.frame(name=colnames(df_array_acc[,-c(1,ncol(df_array_acc))]),
 #                         value=as.numeric(tail(df_array_acc[,-c(1,ncol(df_array_acc))],1)) ) %>%
@@ -461,59 +491,48 @@ fcn_fit_preval_betadistr(par = c(alpha=3,beta=10,max_val=0.012), # ,scale_age=2
                          preval_data=(l_seir_params$l_foi_scan[[22]])$Lf_preval, 
                          other_par=list(age_val=unique(l_seir_params$l_foi_scan[[1]]$age),
                                      scale_age=1) )
-
-k_foi=17
-ll <- optim(
-  par = c(alpha=3,beta=10,max_val=0.012),
-  fn=fcn_fit_preval_betadistr,
-  preval_data=l_seir_params$l_foi_scan[[k_foi]]$Lf_preval, 
-  other_par=list(age_val = unique(l_seir_params$l_foi_scan[[1]]$age),
-                 scale_age=l_seir_params$scale_age_Lf),
-  method="L-BFGS-B", lower=c(0,0,0))
-# plot with optimised values: Lf
-plot(x=unique(l_seir_params$l_foi_scan[[1]]$age), 
-     (l_seir_params$l_foi_scan[[k_foi]])$Lf_preval,ylim=c(0,0.1),type="b",ylab="Lf preval") # 
-lines(x=unique(l_seir_params$l_foi_scan[[1]]$age),
-      y=fcn_beta_distr_scaled(x_vals=unique(l_seir_params$l_foi_scan[[1]]$age), 
-                params=c("max_val"=as.numeric(ll$par["max_val"]),
-                         "scale_age"=l_seir_params$scale_age_Lf,
-                         "alpha"=as.numeric(ll$par["alpha"]),
-                         "beta"=as.numeric(ll$par["beta"])) ), col="blue")
-
 ### ### ### ### ### ### ### ### ### ### ### ### 
 # Use optim to fit beta distr
 df_optim_out <- list()
 for (k_foi in 1:length(l_seir_params$l_foi_scan)) {
 # optimise
+l_max_vals <- c( 0.3*(k_foi/l_seir_params$foi_scale)/(k_foi/l_seir_params$foi_scale+0.03),
+                 0.1*(k_foi/l_seir_params$foi_scale)/(k_foi/l_seir_params$foi_scale+1))
 l_optim_out <- lapply(1:2, function(x) tryCatch(
-  optim( par = list(c(alpha=1.75,beta=4,max_val=3),
-               c(alpha=3,beta=10,max_val=0.012))[[x]],
+  optim( par = list( c(alpha=1.75,beta=4), # ,max_val=3
+                     c(alpha=3,beta=10))[[x]], # ,max_val=0.012
          fn=fcn_fit_preval_betadistr,
-         preval_data=l_seir_params$l_foi_scan[[k_foi]][[ c("Ls_preval","Lf_preval")[x] ]],
-         other_par=list(age_val = unique(l_seir_params$l_foi_scan[[1]]$age),
-                   scale_age=l_seir_params[[c("scale_age_Ls","scale_age_Lf")[x]]]), 
-         method="L-BFGS-B", lower=c(0,0,0)),
-  error = function(e) {
+         preval_data=l_seir_params$l_foi_scan[[k_foi]][[c("Ls_preval","Lf_preval")[x] ]],
+         other_par=list(age_val=unique(l_seir_params$l_foi_scan[[1]]$age),
+                        scale_age=l_seir_params[[c("scale_age_Ls","scale_age_Lf")[x]]],
+            max_fixed=T,max_val=l_max_vals[x]), 
+         method="L-BFGS-B", lower=c(0,0,0) ),
+  error=function(e) {
     cat("Error in iteration", k_foi, "with bounds. Retrying without bounds...\n")
     
     # Retry without bounds and the default method
     return( optim(
-      par = list(c(alpha=1.75,beta=4,max_val=3),
-                 c(alpha=3,beta=10,max_val=0.012))[[x]],
+      par = list(c(alpha=1.75,beta=4), # ,max_val=3
+                 c(alpha=3,beta=10))[[x]], # ,max_val=0.012
       fn=fcn_fit_preval_betadistr,
       preval_data=l_seir_params$l_foi_scan[[k_foi]][[ c("Ls_preval","Lf_preval")[x] ]],
       other_par=list(age_val = unique(l_seir_params$l_foi_scan[[1]]$age),
-                     scale_age=l_seir_params[[c("scale_age_Ls","scale_age_Lf")[x]]]) ) )
+        scale_age=l_seir_params[[c("scale_age_Ls","scale_age_Lf")[x]]],
+        max_fixed=T,
+        max_val=l_max_vals[x]) ) )
   } ) )
+
 names(l_optim_out) <- c("Ls_preval","Lf_preval")
 
 for (k_f in 1:2) {
 l_optim_out[[c("Ls_preval","Lf_preval")[k_f]]]$dbeta_pred_vals <- fcn_beta_distr_scaled(
              x_vals=unique(l_seir_params$l_foi_scan[[1]]$age), 
-             params=c("max_val"=as.numeric(l_optim_out[[c("Ls_preval","Lf_preval")[k_f] ]]$par["max_val"]),
+             params=c("max_val"=l_max_vals[k_f],
+            # as.numeric(l_optim_out[[c("Ls_preval","Lf_preval")[k_f] ]]$par["max_val"])
              "scale_age"=l_seir_params[[c("scale_age_Ls","scale_age_Lf")[k_f] ]],
              "alpha"=as.numeric(l_optim_out[[c("Ls_preval","Lf_preval")[k_f] ]]$par["alpha"]),
-             "beta"=as.numeric(l_optim_out[[c("Ls_preval","Lf_preval")[k_f] ]]$par["beta"]) ) ) }
+             "beta"=as.numeric(l_optim_out[[c("Ls_preval","Lf_preval")[k_f] ]]$par["beta"]) ) ) 
+}
 
 # predicted values
 df_optim_out[[k_foi]] <- lapply(c("Ls_preval","Lf_preval"), function(x) 
@@ -522,19 +541,14 @@ df_optim_out[[k_foi]] <- lapply(c("Ls_preval","Lf_preval"), function(x)
                        k_foi=k_foi,
                        conv=l_optim_out[[x]]$convergence,
                        sse=l_optim_out[[x]]$value,
-                       pred_vals=l_optim_out[[x]]$dbeta_pred_vals),
+                       pred_vals=l_optim_out[[x]]$dbeta_pred_vals,
+                       max_val=l_max_vals[which(c("Ls_preval","Lf_preval") %in% x)] ),
             data.frame(t(as.matrix(l_optim_out[[x]]$par)))) ) %>% bind_rows()
 }
 
-# plot fitting result for one param set
-# seir
-plot(unique(l_seir_params$l_foi_scan[[1]]$age),l_seir_params$l_foi_scan[[11]]$Ls_preval,
-     ylim=c(0,1),xlab="age",ylab="preval")
-# fitted
-lines(unique(l_seir_params$l_foi_scan[[1]]$age), l_optim_out_Ls$dbeta_vals,col="red")
-
-# for all k_foi values
-bind_rows(
+# create dataframe of simul data (seir) + beta-distr fits
+l_beta_fit_scan <- list()
+l_beta_fit_scan$results <- bind_rows(
 l_seir_params$l_foi_scan %>% bind_rows() %>%
   select(age,age_index,foi,Ls_preval,Lf_preval) %>%
   mutate(k_foi=as.numeric(factor(foi))) %>% 
@@ -544,36 +558,80 @@ df_optim_out %>% bind_rows() %>%
   rename(value=pred_vals) %>%
   mutate(age=age_index*2.5, model_type="beta_fit",
          foi=k_foi/l_seir_params$foi_scale) ) %>%
-  select(age,foi,vartype,value,model_type) %>%
-  # pivot_longer(!c(age,foi)) %>%
-  filter(round(foi %% 0.01,3) == 0) %>%
+  select(age,foi,vartype,value,model_type) 
+# %>% filter(round(foi %% 0.01,3) == 0 & foi>=0.04) 
+# labels
+l_beta_fit_scan$labels <- df_optim_out %>% bind_rows() %>% 
+  mutate(foi=k_foi/l_seir_params$foi_scale) %>% 
+  select(foi,vartype,alpha,beta,max_val) %>% unique() %>%
+  # %>% filter(round(foi %% 0.01,3) == 0 & foi>=0.04) %>%
+  mutate(lab_str=paste0("α=",signif(alpha,3),
+                        "\nβ=",signif(beta,3),
+                        "\nmax_val=",signif(max_val,3)))
+
+# PLOT
+l_beta_fit_scan$results %>% 
+  filter(round(foi %% 0.01,3) == 0 & foi>=0.07) %>%
 ggplot(aes(x=age,y=value,group=model_type,color=model_type)) + 
-  facet_grid(vartype~foi) + # ,scales="free_y",labeller = labeller(foi=label_both)
+  facet_grid(vartype~foi,scales="free_y") + # ,labeller = labeller(foi=label_both)
   geom_line() + geom_point(alpha=1/6) +
-  # geom_line(data=l_seir_params$beta_fit,color="red") +
+  geom_text(data=l_beta_fit_scan$labels %>% 
+              filter(round(foi %% 0.01,3) == 0 & foi>=0.07),
+            aes(x=50,y=0.05,label=lab_str,group=1),color="black",size=3) +
   ylab("prevalence (1=100%)") + theme_bw() + 
   joint_CoB_UK_params$standard_theme + theme(legend.position="top")
+# SAVE
+if (F) {
+paste0("output/inflow_progr_immigr/mcmc/exp_model/betadistr_fits_seir_preval_age_fixedmaxval.png") %>% 
+  ggsave(width=42,height=24,units="cm")
+}
 
 # correlations/scatter plots
 lapply(list(c("alpha","beta"),c("alpha","max_val"),c("beta","max_val")), 
-       function(x) (df_optim_out %>% bind_rows())[,c("k_foi",x)] %>% 
-         filter(k_foi>5) %>%
-         setNames(c("k_foi","var1","var2")) %>% unique() %>% 
-         mutate(var_comb=paste0(x,collapse = "_")) ) %>%
+       function(x) (df_optim_out %>% bind_rows() %>%
+                     mutate(foi=k_foi/l_seir_params$foi_scale))[,c("foi","vartype",x)] %>% 
+         filter(foi>0.07) %>%
+         setNames(c("foi","vartype","var1","var2")) %>% unique() %>% 
+         mutate(var_comb=paste0(x,collapse = " - ")) ) %>%
   bind_rows() %>%
-ggplot(aes(x=var1,y=var2,color=k_foi)) + geom_point(size=4,alpha=1/2) +
-  facet_wrap(~var_comb,scales = "free") +
+ggplot(aes(x=var1,y=var2,color=k_foi)) + 
+  geom_point(size=1.5,alpha=1/2) + geom_line() +
+  facet_wrap(vartype~var_comb,scales = "free") +
   theme_bw()
 
-# # plot age distr last time point
-# plot((1:36)*2.5, 100*c(tail(l_seir_params$ode_sol[,-1],1))[(1:36)+36] / 
-#   colSums(matrix(c(tail(l_seir_params$ode_sol[,-1],1)),nrow=5,byrow=T)),
-#   xlab="age",ylab="Ls prev %",type="b")
-# # Lf
-# plot( (1:36)*2.5, 100*c(tail(l_seir_params$ode_sol[,-1],1))[(1:36)+36*2] / 
-#         colSums(matrix(c(tail(l_seir_params$ode_sol[,-1],1)),nrow=5,byrow=T)),
-#       xlab="age",ylab="Ls prev %",type="b" )
+# k_foi - params
+df_optim_out %>% bind_rows() %>% 
+  mutate(foi=k_foi/l_seir_params$foi_scale) %>% 
+  select(vartype,foi,k_foi,max_val,alpha,beta) %>% unique() %>%
+  filter(foi>0.07) %>%
+  pivot_longer(!c(vartype,foi,k_foi)) %>%
+ggplot(aes(x=foi,y=value,color=k_foi)) + 
+  facet_wrap(vartype~name,scales="free") +
+  geom_point(size=2,alpha=1/3) + geom_path() +
+  geom_text(aes(label=k_foi),size=3,color="black") +
+  theme_bw()
 
+# foi ~ max_val(Lf)
+plot( unique(l_beta_fit_scan$results$foi[l_beta_fit_scan$results$foi>0.07]),
+  (df_optim_out %>% bind_rows() %>% mutate(foi=k_foi/l_seir_params$foi_scale) %>%
+     select(foi,max_val,vartype) %>% unique() %>%
+     filter(vartype %in% "Lf_preval" & foi>0.07))$max_val,ylim=c(0,0.025))
+lines(unique(l_beta_fit_scan$results$foi[l_beta_fit_scan$results$foi>0.07]),
+      0.1*unique(l_beta_fit_scan$results$foi[l_beta_fit_scan$results$foi>0.07])/(
+        unique(l_beta_fit_scan$results$foi[l_beta_fit_scan$results$foi>0.07]) + 1),col="red")
+
+# foi ~ max_val(Ls)
+plot( unique(l_beta_fit_scan$results$foi[l_beta_fit_scan$results$foi>0.07]),
+      (df_optim_out %>% bind_rows() %>% 
+         mutate(foi=k_foi/l_seir_params$foi_scale) %>%
+         select(foi,max_val,vartype) %>% unique() %>%
+         filter(vartype %in% "Ls_preval" & foi>0.07))$max_val,ylim=c(0,0.4))
+lines(unique(l_beta_fit_scan$results$foi[l_beta_fit_scan$results$foi>0.07]),
+      0.65*unique(l_beta_fit_scan$results$foi[l_beta_fit_scan$results$foi>0.07])/(
+        unique(l_beta_fit_scan$results$foi[l_beta_fit_scan$results$foi>0.07])+0.2),col="red")
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 
 l_seir_params$foi_init=0.03
 l_seir_params$sigma_S=(1/1e4)*exp(0.03*((1:joint_CoB_UK_params$n_age)-1))
@@ -611,8 +669,10 @@ ggplot(aes(x=age*2.5,y=(prop_pop)*100,group=time,color=time)) +
   geom_line() + 
   ylab("% prevalence") + theme_bw()
 # SAVE
+if (F) {
 paste0("output/inflow_progr_immigr/mcmc/exp_model/","seir_preval_onesim.png") %>% 
   ggsave(width=33,height=16,units="cm")
+}
 
 # PLOT absolute numbers
 if (F) {
