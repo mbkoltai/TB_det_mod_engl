@@ -31,27 +31,34 @@ l_age_grads = with(joint_CoB_UK_params,unlist(lapply(1:(n_age/2), function(x)
 message("create joint CoB-domestic parameter list (joint_CoB_UK_params)")
 
 # cntr_orig_params
-joint_CoB_UK_params <- c(joint_CoB_UK_params,
-                         fcn_params_list_create(
-  max_age=joint_CoB_UK_params$max_agelim,
-  max_t_fromimmigr=50,
-  age_bracket_size=joint_CoB_UK_params$age_resol,
-  tot_imm=sum(
-    unique( (read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>% 
-              filter(grepl(joint_CoB_UK_params$sel_eth_group,Country) & EntryYear==2019))$I0) ),
-  sigma_S_vect=joint_CoB_UK_params$sigma_S,
-  sigma_F=joint_CoB_UK_params$sigma_F,
-  # emigr/yr/person (fast emigr rate forces % of immigrants leave in first 5 OR 10 yrs, 
-  # so that at t=5 the % staying = % long-term immigr in each age group)
-  fast_rate_dur=joint_CoB_UK_params$val_fast_emigr_dur,
-  emigr_rate=list(
-    slow=list( unlist(lapply(1:length(joint_CoB_UK_params$baseline_emigr_aggr), function(x)
-      rep(joint_CoB_UK_params$baseline_emigr_aggr[x],joint_CoB_UK_params$age_rep_struct[x]))),
-      with(joint_CoB_UK_params,rep(0,max_agelim/age_resol)) )[[joint_CoB_UK_params$LT_emigr]],
-    fast=unlist(lapply(1:length(joint_CoB_UK_params$immigr_agedistrib_aggr$lt_prop), function(x)
-      rep( 1-joint_CoB_UK_params$immigr_agedistrib_aggr$lt_prop[x]^(1/joint_CoB_UK_params$val_fast_emigr_dur),
-           joint_CoB_UK_params$age_rep_struct[x]))) 
-    ),
+joint_CoB_UK_params <- c(
+  joint_CoB_UK_params,
+  fcn_params_list_create(
+        max_age=joint_CoB_UK_params$max_agelim,
+        max_t_fromimmigr=50,
+        age_bracket_size=joint_CoB_UK_params$age_resol,
+        tot_imm=sum(
+              unique( (read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>% 
+                      filter(grepl(joint_CoB_UK_params$sel_eth_group,Country) & EntryYear==2019))$I0) ),
+        sigma_S_vect=joint_CoB_UK_params$sigma_S,
+        sigma_F=joint_CoB_UK_params$sigma_F,
+    # emigr/yr/person (fast emigr rate forces % of immigrants leave in first 5 OR 10 yrs, 
+    # so that at t=5 the % staying = % long-term immigr in each age group)
+        fast_rate_dur=joint_CoB_UK_params$fast_emigr_dur,
+        emigr_rate=list(
+    # slow emigration rates (permanent rates)
+        slow=list(
+          unlist( lapply(1:length(joint_CoB_UK_params$baseline_emigr_aggr), function(x)
+                        rep(joint_CoB_UK_params$baseline_emigr_aggr[x],
+              joint_CoB_UK_params$age_rep_struct[x])) ),
+              with(joint_CoB_UK_params,rep(0,max_agelim/age_resol)) )[[joint_CoB_UK_params$LT_emigr]],
+    # fast emigration in first n years (% leaves in first n years)
+    # rate = (1-p_LT^n_years_fast), where p_LT is fast emigration
+        fast=unlist(
+          lapply(1:length(joint_CoB_UK_params$immigr_agedistrib_aggr$lt_prop), 
+                 function(x)
+                rep(1 - joint_CoB_UK_params$immigr_agedistrib_aggr$lt_prop[x]^(1/joint_CoB_UK_params$fast_emigr_dur),
+                joint_CoB_UK_params$age_rep_struct[x])) )  ),
   # deaths/yr/person
   death_rates=(left_join(
     joint_CoB_UK_params$death_rate_per_yr %>% 

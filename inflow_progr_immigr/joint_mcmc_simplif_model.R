@@ -4,6 +4,8 @@
 # where the country of origin is not modelled mechanistically,
 # instead the age distribution of prevalence is a fitting parameter (vector of params)
 
+source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
+
 # ETS full data
 ETS_time_since_entry_imm <- read_csv("data/ETS files/ETS_time_since_entry.csv") %>%
   filter(ethgrp %in% c("Bangladeshi","Black_African","Indian","Pakistani")) %>%

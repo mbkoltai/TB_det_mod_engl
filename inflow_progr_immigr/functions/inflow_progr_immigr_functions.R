@@ -193,10 +193,10 @@ fcn_params_list_create <- function(max_age,max_t_fromimmigr,age_bracket_size,
   diag(K_progr_slow) <- -rep(sigma_S_vect,n_timefromimmigr_compartm)
   diag(K_progr_fast) <- -rep(rep(sigma_F,n_age_compartm),n_timefromimmigr_compartm)
   # emigration rates: a slow rate applying to everyone staying >5yrs
-  diag(K_emigr) = -rep(emigr_rate$slow,n_timefromimmigr_compartm)
+  diag(K_emigr) = -rep(emigr_rate$slow, n_timefromimmigr_compartm)
   # FAST rate applying for ppl <5 OR 10 yrs in the country
   inds_fast_emigr <- 1:(n_age_compartm*(fast_rate_dur/age_bracket_size) )
-  # diag(K_emigr)[inds_fast_emigr] = -rep(emigr_rate$fast, fast_rate_dur/age_bracket_size )
+  diag(K_emigr)[inds_fast_emigr] = -rep(emigr_rate$fast, fast_rate_dur/age_bracket_size )
   # message(n_timefromimmigr_compartm)
   message(paste0("Kdeath dim: ",dim(K_death)))
   diag(K_death) = -rep(death_rates,n_timefromimmigr_compartm)

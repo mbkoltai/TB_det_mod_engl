@@ -14,6 +14,7 @@ names_cntr_spec_params <- c("cont_matr",
                             "CoB_pop_dyn", # "CoB_pop_age_struct",
                             "ann_births_before_1950","ann_births_from_1950",
                             "m_inflow_total_volumes",
+                            "baseline_emigr_aggr", "immigr_agedistrib_aggr",
                             # "CoB_init_cond",
                             "K_emigr")
 # select ethnic group
@@ -45,7 +46,7 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
   joint_CoB_UK_params$scale_start_yr=ifelse(joint_CoB_UK_params$flag_imm_scaling,2000,NA)
   joint_CoB_UK_params$age_rep_struct <- c(6,rep(4,6),6)
   # years after immigration during which there is fast emigration
-  joint_CoB_UK_params$val_fast_emigr_dur <- 5
+  joint_CoB_UK_params$fast_emigr_dur <- 5
   joint_CoB_UK_params$LT_emigr <- 1 # if set to 2 -> no LT emigration
   joint_CoB_UK_params$fit_param_names <- c("p_F","sigma_F","slowprogr_baseval","slow_progr_expdep","k_recov",
                                            "foi_init") # 
@@ -127,9 +128,11 @@ vars_to_rm <- setdiff(names(joint_CoB_UK_params), c("t_step_uk",
                                                     "sigma_F",
                                                     "K_age",
     "age_resol","flag_imm_scaling","max_agelim","n_init_infect",
-    "scale_start_yr","age_rep_struct","val_fast_emigr_dur","LT_emigr","fit_param_names",
-    "scaling_fact_initguess", "slow_progr_expdep","max_t","last_yr","fast_emigr_dur",
-    "t_emigr_data_start","K_age_CoB","n_switch_yr","m_fast_emigr_exps",
+    "scale_start_yr","age_rep_struct","LT_emigr","fit_param_names",
+    "scaling_fact_initguess", "slow_progr_expdep",
+    "max_t","last_yr",
+    "fast_emigr_dur", # "val_fast_emigr_dur",
+    "t_emigr_data_start","K_age_CoB","n_switch_yr", # "m_fast_emigr_exps",
     "immigr_scaling","immigr_scaling_reps","exp_series","all_immigr_sources"))
 # remove
 joint_CoB_UK_params[vars_to_rm] = NULL
