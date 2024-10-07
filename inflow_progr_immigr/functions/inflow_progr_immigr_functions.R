@@ -155,10 +155,8 @@ fcn_load_mort_rates <- function(file_path_age_sex_pyramid,folder_path_surv_rates
       mutate(prop=value/sum(value),n=value) %>% select(!value) ) %>%
       group_by(year,age) %>%
       summarise(rate_per_yr=sum(perc_change*prop),n=sum(n)) %>%
-      filter(!is.na(rate_per_yr)) 
-  )
-  
-  
+      filter(!is.na(rate_per_yr))     )
+
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -571,8 +569,12 @@ fcn_create_l_mcmc <- function(fit_param_names,
 # add params to mcmc re covar matrix, step size --------------
 fcn_set_l_mcmc_covar_params <- function(list_mcmc,
                                         rel_step_size, # SD_per_param,
-                                  covar_use_flag,covar_start,covar_range,
-                                  covar_def_weight,scaling_fact,use_trunc_distrib) {
+                                  covar_use_flag,
+                                  covar_start,
+                                  covar_range,
+                                  covar_def_weight,
+                                  # scaling_fact,
+                                  use_trunc_distrib) {
   # list_mcmc <- list()
   list_mcmc$rel_step_size <- rel_step_size# 0.0001/5 # 5e-06
   list_mcmc$priors$SD <- with(list_mcmc, lapply( priors$means, function(x) if (length(x)>1) { 
@@ -583,7 +585,7 @@ fcn_set_l_mcmc_covar_params <- function(list_mcmc,
   list_mcmc$covar_start <- covar_start # 10
   list_mcmc$covar_range <- covar_range # 10
   list_mcmc$covar_def_weight <- covar_def_weight # 0.05
-  list_mcmc$scaling_fact <- scaling_fact # 0.65
+  # list_mcmc$scaling_fact <- scaling_fact # 0.65
   list_mcmc$covar_matr_def <- diag(as.numeric(unlist(list_mcmc$priors$SD)))
   # list_mcmc$covar_matr_mcmc <- matrix(0,ncol=length(list_mcmc$fit_col_names),
   #                                     nrow=length(list_mcmc$fit_col_names))
@@ -608,7 +610,7 @@ fcn_set_l_mcmc_all_param <- function(df_mcmc=NA,
                                      covar_use_flag,
                                      covar_start,covar_range,
                                      covar_def_weight,
-                                     scaling_fact,
+                                     # list_adapt, # scaling_fact
                                      use_trunc_distrib,
                                      upper_lim_pars,
                                      lower_lim_pars,
@@ -642,9 +644,11 @@ fcn_set_l_mcmc_all_param <- function(df_mcmc=NA,
                                                 covar_start=covar_start,
                                                 covar_range=covar_range,
                                                 covar_def_weight=covar_def_weight,
-                                                scaling_fact=scaling_fact,
+                                                # scaling_fact=scaling_fact,
                                                 use_trunc_distrib=use_trunc_distrib)
   
+  # add adaptive mcmc params
+  # list_mcmc_loop$l_adapt <- list_adapt
   
   return(list_mcmc_loop)
   
@@ -657,12 +661,13 @@ fcn_prop_distrib_covar <- function(list_mcmc_loop,list_int_mcmc) {
   
   if (list_mcmc_loop$use_trunc_distrib) {
     # truncated distrib
-    if ( any(c(list_int_mcmc$covar_matr_mcmc)<0) | all(c(list_int_mcmc$covar_matr_mcmc)==0) ) {
+    if ( any(c(list_int_mcmc$covar_matr_mcmc)<0) | 
+         all(c(list_int_mcmc$covar_matr_mcmc)==0) ) {
       # if covariance matrix hasnt been calc yet (bc it's too early in the chain)
       list_int_mcmc$covar_matr_mcmc <- list_mcmc_loop$covar_matr_def 
       cov_baseline <- 1 
       if (any(c(list_int_mcmc$covar_matr_mcmc)<0)) {
-      message("negat values in covar matr") }
+        message("negat values in covar matr") }
       
     } else {
       cov_baseline <- list_mcmc_loop$covar_def_weight 
@@ -670,18 +675,19 @@ fcn_prop_distrib_covar <- function(list_mcmc_loop,list_int_mcmc) {
     
     prop_distr <- with(list_mcmc_loop,
                        cov_baseline*rtmvnorm(n=1,mean=as.numeric(list_int_mcmc$currentx),
-                                                 sigma=scaling_fact*covar_matr_def,
-                                                 lower=priors$param_lower_lims,
-                                                 upper=priors$param_upper_lims) +
+                                             sigma=l_adapt$scaling_fact*covar_matr_def,
+                                             lower=priors$param_lower_lims,
+                                             upper=priors$param_upper_lims) +
                          (1-cov_baseline)*rtmvnorm(1,mean=as.numeric(list_int_mcmc$currentx),
-                                                       sigma=scaling_fact*list_int_mcmc$covar_matr_mcmc,
-                                                       lower=priors$param_lower_lims,
-                                                       upper=priors$param_upper_lims))
+                                                   sigma=l_adapt$scaling_fact*list_int_mcmc$covar_matr_mcmc,
+                                                   lower=priors$param_lower_lims,
+                                                   upper=priors$param_upper_lims))
   } else {
-    prop_distr <- with(list_mcmc_loop,covar_def_weight*mvrnorm(1,mu=as.numeric(list_int_mcmc$currentx),
-                                             Sigma=scaling_fact*covar_matr_def ) +
+    prop_distr <- with(list_mcmc_loop,
+                       covar_def_weight*mvrnorm(1,mu=as.numeric(list_int_mcmc$currentx),
+                                                Sigma=l_adapt$scaling_fact*covar_matr_def ) +
                          (1-covar_def_weight)*mvrnorm(1,mu=as.numeric(list_int_mcmc$currentx),
-                                             Sigma=scaling_fact*list_int_mcmc$covar_matr_mcmc))
+                                                      Sigma=l_adapt$scaling_fact*list_int_mcmc$covar_matr_mcmc))
   }
   prop_distr <- as.numeric(prop_distr)
   names(prop_distr)=list_mcmc_loop$fit_col_names
@@ -1223,7 +1229,12 @@ fcn_exp_mod_paramlist_from_array <- function(fit_array,
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-### create dataframe from list
+### scale vector by nth element --------------------
+
+fcn_scale_vector_nth_elem <- function(x,n) { x/x[n] }
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### create dataframe from list -----------------------
 
 fcn_exp_model_list_to_df <- function(list_exp_model) {
   list_exp_model[names(list_exp_model)[sapply(list_exp_model, length)>1]] %>% 
@@ -1273,7 +1284,7 @@ fcn_exp_mod_simple_mcmc <- function(list_all_inputs,
       
       if (list_all_inputs$l_adapt$adapt_T_F & k_acc > list_all_inputs$l_adapt$start ) {
         adapt_scaling_val <- exp( log(adapt_scaling_val) + 
-                      ((1 - list_all_inputs$l_adapt$epsilon)^k)*( acc_rate[k_acc-1] - 
+                      ((1 - list_all_inputs$l_adapt$epsilon)^k_mcmc)*( acc_rate[k_acc-1] - 
                                                         list_all_inputs$l_adapt$exp_acc_rate) )
         adapt_scaling_val <- min(c(list_all_inputs$l_adapt$max_scaling,adapt_scaling_val))
         # if (k_mcmc %% print_every_nth$all==0) { print(adapt_scaling_val) }
@@ -1914,12 +1925,15 @@ fcn_run_mcmc <- function(list_mcmc_params,
                          list_ets_data,
                          list_cntr_spec,
                          niter,
+                         l_adapt,
                          print_freq_every_nth,
                          print_flags_acc_rej) {
   
   # niter=niter
   # print every nth rejected proposal
   # print_freq=niter/print_freq_every_nth
+  
+  list_mcmc_params$l_adapt <- l_adapt
   
   if (length(print_freq_every_nth)==1) {print_freq_every_nth=rep(print_freq_every_nth,2)}
   
@@ -1948,6 +1962,7 @@ fcn_run_mcmc <- function(list_mcmc_params,
       l_int_mcmc$k_acc=0; l_int_mcmc$k_nan=0; l_int_mcmc$k_NA=0
       l_int_mcmc$currentx = unlist(c(mcmc_dataframe[k_iter, list_mcmc_params$fit_col_names]))
       l_int_mcmc$proposedx=l_int_mcmc$currentx
+      list_mcmc_params$l_adapt$scaling_fact=1
     } else {
       # >1 ITERATIONS
       l_int_mcmc$currentx = mcmc_dataframe[k_iter-1,list_mcmc_params$fit_col_names] 
@@ -1956,15 +1971,29 @@ fcn_run_mcmc <- function(list_mcmc_params,
         
         if (l_int_mcmc$k_acc > with(list_mcmc_params,covar_start+covar_range)) {
           # use covar matrix
-          l_int_mcmc$covar_rows <- c(max(list_mcmc_params$covar_start,
-                                         k_iter-list_mcmc_params$covar_range):k_iter)
-          l_int_mcmc$covar_matr_mcmc <- cov( mcmc_dataframe[l_int_mcmc$covar_rows,] %>% 
-                                               filter(ACCEPT) %>% select(list_mcmc_params$fit_col_names) )
+          l_int_mcmc$covar_rows <- c(list_mcmc_params$covar_start:k_iter)
+          # max(list_mcmc_params$covar_start, k_iter-list_mcmc_params$covar_range)
+          l_int_mcmc$covar_matr_mcmc <- cov( mcmc_dataframe[list_mcmc_params$covar_start:k_iter,] %>% 
+                        filter(ACCEPT) %>% select(list_mcmc_params$fit_col_names) )
         } else {
           # use default cov matrix (first n iters)
-          l_int_mcmc$covar_matr_mcmc <- list_mcmc_params$covar_matr_def; diag(l_int_mcmc$covar_matr_mcmc) <- 0
+          l_int_mcmc$covar_matr_mcmc <- list_mcmc_params$covar_matr_def
+          diag(l_int_mcmc$covar_matr_mcmc) <- 0
         }
         
+        # l_int_mcmc$acc_rate = l_int_mcmc$k_acc/k_iter
+        # adaptive step size
+        if (list_mcmc_params$l_adapt$adapt_T_F & l_int_mcmc$k_acc > list_mcmc_params$l_adapt$start ) {
+          list_mcmc_params$l_adapt$scaling_fact <- exp( log(list_mcmc_params$l_adapt$scaling_fact) + 
+                                ( (1 - list_mcmc_params$l_adapt$epsilon)^k_iter)*( l_int_mcmc$acc_rate - 
+                                list_mcmc_params$l_adapt$exp_acc_rate) )
+          print(list_mcmc_params$l_adapt$scaling_fact)
+          list_mcmc_params$l_adapt$scaling_fact <- min( c(list_mcmc_params$l_adapt$max_scaling,
+                                                          list_mcmc_params$l_adapt$scaling_fact) )
+        }
+        
+        
+        # generate proposal distribution
         l_int_mcmc$proposedx <- fcn_prop_distrib_covar(list_mcmc_loop=list_mcmc_params,
                                                        list_int_mcmc=l_int_mcmc)
       } else {
@@ -1994,7 +2023,6 @@ fcn_run_mcmc <- function(list_mcmc_params,
       l_int_mcmc$proposedx[setdiff(joint_params$fit_param_names,"foi_init") ],
       list(foi_init=as.list(l_int_mcmc$proposedx[grepl("foi_init",names(l_int_mcmc$proposedx))])) )
     names(l_int_mcmc$l_prop_distr$foi_init) = gsub("foi_init.","",names(l_int_mcmc$l_prop_distr$foi_init))
-    
     
     
     # SOLVE
@@ -2044,7 +2072,7 @@ fcn_run_mcmc <- function(list_mcmc_params,
                            param_up_lims=list_mcmc_params$priors$param_upper_lims) ) )
     # sum of likelihoods
     mcmc_dataframe$LLH_sum[k_iter] = sum( unlist(lapply(names(list_cntr_spec), 
-                                      function(x) l_int_mcmc$l_incid_age_tfrom_imm[[x]]$LLH)) )
+                               function(x) l_int_mcmc$l_incid_age_tfrom_imm[[x]]$LLH)) )
     mcmc_dataframe[k_iter,"post_LLH"] = mcmc_dataframe$LLH_sum[k_iter] + 
       mcmc_dataframe$prior_LLH[k_iter]
     # infinite LLH values
@@ -2064,6 +2092,7 @@ fcn_run_mcmc <- function(list_mcmc_params,
     # ACCEPT proposal?
     if ( runif(1) < l_int_mcmc$A & !is.na(l_int_mcmc$A) ) {
       l_int_mcmc$k_acc=l_int_mcmc$k_acc+1
+      l_int_mcmc$acc_rate = l_int_mcmc$k_acc/k_iter
       mcmc_dataframe[k_iter,list_mcmc_params$fit_col_names]=l_int_mcmc$proposedx
       # record as accepted param
       # l_int_mcmc$last_accepted_pars <- l_int_mcmc$proposedx
@@ -2072,22 +2101,22 @@ fcn_run_mcmc <- function(list_mcmc_params,
       # print accepted param values
       if (print_flags_acc_rej[1]) {
         if (l_int_mcmc$k_acc %% print_freq_every_nth[1] == 0) {
-      message(paste0("accept (",l_int_mcmc$k_acc,"/",k_iter,"). LLH: ",
-                     round(mcmc_dataframe[k_iter,"post_LLH"],1),
-                     l_int_mcmc$par_string_round ) ) 
-            } 
-        }
+          message(paste0("accept (",l_int_mcmc$k_acc,"/",k_iter,"). LLH: ",
+                         round(mcmc_dataframe[k_iter,"post_LLH"],1),
+                         l_int_mcmc$par_string_round ) ) 
+        } 
+      }
     } else {
       # REJECTED
       mcmc_dataframe[k_iter,] = mcmc_dataframe[k_iter-1,]
       mcmc_dataframe$ACCEPT[k_iter]=F
       if (print_flags_acc_rej[2]) {
-      if ( (k_iter-(l_int_mcmc$k_acc+l_int_mcmc$k_nan)) %% print_freq_every_nth[2] == 0) {
-        message( paste0("REJECT (",
-                        k_iter-(l_int_mcmc$k_acc+l_int_mcmc$k_nan),"/",
-                        k_iter,"). LLH: ",
-                        round(mcmc_dataframe[k_iter,"post_LLH"],1), l_int_mcmc$par_string_round ) )
-      } # print reject (every nth)
+        if ( (k_iter-(l_int_mcmc$k_acc+l_int_mcmc$k_nan)) %% print_freq_every_nth[2] == 0) {
+          message( paste0("REJECT (",
+                          k_iter-(l_int_mcmc$k_acc+l_int_mcmc$k_nan),"/",
+                          k_iter,"). LLH: ",
+                          round(mcmc_dataframe[k_iter,"post_LLH"],1), l_int_mcmc$par_string_round ) )
+        } # print reject (every nth)
       } # print ANY rejected parset?
     } # proposal rejected
     
@@ -2096,6 +2125,7 @@ fcn_run_mcmc <- function(list_mcmc_params,
   return(mcmc_dataframe)
   
 }
+
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###

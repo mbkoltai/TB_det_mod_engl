@@ -31,12 +31,14 @@ if (exists("df_mcmc_params")) {
     lower_lim_pars = c("p_F"=0, "sigma_F"=0,"k_recov"=0),
     foi_upperlim_vals=0.65,
     foi_lowerlim_vals = 0,
-    rel_step_size=1/5e4, # 1/3.5e6 # 1/6e8
+    rel_step_size=1/1e3, # 1/3.5e6 # 1/6e8
     covar_use_flag=T,
-    covar_start=200,
-    covar_range=100,
+    covar_start=20,
+    covar_range=20,
     covar_def_weight=0.05,
-    scaling_fact=0.65,
+    # scaling_fact=0.65,
+    # l_adapt=list("adapt_T_F"=T,"epsilon"=1/1e4,
+    #              "exp_acc_rate"=1/3,"start"=50,"max_scaling"=3),
     use_trunc_distrib=T)
 } else {
 # set manually
@@ -44,13 +46,13 @@ if (exists("df_mcmc_params")) {
   # set up list of mcmc parameters
   l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     l_prior_means=list(
-      p_F=0.18, sigma_F=0.17,slowprogr_baseval=1/1e3,
+      p_F=0.18, sigma_F=0.25,slowprogr_baseval=1/1e3,
       slow_progr_expdep=1/45,k_recov=1/9,
       foi_init=list("India"=0.1,"Pakistan"=0.12,
                     "Bangladesh"=0.14,"Sub_Saharan_Africa"=0.15) ),
     ### ### other params
     fit_param_names = joint_CoB_UK_params$fit_param_names,
-    folder_path = "output/inflow_progr_immigr/mcmc/joint_fits/",
+    folder_path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/",
     foi_sel_opt="const",
     CoB_model_type = joint_CoB_UK_params$CoB_model_type,
     cntr_names = names(l_cntr_spec_params),
@@ -60,10 +62,12 @@ if (exists("df_mcmc_params")) {
     foi_lowerlim_vals = 0,
     rel_step_size=1/1e4, # 1/3.5e6 # 1/6e8
     covar_use_flag=T,
-    covar_start=200,
-    covar_range=100,
+    covar_start=20,
+    covar_range=10,
     covar_def_weight=0.05,
-    scaling_fact=1,
+    # scaling_fact=1,
+    # list_adapt = list("adapt_T_F"=T,"epsilon"=1/1e4,
+    #                   "exp_acc_rate"=1/3,"start"=20,"max_scaling"=3),
     use_trunc_distrib=T)
 }
 
@@ -82,9 +86,11 @@ df_mcmc_params <- fcn_run_mcmc(
                    list_mcmc_params = l_mcmc_loop,
                    joint_params = joint_CoB_UK_params,
                    # !!!! FULL DATASET OR TRUNCATED?
-                   list_ets_data=l_ets_truncated, #  l_data$l_ets_plot_multi_cntr
-                   list_cntr_spec = l_cntr_spec_params, 
-                   niter=1e3,
+                   list_ets_data=l_data$l_ets_plot_multi_cntr, # l_ets_truncated 
+                   list_cntr_spec=l_cntr_spec_params,
+                   niter=1e4,
+                   l_adapt = list("adapt_T_F"=T,"epsilon"=1/1e4,
+                                  "exp_acc_rate"=1/4,"start"=20,"max_scaling"=3),
                    print_freq_every_nth = c(1,10), # display every nth acc / rejected parsets
                    print_flags_acc_rej=c(T,F) )
 
@@ -103,7 +109,7 @@ if (T) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # read in results from CSV
 if (F){
-  df_mcmc_params <- read_csv( paste0("output/inflow_progr_immigr/mcmc/joint_fits/foi_const/",
+  df_mcmc_params <- read_csv( paste0("output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/",
                        "df_mcmc_priors_pF0.091_sigmaF0.14_slowprogr0.0015_expdep0.00014_krecov0.09_",
                        "IND0.068_PAK0.089_BGD0.62_SSAfr0.24_noscaleinflow.csv") )
 }
@@ -168,6 +174,7 @@ if (F) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # cumul accept rate
+if (F) {
 png(paste0(l_mcmc_loop$full_path,"/cumul_accept_rate.png"),
     width=33,height=23,units="cm",res = 100)
 plot(100*( (df_mcmc_params %>% rownames_to_column(var="it") %>% 
@@ -175,7 +182,7 @@ plot(100*( (df_mcmc_params %>% rownames_to_column(var="it") %>%
     ylab="accept %",cex=1/4,type="l",ylim=c(0,100))
 abline(h=c(0,25),col="red") #,ylim=c(0,1)  ,log="y"
 dev.off()
-
+}
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # correlations? scatter plots
 
@@ -206,9 +213,11 @@ l_mcmc_loop$l_post_sample_results = fcn_sample_poster_run_sims(
 # log_flag=F
 fcn_plot_multiple_joint_fits(sel_var="n_t_5yr", 
                              list_post_sample_results = l_mcmc_loop$l_post_sample_results,
-                             list_ets_data=l_ets_truncated, # l_data$l_ets_plot_multi_cntr, # 
+                             # l_data$l_ets_plot_multi_cntr l_ets_truncated
+                             list_ets_data=l_data$l_ets_plot_multi_cntr, 
                              llh_label_y=0.9,flag_xlab = "yrs-since-entry",
-                             hjust_val=0.12,geomtext_size=3,flag_log_y = T,flag_ets_line = T,
+                             hjust_val=0.12,geomtext_size=3,
+                             flag_log_y=F,flag_ets_line=T,
                              list_mcmc_loop=l_mcmc_loop,
                              list_cntr_spec_params=l_cntr_spec_params,
                              plot_theme=joint_CoB_UK_params$standard_theme)
@@ -220,9 +229,9 @@ if (F) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by AGE (facets by years, x-axis age)
-# log_flag=F
 fcn_plot_multiple_joint_fits(list_post_sample_results = l_mcmc_loop$l_post_sample_results,
-                             list_ets_data=l_ets_truncated, # l_data$l_ets_plot_multi_cntr,
+                             # l_data$l_ets_plot_multi_cntr, l_ets_truncated
+                             list_ets_data=l_data$l_ets_plot_multi_cntr, 
                              llh_label_y=1,
                              sel_var="age", flag_ets_line=T,
                              list_mcmc_loop=l_mcmc_loop,

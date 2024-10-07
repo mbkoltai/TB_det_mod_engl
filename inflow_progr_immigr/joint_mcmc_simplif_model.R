@@ -40,8 +40,10 @@ ggplot(aes(x=age,group=1)) + # year,color=year
   ggtitle("rolling average (n_age=3) of cases by age 2006-2018") + ylab("n") +
   theme_bw() + joint_CoB_UK_params$standard_theme
 # SAVE
+if (F) {
 paste0("output/ETS_plots/ETS_time_since_entry/ethns_by_age_year.png") %>%
   ggsave(width=32,height=24,units="cm")
+}
 
 # by t since entry
 ETS_time_since_entry_imm %>%
@@ -72,15 +74,17 @@ abline(h=c(0,5),col="red")
 # fits for mortality rates
 
 # l_cntr_spec_params$India$K_death are the UK death rates
-plot( (0:35)*2.5+1.25,abs(diag(l_cntr_spec_params$India$K_death)[1:36]),ylim=c(0,0.2))
-lines((0:35)*2.5+1.25, abs(diag(l_cntr_spec_params$India$K_death)[(1:36)+36]),col="red")
-lines(x=(0:35)*2.5+1.25, (0.0004681449)*exp(((0:35)*2.5+1.25)*0.06231),col="blue")
+# plot( (0:35)*2.5+1.25,abs(diag(l_cntr_spec_params$India$K_death)[1:36]),ylim=c(0,0.2))
+# lines((0:35)*2.5+1.25, abs(diag(l_cntr_spec_params$India$K_death)[(1:36)+36]),col="red")
+# lines(x=(0:35)*2.5+1.25, (0.0004681449)*exp(((0:35)*2.5+1.25)*0.06231),col="blue")
 
 for (k_cntr in names(l_cntr_spec_params) ) {
-l_cntr_spec_params[[k_cntr]]$uk_death_expfit <- coef(nls(formula = y ~ a_base*exp(b_exp*x), start=list(
+l_cntr_spec_params[[k_cntr]]$uk_death_expfit <- coef(
+  nls(formula = y ~ a_base*exp(b_exp*x), 
+      start=list(
         a_base=abs(diag(l_cntr_spec_params[[k_cntr]]$K_death)[1]),
-        b_exp=log(tail(scaled_result(
-    abs(diag(l_cntr_spec_params[[k_cntr]]$K_death)[1:joint_CoB_UK_params$n_age]) ),1))/
+        b_exp=log(tail( fcn_scale_vector_nth_elem(
+    abs(diag(l_cntr_spec_params[[k_cntr]]$K_death)[1:joint_CoB_UK_params$n_age]),n=1 ),1))/
                     with(joint_CoB_UK_params,max_agelim-d_age/2) ),
     data = with(joint_CoB_UK_params,
                 data.frame(x=seq.default(age_resol,max_agelim,by=age_resol)-age_resol/2,
@@ -176,7 +180,7 @@ ggplot(aes(x=timesinceent)) + facet_grid(eth~year,scales="free_y") +
 
 # launch MCMC
 tic()
-df_array_acc <- fcn_exp_mod_simple_mcmc( 
+df_array_acc <- fcn_exp_mod_simple_mcmc(
         list_all_inputs=list(
             "fitting_array"=l_fitting$fitting_array,
               # unlist(c(tail(df_array_acc[,-c(1,ncol(df_array_acc)+c(-1,0))],1))), 
@@ -192,7 +196,7 @@ df_array_acc <- fcn_exp_mod_simple_mcmc(
         lower_bounds=l_fitting$lower_bounds,
         upper_bounds=l_fitting$upper_bounds,
         n_length=2e3,
-        step_size_vect = as.numeric(l_fitting$fitting_array)/25,
+        step_size_vect=as.numeric(l_fitting$fitting_array)/50,
         print_every_nth=list(all_T_F=T,all=10,accept_T_F=T,accept_n=1,acc_val=F),
                     trunc_alg=c("gibbs","rejection")[2]) #
 toc()
@@ -203,7 +207,7 @@ toc()
 # PLOT mcmc evol
 df_array_acc %>%
   mutate(n_it=as.numeric(n_it)) %>%
-  filter(n_it>250 ) %>%
+  # filter(n_it>300) %>% #  & n_it<550
   pivot_longer(!n_it) %>%
   mutate(n_it=as.numeric(n_it),
          vartype=gsub("[0-9]","",name),
@@ -226,11 +230,13 @@ paste0("output/inflow_progr_immigr/mcmc/exp_model/","mcmc_evol_vartype.png") %>%
 
 # output with LLH results (last accepted iter)
 x_out_last_it <- fcn_exp_mod_LLH(
-        fit_array=as.numeric(tail(df_array_acc[,-c(1,ncol(df_array_acc))],1)),
+        fit_array=as.numeric(tail(df_array_acc[,-c(1,ncol(df_array_acc)+c(-1,0))],1) ),
                 names_fit_array=names(l_fitting$fitting_array),
                 cntr_names = names(l_cntr_spec_params),
                 ets_data = ETS_time_since_entry_imm,
-                joint_params = joint_CoB_UK_params,
+                joint_params = joint_CoB_UK_params, 
+                fixed_pars = list("Ls_age_scale"=2,"Lf_age_scale"=1,
+                                  "max_Ls"=0.22,"max_Lf"=0.009),
                 type_out = "output")
 # correlation
 cor(x_out_last_it$modeled_cases,ETS_time_since_entry_imm$n)
@@ -271,8 +277,10 @@ ggplot(aes(x=age_entry,y=100*value,
   ylab("% preval") + scale_y_continuous(limits=c(0,NA)) + # scale_y_log10() + 
   theme_bw()
 # output
+if (F) {
 paste0("output/inflow_progr_immigr/mcmc/exp_model/","preval_estims.png") %>%
   ggsave(width=33,height=16,units="cm")
+}
 
 # plot by time since entry
 ggplot() + facet_grid(eth~year,scales="free_y") +
