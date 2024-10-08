@@ -3,6 +3,16 @@
 #          "lhs","socialmixr","httr","tictoc","wpp2019"), library, character.only=T)
 
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### scale vector by nth element --------------------
+
+fcn_scale_vector_nth_elem <- function(x,n) { x/x[n] }
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### span an array --------------------
+
+fcn_seq_range <- function(x,n_s=1) {seq(x[1], x[2],by=n_s)}
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ###  download file from private github repo  --------------
 # gh_account <- 'your_account_here'
@@ -1227,11 +1237,6 @@ fcn_exp_mod_paramlist_from_array <- function(fit_array,
   }
   list_exp_model
 }
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-### scale vector by nth element --------------------
-
-fcn_scale_vector_nth_elem <- function(x,n) { x/x[n] }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### create dataframe from list -----------------------

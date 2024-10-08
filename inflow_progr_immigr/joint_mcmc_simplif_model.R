@@ -54,24 +54,26 @@ ETS_time_since_entry_imm %>%
   mutate(roll_aver=rollmean(n,3,fill=NA)) %>%
 ggplot(aes(x=timesinceent,group=1)) + # year,color=factor(year)
   facet_grid(eth~year,scales="free_y") +
-  geom_point(aes(y=n),alpha=1/5) +  geom_line(aes(y=roll_aver)) +  #  
-  scale_x_continuous(limits = c(0,NA)) + scale_y_continuous(limits = c(0,NA)) + 
+  geom_point(aes(y=n),alpha=1/5) + geom_line(aes(y=roll_aver)) + 
+  scale_x_continuous(limits=c(0,NA)) + scale_y_continuous(limits=c(0,NA)) +
   # scale_color_manual(values=gradient_n_pal(c("#132B43", "#56B1F7"))(
   #     seq(0,1,length.out=length(seq.default(2006,2018,2))))) +
   ggtitle("# cases 2006-2018 (raw+n_age=3 rolling aver), by time-since-entry") + #
   xlab("yrs since entry") + ylab("n") +
   theme_bw() + joint_CoB_UK_params$standard_theme
 # SAVE
+if (F) {
 paste0("output/ETS_plots/ETS_time_since_entry/ethns_by_t_since_entry_year.png") %>%
   ggsave(width=32,height=24,units="cm")
+}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # total immigr level
-plot(1975:2019,rowSums(l_cntr_spec_params$India$m_inflow_total_volumes)[1:45]/1e3,ylim=c(0,100),type="b")
+plot(1975:2019, rowSums(l_cntr_spec_params$India$m_inflow_total_volumes)[1:45]/1e3,ylim=c(0,100),type="b")
 abline(h=c(0,5),col="red")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# fits for mortality rates
+# fits for mortality rates (mort_rate ~ baseline*exp(k*age))
 
 # l_cntr_spec_params$India$K_death are the UK death rates
 # plot( (0:35)*2.5+1.25,abs(diag(l_cntr_spec_params$India$K_death)[1:36]),ylim=c(0,0.2))
@@ -79,23 +81,102 @@ abline(h=c(0,5),col="red")
 # lines(x=(0:35)*2.5+1.25, (0.0004681449)*exp(((0:35)*2.5+1.25)*0.06231),col="blue")
 
 for (k_cntr in names(l_cntr_spec_params) ) {
-l_cntr_spec_params[[k_cntr]]$uk_death_expfit <- coef(
-  nls(formula = y ~ a_base*exp(b_exp*x), 
+l_cntr_spec_params[[k_cntr]]$uk_death_expfit <- as.list(coef(
+  nls(formula = y ~ delta0*exp(gamma_death*x),
       start=list(
-        a_base=abs(diag(l_cntr_spec_params[[k_cntr]]$K_death)[1]),
-        b_exp=log(tail( fcn_scale_vector_nth_elem(
+        delta0=abs(diag(l_cntr_spec_params[[k_cntr]]$K_death)[1]),
+        gamma_death=log(tail( fcn_scale_vector_nth_elem(
     abs(diag(l_cntr_spec_params[[k_cntr]]$K_death)[1:joint_CoB_UK_params$n_age]),n=1 ),1))/
                     with(joint_CoB_UK_params,max_agelim-d_age/2) ),
     data = with(joint_CoB_UK_params,
                 data.frame(x=seq.default(age_resol,max_agelim,by=age_resol)-age_resol/2,
-                           y=abs(diag(l_cntr_spec_params[[k_cntr]]$K_death)[1:n_age]) ) ) ) )
+                           y=abs(diag(l_cntr_spec_params[[k_cntr]]$K_death)[1:n_age]) ) ) ) ))
 }
 
 # PLOT FIT
 k_cntr <- names(l_cntr_spec_params)[4]
 plot( (0:35)*2.5+1.25,abs(diag(l_cntr_spec_params[[k_cntr]]$K_death)[1:36]),ylim=c(0,0.2),main=k_cntr)
 lines(x=(0:35)*2.5+1.25, y=with(as.list(l_cntr_spec_params[[k_cntr]]$uk_death_expfit), 
-                                a_base*exp(b_exp*((0:35)*2.5+1.25)) ),col="darkgreen")
+           delta0*exp(gamma_death*((0:35)*2.5+1.25)) ),ylab="mort rate/yr",col="darkgreen")
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# fitting prevalences as regression problem
+# unknowns are: 
+# - Ls and Lf prevalence for each unique [age_entry - year_entry] combination per ethnic room
+# fitting parameters: sigma_F, slowprogr_baseval, slow_progr_expdep
+# 
+# solution for SLOW LATENT Ls(t), longterm immigrants:
+# p_LT*(imm_vol*prev_Ls_entry)*exp( - ( (delta0/gamma_death)*exp(gamma_death*(age_entry+timesinceent)) + 
+#       (slowprogr_baseval/slow_progr_expdep)*exp(slow_progr_expdep*(age_entry+timesinceent)) +
+#         LT_emigr_rate*timesinceent ) )
+# for short-term immigrants need to define annual rate of short-term emigration
+# if 50% leaves in 2 yrs -> ST_emigr_rate=(-1/2)*log(0.5)=0.347 (if 90% in 5yrs -> (-1/5)*log(0.1)=0.46)
+# solution for Ls(t), short-term immigrs:
+# (1-p_LT)*(imm_vol*prev_Ls_entry)*exp( - ( (delta0/gamma_death)*exp(gamma_death*(age_entry+timesinceent)) + 
+#       (slowprogr_baseval/slow_progr_expdep)*exp(slow_progr_expdep*(age_entry+timesinceent)) +
+#         ST_emigr_rate*timesinceent ) )
+#
+# solution for FAST LATENT Lf(t), longterm immigrants:
+# p_LT*(imm_vol*prev_Lf_entry)*exp(- ((LT_emigr_rate+sigma_F)*timesinceent + 
+# (delta0/gamma_death)*exp(gamma_death*(age_entry+timesinceent))) )
+# solution for FAST LATENT Lf(t), short-term immigrants:
+# (1-p_LT)*(imm_vol*prev_Lf_entry)*exp(- ((ST_emigr_rate+sigma_F)*timesinceent + 
+# (delta0/gamma_death)*exp(gamma_death*(age_entry+timesinceent))) )
+
+for (k_cntr in names(l_cntr_spec_params)) {
+  l_cntr_spec_params[[k_cntr]]$p_LT <- unlist(
+                lapply(1:length(l_cntr_spec_params[[k_cntr]]$immigr_agedistrib_aggr$lt_prop), 
+                function(x) rep(l_cntr_spec_params[[k_cntr]]$immigr_agedistrib_aggr$lt_prop[x], 
+  c(15,rep(10,6),length(seq(75,max(ETS_time_since_entry_imm$age_entry)+1)))[x] )) )
+  l_cntr_spec_params[[k_cntr]]$LT_emigr_rate <- unlist( 
+    lapply(1:length(l_cntr_spec_params[[k_cntr]]$baseline_emigr_aggr), 
+      function(x) rep(l_cntr_spec_params[[k_cntr]]$baseline_emigr_aggr[x], 
+                      c(15,rep(10,6),length(seq(75,max(ETS_time_since_entry_imm$age_entry)+1)))[x] )) )
+  l_cntr_spec_params[[k_cntr]]$ST_emigr_rate <- (-1/5)*log(0.1)
+  l_cntr_spec_params[[k_cntr]]$df_fit_par <- with(l_cntr_spec_params[[k_cntr]], data.frame(eth=k_cntr,
+                                                                age_entry=0:(length(LT_emigr_rate)-1),
+                                                                p_LT=p_LT,
+                                                                ST_emigr_rate=ST_emigr_rate,
+                                                                LT_emigr_rate=LT_emigr_rate,
+                                                                delta0=uk_death_expfit$delta0,
+                                                                gamma_death=uk_death_expfit$gamma_death))
+}
+
+
+
+# rowwise + mutate too slow
+tic()
+ETS_time_since_entry_imm %>% rowwise() %>%
+  mutate(ST_emigr_rate=l_cntr_spec_params[[eth]]$p_LT[age_entry+1])
+toc()
+
+l_fitting <- list()
+l_fitting$fitting_array <- list("sigma_F"=1/3,
+                                "slowprogr_baseval"=1/600,
+                                "slow_progr_expdep"=0.04)
+# left_join
+xx <- left_join(ETS_time_since_entry_imm,
+          lapply(names(l_cntr_spec_params), function(x) l_cntr_spec_params[[x]]$df_fit_par) %>% 
+            bind_rows() ) %>%
+  mutate(sigma_S=with(l_fitting$fitting_array,slowprogr_baseval*exp(slow_progr_expdep*age)),
+    const_term_Ls_LT=sigma_S*(p_LT*imm_vol*exp( -(
+    (delta0/gamma_death)*exp(gamma_death*(age_entry+timesinceent)) + 
+      (l_fitting$fitting_array$slowprogr_baseval/l_fitting$fitting_array$slow_progr_expdep)*exp(
+        l_fitting$fitting_array$slow_progr_expdep*(age_entry+timesinceent)) + 
+      LT_emigr_rate*timesinceent ) )),
+    const_term_Ls_ST=sigma_S*((1-p_LT)*imm_vol*exp( -(
+      (delta0/gamma_death)*exp(gamma_death*(age_entry+timesinceent)) + 
+        (l_fitting$fitting_array$slowprogr_baseval/l_fitting$fitting_array$slow_progr_expdep)*exp(
+          l_fitting$fitting_array$slow_progr_expdep*(age_entry+timesinceent)) +
+        ST_emigr_rate*timesinceent ) )),
+    const_term_Lf_LT=l_fitting$fitting_array$sigma_F*(
+      p_LT*imm_vol*exp(- ((LT_emigr_rate+l_fitting$fitting_array$sigma_F)*timesinceent + 
+                                           (delta0/gamma_death)*exp(gamma_death*(age_entry+timesinceent))) )),
+    const_term_Lf_ST=l_fitting$fitting_array$sigma_F*(
+      (1-p_LT)*imm_vol*exp(- ((ST_emigr_rate+l_fitting$fitting_array$sigma_F)*timesinceent + 
+                                               (delta0/gamma_death)*exp(gamma_death*(age_entry+timesinceent))) )) )
+  
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
