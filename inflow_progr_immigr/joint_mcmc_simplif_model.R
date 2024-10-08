@@ -176,7 +176,16 @@ xx <- left_join(ETS_time_since_entry_imm,
     const_term_Lf_ST=l_fitting$fitting_array$sigma_F*(
       (1-p_LT)*imm_vol*exp(- ((ST_emigr_rate+l_fitting$fitting_array$sigma_F)*timesinceent + 
                                                (delta0/gamma_death)*exp(gamma_death*(age_entry+timesinceent))) )) )
-  
+
+# we need at least 2 datapoints
+xx %>%
+  group_by(eth,age_entry,year_entry) %>%
+  summarise(n_datapoints=n()) %>%
+  group_by(eth,n_datapoints) %>%
+  summarise(n_occurence=n()) %>%
+ggplot(aes(x=n_datapoints,y=n_occurence)) + facet_wrap(~eth) +
+  geom_line() + geom_point() + 
+  scale_x_continuous(breaks=1:14) + theme_bw()
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
