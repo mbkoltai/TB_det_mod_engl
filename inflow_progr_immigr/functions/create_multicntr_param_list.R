@@ -218,6 +218,36 @@ for (k_cntr in names(l_cntr_spec_params)) {
 
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# fits for mortality rates (mort_rate ~ baseline*exp(k*age))
+
+# l_cntr_spec_params$India$K_death are the UK death rates
+# plot( (0:35)*2.5+1.25,abs(diag(l_cntr_spec_params$India$K_death)[1:36]),ylim=c(0,0.2))
+# lines((0:35)*2.5+1.25, abs(diag(l_cntr_spec_params$India$K_death)[(1:36)+36]),col="red")
+# lines(x=(0:35)*2.5+1.25, (0.0004681449)*exp(((0:35)*2.5+1.25)*0.06231),col="blue")
+
+for (k_cntr in names(l_cntr_spec_params) ) {
+  l_cntr_spec_params[[k_cntr]]$uk_death_expfit <- as.list(coef(
+    nls(formula = y ~ delta0*exp(gamma_death*x),
+        start=list(
+          delta0=abs(diag(l_cntr_spec_params[[k_cntr]]$K_death)[1]),
+          gamma_death=log(tail( fcn_scale_vector_nth_elem(
+            abs(diag(l_cntr_spec_params[[k_cntr]]$K_death)[1:joint_CoB_UK_params$n_age]),n=1 ),1))/
+            with(joint_CoB_UK_params,max_agelim-d_age/2) ),
+    data = with(joint_CoB_UK_params,
+                    data.frame(x=seq.default(age_resol,max_agelim,by=age_resol)-age_resol/2,
+                               y=abs(diag(l_cntr_spec_params[[k_cntr]]$K_death)[1:n_age]) ) ) ) ))
+}
+
+if (F) {
+  # PLOT FIT
+  k_cntr <- names(l_cntr_spec_params)[4]
+  plot( (0:35)*2.5+1.25,abs(diag(l_cntr_spec_params[[k_cntr]]$K_death)[1:36]),ylim=c(0,0.2),main=k_cntr)
+  lines(x=(0:35)*2.5+1.25, y=with(as.list(l_cntr_spec_params[[k_cntr]]$uk_death_expfit), 
+              delta0*exp(gamma_death*((0:35)*2.5+1.25)) ),ylab="mort rate/yr",col="darkgreen")
+  
+}
+
 ### ### ### ### ### ### ### ### ### ### ### ### 
 
 rm(list=ls()[(nchar(ls())<6 & !grepl("=",ls())) | grepl("flag",ls()) | 
