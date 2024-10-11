@@ -26,9 +26,18 @@ ETS_time_since_entry_imm <- read_csv("data/ETS files/ETS_time_since_entry.csv") 
          imm_vol=l_cntr_spec_params[[eth]]$m_inflow_total_volumes[year_index,age_index_trunc]/2.5) %>%
   ungroup() %>% select(!c(ethgrp,year_index,age_index_trunc)) %>% 
   relocate(eth,.before=year) %>% relocate(age_entry,.before=age) %>%
-  relocate(year_entry,.after=year) %>% relocate(n,.after = last_col())
+  relocate(year_entry,.after=year) %>% relocate(n,.after = last_col()) %>%
+  group_by(eth, year_entry, age_entry) %>% # 
+  mutate(preval_id=cur_group_id()) %>%
+  group_by(eth, preval_id) %>%
+  mutate(n_datapts_prev=n()) %>%
+  mutate(suff_data_prev=n_datapts_prev>1) %>%
+# weighted average of long-term emigr rate
+  rowwise() %>%
+  mutate(LT_rate_int=mean(l_cntr_spec_params[[eth]]$LT_em_rate[(age_entry+1):(age+1)])) %>%
+  ungroup()
 
-# by age
+# PLOT by age
 ETS_time_since_entry_imm %>%
   filter(year %% 2 == 0) %>%
   group_by(eth,year,age) %>%
@@ -75,7 +84,7 @@ plot(1975:2019, rowSums(l_cntr_spec_params$India$m_inflow_total_volumes)[1:45]/1
 abline(h=c(0,5),col="red")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# fits for mortality rates (mort_rate ~ baseline*exp(k*age))
+# plot fits for mortality rates (mort_rate ~ baseline*exp(k*age))
 if (F) {
 plot( (0:35)*2.5+1.25,
       abs(diag(l_cntr_spec_params[[names(l_cntr_spec_params)[4]]]$K_death)[1:36]),
@@ -109,144 +118,103 @@ lines(x=(0:35)*2.5+1.25,
 # (1-p_LT)*(imm_vol*prev_Lf_entry)*exp(- ((ST_em_rate+sigma_F)*timesinceent + 
 # (delta0/gamma_death)*exp(gamma_death*(age_entry+timesinceent))) )
 
-for (k_cntr in names(l_cntr_spec_params)) {
-  l_cntr_spec_params[[k_cntr]]$p_LT <- unlist(
-                lapply(1:length(l_cntr_spec_params[[k_cntr]]$immigr_agedistrib_aggr$lt_prop), 
-                function(x) rep(l_cntr_spec_params[[k_cntr]]$immigr_agedistrib_aggr$lt_prop[x], 
-                  c(with(joint_CoB_UK_params,(age_rep_struct[-length(age_rep_struct)])*d_age), 
-                    length(seq(75,max(ETS_time_since_entry_imm$age_entry)+1)))[x] )) )
-  l_cntr_spec_params[[k_cntr]]$LT_em_rate <- mean( unlist( 
-    lapply(1:length(l_cntr_spec_params[[k_cntr]]$baseline_emigr_aggr), 
-      function(x) rep(l_cntr_spec_params[[k_cntr]]$baseline_emigr_aggr[x], 
-                      c(with(joint_CoB_UK_params,(age_rep_struct[-length(age_rep_struct)])*d_age), 
-                        length(seq(75,max(ETS_time_since_entry_imm$age_entry)+1)))[x] )) ) )
-  l_cntr_spec_params[[k_cntr]]$ST_em_rate <- (-1/2)*log(1/2) # (-1/5)*log(0.1) # (-1/2)*log(1/2)
-  l_cntr_spec_params[[k_cntr]]$df_fit_par <- with(l_cntr_spec_params[[k_cntr]], data.frame(eth=k_cntr,
-                                                                age_entry=0:(length(p_LT)-1),
-                                                                p_LT=p_LT,
-                                                                ST_em_rate=ST_em_rate,
-                                                                LT_em_rate=LT_em_rate,
-                                                                delta0=uk_death_expfit$delta0,
-                                                                gamma_death=uk_death_expfit$gamma_death))
-}
-
-# weighted average of LT emigr
-if (F) {
-tic()
-l_x <- list()
-for (k_cntr in names(l_cntr_spec_params)) {
-l_x[[k_cntr]] <- ETS_time_since_entry_imm %>% 
-  filter(eth %in% k_cntr) 
-l_x[[k_cntr]]$LT_rate_int <- unlist(lapply(1:nrow(l_x[[k_cntr]]), function(x)
-       mean(l_cntr_spec_params[[k_cntr]]$LT_em_rate[(l_x[[k_cntr]]$age_entry[x]+1):
-                                                      (l_x[[k_cntr]]$age[x]+1)]) ))
-}
-toc()
-}
 
 # fitting params
-l_fitting <- list()
-l_fitting$fitting_array <- list("sigma_F"=1/3,
-                                "slowprogr_baseval"=1/2e3,
-                                "slow_progr_expdep"=0.06)
+l_fitting <- list(fitting_array=list("sigma_F"=1/4,
+                                "slowprogr_baseval"=1/500,
+                                "slow_progr_expdep"=0.03),
+    lower_bounds=rep(0, length(l_fitting$fitting_array)),
+    upper_bounds=rep(1, length(l_fitting$fitting_array)))
 
-# rowwise + mutate too slow
-# tic()
-# ETS_time_since_entry_imm %>% rowwise() %>%
-#   mutate(ST_em_rate=l_cntr_spec_params[[eth]]$p_LT[age_entry+1])
-# toc()
-# left_join
-ets_with_param_est <- left_join(ETS_time_since_entry_imm,
-          lapply(names(l_cntr_spec_params), function(x) l_cntr_spec_params[[x]]$df_fit_par) %>% 
-            bind_rows() ) %>%
-  mutate(sigma_S=with(l_fitting$fitting_array,slowprogr_baseval*exp(slow_progr_expdep*age)),
-    # constant (parametric) terms of incidence, coming from diff sources: [Ls,Lt] x [LT,ST]
-    incid_const_Ls_LT=sigma_S*(p_LT*imm_vol*exp( -(
-    (delta0/gamma_death)*exp(gamma_death*(age_entry+timesinceent)) + 
-      with(l_fitting$fitting_array,slowprogr_baseval/slow_progr_expdep)*exp(
-        l_fitting$fitting_array$slow_progr_expdep*(age_entry+timesinceent)) + 
-      LT_em_rate*timesinceent ) )),
-    incid_const_Ls_ST=sigma_S*((1-p_LT)*imm_vol*exp( -(
-      (delta0/gamma_death)*exp(gamma_death*(age_entry+timesinceent)) + 
-        with(l_fitting$fitting_array,slowprogr_baseval/slow_progr_expdep)*exp(
-          l_fitting$fitting_array$slow_progr_expdep*(age_entry+timesinceent)) +
-        ST_em_rate*timesinceent ) )),
-    incid_const_Lf_LT=l_fitting$fitting_array$sigma_F*(
-      p_LT*imm_vol*exp(- ( (LT_em_rate+l_fitting$fitting_array$sigma_F)*timesinceent + 
-                    (delta0/gamma_death)*exp(gamma_death*(age_entry+timesinceent))) )),
-    incid_const_Lf_ST=l_fitting$fitting_array$sigma_F*(
-      (1-p_LT)*imm_vol*exp(- ((ST_em_rate+l_fitting$fitting_array$sigma_F)*timesinceent + 
-                    (delta0/gamma_death)*exp(gamma_death*(age_entry+timesinceent))) )),
-    # sum the terms by latent type
-    incid_const_Lf=incid_const_Lf_LT+incid_const_Lf_ST,
-    incid_const_Ls=incid_const_Ls_LT+incid_const_Ls_ST ) 
+# RUN MCMC
+l_regr_mod_simple_mcmc <- fcn_regr_mod_simple_mcmc(
+  list_all_inputs=list(
+    "fitting_array"=l_fitting$fitting_array,
+    "Ls_Lf_max"=c("Ls"=1/4,"Lf"=1/4),
+    "ets_data"=ETS_time_since_entry_imm[ETS_time_since_entry_imm$suff_data_prev,],
+    "df_cntr_spec_params"=lapply(names(l_cntr_spec_params), 
+                function(x) l_cntr_spec_params[[x]]$df_fit_par) %>% bind_rows(),
+    "l_adapt"=list("adapt_T_F"=T,"epsilon"=1/1e4,
+                   "exp_acc_rate"=0.24,"start"=10,"max_scaling"=3) ),
+  l_cov=list(cov_weight=0.95,cov_matr_start=5,cov_shift=10),
+  lower_bounds=l_fitting$lower_bounds,
+  upper_bounds=l_fitting$upper_bounds,
+  n_length=2e3,
+  step_size_vect=as.numeric(l_fitting$fitting_array)/50,
+  print_every_nth=list(all_T_F=T,all=10,
+                       accept_T_F=T,accept_n=1,acc_val=T))
 
-# we need at least 2 datapoints
-ets_with_param_est %>%
-  group_by(eth,age_entry,year_entry) %>%
-  summarise(n_datapoints=n()) %>%
-  group_by(eth,n_datapoints) %>%
-  summarise(n_occurence=n()) %>%
-  group_by(eth) %>%
-  mutate(freq=n_occurence/sum(n_occurence)) %>%
-ggplot(aes(x=n_datapoints,y=freq)) + facet_wrap(~eth) +
-  geom_line() + geom_point() + 
-  geom_text(data=ets_with_param_est %>% group_by(eth) %>% summarise(n_tot=n()), 
-            aes(x=1,y=0.1,label=n_tot)) +
-  scale_x_continuous(breaks=1:14) + theme_bw()
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# for individual param values
 
-# we need to select those preval points 
-# where there are at least 2 datapoints
-ets_filtered <- ets_with_param_est %>% rename(n_case=n) %>%
-  group_by(eth, year_entry, age_entry) %>% # 
-  mutate(preval_id=cur_group_id()) %>%
-  select(c(eth,year_entry,year,imm_vol,age_entry,preval_id,
-           incid_const_Ls,incid_const_Lf,n_case)) %>%
-  group_by(eth, preval_id) %>%
-  mutate(n_datapoints=n()) %>%
-  filter(n_datapoints>1)
-# how many unique prevalence points to estimates?
-length(unique(ets_filtered$preval_id))
+l_fitting$fitting_array <- list("sigma_F"=0.05244653,
+                                "slowprogr_baseval"=0.002370303,
+                                "slow_progr_expdep"=0.05119574) 
 
-  # !! taking matrix inverse leads to negative values, but we need [0,1] -> need constraints
-  # library(limSolve)
-l_out <- list()
+# concatenate with fitting params
+ets_with_param_est <- fcn_join_ets_paramlists(
+                    df_ets=ETS_time_since_entry_imm[ETS_time_since_entry_imm$suff_data_prev,],
+                    df_cntr_spec_pars=lapply(names(l_cntr_spec_params), 
+                         function(x) l_cntr_spec_params[[x]]$df_fit_par) %>% bind_rows(),
+                    fitting_array=l_fitting$fitting_array,
+                    col_names =  c("eth","year_entry","age_entry","timesinceent","imm_vol",
+                                   "ST_em_rate","LT_rate_int","sigma_S",
+                                   "preval_id","incid_const_Lf","incid_const_Ls","n"))
+
+# !! taking matrix inverse leads to negative values, but we need [0,1] -> need constraints
+# library(limSolve) -> lsei()
+
+l_regr_out <- vector("list", length(unique(ets_with_param_est$preval_id)))
+ets_filtered_split <- split(ets_with_param_est, ets_with_param_est$preval_id)
+
 tic()
-for (k_prev_id in 1:length(unique(ets_filtered$preval_id)) ) {
-  xx_sel <- ets_filtered %>% ungroup() %>% 
-    filter(preval_id %in% unique(ets_filtered$preval_id)[k_prev_id]) %>% 
-    select(eth,preval_id,year_entry,year,age_entry,
-           imm_vol,incid_const_Lf,incid_const_Ls,n_case)
-  l_sol <- list()
-  l_sol$C_m <- as.matrix(xx_sel %>% select(incid_const_Lf,incid_const_Ls))
-  l_sol$n_vals <- as.matrix(xx_sel$n_case)
-  # guess: bind_cols(n_pred=l_sol$C_m %*% c(0.01,1/10), n_case=l_sol$n_vals)
-  # tic()
-  l_sol$prev_sol_lsei <- lsei(A=l_sol$C_m, B=l_sol$n_vals, 
-                              G = rbind(diag(2), -diag(2)), 
-                              H = c(0, 0, -1/4, -1/4),type = 2 )
-  # toc()
-  
-  # sol
-  # tic()
-  l_out[[k_prev_id]] <- xx_sel %>%
-              mutate(prev_Lf_entry=l_sol$prev_sol_lsei$X["incid_const_Lf"],
-                    prev_Ls_entry=l_sol$prev_sol_lsei$X["incid_const_Ls"],
-                    n_pred=c(l_sol$C_m %*% l_sol$prev_sol_lsei$X),
-                    LLH=dpois(x=l_sol$n_vals, lambda=l_sol$C_m %*% l_sol$prev_sol_lsei$X,log=T))
-  # toc() 
-  
-  if (k_prev_id %% 100 == 0) {print( signif(k_prev_id/length(unique(ets_filtered$preval_id)),2) )}
-  # error with sol
-  # sum( ( l_sol$n_vals - l_sol$C_m %*% l_sol$prev_sol_lsei$X )^2 )
-  # error with guess
-  # sum( (l_sol$n_vals - l_sol$C_m %*% c(0.05,1/4) )^2)
-  
+l_regr_out <- lapply(seq_along(ets_filtered_split), function(k_ct) {
+  solve_lsei(x_sel = ets_filtered_split[[k_ct]], 
+             k_prev_id = names(ets_filtered_split)[k_ct],
+             # col_names=c("incid_const_Lf","incid_const_Ls"),
+             up_lims=c(1/4,1/4)) })
+toc() 
+
+# LLH
+sum(unlist(lapply(l_regr_out, function(x) x$LLH)))
+
+bind_cols(l_regr_out[[1]] %>% bind_rows() %>% select(!preval_id), # =as.numeric(preval_id)
+          ets_filtered_split[[1]],by = "preval_id")
+
+
+# library("future.apply")  # For parallelization
+# plan(multisession)  # This uses multiple cores
+# tic()
+# l_regr_out <- future_lapply(seq_along(ets_filtered_split), function(k_ct) {
+#   k_prev_id <- names(ets_filtered_split)[k_ct]
+#   xx_sel <- ets_filtered_split[[k_ct]]
+#   solve_lsei(xx_sel,k_prev_id,
+#              col_names=c("incid_const_Lf","incid_const_Ls"),up_lims=c(1/4,1/4))
+# }, future.packages = c("limSolve", "dplyr"))
+# toc()
+
+# # of datapts per unknown (we need at least 2 datapoints)
+if (F) {
+  ets_with_param_est %>%
+    group_by(eth,n_datapts_prev) %>%
+    summarise(n_occurence=n()) %>%
+    group_by(eth) %>%
+    mutate(freq=n_occurence/sum(n_occurence)) %>%
+    ggplot(aes(x=n_datapts_prev,y=freq)) + facet_wrap(~eth) +
+    geom_line() + geom_point() +
+    geom_text(data=ets_with_param_est %>% group_by(eth) %>% summarise(n_tot=n()),
+              aes(x=1,y=0.1,label=n_tot)) +
+    scale_x_continuous(breaks=1:14) + theme_bw()
 }
-toc()
+
+
+# error with sol
+# sum( ( l_sol$n_vals - l_sol$C_m %*% l_sol$prev_sol_lsei$X )^2 )
+# error with guess
+# sum( (l_sol$n_vals - l_sol$C_m %*% c(0.05,1/4) )^2)
 
 # PLOT by t-since-entry
-l_out %>% bind_rows() %>%
+l_regr_out %>% bind_rows() %>%
   # arrange(eth,year,age_entry,year_entry) %>%
   mutate(timesinceent=year-year_entry, 
          age=age_entry+timesinceent) %>%
@@ -257,7 +225,8 @@ ggplot(aes(x=timesinceent)) +
   geom_point(aes(y=n_case),alpha=1/4,col="blue") + 
   geom_line(aes(y=n_pred)) + # ,alpha=1/2
   ggtitle(label=paste0(paste0(names(l_fitting$fitting_array),"=",
-                  signif(unlist(l_fitting$fitting_array),2)),collapse=",")) +
+                  signif(unlist(l_fitting$fitting_array),2)),collapse=","), 
+          subtitle = paste0("LLH=",round(sum((l_regr_out %>% bind_rows())$LLH)))) +
   theme_bw() # scale_y_log10() +
 # save
 if (F) {
@@ -266,7 +235,7 @@ if (F) {
 }
 
 # plot by age
-l_out %>% bind_rows() %>%
+l_regr_out %>% bind_rows() %>%
   mutate(timesinceent=year-year_entry, 
          age=age_entry+timesinceent) %>%
   group_by(eth,year,age) %>%
@@ -277,7 +246,7 @@ ggplot(aes(x=age)) +
   geom_line(aes(y=n_pred)) + # ,alpha=1/2
   ggtitle(label=paste0(paste0(names(l_fitting$fitting_array),"=",
                 signif(unlist(l_fitting$fitting_array),2)),collapse=","), 
-          subtitle = paste0("LLH=",round(sum((l_out %>% bind_rows())$LLH)))) +
+          subtitle = paste0("LLH=",round(sum((l_regr_out %>% bind_rows())$LLH)))) +
   theme_bw() # scale_y_log10() +
 # save
 if (F) {
@@ -287,7 +256,7 @@ if (F) {
 
 
 # what are the predicted prevalences?
-l_out %>% bind_rows() %>%
+l_regr_out %>% bind_rows() %>%
   mutate(timesinceent=year-year_entry, 
          age=age_entry+timesinceent) %>%
   # group_by(eth,year_entry,age_entry) %>%
@@ -302,13 +271,13 @@ l_out %>% bind_rows() %>%
   # complete(age_entry=full_seq(age_entry,1),fill=list(value=NA)) %>%
   # arrange(eth,year_entry,age_entry) %>%
   pivot_longer(c(prev_Lf_entry,prev_Ls_entry)) %>%
-ggplot(aes(x=age_entry,y=value,group=year_entry,color=year_entry)) + 
+ggplot(aes(x=year_entry,y=value,group=age_entry,color=age_entry)) + 
   facet_grid(eth~name,scales="free") +
   geom_point(alpha=1/4) + geom_line() +
   # geom_line(aes(y=n_pred)) + # ,alpha=1/2
   ggtitle(label=paste0(paste0(names(l_fitting$fitting_array),"=",
                               signif(unlist(l_fitting$fitting_array),2)),collapse=","), 
-          subtitle = paste0("LLH=",round(sum((l_out %>% bind_rows())$LLH)))) +
+          subtitle = paste0("LLH=",round(sum((l_regr_out %>% bind_rows())$LLH)))) +
   theme_bw() # scale_y_log10() +
 
 # # for n_data=2, take inverse

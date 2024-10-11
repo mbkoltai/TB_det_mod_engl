@@ -248,6 +248,29 @@ if (F) {
   
 }
 
+# emigration parameters
+for (k_cntr in names(l_cntr_spec_params)) {
+  l_cntr_spec_params[[k_cntr]]$p_LT <- unlist(
+    lapply(1:length(l_cntr_spec_params[[k_cntr]]$immigr_agedistrib_aggr$lt_prop), 
+           function(x) rep(l_cntr_spec_params[[k_cntr]]$immigr_agedistrib_aggr$lt_prop[x], 
+                           c(with(joint_CoB_UK_params,(age_rep_struct[-length(age_rep_struct)])*d_age), 
+                             length(seq(75,max(ETS_time_since_entry_imm$age_entry)+1)))[x] )) )
+  l_cntr_spec_params[[k_cntr]]$LT_em_rate <- unlist( # mean( 
+    lapply(1:length(l_cntr_spec_params[[k_cntr]]$baseline_emigr_aggr), 
+           function(x) rep(l_cntr_spec_params[[k_cntr]]$baseline_emigr_aggr[x], 
+                           c(with(joint_CoB_UK_params,(age_rep_struct[-length(age_rep_struct)])*d_age), 
+                             length(seq(75,max(ETS_time_since_entry_imm$age_entry)+1)))[x] )) ) # )
+  
+  l_cntr_spec_params[[k_cntr]]$ST_em_rate <- (-1/2)*log(1/2) # (-1/5)*log(0.1) # (-1/2)*log(1/2)
+  l_cntr_spec_params[[k_cntr]]$df_fit_par <- with(l_cntr_spec_params[[k_cntr]], data.frame(eth=k_cntr,
+                              age_entry=0:(length(p_LT)-1),
+                              p_LT=p_LT,
+                              ST_em_rate=ST_em_rate,
+                              # LT_em_rate=LT_em_rate,
+                              delta0=uk_death_expfit$delta0,
+                              gamma_death=uk_death_expfit$gamma_death))
+}
+
 ### ### ### ### ### ### ### ### ### ### ### ### 
 
 rm(list=ls()[(nchar(ls())<6 & !grepl("=",ls())) | grepl("flag",ls()) | 
