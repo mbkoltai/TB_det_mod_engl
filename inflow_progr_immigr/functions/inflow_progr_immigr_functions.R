@@ -63,7 +63,7 @@ fetchGHdata <- function(repo, path,gh_account) {
 
 # solve_lsei function
 solve_lsei <- function(x_sel, k_prev_id,
-                       col_names=c("incid_const_Lf","incid_const_Ls"),
+                       col_names=c("incid_const_Ls","incid_const_Lf"),
                        up_lims) {
   
   C_m <- as.matrix(x_sel[,col_names])
@@ -71,11 +71,11 @@ solve_lsei <- function(x_sel, k_prev_id,
   
   prev_sol_lsei <- lsei(A = C_m, B = n_vals, 
                         G = rbind(diag(2), -diag(2)), 
-                        H = c(0, 0, -up_lims[1], -up_lims[2]), type = 2)
+                        H = c(0, 0, -up_lims["Ls"], -up_lims["Lf"]), type = 2)
   
   list(preval_id = k_prev_id,
-       prev_Lf_entry = prev_sol_lsei$X[col_names[1]],
-       prev_Ls_entry = prev_sol_lsei$X[col_names[2]],
+       prev_Lf_entry = prev_sol_lsei$X["incid_const_Lf"],
+       prev_Ls_entry = prev_sol_lsei$X["incid_const_Ls"],
        n_pred = c(C_m %*% prev_sol_lsei$X),
        LLH = c(dpois(x = n_vals, lambda = C_m %*% prev_sol_lsei$X, log = TRUE)) )
 }
@@ -134,7 +134,9 @@ fcn_regr_mod_simple_mcmc <- function(list_all_inputs,
   datafr_array_acc <- data.frame(matrix(NA,nrow = n_length,ncol = length(list_all_inputs$fitting_array)))
   names_fitting_array <- names(list_all_inputs$fitting_array)
   adapt_scaling_val <- 1
-
+  # maximum prevalence values allowed
+  # l_fitting$Ls_Lf_max,
+  
   for (k_mcmc in 1:n_length) {
     # print(k_mcmc)
     if (k_mcmc==1) {
@@ -257,7 +259,7 @@ fcn_regr_mod_simple_mcmc <- function(list_all_inputs,
         
         if (print_every_nth$accept_T_F) {
           if (k_acc %% print_every_nth$accept_n == 0) {
-            print(paste0("r_acc=",signif(k_acc/k_mcmc,2),"|n=",k_mcmc,"|","LLH=",signif(llh_k)))
+            print(paste0("r_acc=",signif(k_acc/k_mcmc,2),"|n=",k_acc,"/",k_mcmc,"|","LLH=",signif(llh_k)))
             # print(paste0("LLH=",signif(llh_k))) 
             if (print_every_nth$acc_val) {print(signif(unlist(fitting_array_acc),3))}
           }
