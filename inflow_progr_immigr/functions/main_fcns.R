@@ -1,6 +1,6 @@
 ### libraries --------------
 lapply(c("tidyverse","zoo",
-         "deSolve","nleqslv","rootSolve","matlib","Matrix", # solvers/linalg
+         "deSolve","nleqslv","rootSolve","matlib","Matrix", "limSolve", # solvers/linalg
          "lhs","socialmixr","httr","tictoc","wpp2019",
          "tmvtnorm","MASS"), library, character.only=T)
 
