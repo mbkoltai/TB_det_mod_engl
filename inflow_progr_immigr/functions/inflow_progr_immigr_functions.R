@@ -86,10 +86,21 @@ solve_lsei <- function(x_sel, k_prev_id,
 
 fcn_join_ets_paramlists <- function(df_ets,df_cntr_spec_pars,
                                     fitting_array,
-                                    col_names=c("preval_id", "incid_const_Lf","incid_const_Ls","n") ) {
+                                    col_names=c("preval_id", "incid_const_Lf","incid_const_Ls","n"),
+                                    switch_year=NA) {
   
-  (  left_join(df_ets, 
-               df_cntr_spec_pars, by=c("eth","age_entry") ) %>%
+  df_ets <- left_join(df_ets, 
+                      df_cntr_spec_pars, 
+                      by=c("eth","age_entry") )
+  # p_LT
+  if (any(grepl("p_LT",names(fitting_array)))) {
+    
+    df_ets <- df_ets %>% 
+      mutate(p_LT=ifelse(year_entry<switch_year,fitting_array$p_LT,p_LT))
+      
+  }
+  
+  ( df_ets %>%
         mutate(sigma_S=with(fitting_array,slowprogr_baseval*exp(slow_progr_expdep*age)),
            # constant (parametric) terms of incidence, coming from diff sources: [Ls,Lt] x [LT,ST]
            incid_const_Ls_LT=sigma_S*(p_LT*imm_vol*exp( -(
@@ -131,7 +142,8 @@ fcn_regr_mod_simple_mcmc <- function(list_all_inputs,
                                      trunc_alg="rejection") {
   
   llh_vals <- c(); acc_rate <- c() # l_array_acc <- list(); 
-  datafr_array_acc <- data.frame(matrix(NA,nrow = n_length,ncol = length(list_all_inputs$fitting_array)))
+  datafr_array_acc <- data.frame(matrix(NA,nrow = n_length,
+                                        ncol = length(list_all_inputs$fitting_array)))
   names_fitting_array <- names(list_all_inputs$fitting_array)
   adapt_scaling_val <- 1
   # maximum prevalence values allowed
@@ -144,7 +156,9 @@ fcn_regr_mod_simple_mcmc <- function(list_all_inputs,
       ets_with_par_est <- fcn_join_ets_paramlists(
         df_ets=list_all_inputs$ets_data,
         df_cntr_spec_pars=list_all_inputs$df_cntr_spec_params,
-        fitting_array=list_all_inputs$fitting_array )
+        fitting_array=list_all_inputs$fitting_array,
+        switch_year = list_all_inputs$switch_year)
+        
       # print(ets_with_par_est)
       l_out <- vector("list", length(unique(ets_with_par_est$preval_id)))
       ets_split_filt <- split(ets_with_par_est, ets_with_par_est$preval_id)
@@ -226,7 +240,8 @@ fcn_regr_mod_simple_mcmc <- function(list_all_inputs,
       ets_with_par_est <- fcn_join_ets_paramlists(
         df_ets=list_all_inputs$ets_data,
         df_cntr_spec_pars=list_all_inputs$df_cntr_spec_params,
-        fitting_array=fitting_array_prop )
+        fitting_array=fitting_array_prop,
+        switch_year = list_all_inputs$switch_year )
       # split to list
       l_out <- vector("list", length(unique(ets_with_par_est$preval_id)))
       ets_split_filt <- split(ets_with_par_est, ets_with_par_est$preval_id)
