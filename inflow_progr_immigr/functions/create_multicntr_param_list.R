@@ -218,6 +218,84 @@ for (k_cntr in names(l_cntr_spec_params)) {
 
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+
+# ETS full data
+ETS_time_since_entry_imm <- read_csv("data/ETS files/ETS_time_since_entry.csv") %>%
+  filter(ethgrp %in% c("Bangladeshi","Black_African","Indian","Pakistani")) %>%
+  group_by(ethgrp,year,age,timesinceent) %>%
+  summarise(n=sum(n)) %>%
+  mutate(year_entry=year-timesinceent,
+         age_entry=ifelse(age-timesinceent>=0,age-timesinceent,0),
+         # year_age_entry=paste0(year_entry,"-",age_entry),
+         eth=case_when(grepl("Bangl",ethgrp) ~ "Bangladesh",
+                       grepl("India",ethgrp) ~ "India",
+                       grepl("Afric",ethgrp) ~ "Sub_Saharan_Africa",
+                       grepl("Pak",ethgrp) ~ "Pakistan")) %>%
+  filter(!is.na(timesinceent) & !is.na(age)) %>% # ungroup() %>%
+  rowwise() %>%
+  mutate(year_index=max(1,year_entry-joint_CoB_UK_params$data_start_year),
+         age_index_trunc=min(c(joint_CoB_UK_params$n_age, 
+                               max(c(1,ceiling(age_entry/joint_CoB_UK_params$d_age))) )),
+         imm_vol=l_cntr_spec_params[[eth]]$m_inflow_total_volumes[year_index,age_index_trunc]/2.5) %>%
+  ungroup() %>% select(!c(ethgrp,year_index,age_index_trunc)) %>% 
+  relocate(eth,.before=year) %>% relocate(age_entry,.before=age) %>%
+  relocate(year_entry,.after=year) %>% relocate(n,.after = last_col()) %>%
+  group_by(eth, year_entry, age_entry) %>% # 
+  mutate(preval_id=cur_group_id()) %>%
+  group_by(eth, preval_id) %>%
+  mutate(n_datapts_prev=n()) 
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+
+# emigration + uk mortality parameters
+for (k_cntr in names(l_cntr_spec_params)) {
+  
+  l_cntr_spec_params[[k_cntr]]$uk_death_expfit <- as.list(coef(
+    nls(formula = y ~ delta0*exp(gamma_death*x),
+        start=list(
+          delta0=abs(diag(l_cntr_spec_params[[k_cntr]]$K_death)[1]),
+          gamma_death=log(tail( fcn_scale_vector_nth_elem(
+            abs(diag(l_cntr_spec_params[[k_cntr]]$K_death)[1:joint_CoB_UK_params$n_age]),n=1 ),1))/
+            with(joint_CoB_UK_params,max_agelim-d_age/2) ),
+        data = with(joint_CoB_UK_params,
+                    data.frame(x=seq.default(age_resol,max_agelim,by=age_resol)-age_resol/2,
+                               y=abs(diag(l_cntr_spec_params[[k_cntr]]$K_death)[1:n_age]) ) ) ) ))
+  
+  l_cntr_spec_params[[k_cntr]]$p_LT <- unlist(
+    lapply(1:length(l_cntr_spec_params[[k_cntr]]$immigr_agedistrib_aggr$lt_prop), 
+           function(x) rep(l_cntr_spec_params[[k_cntr]]$immigr_agedistrib_aggr$lt_prop[x], 
+                           c(with(joint_CoB_UK_params,(age_rep_struct[-length(age_rep_struct)])*d_age), 
+                             length(seq(75,max(ETS_time_since_entry_imm$age_entry)+1)))[x] )) )
+  
+  l_cntr_spec_params[[k_cntr]]$LT_em_rate <- unlist( # mean( 
+    lapply(1:length(l_cntr_spec_params[[k_cntr]]$baseline_emigr_aggr), 
+           function(x) rep(l_cntr_spec_params[[k_cntr]]$baseline_emigr_aggr[x], 
+                           c(with(joint_CoB_UK_params,(age_rep_struct[-length(age_rep_struct)])*d_age), 
+                             length(seq(75,max(ETS_time_since_entry_imm$age_entry)+1)))[x] )) ) # )
+  
+  l_cntr_spec_params[[k_cntr]]$ST_em_rate <- (-1/2)*log(1/2) # (-1/5)*log(0.1) # (-1/2)*log(1/2)
+  l_cntr_spec_params[[k_cntr]]$df_fit_par <- with(l_cntr_spec_params[[k_cntr]], data.frame(eth=k_cntr,
+                              age_entry=0:(length(p_LT)-1),
+                              p_LT=p_LT,
+                              ST_em_rate=ST_em_rate,
+                              # LT_em_rate=LT_em_rate,
+                              delta0=uk_death_expfit$delta0,
+                              gamma_death=uk_death_expfit$gamma_death))
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### 
+
+
+
+### ### ### ### ### ### ### ### ### ### ### ### 
+
+# clean up list of variables
+rm(list=ls()[(nchar(ls())<6 & !grepl("=",ls())) | grepl("flag",ls()) | 
+      grepl("flag_init_cond|fcn_CoB_death_rate_byage|k_cntr|vars_to_rm|url|dupl_col|k_multi|lbunch",ls())] )
+
+
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # fits for mortality rates (mort_rate ~ baseline*exp(k*age))
 
@@ -239,42 +317,6 @@ for (k_cntr in names(l_cntr_spec_params)) {
 #                                y=abs(diag(l_cntr_spec_params[[k_cntr]]$K_death)[1:n_age]) ) ) ) ))
 # }
 
-
-# emigration parameters
-for (k_cntr in names(l_cntr_spec_params)) {
-  
-  l_cntr_spec_params[[k_cntr]]$uk_death_expfit <- as.list(coef(
-    nls(formula = y ~ delta0*exp(gamma_death*x),
-        start=list(
-          delta0=abs(diag(l_cntr_spec_params[[k_cntr]]$K_death)[1]),
-          gamma_death=log(tail( fcn_scale_vector_nth_elem(
-            abs(diag(l_cntr_spec_params[[k_cntr]]$K_death)[1:joint_CoB_UK_params$n_age]),n=1 ),1))/
-            with(joint_CoB_UK_params,max_agelim-d_age/2) ),
-        data = with(joint_CoB_UK_params,
-                    data.frame(x=seq.default(age_resol,max_agelim,by=age_resol)-age_resol/2,
-                               y=abs(diag(l_cntr_spec_params[[k_cntr]]$K_death)[1:n_age]) ) ) ) ))
-  
-  l_cntr_spec_params[[k_cntr]]$p_LT <- unlist(
-    lapply(1:length(l_cntr_spec_params[[k_cntr]]$immigr_agedistrib_aggr$lt_prop), 
-           function(x) rep(l_cntr_spec_params[[k_cntr]]$immigr_agedistrib_aggr$lt_prop[x], 
-                           c(with(joint_CoB_UK_params,(age_rep_struct[-length(age_rep_struct)])*d_age), 
-                             length(seq(75,max(ETS_time_since_entry_imm$age_entry)+1)))[x] )) )
-  l_cntr_spec_params[[k_cntr]]$LT_em_rate <- unlist( # mean( 
-    lapply(1:length(l_cntr_spec_params[[k_cntr]]$baseline_emigr_aggr), 
-           function(x) rep(l_cntr_spec_params[[k_cntr]]$baseline_emigr_aggr[x], 
-                           c(with(joint_CoB_UK_params,(age_rep_struct[-length(age_rep_struct)])*d_age), 
-                             length(seq(75,max(ETS_time_since_entry_imm$age_entry)+1)))[x] )) ) # )
-  
-  l_cntr_spec_params[[k_cntr]]$ST_em_rate <- (-1/2)*log(1/2) # (-1/5)*log(0.1) # (-1/2)*log(1/2)
-  l_cntr_spec_params[[k_cntr]]$df_fit_par <- with(l_cntr_spec_params[[k_cntr]], data.frame(eth=k_cntr,
-                              age_entry=0:(length(p_LT)-1),
-                              p_LT=p_LT,
-                              ST_em_rate=ST_em_rate,
-                              # LT_em_rate=LT_em_rate,
-                              delta0=uk_death_expfit$delta0,
-                              gamma_death=uk_death_expfit$gamma_death))
-}
-
 # if (F) {
 #   # PLOT FIT
 #   k_cntr <- names(l_cntr_spec_params)[4]
@@ -285,10 +327,3 @@ for (k_cntr in names(l_cntr_spec_params)) {
 #         ylab="mort rate/yr",col="darkgreen")
 #   
 # }
-
-
-### ### ### ### ### ### ### ### ### ### ### ### 
-
-# clean up list of variables
-rm(list=ls()[(nchar(ls())<6 & !grepl("=",ls())) | grepl("flag",ls()) | 
-      grepl("flag_init_cond|fcn_CoB_death_rate_byage|k_cntr|vars_to_rm|url|dupl_col|k_multi|lbunch",ls())] )

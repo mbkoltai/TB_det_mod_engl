@@ -82,6 +82,33 @@ solve_lsei <- function(x_sel, k_prev_id,
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# solve lin alg problem with constraints  + SCALE COEFF MATRIX ----------------------------
+
+solve_lsei_scaled <- function(x_sel, k_prev_id,
+                       col_names=c("incid_const_Ls","incid_const_Lf"),
+                       up_lims) {
+  
+  C_m <- as.matrix(x_sel[,col_names])
+  scale_factors <- apply(C_m, 2, function(x) sqrt(sum(x^2)))
+  C_m_scaled <- sweep(C_m, 2, scale_factors, "/")
+  n_vals <- as.matrix(x_sel$n)
+  
+  prev_sol_lsei <- lsei(A = C_m_scaled, B = n_vals, 
+                        G = rbind(diag(2), -diag(2)), 
+                        H = c(0,0, -up_lims["Ls"], -up_lims["Lf"]), type=2)
+  
+  sol_unscaled <- prev_sol_lsei$X / scale_factors
+  
+  list(preval_id = k_prev_id,
+       prev_Lf_entry = sol_unscaled["incid_const_Lf"],
+       prev_Ls_entry = sol_unscaled["incid_const_Ls"],
+       n_pred = c(C_m_scaled %*% prev_sol_lsei$X),
+       LLH = c(dpois(x = n_vals, lambda = C_m_scaled %*% prev_sol_lsei$X, log = TRUE)) )
+}
+
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # join ETS dataframe with fitting params and cntr (ethn) spec params (death, LT, ST) -----------
 
 fcn_join_ets_paramlists <- function(df_ets,df_cntr_spec_pars,
