@@ -158,6 +158,12 @@ if (F){
     ggsave(width=32,height=20,units="cm")
 }
 
+# library(GGally)
+l_regr_mod_simple_mcmc %>% 
+  filter(n_it>3.8e3) %>%
+  select(-LLH,-accept_rate,-n_it) %>%
+  ggpairs() + theme_bw()
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # for individual param values
