@@ -146,13 +146,14 @@ l_regr_mod_simple_mcmc <- fcn_regr_mod_simple_mcmc(
 # plot mcmc evol
 l_regr_mod_simple_mcmc %>% 
   pivot_longer(!n_it) %>%
-  filter(n_it>50) %>%
+  filter(n_it>3.8e3) %>%
 ggplot(aes(x=n_it,y=value)) + 
   facet_wrap(~name,scales="free_y") +
   geom_line() + 
   theme_bw() # + scale_y_continuous(limits=c(0,NA))
 if (F){
   paste0("output/inflow_progr_immigr/mcmc/regr_model/",
+         "Ls1e+07_Lf1e+07/sigmaF0.061_slowprogrbaseval0.00063_slowprogrexpdep0.069_pLT1/",
                          "mcmc_chain.png") %>%
     ggsave(width=32,height=20,units="cm")
 }
@@ -196,10 +197,8 @@ with(l_fitting, "output/demogr_migration_data_plots/pLT_prop_by_age.png" ) %>%
 # guess or best val from mcmc
 # c(0.05244653,0.002370303,0.05119574)
 l_fitting <- list(
-  fitting_array=list("sigma_F"=1/4,
-                     "slowprogr_baseval"=1/3000,
-                     "slow_progr_expdep"=0.08,
-                     "p_LT"=1),
+  fitting_array=c(tail(l_regr_mod_simple_mcmc,1)[,c("sigma_F","slowprogr_baseval","slow_progr_expdep","p_LT")]),
+  # list("sigma_F"=1/4,   "slowprogr_baseval"=1/3000,   "slow_progr_expdep"=0.08,   "p_LT"=1)
   Ls_Lf_max=c("Ls"=1e7,"Lf"=1e7),
   lower_bounds=rep(0,4),
   upper_bounds=rep(1,4))
@@ -333,10 +332,8 @@ ggplot(aes(x=age_entry,y=value,group=1)) + #
   theme_bw() + theme(legend.position="none") )
 
 # show plot
-lapply(1:8, function(k_plot)
-
-# save
-# if (T) {  # }
+lapply(1:length(l_prev_var_eth$plots), function(k_plot)
+# save # if (T) {  # }
   with(l_fitting, 
        paste0("output/inflow_progr_immigr/mcmc/regr_model/",
               paste0(names(Ls_Lf_max),Ls_Lf_max,collapse="_"),"/", 
@@ -346,7 +343,6 @@ lapply(1:8, function(k_plot)
               l_prev_var_eth$names[[k_plot]]["Var1"],"_",
               l_prev_var_eth$names[[k_plot]]["Var2"],".png")) %>%
   ggsave(plot=l_prev_var_eth$plots[[k_plot]], width=32,height=20,units="cm")
-
 )
 
 # incid_Lf = sigmaF*prev_Lf, incid_Ls = sigmaS*prev_Ls,
