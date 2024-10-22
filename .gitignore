@@ -18,8 +18,8 @@ output/drafts_manuscr/
 .~lock*
 *.pptx
 *.odp
-nohup.out
-output.log
+*.out
+*.log
 output/inflow_progr_immigr/mcmc/*.odp
 .Rproj.user
 github_download.R
