@@ -211,11 +211,10 @@ with(l_fitting, "output/demogr_migration_data_plots/pLT_prop_by_age.png" ) %>%
 }
 
 # guess or best val from mcmc
-# c(0.05244653,0.002370303,0.05119574)
 l_fitting <- list(
-  fitting_array=c(tail(l_regr_mod_simple_mcmc,1)[,c("sigma_F","slowprogr_baseval","slow_progr_expdep","p_LT")]),
-  # list("sigma_F"=1/4,   "slowprogr_baseval"=1/3000,   "slow_progr_expdep"=0.08,   "p_LT"=1)
-  Ls_Lf_max=c("Ls"=1e7,"Lf"=1e7),
+  # fitting_array=c(tail(l_regr_mod_simple_mcmc,1)[,c("sigma_F","slowprogr_baseval","slow_progr_expdep","p_LT")]),
+  fitting_array=list("sigma_F"=1/4,   "slowprogr_baseval"=1/3000,   "slow_progr_expdep"=0.08,   "p_LT"=1), 
+  Ls_Lf_max=c("Ls"=1,"Lf"=1),
   lower_bounds=rep(0,4),
   upper_bounds=rep(1,4))
 
@@ -226,21 +225,26 @@ ets_with_param_est <- fcn_join_ets_paramlists(
                     df_cntr_spec_pars=lapply(names(l_cntr_spec_params), 
                          function(x) l_cntr_spec_params[[x]]$df_fit_par) %>% 
                       bind_rows(), # %>% mutate(p_LT=1)
+                    col_names=c("eth","year_entry","age_entry","timesinceent",
+                                "preval_id", "incid_const_Lf","incid_const_Ls","n"),
                     fitting_array=l_fitting$fitting_array,
-                    col_names=c("eth","year_entry","age_entry","timesinceent","imm_vol",
-                                "ST_em_rate","LT_rate_int","p_LT","sigma_S",
-                                "preval_id","incid_const_Lf","incid_const_Ls","n"),
                     switch_year=2004)
+# col_names=c("eth","year_entry","age_entry","timesinceent","imm_vol",
+#            "ST_em_rate","LT_rate_int","p_LT","sigma_S",
+#            "preval_id","incid_const_Lf","incid_const_Ls","n")
+# DEFAULT: col_names=c("preval_id", "incid_const_Lf","incid_const_Ls","n"),
+
 
 # !! taking matrix inverse leads to negative values, we need [0,1] -> need constraints
 # library(limSolve) -> lsei()
 l_regr_out <- list(); l_regr_out$fit_out <- vector("list", length(unique(ets_with_param_est$preval_id)))
-ets_filtered_split <- split(ets_with_param_est, ets_with_param_est$preval_id)
+l_regr_out$ets_split <- split(ets_with_param_est, ets_with_param_est$preval_id)
+
 
 tic()
-l_regr_out$fit_out <- lapply(seq_along(ets_filtered_split), function(k_ct) {
-  solve_lsei(x_sel = ets_filtered_split[[k_ct]], 
-             k_prev_id = names(ets_filtered_split)[k_ct],
+l_regr_out$fit_out <- lapply(seq_along(l_regr_out$ets_split), function(k_ct) {
+  solve_lsei(x_sel = l_regr_out$ets_split[[k_ct]], 
+             k_prev_id = names(l_regr_out$ets_split)[k_ct],
              # col_names=c("incid_const_Lf","incid_const_Ls"),
              up_lims=l_fitting$Ls_Lf_max ) })
 toc()
@@ -250,9 +254,12 @@ sum(unlist(lapply(l_regr_out$fit_out, function(x) x$LLH)))
 
 # join fit and data
 l_regr_out$fit_data_joined <- bind_cols(
-  ets_filtered_split %>% bind_rows(),
-  l_regr_out$fit_out %>% bind_rows() %>% 
-  select(!preval_id) ) %>% # arrange(eth,year,age_entry,year_entry) %>%
+      l_regr_out$ets_split %>% bind_rows(),
+      l_regr_out$fit_out %>% bind_rows() %>% 
+      select(!preval_id) ) %>% #  left_join()
+  # ETS_time_since_entry_imm %>% ungroup() %>%
+  # select(preval_id,eth,age_entry,year_entry,timesinceent) %>% unique()
+  # arrange(eth,year,age_entry,year_entry) %>%
   mutate(year=year_entry+timesinceent,
          age=age_entry+timesinceent)
 
@@ -500,9 +507,9 @@ if (F) {
 # library("future.apply")  # For parallelization
 # plan(multisession)  # This uses multiple cores
 # tic()
-# l_regr_out <- future_lapply(seq_along(ets_filtered_split), function(k_ct) {
-#   k_prev_id <- names(ets_filtered_split)[k_ct]
-#   xx_sel <- ets_filtered_split[[k_ct]]
+# l_regr_out <- future_lapply(seq_along(l_regr_out$ets_split), function(k_ct) {
+#   k_prev_id <- names(l_regr_out$ets_split)[k_ct]
+#   xx_sel <- l_regr_out$ets_split[[k_ct]]
 #   solve_lsei(xx_sel,k_prev_id,
 #              col_names=c("incid_const_Lf","incid_const_Ls"),up_lims=c(1/4,1/4))
 # }, future.packages = c("limSolve", "dplyr"))
