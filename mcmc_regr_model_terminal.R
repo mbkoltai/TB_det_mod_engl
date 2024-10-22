@@ -26,6 +26,13 @@ source("inflow_progr_immigr/functions/main_fcns.R")
 # flag_init_cond_corr=0 > \
 # output/inflow_progr_immigr/mcmc/regr_model/output_regr_mcmc.log 2>&1 &
 
+# nohup Rscript --vanilla mcmc_regr_model_terminal.R sigma_F=0.23 slowprogr_baseval=0.17 \
+# slow_progr_expdep=0.05 p_LT=0.9 Ls_max=0.5 Lf_max=0.25 switch_year=2004 epsilon=1e-04 \
+# exp_acc_rate=0.25 adapt_start=10 max_scaling=3 cov_weight=0.95 cov_matr_start=5 cov_shift=10 \
+# n_length=10000 step_size_vect_scale=0.05 print_all=100 LT_rate_int=0 \
+# flag_init_cond=0 flag_init_cond_corr=0 > \
+# output/inflow_progr_immigr/mcmc/regr_model/output_regr_mcmc.log 2>&1 &
+
 # CMD LINE ARGS
 # sigma_F=command_arg_vals[1], 
 # slowprogr_baseval=command_arg_vals[2], 

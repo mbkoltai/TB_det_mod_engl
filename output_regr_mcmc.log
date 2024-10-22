@@ -7254,3 +7254,20 @@ using the `.groups` argument.
 [1] "adapt_scaling_val=3"
 [1] "adapt_scaling_val=3"
 [1] "adapt_scaling_val=3"
+Warning messages:
+1: There was 1 warning in `mutate()`.
+ℹ In argument: `mean_thousand = as.numeric(mean_thousand) * 1000`.
+Caused by warning:
+! NAs introduced by coercion 
+2: There was 1 warning in `mutate()`.
+ℹ In argument: `mean_thousand = as.numeric(mean_thousand) * 1000`.
+Caused by warning:
+! NAs introduced by coercion 
+3: There was 1 warning in `mutate()`.
+ℹ In argument: `mean_thousand = as.numeric(mean_thousand) * 1000`.
+Caused by warning:
+! NAs introduced by coercion 
+4: There was 1 warning in `mutate()`.
+ℹ In argument: `mean_thousand = as.numeric(mean_thousand) * 1000`.
+Caused by warning:
+! NAs introduced by coercion 
