@@ -2,7 +2,7 @@
 # load main functions
 source("inflow_progr_immigr/functions/main_fcns.R")
 
-# nohup Rscript --vanilla joint_fit_mcmc_terminal.R \
+# nohup Rscript --vanilla mcmc_transm_model_terminal.R \
 # p_F=0.23 \
 # sigma_F=0.17 \
 # # ... rest of command ... \
@@ -51,7 +51,7 @@ source("inflow_progr_immigr/functions/main_fcns.R")
 
 #
 # COMMAND:
-# nohup Rscript --vanilla joint_fit_mcmc_terminal.R \
+# nohup Rscript --vanilla mcmc_transm_model_terminal.R \
 # p_F=0.23 \
 # sigma_F=0.17 \
 # slowprogr_baseval=0.00027 \

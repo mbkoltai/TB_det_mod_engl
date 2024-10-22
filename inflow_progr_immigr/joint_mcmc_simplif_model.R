@@ -17,16 +17,16 @@ ETS_time_since_entry_imm <- ETS_time_since_entry_imm %>%
 
 # PLOT ETS data by age
 ETS_time_since_entry_imm %>%
-  filter(year %% 2 == 0) %>%
+  filter((year %% 2 == 0|year>2010) & !is.na(timesinceent)) %>%
   group_by(eth,year,age) %>%
   summarise(n=sum(n)) %>%
   group_by(eth,year) %>%
   mutate(roll_aver=rollmean(n,3,fill=NA)) %>%
 ggplot(aes(x=age,group=1)) + # year,color=year
   facet_grid(eth~year,scales="free_y") +
-  geom_point(aes(y=n),alpha=1/5) + geom_line(aes(y=roll_aver)) +  #  
+  geom_point(aes(y=n),alpha=1/5,color="blue") + geom_line(aes(y=roll_aver)) +  #  
   scale_x_continuous(limits = c(0,92)) + scale_y_continuous(limits = c(0,NA)) + 
-  ggtitle("rolling average (n_age=3) of cases by age 2006-2018") + ylab("n") +
+  ggtitle("# cases 2006-2018 (raw+n_age=3 rolling aver), by age") + ylab("n") +
   theme_bw() + joint_CoB_UK_params$standard_theme
 # SAVE
 if (F) {
@@ -34,16 +34,16 @@ paste0("output/ETS_plots/ETS_time_since_entry/ethns_by_age_year.png") %>%
   ggsave(width=32,height=24,units="cm")
 }
 
-# by t since entry
+# by t-since-entry
 ETS_time_since_entry_imm %>%
-  filter(year %% 2 == 0 & !is.na(timesinceent)) %>%
+  filter((year %% 2 == 0|year>2010) & !is.na(timesinceent)) %>%
   group_by(eth,year,timesinceent) %>%
   summarise(n=sum(n)) %>%
   group_by(eth,year) %>%
   mutate(roll_aver=rollmean(n,3,fill=NA)) %>%
 ggplot(aes(x=timesinceent,group=1)) + # year,color=factor(year)
   facet_grid(eth~year,scales="free_y") +
-  geom_point(aes(y=n),alpha=1/5) + geom_line(aes(y=roll_aver)) + 
+  geom_point(aes(y=n),alpha=1/5,color="blue") + geom_line(aes(y=roll_aver)) + 
   scale_x_continuous(limits=c(0,NA)) + scale_y_continuous(limits=c(0,NA)) +
   # scale_color_manual(values=gradient_n_pal(c("#132B43", "#56B1F7"))(
   #     seq(0,1,length.out=length(seq.default(2006,2018,2))))) +
@@ -62,9 +62,9 @@ ETS_time_since_entry_imm %>%
   mutate(pred_prev=0.1,sigmaS_coeff=0.1,sigma_S_base=1/1e3) %>% 
   select(!c(n_datapts_prev,suff_data_prev,LT_rate_int) ) %>%
   mutate(simple_pred=sigma_S_base*exp(sigmaS_coeff*age)*pred_prev*imm_vol*exp(
-    sigma_S_base*exp(sigmaS_coeff*(age+age_entry)/2)*(-timesinceent)) ) %>%
+         sigma_S_base*exp(sigmaS_coeff*(age+age_entry)/2)*(-timesinceent)) ) %>%
 ggplot(aes(x=age,y=simple_pred,group=year)) + 
-  facet_grid(eth~year,scales = "free") +
+  facet_grid(eth~year,scales="free") +
   geom_line() + 
   geom_point(aes(y=n),alpha=1/3) +
   scale_y_continuous(limits = c(0,NA)) +
@@ -72,8 +72,18 @@ ggplot(aes(x=age,y=simple_pred,group=year)) +
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # total immigr level
-plot(1975:2019, rowSums(l_cntr_spec_params$India$m_inflow_total_volumes)[1:45]/1e3,ylim=c(0,100),type="b")
-abline(h=c(0,5),col="red")
+par(mfrow = c(2, 2))  # 2 rows, 2 columns of plots
+
+# Loop through each country and plot
+lapply( names(l_cntr_spec_params), function(k_cntr)
+# Plot the data for the country
+plot(1975:2019, rowSums(l_cntr_spec_params[[k_cntr]]$m_inflow_total_volumes)[1:45]/1e3,
+       ylim=c(0,1.02*max(rowSums(l_cntr_spec_params[[k_cntr]]$m_inflow_total_volumes))/1e3), 
+     type="b", main=k_cntr, xlab="", ylab="Value (in thousands)") )
+# abline(h=c(0, 5), col="red") # Add horizontal lines # 
+# Reset the plotting layout back to 1x1
+par(mfrow = c(1, 1))
+
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # plot fits for mortality rates (mort_rate ~ baseline*exp(k*age))

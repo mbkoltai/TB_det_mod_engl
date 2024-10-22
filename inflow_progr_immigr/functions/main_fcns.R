@@ -1,8 +1,17 @@
 ### libraries --------------
-lapply(c("tidyverse","zoo",
-         "deSolve","nleqslv","rootSolve","matlib","Matrix", "limSolve", # solvers/linalg
-         "lhs","socialmixr","httr","tictoc","wpp2019",
-         "tmvtnorm","MASS"), library, character.only=T)
+l_packs <- list()
+l_packs$packages <- c("tidyverse", "zoo", "deSolve", "nleqslv", "rootSolve", "matlib", "Matrix", "limSolve",
+              "lhs", "socialmixr", "httr", "tictoc", "wpp2019", "tmvtnorm", "MASS")
+
+# Check and install missing packages
+l_packs$installed <- l_packs$packages %in% installed.packages()[, "Package"]
+if (any(!l_packs$installed)) {
+  install.packages(l_packs$packages[!l_packs$installed])
+}
+
+# Load the packages
+lapply(l_packs$packages, library, character.only = TRUE)
+rm(l_packs)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # Function to parse named arguments
