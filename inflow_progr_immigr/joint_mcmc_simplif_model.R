@@ -141,7 +141,8 @@ l_regr_mod_simple_mcmc$df <- fcn_regr_mod_simple_mcmc(
     "fitting_array"=l_fitting$fitting_array,
     "switch_year"=2004,
     "Ls_Lf_max"=l_fitting$Ls_Lf_max,
-    "ets_data"=ETS_time_since_entry_imm %>% filter(suff_data_prev) %>% mutate(LT_rate_int=0),
+    "ets_data"=ETS_time_since_entry_imm %>% 
+                  filter(suff_data_prev) %>% mutate(LT_rate_int=0),
     "df_cntr_spec_params"=lapply(names(l_cntr_spec_params), function(x) 
                 l_cntr_spec_params[[x]]$df_fit_par) %>% bind_rows(),
     "l_adapt"=list("adapt_T_F"=T,"epsilon"=1/1e4,
