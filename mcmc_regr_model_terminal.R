@@ -5,7 +5,7 @@ source("inflow_progr_immigr/functions/main_fcns.R")
 # COMMAND
 # nohup Rscript --vanilla mcmc_regr_model_terminal.R \
 # sigma_F=0.23 \
-# slowprogr_baseval=0.17 \
+# slowprogr_baseval=0.001 \
 # slow_progr_expdep=0.05 \
 # p_LT=0.9 \
 # Ls_max=0.5 \
@@ -26,12 +26,13 @@ source("inflow_progr_immigr/functions/main_fcns.R")
 # flag_init_cond_corr=0 > \
 # output/inflow_progr_immigr/mcmc/regr_model/output_regr_mcmc.log 2>&1 &
 
-# nohup Rscript --vanilla mcmc_regr_model_terminal.R sigma_F=0.23 slowprogr_baseval=0.17 \
+# nohup Rscript --vanilla mcmc_regr_model_terminal.R sigma_F=0.23 slowprogr_baseval=0.001 \
 # slow_progr_expdep=0.05 p_LT=0.9 Ls_max=0.5 Lf_max=0.25 switch_year=2004 epsilon=1e-04 \
 # exp_acc_rate=0.25 adapt_start=10 max_scaling=3 cov_weight=0.95 cov_matr_start=5 cov_shift=10 \
 # n_length=10000 step_size_vect_scale=0.05 print_all=100 LT_rate_int=0 \
-# flag_init_cond=0 flag_init_cond_corr=0 > \
-# output/inflow_progr_immigr/mcmc/regr_model/output_regr_mcmc.log 2>&1 &
+# flag_init_cond=0 flag_init_cond_corr=0  \
+# min_datapts=4 min_n_case=3 sigmaF_lower_bound=0.2 \
+# > output/inflow_progr_immigr/mcmc/regr_model/output_regr_mcmc.log 2>&1 &
 
 # CMD LINE ARGS
 # sigma_F=command_arg_vals[1], 
@@ -54,6 +55,9 @@ source("inflow_progr_immigr/functions/main_fcns.R")
 # LT_rate_int=command_arg_vals[18]
 # flag_init_cond=command_arg_vals[19]
 # flag_init_cond_corr=command_arg_vals[20]
+# min_datapts=command_arg_vals[21], 
+# min_n_case=command_arg_vals[22],
+# sigmaF_lower_bound=command_arg_vals[23]
 
 #
 # print arguments
@@ -93,8 +97,14 @@ l_fitting <- list(
                      "slowprogr_baseval"=command_arg_vals[2],     # 1/1e3
                      "slow_progr_expdep"=command_arg_vals[3],     # 0.05
                      "p_LT"=command_arg_vals[4]),                 # 0.6
-  Ls_Lf_max=c("Ls"=command_arg_vals[5], "Lf"=command_arg_vals[6]),# Ls_max, Lf_max
-  lower_bounds=rep(0, 4),
+  Ls_Lf_max=c("Ls"=command_arg_vals[5], 
+              "Lf"=command_arg_vals[6]),# Ls_max, Lf_max
+  min_datapts=command_arg_vals[21], 
+  min_n_case=command_arg_vals[22],
+  lower_bounds=c("sigma_F"=command_arg_vals[23],
+                 "slowprogr_baseval"=0,
+                 "slow_progr_expdep"=0,
+                 "p_LT"=0.6),
   upper_bounds=rep(1, 4)
 )
 
@@ -106,7 +116,8 @@ l_regr_mod_simple_mcmc <- fcn_regr_mod_simple_mcmc(
     "switch_year"=command_arg_vals[7],                            # switch_year
     "Ls_Lf_max"=l_fitting$Ls_Lf_max,
     "ets_data"=ETS_time_since_entry_imm %>% 
-      filter(suff_data_prev) %>% mutate(LT_rate_int=command_arg_vals[18]),
+      filter(n_datapts_prev>=l_fitting$min_datapts | all(n>=l_fitting$min_n_case) ) %>%
+      mutate(LT_rate_int=command_arg_vals[18]),
     "df_cntr_spec_params"=lapply(names(l_cntr_spec_params), function(x) 
       l_cntr_spec_params[[x]]$df_fit_par) %>% bind_rows(),
     "l_adapt"=list("adapt_T_F"=T,
