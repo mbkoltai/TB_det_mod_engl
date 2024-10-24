@@ -135,7 +135,8 @@ l_fitting <- list(
 # pluck(l_cntr_spec_params,"India","df_fit_par")
 
 # RUN MCMC
-l_regr_mod_simple_mcmc <- fcn_regr_mod_simple_mcmc(
+l_regr_mod_simple_mcmc <- list()
+l_regr_mod_simple_mcmc$df <- fcn_regr_mod_simple_mcmc(
   list_all_inputs=list(
     "fitting_array"=l_fitting$fitting_array,
     "switch_year"=2004,
@@ -156,15 +157,20 @@ l_regr_mod_simple_mcmc <- fcn_regr_mod_simple_mcmc(
 # plot mcmc evol
 l_regr_mod_simple_mcmc %>% 
   pivot_longer(!n_it) %>%
-  filter(n_it>3.8e3) %>%
+  filter(n_it>4e3) %>%
 ggplot(aes(x=n_it,y=value)) + 
   facet_wrap(~name,scales="free_y") +
   geom_line() + 
   theme_bw() # + scale_y_continuous(limits=c(0,NA))
+
+l_regr_mod_simple_mcmc$foldername <- paste0("output/inflow_progr_immigr/mcmc/regr_model/",
+      paste0(names(l_fitting$Ls_Lf_max),l_fitting$Ls_Lf_max,collapse="_"),"/",
+      paste0( gsub("_","",colnames(l_regr_mod_simple_mcmc$df %>% select(-LLH,-accept_rate,-n_it))),
+              signif(unlist(array( colMeans(l_regr_mod_simple_mcmc$df %>% filter(n_it>4e3) %>%
+                          select(-LLH,-accept_rate,-n_it) ))),3), collapse="_"),"/" )
+  
 if (F){
-  paste0("output/inflow_progr_immigr/mcmc/regr_model/",
-         "Ls1e+07_Lf1e+07/sigmaF0.061_slowprogrbaseval0.00063_slowprogrexpdep0.069_pLT1/",
-                         "mcmc_chain.png") %>%
+  paste0(l_regr_mod_simple_mcmc$foldername,"mcmc_chain.png") %>%
     ggsave(width=32,height=20,units="cm")
 }
 
@@ -172,7 +178,8 @@ if (F){
 l_regr_mod_simple_mcmc %>% 
   filter(n_it>3.8e3) %>%
   select(-LLH,-accept_rate,-n_it) %>%
-  ggpairs() + theme_bw()
+ggpairs(lower=list(continuous = wrap("points",alpha=1/3))) +
+  theme_bw()
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 

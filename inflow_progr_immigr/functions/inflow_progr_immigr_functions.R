@@ -124,31 +124,31 @@ fcn_join_ets_paramlists <- function(df_ets,df_cntr_spec_pars,
     
     df_ets <- df_ets %>% 
       mutate(p_LT=ifelse(year_entry<switch_year,fitting_array$p_LT,p_LT))
-      
+    
   }
   
   ( df_ets %>%
-        mutate(sigma_S=with(fitting_array,slowprogr_baseval*exp(slow_progr_expdep*age)),
-           # constant (parametric) terms of incidence, coming from diff sources: [Ls,Lt] x [LT,ST]
-           incid_const_Ls_LT=sigma_S*(p_LT*imm_vol*exp( -(
-             (delta0/gamma_death)*exp(gamma_death*(age_entry+timesinceent)) + 
-               with(fitting_array,slowprogr_baseval/slow_progr_expdep)*exp(
-                 fitting_array$slow_progr_expdep*(age_entry+timesinceent)) + 
-               LT_rate_int*timesinceent ) )),
-           incid_const_Ls_ST=sigma_S*((1-p_LT)*imm_vol*exp( -(
-             (delta0/gamma_death)*exp(gamma_death*(age_entry+timesinceent)) + 
-               with(fitting_array,slowprogr_baseval/slow_progr_expdep)*exp(
-                 fitting_array$slow_progr_expdep*(age_entry+timesinceent)) +
-               ST_em_rate*timesinceent ) )),
-           incid_const_Lf_LT=fitting_array$sigma_F*(
-             p_LT*imm_vol*exp(- ( (LT_rate_int+fitting_array$sigma_F)*timesinceent + 
-                                    (delta0/gamma_death)*exp(gamma_death*(age_entry+timesinceent))) )),
-           incid_const_Lf_ST=fitting_array$sigma_F*(
-             (1-p_LT)*imm_vol*exp(- ((ST_em_rate+fitting_array$sigma_F)*timesinceent + 
-                                       (delta0/gamma_death)*exp(gamma_death*(age_entry+timesinceent))) )),
-           # sum the terms by latent type
-           incid_const_Lf=incid_const_Lf_LT+incid_const_Lf_ST,
-           incid_const_Ls=incid_const_Ls_LT+incid_const_Ls_ST ))[,col_names]
+      mutate(sigma_S=with(fitting_array,slowprogr_baseval*exp(slow_progr_expdep*age)),
+             # constant (parametric) terms of incidence, coming from diff sources: [Ls,Lt] x [LT,ST]
+             incid_const_Ls_LT=sigma_S*(p_LT*imm_vol*exp( -(
+               (delta0/gamma_death)*exp(gamma_death*(age_entry+timesinceent)) + 
+                 with(fitting_array,slowprogr_baseval/slow_progr_expdep)*exp(
+                   fitting_array$slow_progr_expdep*(age_entry+timesinceent)) + 
+                 LT_rate_int*timesinceent ) )),
+             incid_const_Ls_ST=sigma_S*((1-p_LT)*imm_vol*exp( -(
+               (delta0/gamma_death)*exp(gamma_death*(age_entry+timesinceent)) + 
+                 with(fitting_array,slowprogr_baseval/slow_progr_expdep)*exp(
+                   fitting_array$slow_progr_expdep*(age_entry+timesinceent)) +
+                 ST_em_rate*timesinceent ) )),
+             incid_const_Lf_LT=fitting_array$sigma_F*(
+               p_LT*imm_vol*exp(- ( (LT_rate_int+fitting_array$sigma_F)*timesinceent + 
+                                      (delta0/gamma_death)*exp(gamma_death*(age_entry+timesinceent))) )),
+             incid_const_Lf_ST=fitting_array$sigma_F*(
+               (1-p_LT)*imm_vol*exp(- ((ST_em_rate+fitting_array$sigma_F)*timesinceent + 
+                                         (delta0/gamma_death)*exp(gamma_death*(age_entry+timesinceent))) )),
+             # sum the terms by latent type
+             incid_const_Lf=incid_const_Lf_LT+incid_const_Lf_ST,
+             incid_const_Ls=incid_const_Ls_LT+incid_const_Ls_ST ))[,col_names]
   
 }
 

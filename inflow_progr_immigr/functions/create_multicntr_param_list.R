@@ -178,28 +178,28 @@ l_data$l_ONS_data$init_cond_1975$census_1981_CoB_inferred_age_distr <- read_csv(
 # "Pensionable age and over"  -> 65-90 -> 10
 
 l_data$l_ONS_data$init_cond_1975$init_cond_1975_estim <- with(l_data$l_ONS_data$init_cond_1975,
-                 left_join(census_1981_CoB_inferred_age_distr %>%
-                 group_by(CoB) %>% 
-                 mutate(prop=value/sum(value),
-                 CoB=ifelse(grepl("Africa",CoB),"Sub_Saharan_Africa",CoB)),
-                 cumul_imm_1975_1980 ) %>% ungroup() %>%
-                 mutate(tot_imm_by_age=tot_imm_1975_1980*prop,
-                        value_corr=value-tot_imm_by_age,
-                        n_age_brs=case_when(grepl("Aged 0-4",age) ~ 2,
-                              grepl("5-15",age) ~ 4,
-                              grepl("16-29",age) ~ 6,
-                              grepl("Aged 30-44",age) ~ 6,
-                              grepl("45 to pensionable",age) ~ 8,
-                              grepl("and over",age) ~ 10) ) )
+                                                              left_join(census_1981_CoB_inferred_age_distr %>%
+                                                                          group_by(CoB) %>% 
+                                                                          mutate(prop=value/sum(value),
+                                                                                 CoB=ifelse(grepl("Africa",CoB),"Sub_Saharan_Africa",CoB)),
+                                                                        cumul_imm_1975_1980 ) %>% ungroup() %>%
+                                                                mutate(tot_imm_by_age=tot_imm_1975_1980*prop,
+                                                                       value_corr=value-tot_imm_by_age,
+                                                                       n_age_brs=case_when(grepl("Aged 0-4",age) ~ 2,
+                                                                                           grepl("5-15",age) ~ 4,
+                                                                                           grepl("16-29",age) ~ 6,
+                                                                                           grepl("Aged 30-44",age) ~ 6,
+                                                                                           grepl("45 to pensionable",age) ~ 8,
+                                                                                           grepl("and over",age) ~ 10) ) )
 # distribute to age brackets
 
 if (joint_CoB_UK_params$flag_init_cond_corr) { 
-ll <- lapply(lapply(names(l_cntr_spec_params), function(x)
-  list(val=(l_data$l_ONS_data$init_cond_1975$init_cond_1975_estim %>%
-              filter(CoB %in% x) %>% mutate(age_br_val=value_corr/n_age_brs))$age_br_val,
-       n_rep=(l_data$l_ONS_data$init_cond_1975$init_cond_1975_estim %>%
-                filter(CoB %in% x) %>% mutate(age_br_val=value_corr/n_age_brs))$n_age_brs)  ), 
-  function(x) rep(x$val, x$n_rep) )
+  ll <- lapply(lapply(names(l_cntr_spec_params), function(x)
+    list(val=(l_data$l_ONS_data$init_cond_1975$init_cond_1975_estim %>%
+                filter(CoB %in% x) %>% mutate(age_br_val=value_corr/n_age_brs))$age_br_val,
+         n_rep=(l_data$l_ONS_data$init_cond_1975$init_cond_1975_estim %>%
+                  filter(CoB %in% x) %>% mutate(age_br_val=value_corr/n_age_brs))$n_age_brs)  ), 
+    function(x) rep(x$val, x$n_rep) )
 } else {
   ll <- lapply(lapply(names(l_cntr_spec_params), function(x)
     list(val=(l_data$l_ONS_data$init_cond_1975$init_cond_1975_estim %>%
@@ -207,8 +207,8 @@ ll <- lapply(lapply(names(l_cntr_spec_params), function(x)
          n_rep=(l_data$l_ONS_data$init_cond_1975$init_cond_1975_estim %>%
                   filter(CoB %in% x) %>% mutate(age_br_val=value/n_age_brs))$n_age_brs)  ), 
     function(x) rep(x$val, x$n_rep) )
-    
-  }
+  
+}
 
 names(ll) <- names(l_cntr_spec_params)
 
@@ -276,12 +276,12 @@ for (k_cntr in names(l_cntr_spec_params)) {
   
   l_cntr_spec_params[[k_cntr]]$ST_em_rate <- (-1/2)*log(1/2) # (-1/5)*log(0.1) # (-1/2)*log(1/2)
   l_cntr_spec_params[[k_cntr]]$df_fit_par <- with(l_cntr_spec_params[[k_cntr]], data.frame(eth=k_cntr,
-                              age_entry=0:(length(p_LT)-1),
-                              p_LT=p_LT,
-                              ST_em_rate=ST_em_rate,
-                              # LT_em_rate=LT_em_rate,
-                              delta0=uk_death_expfit$delta0,
-                              gamma_death=uk_death_expfit$gamma_death))
+                                                                                           age_entry=0:(length(p_LT)-1),
+                                                                                           p_LT=p_LT,
+                                                                                           ST_em_rate=ST_em_rate,
+                                                                                           # LT_em_rate=LT_em_rate,
+                                                                                           delta0=uk_death_expfit$delta0,
+                                                                                           gamma_death=uk_death_expfit$gamma_death))
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -292,7 +292,7 @@ for (k_cntr in names(l_cntr_spec_params)) {
 
 # clean up list of variables
 rm(list=ls()[(nchar(ls())<6 & !grepl("=",ls())) | grepl("flag",ls()) | 
-      grepl("flag_init_cond|fcn_CoB_death_rate_byage|k_cntr|vars_to_rm|url|dupl_col|k_multi|lbunch",ls())] )
+               grepl("flag_init_cond|fcn_CoB_death_rate_byage|k_cntr|vars_to_rm|url|dupl_col|k_multi|lbunch",ls())] )
 
 
 
