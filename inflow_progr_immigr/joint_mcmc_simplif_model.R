@@ -56,7 +56,29 @@ paste0("output/ETS_plots/ETS_time_since_entry/ethns_by_t_since_entry_year.png") 
   ggsave(width=32,height=24,units="cm")
 }
 
-# test: if we assume x% prevalence and a progression rate, what would be the cases next year
+# PLOT number of cases by yr-of-immigr
+ETS_time_since_entry_imm %>%
+  group_by(age_entry,year_entry,eth) %>%
+  summarise(n=sum(n)) %>%
+  ungroup() %>%
+  complete(year_entry=full_seq(year_entry,1),
+           age_entry=full_seq(age_entry,1)) %>%
+  filter(!is.na(eth)) %>% #  %in% "India"
+  mutate(decade=paste0(floor(year_entry/10)*10,"s"),
+         year_ind=year_entry %% 10) %>%
+  ggplot(aes(x=age_entry,y=n,group=year_ind,color=(year_ind))) + 
+  facet_grid(eth~decade,scales="free_y") + # ,ncol=7
+  geom_point(alpha=1/4) + geom_line() +
+  theme_bw() # limits=c(0,NA) # scale_y_log10() + 
+if (F){
+  with(l_fitting, paste0("output/ETS_plots/",
+                         "foreign_born_case_numbers_age_year_entry.png") ) %>%
+    ggsave(width=32,height=20,units="cm")
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# test: if we assume x% prevalence and a progression rate, 
+#  what would be the cases next year
 ETS_time_since_entry_imm %>% 
   filter(timesinceent==20) %>%
   mutate(pred_prev=0.1,sigmaS_coeff=0.1,sigma_S_base=1/1e3) %>% 
@@ -84,7 +106,20 @@ plot(1975:2019, rowSums(l_cntr_spec_params[[k_cntr]]$m_inflow_total_volumes)[1:4
 # Reset the plotting layout back to 1x1
 par(mfrow = c(1, 1))
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# PLOT p_LT proportion by age (MigrantJ data)
+lapply(names(l_cntr_spec_params), function(x) 
+  l_cntr_spec_params[[x]]$df_fit_par) %>% 
+  bind_rows() %>% select(eth,age_entry,p_LT) %>% unique() %>%
+  ggplot(aes(x=age_entry,y=p_LT)) + facet_wrap(~eth) +
+  geom_line() + scale_y_continuous(limits=c(0,1)) + 
+  theme_bw()
+if (F) {
+  with(l_fitting, "output/demogr_migration_data_plots/pLT_prop_by_age.png" ) %>%
+    ggsave(width=32,height=20,units="cm")
+}
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # plot fits for mortality rates (mort_rate ~ baseline*exp(k*age))
 if (F) {
@@ -96,6 +131,7 @@ lines(x=(0:35)*2.5+1.25,
            delta0*exp(gamma_death*((0:35)*2.5+1.25)) ),ylab="mort rate/yr",col="darkgreen")
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # fitting prevalences as regression problem
@@ -124,12 +160,16 @@ lines(x=(0:35)*2.5+1.25,
 
 # fitting params
 l_fitting <- list(
-    fitting_array=list("sigma_F"=1/4,
+    fitting_array=list("sigma_F"=1/3,
                         "slowprogr_baseval"=1/1e3,
                         "slow_progr_expdep"=0.05,
                         "p_LT"=0.6),
-    Ls_Lf_max=c("Ls"=1,"Lf"=1),
-    lower_bounds=rep(0, 4),
+    Ls_Lf_max=c("Ls"=0.35,"Lf"=0.05),
+    min_datapts=4,
+    lower_bounds=c("sigma_F"=1/5,
+                   "slowprogr_baseval"=0,
+                   "slow_progr_expdep"=0,
+                   "p_LT"=0.6),
     upper_bounds=rep(1, 4) )
 
 # pluck(l_cntr_spec_params,"India","df_fit_par")
@@ -141,8 +181,8 @@ l_regr_mod_simple_mcmc$df <- fcn_regr_mod_simple_mcmc(
     "fitting_array"=l_fitting$fitting_array,
     "switch_year"=2004,
     "Ls_Lf_max"=l_fitting$Ls_Lf_max,
-    "ets_data"=ETS_time_since_entry_imm %>% 
-                  filter(suff_data_prev) %>% mutate(LT_rate_int=0),
+    "ets_data"=ETS_time_since_entry_imm %>% mutate(LT_rate_int=0) %>% 
+                  filter(n_datapts_prev>=l_fitting$min_datapts),
     "df_cntr_spec_params"=lapply(names(l_cntr_spec_params), function(x) 
                 l_cntr_spec_params[[x]]$df_fit_par) %>% bind_rows(),
     "l_adapt"=list("adapt_T_F"=T,"epsilon"=1/1e4,
@@ -150,85 +190,69 @@ l_regr_mod_simple_mcmc$df <- fcn_regr_mod_simple_mcmc(
   l_cov=list(cov_weight=0.95,cov_matr_start=5,cov_shift=10),
   lower_bounds=l_fitting$lower_bounds,
   upper_bounds=l_fitting$upper_bounds,
-  n_length=2e4,
-  step_size_vect=as.numeric(l_fitting$fitting_array)/20,
+  n_length=200,
+  step_size_vect=as.numeric(l_fitting$fitting_array)/10,
   print_every_nth=list(all_T_F=T,all=10,
                        accept_T_F=T,accept_n=1,acc_val=F))
 
 # plot mcmc evol
-l_regr_mod_simple_mcmc %>% 
+# cutoff for burnin
+l_regr_mod_simple_mcmc$cutoff <- c(NA,20)[2]
+# plot
+l_regr_mod_simple_mcmc$df %>% 
   pivot_longer(!n_it) %>%
-  filter(n_it>4e3) %>%
+  filter(n_it>ifelse(is.na(l_regr_mod_simple_mcmc$cutoff),0,
+                     l_regr_mod_simple_mcmc$cutoff)) %>%
 ggplot(aes(x=n_it,y=value)) + 
   facet_wrap(~name,scales="free_y") +
-  geom_line() + 
-  theme_bw() # + scale_y_continuous(limits=c(0,NA))
-
-l_regr_mod_simple_mcmc$foldername <- paste0("output/inflow_progr_immigr/mcmc/regr_model/",
-      paste0(names(l_fitting$Ls_Lf_max),l_fitting$Ls_Lf_max,collapse="_"),"/",
-      paste0( gsub("_","",colnames(l_regr_mod_simple_mcmc$df %>% select(-LLH,-accept_rate,-n_it))),
-              signif(unlist(array( colMeans(l_regr_mod_simple_mcmc$df %>% filter(n_it>4e3) %>%
-                          select(-LLH,-accept_rate,-n_it) ))),3), collapse="_"),"/" )
-  
+  geom_line() + theme_bw()
 if (F){
   paste0(l_regr_mod_simple_mcmc$foldername,"mcmc_chain.png") %>%
     ggsave(width=32,height=20,units="cm")
 }
 
+
+# remove burnin, keep iters n>cutoff
+l_regr_mod_simple_mcmc$ret_vals_mean <- colMeans(l_regr_mod_simple_mcmc$df %>% 
+                                              filter(n_it>l_regr_mod_simple_mcmc$cutoff) %>%
+                                              select(-LLH,-accept_rate,-n_it) )
+l_regr_mod_simple_mcmc$foldername <- paste0("output/inflow_progr_immigr/mcmc/regr_model/",
+        paste0(names(l_fitting$Ls_Lf_max),l_fitting$Ls_Lf_max,collapse="_"),"/",
+        paste0( gsub("_","",colnames(l_regr_mod_simple_mcmc$df %>% select(-LLH,-accept_rate,-n_it))),
+                signif(unlist(array(l_regr_mod_simple_mcmc$ret_vals_mean)),3), 
+                collapse="_"),"/" )
+
 # library(GGally)
-l_regr_mod_simple_mcmc %>% 
-  filter(n_it>3.8e3) %>%
+l_regr_mod_simple_mcmc$df %>% 
+  filter(n_it>l_regr_mod_simple_mcmc$cutoff) %>%
   select(-LLH,-accept_rate,-n_it) %>%
 ggpairs(lower=list(continuous = wrap("points",alpha=1/3))) +
   theme_bw()
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# for individual param values
-
-# PLOT number of cases by yr-of-immigr
-ETS_time_since_entry_imm %>%
-  group_by(age_entry,year_entry,eth) %>%
-  summarise(n=sum(n)) %>%
-  ungroup() %>%
-  complete(year_entry=full_seq(year_entry,1),
-           age_entry=full_seq(age_entry,1)) %>%
-  filter(!is.na(eth)) %>% #  %in% "India"
-  mutate(decade=paste0(floor(year_entry/10)*10,"s"),
-         year_ind=year_entry %% 10) %>%
-  ggplot(aes(x=age_entry,y=n,group=year_ind,color=(year_ind))) + 
-  facet_grid(eth~decade,scales="free_y") + # ,ncol=7
-  geom_point(alpha=1/4) + geom_line() +
-  theme_bw() # limits=c(0,NA) # scale_y_log10() + 
 if (F){
-  with(l_fitting, paste0("output/ETS_plots/",
-            "foreign_born_case_numbers_age_year_entry.png") ) %>%
+  paste0(l_regr_mod_simple_mcmc$foldername,"corner_plots.png") %>%
     ggsave(width=32,height=20,units="cm")
 }
 
-# PLOT p_LT proportion by age (MigrantJ data)
-lapply(names(l_cntr_spec_params), function(x) 
-  l_cntr_spec_params[[x]]$df_fit_par) %>% 
-  bind_rows() %>% select(eth,age_entry,p_LT) %>% unique() %>%
-ggplot(aes(x=age_entry,y=p_LT)) + facet_wrap(~eth) +
-  geom_line() + scale_y_continuous(limits=c(0,1)) + 
-  theme_bw()
-if (F) {
-with(l_fitting, "output/demogr_migration_data_plots/pLT_prop_by_age.png" ) %>%
-  ggsave(width=32,height=20,units="cm")
-}
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# for individual param values
 
 # guess or best val from mcmc
-l_fitting <- list(
-  # fitting_array=c(tail(l_regr_mod_simple_mcmc,1)[,c("sigma_F","slowprogr_baseval","slow_progr_expdep","p_LT")]),
-  fitting_array=list("sigma_F"=1/4,   "slowprogr_baseval"=1/3000,   "slow_progr_expdep"=0.08,   "p_LT"=1), 
-  Ls_Lf_max=c("Ls"=1,"Lf"=1),
-  lower_bounds=rep(0,4),
-  upper_bounds=rep(1,4))
+l_fitting$fitting_array <- as.list(l_regr_mod_simple_mcmc$ret_vals_mean)
+# <- list(fitting_array=list("sigma_F"=1/4,"slowprogr_baseval"=1/3000,
+#                           "slow_progr_expdep"=0.08,"p_LT"=1), 
+  # Ls_Lf_max=c("Ls"=1,"Lf"=1),  # lower_bounds=rep(0,4), # upper_bounds=rep(1,4))
+l_fitting$foldername <- with(l_fitting,
+    paste0("output/inflow_progr_immigr/mcmc/regr_model/",
+        paste0(names(Ls_Lf_max),Ls_Lf_max,collapse="_"),"/", 
+        paste0( gsub("_","",names(fitting_array)), 
+          signif(unlist(fitting_array),3),collapse="_"),"/"))
 
 # concatenate with fitting params
-ets_with_param_est <- fcn_join_ets_paramlists(
-                    df_ets=ETS_time_since_entry_imm[ETS_time_since_entry_imm$suff_data_prev,] %>%
+l_regr_out <- list()
+l_regr_out$ets_with_param_est <- fcn_join_ets_paramlists(
+                    df_ets=ETS_time_since_entry_imm %>% 
+                      filter(n_datapts_prev>=l_fitting$min_datapts) %>%
                       mutate(LT_rate_int=0),
                     df_cntr_spec_pars=lapply(names(l_cntr_spec_params), 
                          function(x) l_cntr_spec_params[[x]]$df_fit_par) %>% 
@@ -237,16 +261,19 @@ ets_with_param_est <- fcn_join_ets_paramlists(
                                 "preval_id", "incid_const_Lf","incid_const_Ls","n"),
                     fitting_array=l_fitting$fitting_array,
                     switch_year=2004)
+#
 # col_names=c("eth","year_entry","age_entry","timesinceent","imm_vol",
 #            "ST_em_rate","LT_rate_int","p_LT","sigma_S",
 #            "preval_id","incid_const_Lf","incid_const_Ls","n")
+#
 # DEFAULT: col_names=c("preval_id", "incid_const_Lf","incid_const_Ls","n"),
 
 
 # !! taking matrix inverse leads to negative values, we need [0,1] -> need constraints
 # library(limSolve) -> lsei()
-l_regr_out <- list(); l_regr_out$fit_out <- vector("list", length(unique(ets_with_param_est$preval_id)))
-l_regr_out$ets_split <- split(ets_with_param_est, ets_with_param_est$preval_id)
+l_regr_out$fit_out <- vector("list", length(unique(l_regr_out$ets_with_param_est$preval_id)))
+l_regr_out$ets_split <- split(l_regr_out$ets_with_param_est, 
+                              l_regr_out$ets_with_param_est$preval_id)
 
 
 tic()
@@ -256,6 +283,11 @@ l_regr_out$fit_out <- lapply(seq_along(l_regr_out$ets_split), function(k_ct) {
              # col_names=c("incid_const_Lf","incid_const_Ls"),
              up_lims=l_fitting$Ls_Lf_max ) })
 toc()
+# string for plot titles
+l_regr_out$title_str <- paste0( paste0(paste0(names(l_fitting$fitting_array),"=",
+                            signif(unlist(l_fitting$fitting_array),2)),collapse=","),
+                            "| Ls_Lf_max=[",with(l_fitting,paste0(Ls_Lf_max,collapse=",")),
+                            "] | LLH=",round(sum((l_regr_out$fit_out %>% bind_rows())$LLH)) )
 
 # LLH
 sum(unlist(lapply(l_regr_out$fit_out, function(x) x$LLH)))
@@ -280,18 +312,11 @@ ggplot(aes(x=timesinceent)) +
   facet_grid(eth~year,scales="free") +
   geom_point(aes(y=n_case),alpha=1/4,col="blue") + 
   geom_line(aes(y=n_pred)) + # ,alpha=1/2
-  ggtitle(label=paste0( with(l_fitting,paste0(paste0(names(fitting_array),"=",
-                  signif(unlist(fitting_array),2)),collapse=", ")),
-                " | LLH=",round(sum((l_regr_out$fit_out %>% bind_rows())$LLH))),
-          subtitle=with(l_fitting,paste0("max_",names(Ls_Lf_max),"=",Ls_Lf_max,collapse=",")) ) +
+  ggtitle(label=l_regr_out$title_str ) +
   theme_bw() # scale_y_log10() + 
 # save
 if (F) {
-  with(l_fitting, paste0("output/inflow_progr_immigr/mcmc/regr_model/",
-                         paste0(names(Ls_Lf_max),Ls_Lf_max,collapse="_"),"/", 
-                         paste0( gsub("_","",names(fitting_array)), 
-                                 signif(unlist(fitting_array),2),collapse="_"),
-                         "/cases_by_tsinceent.png")) %>%
+  paste0(l_fitting$foldername,"cases_by_tsinceent.png") %>%
     ggsave(width=33,height=16,units="cm")
 }
 
@@ -304,24 +329,18 @@ ggplot(aes(x=age)) +
   facet_grid(eth~year,scales="free") +
   geom_point(aes(y=n_case),alpha=1/4,col="blue") + 
   geom_line(aes(y=n_pred)) + # ,alpha=1/2
-  ggtitle(label=paste0( paste0(paste0(names(l_fitting$fitting_array),"=",
-                  signif(unlist(l_fitting$fitting_array),2)),collapse=","),
-                  " | LLH=",round(sum((l_regr_out$fit_out %>% bind_rows())$LLH)) ),
-          subtitle=with(l_fitting,paste0("max_",names(Ls_Lf_max),"=",Ls_Lf_max,collapse=",")) ) +
+  ggtitle(label=l_regr_out$title_str) +
   theme_bw() # scale_y_log10() +
 # save
 if (F) {
-  with(l_fitting, 
-       paste0("output/inflow_progr_immigr/mcmc/regr_model/",
-       paste0(names(Ls_Lf_max),Ls_Lf_max,collapse="_"),"/", 
-       paste0( gsub("_","",names(fitting_array)), 
-            signif(unlist(fitting_array),2),collapse="_"),"/cases_by_age.png")) %>% 
+  paste0(l_fitting$foldername,"cases_by_age.png") %>% 
     ggsave(width=33,height=16,units="cm")
 }
 
 
 # predicted prevalences for yr of entry
-l_regr_out$pred_vals_completed <- l_regr_out$fit_data_joined %>%
+l_regr_out$pred_vals_completed <- list()
+l_regr_out$pred_vals_completed$df <- l_regr_out$fit_data_joined %>%
   select(eth,year_entry,age_entry,prev_Lf_entry,prev_Ls_entry) %>%
   unique() %>% # arrange(eth,year_entry,age_entry) %>%
   complete(year_entry = full_seq(year_entry, 1),
@@ -330,22 +349,23 @@ l_regr_out$pred_vals_completed <- l_regr_out$fit_data_joined %>%
   filter(!all(is.na(prev_Lf_entry)))
 
 # PLOT inferred prevalences
-
-l_prev_var_eth <- list()
-l_prev_var_eth$k_cutoff <- 1
-l_prev_var_eth$names <- lapply(1:8, function(x) unlist(c(expand.grid(c("Lf", "Ls"), 
+l_regr_out$pred_vals_completed$l_prev_var_eth <- list()
+l_regr_out$pred_vals_completed$l_prev_var_eth$k_cutoff <- 1
+l_regr_out$pred_vals_completed$l_prev_var_eth$names <- lapply(1:8, 
+      function(x) unlist(c(expand.grid(c("Lf", "Ls"), 
       names(l_cntr_spec_params),stringsAsFactors=F)[x,])))
 
-l_prev_var_eth$plots <- lapply(l_prev_var_eth$names, function(x_var_eth)
-left_join(l_regr_out$pred_vals_completed,
+l_regr_out$pred_vals_completed$l_prev_var_eth$plots <- lapply(
+  l_regr_out$pred_vals_completed$l_prev_var_eth$names, function(x_var_eth)
+left_join(l_regr_out$pred_vals_completed$df,
           ETS_time_since_entry_imm %>% 
             select(eth,year_entry,age_entry,n_datapts_prev) %>% 
             unique() ) %>%
   filter(grepl(x_var_eth["Var2"],eth)  ) %>% # & n_datapts_prev>=k_cutoff
   pivot_longer(c(prev_Lf_entry,prev_Ls_entry)) %>% # rowwise() %>%
-  filter(!is.na(value) & grepl(x_var_eth["Var1"],name) & 
-         value < l_fitting$Ls_Lf_max[x_var_eth["Var1"]]*0.9999 ) %>% #  & value>0 
-  filter(value <= l_prev_var_eth$k_cutoff) %>% 
+  filter(!is.na(value) & grepl(x_var_eth["Var1"],name)  ) %>% #  & value>0 
+  # & value < l_fitting$Ls_Lf_max[x_var_eth["Var1"]]*0.9999
+  # filter(value <= l_regr_out$pred_vals_completed$l_prev_var_eth$k_cutoff) %>% 
   group_by(year_entry) %>%
   complete(age_entry=full_seq(age_entry, 1)) %>%
     filter(!is.na(year_entry)) %>%
@@ -354,27 +374,24 @@ ggplot(aes(x=age_entry,y=value,group=1)) + #
   geom_line() + geom_point(alpha=1/4) + # aes(size=n_datapts_prev),geom_line() + 
   ggtitle(label=paste0(x_var_eth["Var1"],
                        " preval estims: ", x_var_eth["Var2"]), 
-    subtitle=paste0( paste0(paste0(names(l_fitting$fitting_array),"=",
-            signif(unlist(l_fitting$fitting_array),2)),collapse=","),
-            "| Ls_Lf_max=[",with(l_fitting,paste0(Ls_Lf_max,collapse=",")),
-             "] | LLH=",round(sum((l_regr_out$fit_out %>% bind_rows())$LLH)) ) ) +
+    subtitle=l_regr_out$title_str ) +
   xlab("age of entry") + ylab("prevalence in year of entry (1=100%)") + 
   scale_y_continuous(limits=c(0,NA)) + # expand_limits(y=0.1) +
-  theme_bw() + theme(legend.position="none") )
+  theme_bw() + theme(legend.position="none") 
+) # lapply end
 
 # show plot
-lapply(1:length(l_prev_var_eth$plots), function(k_plot)
+l_regr_out$pred_vals_completed$l_prev_var_eth$plots[[1]]
+
+# SAVE
+lapply(1:length(l_regr_out$pred_vals_completed$l_prev_var_eth$plots), function(k_plot)
 # save # if (T) {  # }
   with(l_fitting, 
-       paste0("output/inflow_progr_immigr/mcmc/regr_model/",
-              paste0(names(Ls_Lf_max),Ls_Lf_max,collapse="_"),"/", 
-              paste0( gsub("_","",names(fitting_array)), 
-                      signif(unlist(fitting_array),2),collapse="_"),
-              "/prevals/",
-              l_prev_var_eth$names[[k_plot]]["Var1"],"_",
-              l_prev_var_eth$names[[k_plot]]["Var2"],".png")) %>%
-  ggsave(plot=l_prev_var_eth$plots[[k_plot]], width=32,height=20,units="cm")
-)
+       paste0(l_fitting$foldername, "prevals/",
+              paste0(l_regr_out$pred_vals_completed$l_prev_var_eth$names[[k_plot]][c("Var1","Var2")],
+                     collapse="_"),".png")) %>%
+  ggsave(plot=l_regr_out$pred_vals_completed$l_prev_var_eth$plots[[k_plot]], 
+         width=32,height=20,units="cm") )
 
 # incid_Lf = sigmaF*prev_Lf, incid_Ls = sigmaS*prev_Ls,
 if (F) {

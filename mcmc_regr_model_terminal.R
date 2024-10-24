@@ -98,7 +98,6 @@ l_fitting <- list(
   upper_bounds=rep(1, 4)
 )
 
-# pluck(l_cntr_spec_params,"India","df_fit_par")
 
 # RUN MCMC
 l_regr_mod_simple_mcmc <- fcn_regr_mod_simple_mcmc(
@@ -123,8 +122,8 @@ l_regr_mod_simple_mcmc <- fcn_regr_mod_simple_mcmc(
   upper_bounds=l_fitting$upper_bounds,
   n_length=command_arg_vals[15],                                   # n_length
   step_size_vect=as.numeric(l_fitting$fitting_array)*command_arg_vals[16], # step_size_vect_scale
-  print_every_nth=list(all_T_F=F,all=command_arg_vals[17],
-                       accept_T_F=F,accept_n=1,acc_val=F)
+  print_every_nth=list(all_T_F=T,all=command_arg_vals[17],
+                       accept_T_F=T,accept_n=5,acc_val=F)
 )
 
 write_csv(file = paste0("output/inflow_progr_immigr/mcmc/regr_model/",
@@ -132,6 +131,5 @@ write_csv(file = paste0("output/inflow_progr_immigr/mcmc/regr_model/",
                   signif(as.numeric(colMeans(l_regr_mod_simple_mcmc %>% 
                    select(names(l_fitting$fitting_array)))),2),collapse="_"),
                         ".csv"), l_regr_mod_simple_mcmc)
-  # }
-  
+
   }
