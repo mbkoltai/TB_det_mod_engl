@@ -4,15 +4,15 @@ source("inflow_progr_immigr/functions/main_fcns.R")
 
 # COMMAND
 # nohup Rscript --vanilla mcmc_regr_model_terminal.R \
-# n_length=10000 step_size_vect_scale=0.05 \
+# n_length=10 step_size_vect_scale=0.05 \
 # min_datapts=4 min_n_case=3 min_sigmaF=0.2 \
-# sigma_F=0.23 slowprogr_baseval=0.001 \
-# slow_progr_expdep=0.05 p_LT=0.9 max_Ls=0.5 max_Lf=0.25 switch_year=2004
+# sigma_F=0.23 slowprogr_baseval=0.001 slow_progr_expdep=0.05 p_LT=0.9 
+# max_Ls=0.5 max_Lf=0.25 switch_year=2004 \
 # epsilon=1e-04 exp_acc_rate=0.25 adapt_start=10 max_scaling=3 \
 # cov_weight=0.95 cov_matr_start=5 cov_shift=10 \
-# print_all=100 print_accept_n=10
-# flag_init_cond=0 flag_init_cond_corr=0  \
-# > output/inflow_progr_immigr/mcmc/regr_model/output_regr_mcmc.log 2>&1 &
+# print_all=100 print_accept_n=10 \
+# flag_init_cond=0 flag_init_cond_corr=0 \
+# > output/inflow_progr_immigr/mcmc/regr_model/output_test_named_args.log 2>&1 &
 
 # print arguments
 print("# cmd line arguments:"); print(length(commandArgs(trailingOnly=TRUE)))
@@ -21,19 +21,21 @@ command_arg_vals <- parse_args(commandArgs(trailingOnly = TRUE)) # as.numeric
 print("# values:"); print(paste0(command_arg_vals,collapse=" | "))
 # print(command_arg_vals["cov_matr_start"]*100)
 
+# should we use an initial condition for 1975?
+flag_init_cond <- (command_arg_vals["flag_init_cond"]==1)
+# should census data of 1981 be adjusted by subtracting 1975-1980 immigration
+flag_init_cond_corr <- (command_arg_vals["flag_init_cond_corr"]==1)
+
+
 if (T) {
   
-  # should we use an initial condition for 1975?
-  flag_init_cond <- (command_arg_vals["flag_init_cond"]==1)
-  # should census data of 1981 be adjusted by subtracting 1975-1980 immigration
-  flag_init_cond_corr <- (command_arg_vals["flag_init_cond_corr"]==1)
 
 # load country-specific params into the list `l_cntr_spec_params`
 source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
     
 # add longterm emigr to ETS dataframe
 ETS_time_since_entry_imm <- ETS_time_since_entry_imm %>%
-  mutate(suff_data_prev=n_datapts_prev>1) %>%
+  # mutate(suff_data_prev=n_datapts_prev>1) %>%
   # weighted average of long-term emigr rate
   rowwise() %>%
   mutate(LT_rate_int=mean(
@@ -53,10 +55,12 @@ l_fitting <- list(
   lower_bounds=c("sigma_F"=command_arg_vals["min_sigmaF"],
                  "slowprogr_baseval"=0,
                  "slow_progr_expdep"=0,
-                 "p_LT"=command_arg_vals["p_LT"]),
+                 "p_LT"=0),
   upper_bounds=rep(1, 4)
 )
 
+
+print("launching MCMC")
 
 # RUN MCMC
 l_regr_mod_simple_mcmc <- fcn_regr_mod_simple_mcmc(
