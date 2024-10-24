@@ -15,15 +15,27 @@ rm(l_packs)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # Function to parse named arguments
+# parse_args <- function(args) {
+#   parsed_args <- list()
+#   for (arg in args) {
+#     key_value <- strsplit(arg, "=")[[1]]
+#     if (length(key_value) == 2) {
+#       parsed_args[[key_value[1]]] <- key_value[2]
+#     }
+#   }
+#   return(parsed_args)
+# }
+
 parse_args <- function(args) {
-  parsed_args <- list()
-  for (arg in args) {
-    key_value <- strsplit(arg, "=")[[1]]
-    if (length(key_value) == 2) {
-      parsed_args[[key_value[1]]] <- key_value[2]
-    }
-  }
-  return(parsed_args)
+  # Split each argument at '=' and create a named list
+  arg_list <- strsplit(args, "=")
+  arg_names <- sapply(arg_list, `[`, 1)  # Get argument names
+  arg_vals <- sapply(arg_list, `[`, 2)   # Get argument values
+  
+  # Convert the values to numeric where possible, keeping names intact
+  numeric_args <- setNames(as.numeric(arg_vals), arg_names)
+  
+  return(numeric_args)
 }
 
 ### get size of objects larger than X Mb (memory) --------------
