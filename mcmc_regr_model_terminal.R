@@ -27,7 +27,7 @@ flag_init_cond <- (command_arg_vals["flag_init_cond"]==1)
 flag_init_cond_corr <- (command_arg_vals["flag_init_cond_corr"]==1)
 
 
-if (T) {
+
   
 
 # load country-specific params into the list `l_cntr_spec_params`
@@ -55,13 +55,15 @@ l_fitting <- list(
   lower_bounds=c("sigma_F"=command_arg_vals["min_sigmaF"],
                  "slowprogr_baseval"=0,
                  "slow_progr_expdep"=0,
-                 "p_LT"=0),
+                 "p_LT"=1/2),
   upper_bounds=rep(1, 4)
 )
 
+print(l_fitting)
 
 print("launching MCMC")
 
+if (F) {
 # RUN MCMC
 l_regr_mod_simple_mcmc <- fcn_regr_mod_simple_mcmc(
   list_all_inputs=list(
