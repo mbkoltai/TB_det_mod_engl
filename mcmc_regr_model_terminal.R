@@ -26,17 +26,11 @@ flag_init_cond <- (command_arg_vals["flag_init_cond"]==1)
 # should census data of 1981 be adjusted by subtracting 1975-1980 immigration
 flag_init_cond_corr <- (command_arg_vals["flag_init_cond_corr"]==1)
 
-
-
-  
-
 # load country-specific params into the list `l_cntr_spec_params`
 source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
     
 # add longterm emigr to ETS dataframe
 ETS_time_since_entry_imm <- ETS_time_since_entry_imm %>%
-  # mutate(suff_data_prev=n_datapts_prev>1) %>%
-  # weighted average of long-term emigr rate
   rowwise() %>%
   mutate(LT_rate_int=mean(
     l_cntr_spec_params[[eth]]$LT_em_rate[(age_entry+1):(age+1)],na.rm=T)) %>%
@@ -48,11 +42,11 @@ l_fitting <- list(
                      "slowprogr_baseval"=command_arg_vals["slowprogr_baseval"],     # 1/1e3
                      "slow_progr_expdep"=command_arg_vals["slow_progr_expdep"],     # 0.05
                      "p_LT"=command_arg_vals["p_LT"]),                 # 0.6
-  Ls_Lf_max=c("Ls"=command_arg_vals["max_Ls"],
-              "Lf"=command_arg_vals["max_Lf"]),# Ls_max, Lf_max
+  Ls_Lf_max=c("Ls"=as.numeric(command_arg_vals["max_Ls"]),
+              "Lf"=as.numeric(command_arg_vals["max_Lf"])),# Ls_max, Lf_max
   min_datapts=command_arg_vals["min_datapts"], 
   min_n_case=command_arg_vals["min_n_case"],
-  lower_bounds=c("sigma_F"=command_arg_vals["min_sigmaF"],
+  lower_bounds=c("sigma_F"=as.numeric(command_arg_vals["min_sigmaF"]),
                  "slowprogr_baseval"=0,
                  "slow_progr_expdep"=0,
                  "p_LT"=1/2),

@@ -294,8 +294,6 @@ for (k_cntr in names(l_cntr_spec_params)) {
 rm(list=ls()[(nchar(ls())<6 & !grepl("=",ls())) | grepl("flag",ls()) | 
                grepl("flag_init_cond|fcn_CoB_death_rate_byage|k_cntr|vars_to_rm|url|dupl_col|k_multi|lbunch",ls())] )
 
-
-
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # fits for mortality rates (mort_rate ~ baseline*exp(k*age))
 

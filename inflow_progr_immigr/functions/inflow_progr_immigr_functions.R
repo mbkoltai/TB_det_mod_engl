@@ -93,8 +93,8 @@ solve_lsei_scaled <- function(x_sel, k_prev_id,
   C_m_scaled <- sweep(C_m, 2, scale_factors, "/")
   n_vals <- as.matrix(x_sel$n)
   
-  prev_sol_lsei <- lsei(A = C_m_scaled, B = n_vals, 
-                        G = rbind(diag(2), -diag(2)), 
+  prev_sol_lsei <- lsei(A = C_m_scaled, B=n_vals,
+                        G = rbind(diag(2), -diag(2)),
                         H = c(0,0, -up_lims["Ls"], -up_lims["Lf"]), type=2)
   
   sol_unscaled <- prev_sol_lsei$X / scale_factors
