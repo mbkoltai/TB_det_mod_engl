@@ -121,13 +121,11 @@ fcn_join_ets_paramlists <- function(df_ets,df_cntr_spec_pars,
                       by=c("eth","age_entry") )
   # p_LT
   if (any(grepl("p_LT",names(fitting_array)))) {
-    
     df_ets <- df_ets %>% 
       mutate(p_LT=ifelse(year_entry<switch_year,fitting_array$p_LT,p_LT))
-    
   }
   
-  ( df_ets %>%
+  df_proc <- df_ets %>%
       mutate(sigma_S=with(fitting_array,slowprogr_baseval*exp(slow_progr_expdep*age)),
              # constant (parametric) terms of incidence, coming from diff sources: [Ls,Lt] x [LT,ST]
              incid_const_Ls_LT=sigma_S*(p_LT*imm_vol*exp( -(
@@ -145,10 +143,14 @@ fcn_join_ets_paramlists <- function(df_ets,df_cntr_spec_pars,
                                       (delta0/gamma_death)*exp(gamma_death*(age_entry+timesinceent))) )),
              incid_const_Lf_ST=fitting_array$sigma_F*(
                (1-p_LT)*imm_vol*exp(- ((ST_em_rate+fitting_array$sigma_F)*timesinceent + 
-                                         (delta0/gamma_death)*exp(gamma_death*(age_entry+timesinceent))) )),
+                                  (delta0/gamma_death)*exp(gamma_death*(age_entry+timesinceent))) )),
              # sum the terms by latent type
              incid_const_Lf=incid_const_Lf_LT+incid_const_Lf_ST,
-             incid_const_Ls=incid_const_Ls_LT+incid_const_Ls_ST ))[,col_names]
+             incid_const_Ls=incid_const_Ls_LT+incid_const_Ls_ST)
+  
+  # print(df_proc[,10:ncol(df_proc)])
+  
+  return(df_proc[,col_names])
   
 }
 
@@ -179,6 +181,12 @@ fcn_regr_mod_simple_mcmc <- function(list_all_inputs,
   for (k_mcmc in 1:n_length) {
     # print(k_mcmc)
     if (k_mcmc==1) {
+      
+      # print("head `df_cntr_spec_params`")
+      # print(head(list_all_inputs$df_cntr_spec_params,3))
+      # print("head `ets_data`")
+      # print(head(list_all_inputs$ets_data %>% select(-eth,-year,-imm_vol,-age),3))
+      
       # create joined dataframe 
       ets_with_par_est <- fcn_join_ets_paramlists(
         df_ets=list_all_inputs$ets_data,
@@ -186,15 +194,22 @@ fcn_regr_mod_simple_mcmc <- function(list_all_inputs,
         fitting_array=list_all_inputs$fitting_array,
         switch_year = list_all_inputs$switch_year)
         
-      # print(ets_with_par_est)
+     # print(list_all_inputs$fitting_array)
+     # print(list_all_inputs$switch_year)
+     # print("ets_with_par_est")
+     # print(head(ets_with_par_est,3)) 
+     
+      # split dataframe
       l_out <- vector("list", length(unique(ets_with_par_est$preval_id)))
       ets_split_filt <- split(ets_with_par_est, ets_with_par_est$preval_id)
+
       # calculate prevalences
       l_out <- lapply(seq_along(ets_split_filt), function(k_ct) {
         solve_lsei(x_sel = ets_split_filt[[k_ct]], 
                    k_prev_id = names(ets_split_filt)[k_ct],
                    # col_names=c("incid_const_Lf","incid_const_Ls"),
                    up_lims=list_all_inputs$Ls_Lf_max ) })
+      
       
       # first iteration
       k_acc = 0
@@ -208,7 +223,7 @@ fcn_regr_mod_simple_mcmc <- function(list_all_inputs,
       if (list_all_inputs$l_adapt$adapt_T_F & k_acc > list_all_inputs$l_adapt$start ) {
         adapt_scaling_val <- exp( log(adapt_scaling_val) + 
                                     ((1 - list_all_inputs$l_adapt$epsilon)^k_mcmc)*( acc_rate[k_acc-1] - 
-                                          list_all_inputs$l_adapt$exp_acc_rate) )
+                                           list_all_inputs$l_adapt$exp_acc_rate) )
         adapt_scaling_val <- min(c(list_all_inputs$l_adapt$max_scaling,adapt_scaling_val))
         # if (k_mcmc %% print_every_nth$all==0) { print(adapt_scaling_val) }
       }
@@ -220,13 +235,13 @@ fcn_regr_mod_simple_mcmc <- function(list_all_inputs,
       # generate prop distrib w/o covariance
       if (all(is.na(lower_bounds))) {
         def_var_term <- rnorm(n=length(fitting_array_acc),
-                          mean = as.numeric(fitting_array_acc), sd = step_size_vect*adapt_scaling_val) } else {
-                          def_var_term <- as.numeric(rtmvnorm(
-                                                    n=1, 
-                                                    mean=as.numeric(fitting_array_acc),
-                                                    sigma=diag((step_size_vect)^2)*adapt_scaling_val,
-                                                    lower = lower_bounds,
-                                                    upper = upper_bounds, algorithm = trunc_alg))
+                              mean = as.numeric(fitting_array_acc), sd = step_size_vect*adapt_scaling_val) } else {
+                                def_var_term <- as.numeric(rtmvnorm(
+                                  n=1, 
+                                  mean=as.numeric(fitting_array_acc),
+                                  sigma=diag((step_size_vect)^2)*adapt_scaling_val,
+                                  lower = lower_bounds,
+                                  upper = upper_bounds, algorithm = trunc_alg))
                                 # print(fitting_array_prop); print(k_acc)
                               }
       # proposal distrib
@@ -242,7 +257,7 @@ fcn_regr_mod_simple_mcmc <- function(list_all_inputs,
         if (all(is.na(lower_bounds))) {
           if (k_acc==(l_cov$cov_matr_start+l_cov$cov_shift)) {print("Covar matrix switched on.")}
           cov_term <- cov_weight*mvrnorm(mu=unlist(fitting_array_acc),
-                          Sigma = cov(datafr_array_acc[l_cov$cov_start:k_acc,])*adapt_scaling_val )
+                                         Sigma = cov(datafr_array_acc[l_cov$cov_start:k_acc,])*adapt_scaling_val )
         } else {
           cov_matrix <- cov(datafr_array_acc[l_cov$cov_matr_start:k_acc,])
           cov_term <- as.numeric(c(rtmvnorm(n=1,

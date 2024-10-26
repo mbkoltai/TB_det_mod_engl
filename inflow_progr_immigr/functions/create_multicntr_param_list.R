@@ -82,7 +82,7 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
   # CoB population dynam
   source("inflow_progr_immigr/functions/cntr_of_orig_pop_model.R")
   joint_CoB_UK_params[["CoB_init_cond"]]=with(joint_CoB_UK_params,
-                             CoB_pop_dyn[nrow(CoB_pop_dyn)-(sim_end_yr-sim_start_yr),])
+                                              CoB_pop_dyn[nrow(CoB_pop_dyn)-(sim_end_yr-sim_start_yr),])
   # time_step for UK model
   joint_CoB_UK_params$t_step_uk=1/4
   
@@ -127,13 +127,13 @@ vars_to_rm <- setdiff(names(joint_CoB_UK_params), c("t_step_uk",
                                                     "slowprogr_baseval",
                                                     "sigma_F",
                                                     "K_age",
-    "age_resol","flag_imm_scaling","max_agelim","n_init_infect",
-    "scale_start_yr","age_rep_struct","LT_emigr","fit_param_names",
-    "scaling_fact_initguess", "slow_progr_expdep",
-    "max_t","last_yr",
-    "fast_emigr_dur", # "val_fast_emigr_dur",
-    "t_emigr_data_start","K_age_CoB","n_switch_yr", # "m_fast_emigr_exps",
-    "immigr_scaling","immigr_scaling_reps","exp_series","all_immigr_sources"))
+                                                    "age_resol","flag_imm_scaling","max_agelim","n_init_infect",
+                                                    "scale_start_yr","age_rep_struct","LT_emigr","fit_param_names",
+                                                    "scaling_fact_initguess", "slow_progr_expdep",
+                                                    "max_t","last_yr",
+                                                    "fast_emigr_dur", # "val_fast_emigr_dur",
+                                                    "t_emigr_data_start","K_age_CoB","n_switch_yr", # "m_fast_emigr_exps",
+                                                    "immigr_scaling","immigr_scaling_reps","exp_series","all_immigr_sources"))
 # remove
 joint_CoB_UK_params[vars_to_rm] = NULL
 joint_CoB_UK_params[joint_CoB_UK_params$fit_param_names]=NULL
@@ -161,61 +161,61 @@ joint_CoB_UK_params$flag_init_cond=flag_init_cond
 joint_CoB_UK_params$flag_init_cond_corr=flag_init_cond_corr
 
 if (joint_CoB_UK_params$flag_init_cond) {
-l_data$l_ONS_data$init_cond_1975$cumul_imm_1975_1980 <- data.frame(CoB=names(l_cntr_spec_params),
-             tot_imm_1975_1980=unlist(lapply(names(l_cntr_spec_params), 
-             function(x) sum(rowSums(l_cntr_spec_params[[x]]$m_inflow_total_volumes)[1:6]) )))
-
-# 
-l_data$l_ONS_data$init_cond_1975$census_1981_CoB_inferred_age_distr <- read_csv(
-  "data/demogr_migration_data/ONS_demographics/1981census/1981_census_CoB_inferred_age_distr.csv")
-
-# split it into 2.5yr brackets
-# "Aged 0-4": 2 (brackets)
-# "Aged 5-15": 4
-# "Aged 16-29": 6
-# "Aged 30-44": 6                
-# "Aged 45 to pensionable age" -> 45-65 -> 8
-# "Pensionable age and over"  -> 65-90 -> 10
-
-l_data$l_ONS_data$init_cond_1975$init_cond_1975_estim <- with(l_data$l_ONS_data$init_cond_1975,
-                                                              left_join(census_1981_CoB_inferred_age_distr %>%
-                                                                          group_by(CoB) %>% 
-                                                                          mutate(prop=value/sum(value),
-                                                                                 CoB=ifelse(grepl("Africa",CoB),"Sub_Saharan_Africa",CoB)),
-                                                                        cumul_imm_1975_1980 ) %>% ungroup() %>%
-                                                                mutate(tot_imm_by_age=tot_imm_1975_1980*prop,
-                                                                       value_corr=value-tot_imm_by_age,
-                                                                       n_age_brs=case_when(grepl("Aged 0-4",age) ~ 2,
-                                                                                           grepl("5-15",age) ~ 4,
-                                                                                           grepl("16-29",age) ~ 6,
-                                                                                           grepl("Aged 30-44",age) ~ 6,
-                                                                                           grepl("45 to pensionable",age) ~ 8,
-                                                                                           grepl("and over",age) ~ 10) ) )
-# distribute to age brackets
-
-if (joint_CoB_UK_params$flag_init_cond_corr) { 
-  ll <- lapply(lapply(names(l_cntr_spec_params), function(x)
-    list(val=(l_data$l_ONS_data$init_cond_1975$init_cond_1975_estim %>%
-                filter(CoB %in% x) %>% mutate(age_br_val=value_corr/n_age_brs))$age_br_val,
-         n_rep=(l_data$l_ONS_data$init_cond_1975$init_cond_1975_estim %>%
-                  filter(CoB %in% x) %>% mutate(age_br_val=value_corr/n_age_brs))$n_age_brs)  ), 
-    function(x) rep(x$val, x$n_rep) )
-} else {
-  ll <- lapply(lapply(names(l_cntr_spec_params), function(x)
-    list(val=(l_data$l_ONS_data$init_cond_1975$init_cond_1975_estim %>%
-                filter(CoB %in% x) %>% mutate(age_br_val=value/n_age_brs))$age_br_val,
-         n_rep=(l_data$l_ONS_data$init_cond_1975$init_cond_1975_estim %>%
-                  filter(CoB %in% x) %>% mutate(age_br_val=value/n_age_brs))$n_age_brs)  ), 
-    function(x) rep(x$val, x$n_rep) )
+  l_data$l_ONS_data$init_cond_1975$cumul_imm_1975_1980 <- data.frame(CoB=names(l_cntr_spec_params),
+                                                                     tot_imm_1975_1980=unlist(lapply(names(l_cntr_spec_params), 
+                                                                                                     function(x) sum(rowSums(l_cntr_spec_params[[x]]$m_inflow_total_volumes)[1:6]) )))
   
-}
-
-names(ll) <- names(l_cntr_spec_params)
-
-for (k_cntr in names(l_cntr_spec_params)) {
-  l_cntr_spec_params[[k_cntr]]$init_cond_1975 <- ll[[k_cntr]] 
-}
-
+  # 
+  l_data$l_ONS_data$init_cond_1975$census_1981_CoB_inferred_age_distr <- read_csv(
+    "data/demogr_migration_data/ONS_demographics/1981census/1981_census_CoB_inferred_age_distr.csv")
+  
+  # split it into 2.5yr brackets
+  # "Aged 0-4": 2 (brackets)
+  # "Aged 5-15": 4
+  # "Aged 16-29": 6
+  # "Aged 30-44": 6                
+  # "Aged 45 to pensionable age" -> 45-65 -> 8
+  # "Pensionable age and over"  -> 65-90 -> 10
+  
+  l_data$l_ONS_data$init_cond_1975$init_cond_1975_estim <- with(l_data$l_ONS_data$init_cond_1975,
+                                                                left_join(census_1981_CoB_inferred_age_distr %>%
+                                                                            group_by(CoB) %>% 
+                                                                            mutate(prop=value/sum(value),
+                                                                                   CoB=ifelse(grepl("Africa",CoB),"Sub_Saharan_Africa",CoB)),
+                                                                          cumul_imm_1975_1980 ) %>% ungroup() %>%
+                                                                  mutate(tot_imm_by_age=tot_imm_1975_1980*prop,
+                                                                         value_corr=value-tot_imm_by_age,
+                                                                         n_age_brs=case_when(grepl("Aged 0-4",age) ~ 2,
+                                                                                             grepl("5-15",age) ~ 4,
+                                                                                             grepl("16-29",age) ~ 6,
+                                                                                             grepl("Aged 30-44",age) ~ 6,
+                                                                                             grepl("45 to pensionable",age) ~ 8,
+                                                                                             grepl("and over",age) ~ 10) ) )
+  # distribute to age brackets
+  
+  if (joint_CoB_UK_params$flag_init_cond_corr) { 
+    ll <- lapply(lapply(names(l_cntr_spec_params), function(x)
+      list(val=(l_data$l_ONS_data$init_cond_1975$init_cond_1975_estim %>%
+                  filter(CoB %in% x) %>% mutate(age_br_val=value_corr/n_age_brs))$age_br_val,
+           n_rep=(l_data$l_ONS_data$init_cond_1975$init_cond_1975_estim %>%
+                    filter(CoB %in% x) %>% mutate(age_br_val=value_corr/n_age_brs))$n_age_brs)  ), 
+      function(x) rep(x$val, x$n_rep) )
+  } else {
+    ll <- lapply(lapply(names(l_cntr_spec_params), function(x)
+      list(val=(l_data$l_ONS_data$init_cond_1975$init_cond_1975_estim %>%
+                  filter(CoB %in% x) %>% mutate(age_br_val=value/n_age_brs))$age_br_val,
+           n_rep=(l_data$l_ONS_data$init_cond_1975$init_cond_1975_estim %>%
+                    filter(CoB %in% x) %>% mutate(age_br_val=value/n_age_brs))$n_age_brs)  ), 
+      function(x) rep(x$val, x$n_rep) )
+    
+  }
+  
+  names(ll) <- names(l_cntr_spec_params)
+  
+  for (k_cntr in names(l_cntr_spec_params)) {
+    l_cntr_spec_params[[k_cntr]]$init_cond_1975 <- ll[[k_cntr]] 
+  }
+  
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
