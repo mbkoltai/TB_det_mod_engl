@@ -202,7 +202,7 @@ fcn_regr_mod_simple_mcmc <- function(list_all_inputs,
       # split dataframe
       l_out <- vector("list", length(unique(ets_with_par_est$preval_id)))
       ets_split_filt <- split(ets_with_par_est, ets_with_par_est$preval_id)
-
+      
       # calculate prevalences
       l_out <- lapply(seq_along(ets_split_filt), function(k_ct) {
         solve_lsei(x_sel = ets_split_filt[[k_ct]], 
@@ -223,7 +223,7 @@ fcn_regr_mod_simple_mcmc <- function(list_all_inputs,
       if (list_all_inputs$l_adapt$adapt_T_F & k_acc > list_all_inputs$l_adapt$start ) {
         adapt_scaling_val <- exp( log(adapt_scaling_val) + 
                                     ((1 - list_all_inputs$l_adapt$epsilon)^k_mcmc)*( acc_rate[k_acc-1] - 
-                                           list_all_inputs$l_adapt$exp_acc_rate) )
+                    list_all_inputs$l_adapt$exp_acc_rate) )
         adapt_scaling_val <- min(c(list_all_inputs$l_adapt$max_scaling,adapt_scaling_val))
         # if (k_mcmc %% print_every_nth$all==0) { print(adapt_scaling_val) }
       }

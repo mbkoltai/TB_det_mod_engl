@@ -164,9 +164,9 @@ l_fitting <- list(
                      "slowprogr_baseval"=1/1e3,
                      "slow_progr_expdep"=0.05,
                      "p_LT"=0.6),
-  Ls_Lf_max=c("Ls"=0.5,"Lf"=0.1),
-  min_datapts=5, # at least this many outcomes (data points) per unknown
-  min_n_case=2, # at least this number of cases for each outcome of an unknown
+  Ls_Lf_max=c("Ls"=0.5,"Lf"=0.25),
+  min_datapts=4, # at least this many outcomes (data points) per unknown
+  min_n_case=3, # at least this number of cases for each outcome of an unknown
   lower_bounds=c("sigma_F"=1/5,
                  "slowprogr_baseval"=0,
                  "slow_progr_expdep"=0,
@@ -199,20 +199,15 @@ l_regr_mod_simple_mcmc$df <- fcn_regr_mod_simple_mcmc(
 
 # plot mcmc evol
 # cutoff for burnin
-l_regr_mod_simple_mcmc$cutoff <- c(NA,50)[2]
+l_regr_mod_simple_mcmc$cutoff <- c(NA,10.5e3)[2]
 # plot
-l_regr_mod_simple_mcmc$df %>% 
+l_regr_mod_simple_mcmc$p_mcmc_evol <- l_regr_mod_simple_mcmc$df %>% 
   pivot_longer(!n_it) %>%
   filter(n_it>ifelse(is.na(l_regr_mod_simple_mcmc$cutoff),0,
                      l_regr_mod_simple_mcmc$cutoff)) %>%
-  ggplot(aes(x=n_it,y=value)) + 
+ggplot(aes(x=n_it,y=value)) + 
   facet_wrap(~name,scales="free_y") +
   geom_line() + theme_bw()
-if (F){
-  paste0(l_regr_mod_simple_mcmc$foldername,"mcmc_chain.png") %>%
-    ggsave(width=32,height=20,units="cm")
-}
-
 
 # remove burn-in, keep iters n>cutoff
 l_regr_mod_simple_mcmc$ret_vals_mean <- colMeans(
@@ -220,17 +215,23 @@ l_regr_mod_simple_mcmc$ret_vals_mean <- colMeans(
     filter(n_it>l_regr_mod_simple_mcmc$cutoff) %>%
     select(-LLH,-accept_rate,-n_it) )
 l_regr_mod_simple_mcmc$foldername <- paste0("output/inflow_progr_immigr/mcmc/regr_model/",
-                  paste0(names(l_fitting$Ls_Lf_max),l_fitting$Ls_Lf_max,collapse="_"),"/",
-                  paste0( gsub("_","",colnames(l_regr_mod_simple_mcmc$df %>% 
+                  with(l_fitting,paste0(names(Ls_Lf_max),Ls_Lf_max,collapse="_")),"/",
+                  with(l_regr_mod_simple_mcmc,paste0( gsub("_","",colnames(df %>% 
                                                  select(-LLH,-accept_rate,-n_it))),
-                        signif(unlist(array(l_regr_mod_simple_mcmc$ret_vals_mean)),3), 
-                        collapse="_"),"/" )
+                        signif(unlist(array(ret_vals_mean)),3), 
+                        collapse="_")),"/" )
+if (F){
+  paste0(l_regr_mod_simple_mcmc$foldername,"mcmc_chain.png") %>%
+    ggsave(plot=l_regr_mod_simple_mcmc$p_mcmc_evol,
+           width=32,height=20,units="cm")
+}
+
 
 # library(GGally)
 l_regr_mod_simple_mcmc$df %>% 
   filter(n_it>l_regr_mod_simple_mcmc$cutoff) %>%
   select(-LLH,-accept_rate,-n_it) %>%
-  ggpairs(lower=list(continuous = wrap("points",alpha=1/3))) +
+ggpairs(lower=list(continuous = wrap("points",alpha=1/3))) +
   theme_bw()
 if (F){
   paste0(l_regr_mod_simple_mcmc$foldername,"corner_plots.png") %>%
@@ -259,7 +260,7 @@ l_regr_out$ets_with_param_est <- fcn_join_ets_paramlists(
     mutate(LT_rate_int=0),
   df_cntr_spec_pars=lapply(names(l_cntr_spec_params), 
                            function(x) l_cntr_spec_params[[x]]$df_fit_par) %>% 
-    bind_rows(), # %>% mutate(p_LT=1)
+    bind_rows(), #  %>% mutate(p_LT=ifelse(1,,)) 
   col_names=c("eth","year_entry","age_entry","timesinceent",
               "preval_id", "incid_const_Lf","incid_const_Ls","n"),
   fitting_array=l_fitting$fitting_array,
@@ -287,18 +288,18 @@ l_regr_out$fit_out <- lapply(seq_along(l_regr_out$ets_split), function(k_ct) {
              up_lims=l_fitting$Ls_Lf_max ) })
 toc()
 # string for plot titles
-l_regr_out$title_str <- paste0( paste0(paste0(names(l_fitting$fitting_array),"=",
-                                              signif(unlist(l_fitting$fitting_array),2)),collapse=","),
-                                "| Ls_Lf_max=[",with(l_fitting,paste0(Ls_Lf_max,collapse=",")),
-                                "] | LLH=",round(sum((l_regr_out$fit_out %>% bind_rows())$LLH)) )
+l_regr_out$title_str <- with(l_fitting,paste0( paste0(paste0(names(fitting_array),"=",
+                                signif(unlist(fitting_array),2)),collapse=","),
+                                "| Ls_Lf_max=[",paste0(Ls_Lf_max,collapse=","),
+                                "] | LLH=",round(sum((l_regr_out$fit_out %>% bind_rows())$LLH)) ))
 
 # LLH
 sum(unlist(lapply(l_regr_out$fit_out, function(x) x$LLH)))
 
 # join fit and data
 l_regr_out$fit_data_joined <- bind_cols(
-      l_regr_out$ets_split %>% bind_rows(),
-      l_regr_out$fit_out %>% bind_rows() %>% 
+      l_regr_out$ets_split %>% bind_rows(), # %>% ungroup()
+      l_regr_out$fit_out %>% bind_rows() %>% # ungroup() %>% 
       select(!preval_id) ) %>% #  left_join()
   # ETS_time_since_entry_imm %>% ungroup() %>%
   # select(preval_id,eth,age_entry,year_entry,timesinceent) %>% unique()
@@ -372,7 +373,8 @@ left_join(l_regr_out$pred_vals_completed$df,
     filter(!is.na(year_entry)) )
 
 # show plot
-with(list(datafr=l_regr_out$pred_vals_completed$l_prev_var_eth$df_plots[[7]]),
+l_regr_out$pred_vals_completed$l_prev_var_eth$plots <- lapply(1:8, function(k_plot) 
+with(list(datafr=l_regr_out$pred_vals_completed$l_prev_var_eth$df_plots[[k_plot]]),
      datafr %>% filter(year_entry>=2000 & 
           value<0.999*l_fitting$Ls_Lf_max[ifelse(grepl("Lf",unique(datafr$name)),"Lf","Ls")]) %>%
        complete(age_entry=full_seq(age_entry,1),name=unique(name)) %>%
@@ -384,17 +386,15 @@ ggplot(aes(x=age_entry,y=value,group=1)) + #
   xlab("age of entry") + ylab("prevalence in year of entry (1=100%)") + 
   scale_y_continuous(limits=c(0,NA)) + # expand_limits(y=0.1) +
   theme_bw() ) # + theme(legend.position="none") )
-
+)
 
 # SAVE
-lapply(1:length(l_regr_out$pred_vals_completed$l_prev_var_eth$plots), function(k_plot)
-# save # if (T) {  # }
-  with(l_fitting, 
+lapply(1:8, function(k_plot) # save # if (T) {  # }
+  with(l_regr_out$pred_vals_completed$l_prev_var_eth, 
        paste0(l_fitting$foldername, "prevals/",
-              paste0(l_regr_out$pred_vals_completed$l_prev_var_eth$names[[k_plot]][c("Var1","Var2")],
-                     collapse="_"),".png")) %>%
-  ggsave(plot=l_regr_out$pred_vals_completed$l_prev_var_eth$plots[[k_plot]], 
-         width=32,height=20,units="cm") )
+              paste0(names[[k_plot]][c("Var1","Var2")],
+                     collapse="_"),".png") %>%
+  ggsave(plot=plots[[k_plot]], width=32,height=20,units="cm") ) )
 
 # incid_Lf = sigmaF*prev_Lf, incid_Ls = sigmaS*prev_Ls,
 if (F) {

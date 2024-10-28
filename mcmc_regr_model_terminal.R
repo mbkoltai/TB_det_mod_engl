@@ -95,10 +95,10 @@ if (T) {
   print("MCMC done! Dimensions:")
   print(dim(l_regr_mod_simple_mcmc))
   
-  write_csv(file = paste0("output/inflow_progr_immigr/mcmc/regr_model/",
-                          paste0( gsub("_","",names(l_fitting$fitting_array)), 
-                                  signif(as.numeric(colMeans(l_regr_mod_simple_mcmc %>% 
-                              select(names(l_fitting$fitting_array)))),2),collapse="_"),
-                          ".csv"), l_regr_mod_simple_mcmc)
+  write_csv(file=paste0("output/inflow_progr_immigr/mcmc/regr_model/",
+                        paste0( gsub("_","",names(l_fitting$fitting_array)), 
+                                signif(as.numeric(colMeans(l_regr_mod_simple_mcmc %>% 
+                                                             select(names(l_fitting$fitting_array)))),2),collapse="_"),
+                        ".csv"), l_regr_mod_simple_mcmc)
   
 }
