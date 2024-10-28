@@ -127,13 +127,13 @@ vars_to_rm <- setdiff(names(joint_CoB_UK_params), c("t_step_uk",
                                                     "slowprogr_baseval",
                                                     "sigma_F",
                                                     "K_age",
-                                                    "age_resol","flag_imm_scaling","max_agelim","n_init_infect",
-                                                    "scale_start_yr","age_rep_struct","LT_emigr","fit_param_names",
+         "age_resol","flag_imm_scaling","max_agelim","n_init_infect",
+         "scale_start_yr","age_rep_struct","LT_emigr","fit_param_names",
                                                     "scaling_fact_initguess", "slow_progr_expdep",
                                                     "max_t","last_yr",
                                                     "fast_emigr_dur", # "val_fast_emigr_dur",
-                                                    "t_emigr_data_start","K_age_CoB","n_switch_yr", # "m_fast_emigr_exps",
-                                                    "immigr_scaling","immigr_scaling_reps","exp_series","all_immigr_sources"))
+         "t_emigr_data_start","K_age_CoB","n_switch_yr", # "m_fast_emigr_exps",
+         "immigr_scaling","immigr_scaling_reps","exp_series","all_immigr_sources"))
 # remove
 joint_CoB_UK_params[vars_to_rm] = NULL
 joint_CoB_UK_params[joint_CoB_UK_params$fit_param_names]=NULL
@@ -162,8 +162,8 @@ joint_CoB_UK_params$flag_init_cond_corr=flag_init_cond_corr
 
 if (joint_CoB_UK_params$flag_init_cond) {
   l_data$l_ONS_data$init_cond_1975$cumul_imm_1975_1980 <- data.frame(CoB=names(l_cntr_spec_params),
-                                                                     tot_imm_1975_1980=unlist(lapply(names(l_cntr_spec_params), 
-                                                                                                     function(x) sum(rowSums(l_cntr_spec_params[[x]]$m_inflow_total_volumes)[1:6]) )))
+                 tot_imm_1975_1980=unlist(lapply(names(l_cntr_spec_params), 
+                 function(x) sum(rowSums(l_cntr_spec_params[[x]]$m_inflow_total_volumes)[1:6]) )))
   
   # 
   l_data$l_ONS_data$init_cond_1975$census_1981_CoB_inferred_age_distr <- read_csv(
@@ -178,19 +178,19 @@ if (joint_CoB_UK_params$flag_init_cond) {
   # "Pensionable age and over"  -> 65-90 -> 10
   
   l_data$l_ONS_data$init_cond_1975$init_cond_1975_estim <- with(l_data$l_ONS_data$init_cond_1975,
-                                                                left_join(census_1981_CoB_inferred_age_distr %>%
-                                                                            group_by(CoB) %>% 
-                                                                            mutate(prop=value/sum(value),
-                                                                                   CoB=ifelse(grepl("Africa",CoB),"Sub_Saharan_Africa",CoB)),
-                                                                          cumul_imm_1975_1980 ) %>% ungroup() %>%
-                                                                  mutate(tot_imm_by_age=tot_imm_1975_1980*prop,
-                                                                         value_corr=value-tot_imm_by_age,
-                                                                         n_age_brs=case_when(grepl("Aged 0-4",age) ~ 2,
-                                                                                             grepl("5-15",age) ~ 4,
-                                                                                             grepl("16-29",age) ~ 6,
-                                                                                             grepl("Aged 30-44",age) ~ 6,
-                                                                                             grepl("45 to pensionable",age) ~ 8,
-                                                                                             grepl("and over",age) ~ 10) ) )
+                 left_join(census_1981_CoB_inferred_age_distr %>%
+                 group_by(CoB) %>% 
+                 mutate(prop=value/sum(value),
+                 CoB=ifelse(grepl("Africa",CoB),"Sub_Saharan_Africa",CoB)),
+                 cumul_imm_1975_1980 ) %>% ungroup() %>%
+                 mutate(tot_imm_by_age=tot_imm_1975_1980*prop,
+                 value_corr=value-tot_imm_by_age,
+                 n_age_brs=case_when(grepl("Aged 0-4",age) ~ 2,
+                 grepl("5-15",age) ~ 4,
+                 grepl("16-29",age) ~ 6,
+                 grepl("Aged 30-44",age) ~ 6,
+                 grepl("45 to pensionable",age) ~ 8,
+                 grepl("and over",age) ~ 10) ) )
   # distribute to age brackets
   
   if (joint_CoB_UK_params$flag_init_cond_corr) { 
@@ -275,13 +275,14 @@ for (k_cntr in names(l_cntr_spec_params)) {
                              length(seq(75,max(ETS_time_since_entry_imm$age_entry)+1)))[x] )) ) # )
   
   l_cntr_spec_params[[k_cntr]]$ST_em_rate <- (-1/2)*log(1/2) # (-1/5)*log(0.1) # (-1/2)*log(1/2)
-  l_cntr_spec_params[[k_cntr]]$df_fit_par <- with(l_cntr_spec_params[[k_cntr]], data.frame(eth=k_cntr,
-                                                                                           age_entry=0:(length(p_LT)-1),
-                                                                                           p_LT=p_LT,
-                                                                                           ST_em_rate=ST_em_rate,
-                                                                                           # LT_em_rate=LT_em_rate,
-                                                                                           delta0=uk_death_expfit$delta0,
-                                                                                           gamma_death=uk_death_expfit$gamma_death))
+  l_cntr_spec_params[[k_cntr]]$df_fit_par <- with(l_cntr_spec_params[[k_cntr]], 
+                                                  data.frame(eth=k_cntr,
+                                                             age_entry=0:(length(p_LT)-1),
+                                                             p_LT=p_LT,
+                                                             ST_em_rate=ST_em_rate,
+                                                             # LT_em_rate=LT_em_rate,
+                                                             delta0=uk_death_expfit$delta0,
+                                                             gamma_death=uk_death_expfit$gamma_death))
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### 

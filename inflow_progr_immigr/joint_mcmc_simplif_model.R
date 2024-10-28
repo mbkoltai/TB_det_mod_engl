@@ -8,7 +8,7 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 
 # add longterm emigr to ETS dataframe
 ETS_time_since_entry_imm <- ETS_time_since_entry_imm %>%
-  mutate(suff_data_prev=n_datapts_prev>1) %>%
+  # mutate(suff_data_prev=n_datapts_prev>1) %>%
   # weighted average of long-term emigr rate
   rowwise() %>%
   mutate(LT_rate_int=mean(
@@ -66,7 +66,7 @@ ETS_time_since_entry_imm %>%
   filter(!is.na(eth)) %>% #  %in% "India"
   mutate(decade=paste0(floor(year_entry/10)*10,"s"),
          year_ind=year_entry %% 10) %>%
-  ggplot(aes(x=age_entry,y=n,group=year_ind,color=(year_ind))) + 
+ggplot(aes(x=age_entry,y=n,group=year_ind,color=(year_ind))) + 
   facet_grid(eth~decade,scales="free_y") + # ,ncol=7
   geom_point(alpha=1/4) + geom_line() +
   theme_bw() # limits=c(0,NA) # scale_y_log10() + 
@@ -85,7 +85,7 @@ ETS_time_since_entry_imm %>%
   select(!c(n_datapts_prev,suff_data_prev,LT_rate_int) ) %>%
   mutate(simple_pred=sigma_S_base*exp(sigmaS_coeff*age)*pred_prev*imm_vol*exp(
     sigma_S_base*exp(sigmaS_coeff*(age+age_entry)/2)*(-timesinceent)) ) %>%
-  ggplot(aes(x=age,y=simple_pred,group=year)) + 
+ggplot(aes(x=age,y=simple_pred,group=year)) + 
   facet_grid(eth~year,scales="free") +
   geom_line() + 
   geom_point(aes(y=n),alpha=1/3) +
@@ -175,7 +175,11 @@ l_fitting <- list(
 
 # pluck(l_cntr_spec_params,"India","df_fit_par")
 
-# RUN MCMC
+# READ in MCMC...
+l_regr_mod_simple_mcmc$df <- read_csv(paste0("output/inflow_progr_immigr/mcmc/regr_model/",
+                                             "sigmaF0.25_slowprogrbaseval0.003_slowprogrexpdep0.051_pLT1.csv"))
+
+# OR RUN MCMC
 l_regr_mod_simple_mcmc <- list()
 l_regr_mod_simple_mcmc$df <- fcn_regr_mod_simple_mcmc(
   list_all_inputs=list(
@@ -198,16 +202,20 @@ l_regr_mod_simple_mcmc$df <- fcn_regr_mod_simple_mcmc(
                        accept_T_F=T,accept_n=1,acc_val=F))
 
 # plot mcmc evol
-# cutoff for burnin
-l_regr_mod_simple_mcmc$cutoff <- c(NA,10.5e3)[2]
+# cutoff for burn-in
+l_regr_mod_simple_mcmc$cutoff <- c(NA,3000)[2]
 # plot
 l_regr_mod_simple_mcmc$p_mcmc_evol <- l_regr_mod_simple_mcmc$df %>% 
   pivot_longer(!n_it) %>%
   filter(n_it>ifelse(is.na(l_regr_mod_simple_mcmc$cutoff),0,
                      l_regr_mod_simple_mcmc$cutoff)) %>%
-ggplot(aes(x=n_it,y=value)) + 
+  ggplot(aes(x=n_it,y=value)) + 
   facet_wrap(~name,scales="free_y") +
-  geom_line() + theme_bw()
+  geom_line() + 
+  geom_point(data=data.frame(n_it=ifelse(is.na(l_regr_mod_simple_mcmc$cutoff),1,
+                                         l_regr_mod_simple_mcmc$cutoff),
+                             name="accept_rate",value=c(0,1/4)),color=NA) +
+  theme_bw(); l_regr_mod_simple_mcmc$p_mcmc_evol
 
 # remove burn-in, keep iters n>cutoff
 l_regr_mod_simple_mcmc$ret_vals_mean <- colMeans(
@@ -217,7 +225,7 @@ l_regr_mod_simple_mcmc$ret_vals_mean <- colMeans(
 l_regr_mod_simple_mcmc$foldername <- paste0("output/inflow_progr_immigr/mcmc/regr_model/",
                   with(l_fitting,paste0(names(Ls_Lf_max),Ls_Lf_max,collapse="_")),"/",
                   with(l_regr_mod_simple_mcmc,paste0( gsub("_","",colnames(df %>% 
-                                                 select(-LLH,-accept_rate,-n_it))),
+                            select(-LLH,-accept_rate,-n_it))),
                         signif(unlist(array(ret_vals_mean)),3), 
                         collapse="_")),"/" )
 if (F){
@@ -225,7 +233,6 @@ if (F){
     ggsave(plot=l_regr_mod_simple_mcmc$p_mcmc_evol,
            width=32,height=20,units="cm")
 }
-
 
 # library(GGally)
 l_regr_mod_simple_mcmc$df %>% 
@@ -311,11 +318,13 @@ l_regr_out$fit_data_joined <- bind_cols(
 l_regr_out$fit_data_joined %>%
   group_by(eth,year,timesinceent) %>%
   summarise(n_case=sum(n),n_pred=sum(n_pred)) %>%
+  group_by(eth,year) %>%
+  complete(timesinceent=full_seq(timesinceent,1)) %>%
 #  filter(timesinceent>=20) %>%
-ggplot(aes(x=timesinceent)) + 
+ggplot(aes(x=timesinceent)) +
   facet_grid(eth~year,scales="free") +
-  geom_point(aes(y=n_case),alpha=1/4,col="blue") + 
-  geom_line(aes(y=n_pred)) + # ,alpha=1/2
+  geom_point(aes(y=n_case),alpha=1/4,col="blue") +
+  geom_line(aes(y=n_pred)) + # alpha=1/2
   ggtitle(label=l_regr_out$title_str ) +
   theme_bw() # scale_y_log10() + 
 # save
@@ -329,6 +338,8 @@ l_regr_out$fit_data_joined %>%
   group_by(eth,year,age) %>%
   summarise(n_case=sum(n),n_pred=sum(n_pred)) %>%
   filter(year %in% c(seq.default(2006,2014,2),2015:2018)) %>%
+  group_by(eth,year) %>%
+  complete(age=full_seq(age,1)) %>%
 ggplot(aes(x=age)) + 
   facet_grid(eth~year,scales="free") +
   geom_point(aes(y=n_case),alpha=1/4,col="blue") + 
@@ -341,9 +352,13 @@ if (F) {
     ggsave(width=33,height=16,units="cm")
 }
 
-
 # predicted prevalences for yr of entry
 l_regr_out$pred_vals_completed <- list()
+l_regr_out$pred_vals_completed$l_prev_var_eth <- list()
+l_regr_out$pred_vals_completed$l_prev_var_eth$names <- lapply(1:8, 
+      function(x) unlist(c(expand.grid(c("Lf", "Ls"), 
+      names(l_cntr_spec_params),stringsAsFactors=F)[x,])))
+# dataframe
 l_regr_out$pred_vals_completed$df <- l_regr_out$fit_data_joined %>%
   select(eth,year_entry,age_entry,prev_Lf_entry,prev_Ls_entry) %>%
   unique() %>% # arrange(eth,year_entry,age_entry) %>%
@@ -351,14 +366,8 @@ l_regr_out$pred_vals_completed$df <- l_regr_out$fit_data_joined %>%
            age_entry = full_seq(age_entry, 1)) %>%
   group_by(eth,year_entry) %>%
   filter(!all(is.na(prev_Lf_entry)))
-#
-l_regr_out$pred_vals_completed$l_prev_var_eth <- list()
-l_regr_out$pred_vals_completed$l_prev_var_eth$names <- lapply(1:8, 
-                function(x) unlist(c(expand.grid(c("Lf", "Ls"), 
-                      names(l_cntr_spec_params),stringsAsFactors=F)[x,])))
 
-
-# PLOT inferred prevalences
+# dataframe for inferred prevalences plot 
 l_regr_out$pred_vals_completed$l_prev_var_eth$df_plots <- lapply(
   l_regr_out$pred_vals_completed$l_prev_var_eth$names, function(x_var_eth)
 left_join(l_regr_out$pred_vals_completed$df,
@@ -372,7 +381,32 @@ left_join(l_regr_out$pred_vals_completed$df,
   complete(age_entry=full_seq(age_entry,1),name=unique(name)) %>%
     filter(!is.na(year_entry)) )
 
-# show plot
+# Ls/Lf timetrend
+l_regr_out$pred_vals_completed$df %>% 
+  group_by(eth) %>%
+  complete(# age_entry=full_seq(age_entry,1),
+    year_entry=full_seq(year_entry,1)) %>%
+  pivot_longer(c(prev_Lf_entry,prev_Ls_entry)) %>%
+# filter(year_entry>=1980) %>%
+  group_by(eth,year_entry,name) %>%
+  summarise(mean_val=mean(value),
+          ci95_low=quantile(value,probs=0.025,na.rm=T),
+          ci95_up=quantile(value,probs=0.975,na.rm=T)) %>%
+ggplot(aes(x=year_entry,y=mean_val,group=name,color=name)) + # ,group=age_entry,color=age_entry
+  facet_wrap(~eth,scales="free_y") +
+  geom_line() + geom_point(alpha=1/10) + # aes(size=n_datapts_prev), 
+  geom_ribbon(aes(ymin=ci95_low,ymax=ci95_up,fill=name),color=NA,alpha=1/6) +
+  xlab("year of entry") + ylab("prevalence in year of entry (1=100%)") + 
+  scale_y_continuous(limits=c(0,NA)) + # expand_limits(y=0.1) +
+  theme_bw()
+# save
+if (F) {
+  paste0(l_fitting$foldername,"Ls_Lf_timetrend.png") %>% 
+    ggsave(width=33,height=16,units="cm")
+}
+
+  
+# show plot (year: facets, age: x-axis)
 l_regr_out$pred_vals_completed$l_prev_var_eth$plots <- lapply(1:8, function(k_plot) 
 with(list(datafr=l_regr_out$pred_vals_completed$l_prev_var_eth$df_plots[[k_plot]]),
      datafr %>% filter(year_entry>=2000 & 

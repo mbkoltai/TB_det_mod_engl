@@ -4,15 +4,16 @@ source("inflow_progr_immigr/functions/main_fcns.R")
 
 # COMMAND
 # nohup Rscript --vanilla mcmc_regr_model_terminal.R \
-# n_length=10 step_size_vect_scale=0.05 \
-# min_datapts=4 min_n_case=3 min_sigmaF=0.2 \
-# sigma_F=0.23 slowprogr_baseval=0.001 slow_progr_expdep=0.05 p_LT=0.9 
-# LT_rate_overwrite=0 max_Ls=0.5 max_Lf=0.25 switch_year=2004 \
+# n_length=10000 step_size_vect_scale=0.03 \
+# min_datapts=4 min_n_case=3 \
+# max_Ls=0.5 max_Lf=0.1 min_sigmaF=0.25 \
+# LT_rate_overwrite=0 switch_year=2004 \
+# sigma_F=0.5 slowprogr_baseval=0.0025 slow_progr_expdep=0.05 p_LT=1 \
 # epsilon=1e-04 exp_acc_rate=0.25 adapt_start=10 max_scaling=3 \
 # cov_weight=0.95 cov_matr_start=5 cov_shift=10 \
 # print_all=100 print_accept_n=10 \
 # flag_init_cond=0 flag_init_cond_corr=0 \
-# > output/inflow_progr_immigr/mcmc/regr_model/logs/output_test_named_args.log 2>&1 &
+# > output/inflow_progr_immigr/mcmc/regr_model/logs/output_maxLs0.5Lf0.1_minsigmaF0.25_nlength10e3.log 2>&1 &
 
 # print arguments
 print("# cmd line arguments:"); print(length(commandArgs(trailingOnly=TRUE)))
@@ -98,7 +99,8 @@ if (T) {
   write_csv(file=paste0("output/inflow_progr_immigr/mcmc/regr_model/",
                         paste0( gsub("_","",names(l_fitting$fitting_array)), 
                                 signif(as.numeric(colMeans(l_regr_mod_simple_mcmc %>% 
-                                                             select(names(l_fitting$fitting_array)))),2),collapse="_"),
+                                  select(names(l_fitting$fitting_array)))),2),collapse="_"),"_",
+                        paste0(names(l_fitting$Ls_Lf_max),"max",l_fitting$Ls_Lf_max,collapse = "_"),
                         ".csv"), l_regr_mod_simple_mcmc)
   
 }
