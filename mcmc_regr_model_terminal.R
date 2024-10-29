@@ -99,7 +99,7 @@ if (T) {
   write_csv(file=paste0("output/inflow_progr_immigr/mcmc/regr_model/",
                         paste0( gsub("_","",names(l_fitting$fitting_array)), 
                                 signif(as.numeric(colMeans(l_regr_mod_simple_mcmc %>% 
-                                  select(names(l_fitting$fitting_array)))),2),collapse="_"),"_",
+                       select(names(l_fitting$fitting_array)))),2),collapse="_"),"_",
                         paste0(names(l_fitting$Ls_Lf_max),"max",l_fitting$Ls_Lf_max,collapse = "_"),
                         ".csv"), l_regr_mod_simple_mcmc)
   

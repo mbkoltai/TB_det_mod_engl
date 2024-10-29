@@ -714,7 +714,7 @@ dde_seir_CoB_ODE <- function(t_round, state_vars, parms) {
       if (length(vect_foi)>1) {
         foi_t = vect_foi[ifelse(t_round<=n_switch_yr,
                                 1, min(t_round-n_switch_yr,length(vect_foi)))] 
-        } else { foi_t=1 }
+      } else { foi_t=1 }
     } else { foi_t=1 }
     
     # vector of new infections
@@ -751,8 +751,8 @@ run_joint_ode_dde_model <- function(l_pop_params) {
     # order of variables: S_vect, Ls_vect, Lf_vect, I_vect, R_vect
     # CoB_init_cond = 
     y_init <- c( CoB_pop_dyn[1,]-n_init_infect,
-                rep(0,n_age), rep(0,n_age), 
-                rep(n_init_infect,n_age), rep(0,n_age))
+                 rep(0,n_age), rep(0,n_age), 
+                 rep(n_init_infect,n_age), rep(0,n_age))
     # death rates
     matr_death_rate_cob = rbind( matrix(rep(death_rate_1950,n_switch_yr),ncol=n_age,byrow=T), 
                                  m_CoB_deaths_by_age)
@@ -857,12 +857,12 @@ fcn_create_l_mcmc <- function(fit_param_names,
 # add params to mcmc re covar matrix, step size --------------
 fcn_set_l_mcmc_covar_params <- function(list_mcmc,
                                         rel_step_size, # SD_per_param,
-                                  covar_use_flag,
-                                  covar_start,
-                                  covar_range,
-                                  covar_def_weight,
-                                  # scaling_fact,
-                                  use_trunc_distrib) {
+                                        covar_use_flag,
+                                        covar_start,
+                                        covar_range,
+                                        covar_def_weight,
+                                        # scaling_fact,
+                                        use_trunc_distrib) {
   # list_mcmc <- list()
   list_mcmc$rel_step_size <- rel_step_size# 0.0001/5 # 5e-06
   list_mcmc$priors$SD <- with(list_mcmc, lapply( priors$means, function(x) if (length(x)>1) { 

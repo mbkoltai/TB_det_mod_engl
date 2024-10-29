@@ -176,11 +176,11 @@ l_fitting <- list(
 # pluck(l_cntr_spec_params,"India","df_fit_par")
 
 # READ in MCMC...
+l_regr_mod_simple_mcmc <- list()
 l_regr_mod_simple_mcmc$df <- read_csv(paste0("output/inflow_progr_immigr/mcmc/regr_model/",
-                                             "sigmaF0.25_slowprogrbaseval0.003_slowprogrexpdep0.051_pLT1.csv"))
+                            "sigmaF0.25_slowprogrbaseval0.0031_slowprogrexpdep0.049_pLT1_Lsmax0.5_Lfmax0.1.csv"))
 
 # OR RUN MCMC
-l_regr_mod_simple_mcmc <- list()
 l_regr_mod_simple_mcmc$df <- fcn_regr_mod_simple_mcmc(
   list_all_inputs=list(
     "fitting_array"=l_fitting$fitting_array,
@@ -203,7 +203,7 @@ l_regr_mod_simple_mcmc$df <- fcn_regr_mod_simple_mcmc(
 
 # plot mcmc evol
 # cutoff for burn-in
-l_regr_mod_simple_mcmc$cutoff <- c(NA,3000)[2]
+l_regr_mod_simple_mcmc$cutoff <- c(NA,5000)[2]
 # plot
 l_regr_mod_simple_mcmc$p_mcmc_evol <- l_regr_mod_simple_mcmc$df %>% 
   pivot_longer(!n_it) %>%
@@ -929,20 +929,23 @@ paste0("output/inflow_progr_immigr/mcmc/exp_model/","n_by_age.png") %>%
 # how does age distrib depend on FOI and other params?
 
 # create param list
-l_seir_params <- c(list(sel_cntr=names(l_cntr_spec_params)[4],
-                        start_yr_ind=with(joint_CoB_UK_params,data_start_year-sim_start_yr)+1),
+l_seir_params <- list()
+l_seir_params$sel_cntr=names(l_cntr_spec_params)[1]
+l_seir_params$start_yr_ind=with(joint_CoB_UK_params,data_start_year-sim_start_yr)+1
+l_seir_params <- c(l_seir_params,
                    with(joint_CoB_UK_params, 
                       list(n_age=n_age,d_age=d_age,foi_init=0.04, sigma_F=1/3,
-                    sigma_S=(4e-4)*exp(((1:joint_CoB_UK_params$n_age)-1)*0.11),
+                    # sigma_S=exp( ((1:joint_CoB_UK_params$n_age)-1)*0.11)/1e3,
                     p_F=0.32,
                     k_recov=1/5,
                     death_rate=l_cntr_spec_params[[l_seir_params$sel_cntr]]$m_CoB_deaths_by_age[
-                                             with(joint_CoB_UK_params,data_start_year-agestr_data_start_yr),],
+                          with(joint_CoB_UK_params,data_start_year-agestr_data_start_yr),],
                     birth_rate=l_cntr_spec_params[[l_seir_params$sel_cntr]]$ann_births_from_1950[
-                                             with(joint_CoB_UK_params,data_start_year-agestr_data_start_yr)],
+                          with(joint_CoB_UK_params,data_start_year-agestr_data_start_yr)],
                     cont_matr=l_cntr_spec_params[[l_seir_params$sel_cntr]]$cont_matr,
                     # initial cond in 1975
-                    init_cond=with(l_seir_params,l_cntr_spec_params[[sel_cntr]]$CoB_pop_dyn[start_yr_ind,]) )) )
+                    init_cond=with(l_seir_params,
+                          l_cntr_spec_params[[sel_cntr]]$CoB_pop_dyn[start_yr_ind,]) )) )
 
 ### ### ### ### ### 
 # population data
@@ -957,42 +960,71 @@ round(l_cntr_spec_params[[l_seir_params$sel_cntr]]$CoB_pop_dyn[
   with(joint_CoB_UK_params,data_start_year-sim_start_yr)+1,])
 
 # scan in FOI
+# l_seir_params$foi_scale <- 1e3
+# LHS
+l_seir_params$lhs_size <- 1e3
+l_seir_params$lhs_matrix <- randomLHS(l_seir_params$lhs_size, 6)
+# Transform each parameter according to its specified range and scale
+l_seir_params$df_LHS <- with(l_seir_params,data.frame(
+  p_F=lhs_matrix[,1]*(0.8-0.05)+0.05,#Linearfrom0.05to0.8
+  foi_init=10^(lhs_matrix[,2]*(log10(0.1)-log10(0.001))+log10(0.001)),#Logfrom0.001to0.1
+  sigma_F=lhs_matrix[,3]*(1-0.1)+0.1, #Linearfrom0.1to1
+  slowprogr_exp_dep=10^(lhs_matrix[,4]*(log10(0.05)-log10(1/1e3))+log10(1/1e3)),#Logfrom1/1e3to0.05
+  slowprogr_baseval=10^(lhs_matrix[,5]*(log10(1/100)-log10(1/1e4))+log10(1/1e4)),#Logfrom1/1e4to1/100
+  k_recov=lhs_matrix[,6]*(1-0.1)+0.1) ) # Linearfrom0.1to1
+
 tic()
-l_seir_params$foi_scale=200
-for (k_foi in 1:50) {
-l_seir_params$foi_init=k_foi/l_seir_params$foi_scale
+for (k_foi in 1:nrow(l_seir_params$df_LHS)) {
+# l_seir_params$foi_init <- k_foi/l_seir_params$foi_scale
+  
+l_seir_params[colnames(l_seir_params$df_LHS)] <- as.list(l_seir_params$df_LHS[k_foi,])
+l_seir_params$sigma_S <- with(l_seir_params,slowprogr_baseval*exp(slowprogr_exp_dep*(0:35)*2.5))
 # 0.1-0.2s for 500y simul -> 1/3000 sec per yr of simul
 # tic()
 l_seir_params$ode_sol <- ode(y=c(l_seir_params$init_cond-1e3,
                                  unlist(lapply(c(0,0,1e3,0),rep,l_seir_params$n_age)) ),
                              times=1:150, func=deriv_seir_CoB_static_pop,
                              parms=l_seir_params )
+# age group sizes at last timepoint
+l_seir_params$n_by_age_t_end[[k_foi]] <- colSums(matrix(c(tail(l_seir_params$ode_sol[,-1],1)),nrow=5,byrow=T))
+
+l_seir_params$sum_rel_ch_transient <- sum(colSums(sweep(abs(matrix(c(  tail(l_seir_params$ode_sol[,-1],1) - 
+                             l_seir_params$ode_sol[nrow(l_seir_params$ode_sol)-10,-1]),
+         nrow=5,byrow=T)), 2, l_seir_params$n_by_age_t_end[[k_foi]], "/")))
+
 # toc()
-if (k_foi %% 5 ==0) {print(k_foi)}
+if (k_foi %% (l_seir_params$lhs_size/100) ==0) {print(signif(k_foi/l_seir_params$lhs_size,2))}
 l_seir_params$l_foi_scan[[k_foi]] <- data.frame(
            age=(1:36)*2.5,
            age_index=1:36,
            foi=l_seir_params$foi_init,
-           pop_size=colSums(matrix(c(tail(l_seir_params$ode_sol[,-1],1)),nrow=5,byrow=T)),
+           k_par=k_foi,
+           sum_rel_change_last10yrs=l_seir_params$sum_rel_ch_transient,
+           pop_size=l_seir_params$n_by_age_t_end[[k_foi]],
            Ls_preval=c(tail(l_seir_params$ode_sol[,-1],1))[(1:36)+36] / 
-             colSums(matrix(c(tail(l_seir_params$ode_sol[,-1],1)),nrow=5,byrow=T)),
+                            l_seir_params$n_by_age_t_end[[k_foi]],
            Lf_preval=c(tail(l_seir_params$ode_sol[,-1],1))[(1:36)+36*2] / 
-             colSums(matrix(c(tail(l_seir_params$ode_sol[,-1],1)),nrow=5,byrow=T)))
+             l_seir_params$n_by_age_t_end[[k_foi]] )
 }
 toc()
 
 # PLOT SCAN
 l_seir_params$l_foi_scan %>% bind_rows() %>%
-  filter( (foi/0.02) %% 1 == 0) %>%
-  pivot_longer(!c(age,age_index,pop_size,foi)) %>%
+  # filter( foi>0.02 & foi<0.03) %>%  # filter( (foi/0.02) %% 1 == 0) %>%
+  group_by(k_par) %>% 
+  filter(max(Ls_preval)>0.2 & max(Ls_preval)<0.5 & max(Lf_preval)<=0.15 & 
+           max(Ls_preval)/Ls_preval[age==max(age)]<2 & 
+           sum_rel_change_last10yrs<0.02 ) %>%
+  mutate(Ltot_preval=Ls_preval+Lf_preval) %>%
+  pivot_longer(!c(age,age_index,pop_size,k_par,foi,sum_rel_change_last10yrs)) %>%
 ggplot(aes(x=age,y=value,group=foi,color=foi)) + 
-  facet_wrap(~name,scales="free_y") +
-  geom_line() + geom_point() +
+  facet_wrap(~name,scales="free_y",nrow=2) +
+  geom_line(alpha=1/2) + # geom_point() +
   # geom_line(data=l_seir_params$beta_fit,color="red") +
   ylab("prevalence (1=100%)") + theme_bw() + joint_CoB_UK_params$standard_theme
 # SAVE
 if (F) {
-paste0("output/inflow_progr_immigr/mcmc/exp_model/","seir_preval_scan.png") %>%
+paste0("output/inflow_progr_immigr/seir_model_testing/","seir_preval_scan.png") %>%
 ggsave(width=33,height=16,units="cm")
 }
 
