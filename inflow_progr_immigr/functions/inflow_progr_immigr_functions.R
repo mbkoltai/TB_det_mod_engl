@@ -78,7 +78,7 @@ fcn_matrix_to_df <- function(mat) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# add extrac columns and rows to contact matrix  -----------
+# add extra columns and rows to contact matrix  -----------
 
 fcn_add_extra_cols_cont_matr <- function(cont_matr,n_res) {
 # create extra columns (scale, because contactee group is getting smaller)
