@@ -411,7 +411,8 @@ l_regr_out$pred_vals_completed$l_prev_var_eth$plots <- lapply(1:8, function(k_pl
 with(list(datafr=l_regr_out$pred_vals_completed$l_prev_var_eth$df_plots[[k_plot]]),
      datafr %>% filter(year_entry>=2000 & 
           value<0.999*l_fitting$Ls_Lf_max[ifelse(grepl("Lf",unique(datafr$name)),"Lf","Ls")]) %>%
-       complete(age_entry=full_seq(age_entry,1),name=unique(name)) %>%
+       complete(age_entry=full_seq(age_entry,1),
+                name=unique(name)) %>%
 ggplot(aes(x=age_entry,y=value,group=1)) + # 
   facet_wrap(~year_entry,scales="free_y") + # k_eth 
   geom_line() + geom_point(aes(size=n_datapts_prev), alpha=1/4) +
@@ -635,9 +636,20 @@ l_seir_params$out_sel_LHS %>%
   filter(name %in% "Lf_preval") %>%
   group_by(k_par) %>%
   summarise(peak_age_Lf=age[value==max(value)]) %>%
+  group_by(peak_age_Lf) %>%
+  summarise(n=n()) %>%
+  complete(peak_age_Lf=seq.default(min(peak_age_Lf),max(peak_age_Lf),by=2.5)) %>%
 #   filter(peak_age_Lf>=20) %>%
-ggplot(aes(x=peak_age_Lf)) + 
-  geom_histogram() + theme_bw()
+ggplot(aes(x=peak_age_Lf,y=n)) + 
+  geom_bar(stat="identity") +
+  scale_x_continuous(breaks=seq.default(20,60,by=2.5)) +
+  xlab("peak age of Lf") + ylab("n_occurrence") + 
+  theme_bw()
+# SAVE
+if (F) {
+  paste0(l_seir_params$folder,"Lf_peak_age_", l_seir_params$filetag) %>%
+    ggsave(width=33,height=16,units="cm")
+}
 
 # median/mean of other params by peak age (Lf)
 left_join(
