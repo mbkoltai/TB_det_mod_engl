@@ -430,24 +430,241 @@ lapply(1:8, function(k_plot) # save # if (T) {  # }
                      collapse="_"),".png") %>%
   ggsave(plot=plots[[k_plot]], width=32,height=20,units="cm") ) )
 
-# incid_Lf = sigmaF*prev_Lf, incid_Ls = sigmaS*prev_Ls,
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# sensit analysis of ODE model for CoB
+
+# how does age distrib depend on FOI and other params?
+
+l_seir_params <- list()
+l_seir_params$sel_cntr=names(l_cntr_spec_params)[1]
+
+### ### ### ### ### 
+# population data
+# 1881:2020 (simulated)
 if (F) {
-  View(l_regr_out$fit_data_joined %>%
-         mutate(
-           n_prev_Lf_entry=prev_Lf_entry*imm_vol,
-           n_incid_Lf_diagn=incid_const_Lf*prev_Lf_entry,
-           n_prev_Lf_diagn=n_incid_Lf_diagn/l_fitting$fitting_array$sigma_F,
-           #
-           n_prev_Ls_entry=prev_Ls_entry*imm_vol,
-           n_incid_Ls_diagn=incid_const_Ls*prev_Ls_entry,
-           n_prev_Ls_diagn=n_incid_Ls_diagn/sigma_S) %>%
-         mutate_if(is.numeric,signif,4) %>%
-         relocate(c(year_entry,age_entry,timesinceent,imm_vol),.after=age) %>%
-         relocate(c(n),.after=last_col()) ) # prev_Lf_entry,prev_Ls_entry
+plot(1881:2020, with(l_cntr_spec_params[[l_seir_params$sel_cntr]],
+  rowSums(CoB_pop_dyn))/1e6,ylab="pop size (millions)",type = "b")
+# values in 1975
+round(l_cntr_spec_params[[l_seir_params$sel_cntr]]$CoB_pop_dyn[
+  with(joint_CoB_UK_params,data_start_year-sim_start_yr)+1,])
+}
+
+# create param list
+l_seir_params$start_yr_ind <- with(joint_CoB_UK_params,data_start_year-sim_start_yr)+1
+l_seir_params$model_params <- with(joint_CoB_UK_params, list(p_F=0.32,
+                    k_recov=1/5,
+                    foi_init=0.04, sigma_F=1/3,
+                    death_rate=l_cntr_spec_params[[l_seir_params$sel_cntr]]$m_CoB_deaths_by_age[
+                          with(joint_CoB_UK_params,data_start_year-agestr_data_start_yr),],
+                    birth_rate=l_cntr_spec_params[[l_seir_params$sel_cntr]]$ann_births_from_1950[
+                          with(joint_CoB_UK_params,data_start_year-agestr_data_start_yr)],
+                    cont_matr=l_cntr_spec_params[[l_seir_params$sel_cntr]]$cont_matr,
+                    n_age=n_age,d_age=d_age) )
+l_seir_params$model_params$K_age <- with(l_seir_params$model_params,-diag(rep(1/d_age,n_age)))
+l_seir_params$model_params$K_age[with(l_seir_params$model_params, row(K_age)==col(K_age)+1)] <- with(
+          l_seir_params$model_params,rep(1/d_age,n_age-1))
+# INITIAL CONDITION
+# historical
+l_seir_params$init_cond <- with(l_seir_params,
+        l_cntr_spec_params[[sel_cntr]]$CoB_pop_dyn[start_yr_ind,])
+# OR stationary popul (disregarding TB, just demogr)
+l_seir_params$stat_pop <- with(l_seir_params$model_params,solve( diag(death_rate)-K_age) %*% 
+  c(birth_rate,rep(0,n_age-1)) )
+# CONTACT MATRIX: HOME OR ALL?
+lapply(list.files("data/contact_matr",full.names=T), load,.GlobalEnv)
+l_cm_india <- setNames(
+  lapply(ls(pattern="contact_"), function(x) get(x)$IND),
+  gsub("contact_","",ls(pattern="contact_")) )
+rm(list=ls(pattern="contact_"))
+# assign
+l_seir_params$cont_matr_type <- "all"
+l_seir_params$model_params$cont_matr <- fcn_add_extra_cols_cont_matr(n_res=2,
+  cont_matr=fcn_double_resol_cont_matrix(
+    input_matr=l_cm_india[[l_seir_params$cont_matr_type]]))
+
+# LHS for parameters
+l_seir_params$lhs_size <- 3e3
+l_seir_params$lhs_matrix <- randomLHS(l_seir_params$lhs_size, 6)
+# Transform each parameter according to its specified range and scale
+l_seir_params$LHS_params <- list(
+  p_F=list(min=0.01,max=0.95),
+  foi_init=list(min=log10(1e-3),max=log10(2)),
+  sigma_F=list(min=0.05,max=2),
+  slowprogr_exp_dep=list(min=log10(1/1e3),max=log10(0.05)),
+  slowprogr_baseval=list(min=log10(1/1e4),max=log10(1/100)),
+  k_recov=list(min=0.1,max=1))
+
+l_seir_params$df_LHS <- with(l_seir_params,data.frame(
+  p_F = with(LHS_params$p_F, lhs_matrix[,1]*(max-min) + min),
+  foi_init = 10^(with(LHS_params$foi_init, lhs_matrix[,2]*(max-min) + min)),
+  sigma_F = with(LHS_params$sigma_F, lhs_matrix[,3]*(max-min) + min),
+  slowprogr_exp_dep=10^(with(LHS_params$slowprogr_exp_dep, lhs_matrix[,4]*(max-min)+min)),
+  slowprogr_baseval=10^(with(LHS_params$slowprogr_baseval, lhs_matrix[,5]*(max-min)+min)),
+  k_recov = with(LHS_params$k_recov, lhs_matrix[,6]*(max-min) + min) ) ) # Linearfrom0.1to1
+# how many ppl in infected compartms?
+l_seir_params$seed_size <- 1e5
+# infectiousNESS by age
+l_seir_params$model_params$vect_infness <- with(list(xval=0:35,ymin=1/20,x_half=8,k=4), 
+  ymin + (1-ymin)*((max(xval)^k+x_half^k)/max(xval)^k)*(xval^k)/(xval^k+x_half^k))
+
+### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### 
+# START LHS LOOP
+tic()
+for (k_foi in 1:nrow(l_seir_params$df_LHS)) {
+
+l_seir_params$model_params[colnames(l_seir_params$df_LHS)] <- as.list(l_seir_params$df_LHS[k_foi,])
+l_seir_params$model_params$sigma_S <- with(l_seir_params$model_params,
+                            slowprogr_baseval*exp(slowprogr_exp_dep*(0:35)*2.5))
+# 0.1-0.2s for 500y simul -> 1/3000 sec per yr of simul
+# scale rows of contact matrix to emulate lower susceptibility at younger age
+
+# SOLVE
+l_seir_params$ode_sol <- ode(y=with(l_seir_params,c(c(stat_pop)-seed_size, 
+                            unlist(lapply(rep(seed_size,4),rep,model_params$n_age)) )),
+                             times=1:500, func=deriv_seir_CoB_static_pop,
+                             parms=l_seir_params$model_params )
+# age group sizes at last timepoint
+l_seir_params$n_by_age_t_end[[k_foi]] <- colSums(matrix(c(tail(l_seir_params$ode_sol[,-1],1)),
+                      nrow=5,byrow=T))
+
+l_seir_params$sum_rel_ch_transient <- sum(colSums(sweep(
+              abs(matrix(c(  tail(l_seir_params$ode_sol[,-1],1) - 
+              l_seir_params$ode_sol[nrow(l_seir_params$ode_sol)-10,-1]),
+              nrow=5,byrow=T)),2,l_seir_params$n_by_age_t_end[[k_foi]],"/")))
+
+# reshape to datafr
+l_seir_params$out_LHS[[k_foi]] <- data.frame(
+           age=(1:36)*2.5, age_index=1:36,
+           foi=l_seir_params$model_params$foi_init,
+           k_par=k_foi,
+           sum_rel_change_last10yrs=l_seir_params$sum_rel_ch_transient,
+           pop_size=l_seir_params$n_by_age_t_end[[k_foi]],
+  data.frame(setNames(
+    lapply(36*(0:4), function(offset) {
+      c(tail(l_seir_params$ode_sol[,-1],1))[(1:36)+offset]/
+        l_seir_params$n_by_age_t_end[[k_foi]] }),
+    paste0(c("S", "Ls", "Lf", "I", "R"), "_preval") ) ) 
+  )
+# print progress
+if (k_foi %% (l_seir_params$lhs_size/1e3) ==0) {
+  print(paste0(100*signif(k_foi/l_seir_params$lhs_size,3),"% done")) }
+
+}
+toc()
+### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### 
+
+# select subset from SCAN by some crit
+l_seir_params$sel_crit <- list(S=list(min_lt=0.4,max_lt=NA), 
+                               R=list(min=NA,max_lt=0.02),
+                               Ltot_preval=list(max_st=0.4,max_lt=0.1),
+                               sum_rel_ch=list(st=0.05))
+l_seir_params$out_sel_LHS <- l_seir_params$out_LHS %>% bind_rows() %>%
+  mutate(Ltot_preval=Ls_preval+Lf_preval) %>%
+  group_by(k_par) %>% 
+  filter(min(S_preval) > l_seir_params$sel_crit$S$min_lt & 
+         max(R_preval) > l_seir_params$sel_crit$R$max_lt & 
+         max(Ltot_preval) > l_seir_params$sel_crit$Ltot_preval$max_lt &
+         max(Ltot_preval) < l_seir_params$sel_crit$Ltot_preval$max_st &
+           sum_rel_change_last10yrs<l_seir_params$sel_crit$sum_rel_ch$st ) %>%
+  pivot_longer(!c(age,age_index,pop_size,k_par,foi,sum_rel_change_last10yrs)) 
+# names for saving
+l_seir_params$folder <- paste0("output/inflow_progr_immigr/seir_model_testing/contact_", 
+  l_seir_params$cont_matr_type,"/")
+l_seir_params$filetag <- paste0(with(l_seir_params$model_params,ifelse(!is.null(vect_infness),
+    paste0(c("agedepinf",signif(range(with(l_seir_params$model_params,vect_infness)),2)),
+      collapse="_"),"")),"_",
+  fcn_print_name_vals(c(na.omit(unlist(l_seir_params$sel_crit))),
+        btwn_name_val="",btwn_vars="_"),".png")
+
+# PLOT
+l_seir_params$out_sel_LHS %>%
+ggplot(aes(x=age,y=value,group=foi,color=foi)) + 
+  facet_wrap(~name,scales="free_y",nrow=2) +
+  geom_line(alpha=1/3) + # geom_point() +
+  ggtitle(label="",subtitle=fcn_print_name_vals(with(l_seir_params,
+              unlist(sel_crit)[!is.na(unlist(sel_crit))])) ) +
+  ylab("prevalence (1=100%)") + scale_y_continuous(limits=c(0,NA)) +
+  theme_bw() + joint_CoB_UK_params$standard_theme
+# SAVE
+if (F) {
+paste0(l_seir_params$folder,"lhs_prevals_", l_seir_params$filetag) %>%
+ggsave(width=33,height=16,units="cm")
+}
+
+# path plots of paired prevalences
+fcn_create_all_variable_pairs(df=l_seir_params$out_sel_LHS %>%
+  filter(!name %in% c("Ltot_preval")) %>% #  & age==25 ,"R_preval"
+  pivot_wider() %>% ungroup() %>%
+  select(k_par,age,S_preval,Ls_preval,Lf_preval,I_preval,R_preval), # 
+  index_cols=c("k_par","age")) %>%
+  mutate(var_pair=gsub("_preval","",var_pair)) %>%
+ggplot() + facet_wrap(~var_pair,scales = "free") + 
+  geom_path(aes(x=var1,y=var2,group=k_par,color=age),alpha=2/3) + 
+  ggtitle(label="",subtitle=fcn_print_name_vals(
+    c(na.omit(unlist(l_seir_params$sel_crit))))) +
+  theme_bw()
+# SAVE
+if (F) {
+paste0(l_seir_params$folder,"preval_pairs_", l_seir_params$filetag) %>%
+ggsave(width=33,height=16,units="cm")
 }
 
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# distrib of params
+left_join(l_seir_params$out_sel_LHS %>% 
+            select(k_par,sum_rel_change_last10yrs) %>% distinct(), 
+          l_seir_params$df_LHS %>% mutate(k_par=row_number())) %>%
+  pivot_longer(!c(k_par,sum_rel_change_last10yrs)) %>%
+ggplot(aes(x=value)) + facet_wrap(~name,scales = "free") + 
+  geom_histogram() + 
+  ggtitle(label="",subtitle=fcn_print_name_vals(with(l_seir_params,
+            unlist(sel_crit)[!is.na(unlist(sel_crit))]))) +
+  theme_bw()
+# SAVE
+if (F) {
+  paste0(l_seir_params$folder,"lhs_param_distrib_", l_seir_params$filetag) %>%
+    ggsave(width=33,height=16,units="cm")
+}
+
+# peak age for Lf
+l_seir_params$out_sel_LHS %>%
+  filter(name %in% "Lf_preval") %>%
+  group_by(k_par) %>%
+  summarise(peak_age_Lf=age[value==max(value)]) %>%
+#   filter(peak_age_Lf>=20) %>%
+ggplot(aes(x=peak_age_Lf)) + 
+  geom_histogram() + theme_bw()
+
+# median/mean of other params by peak age (Lf)
+left_join(
+l_seir_params$out_sel_LHS %>%
+  filter(name %in% "Lf_preval") %>%
+  group_by(k_par) %>%
+  summarise(peak_age_Lf=age[value==max(value)]),
+l_seir_params$df_LHS %>% mutate(k_par=row_number()) ) %>%
+  pivot_longer(!c(k_par,peak_age_Lf)) %>%
+  group_by(peak_age_Lf,name) %>%
+  summarise(mean=mean(value),
+            median=median(value),
+            ci50_low=quantile(value,probs=0.75),
+            ci50_up=quantile(value,probs=0.25)) %>%
+  pivot_longer(c(mean,median),names_to = "midval_type") %>%
+ggplot(aes(x=peak_age_Lf)) + facet_wrap(~name,scales="free_y") +
+  geom_line(aes(y=value,group=midval_type,color=midval_type)) +
+  geom_point(aes(y=value,group=midval_type,color=midval_type),alpha=1/2) +
+  geom_ribbon(aes(ymin=ci50_low,ymax=ci50_up),color=NA,alpha=1/4) +
+  theme_bw()
+# SAVE
+if (F) {
+  paste0(l_seir_params$folder,"param_stats_by_Lfpeak_age_",
+          l_seir_params$filetag) %>%
+    ggsave(width=33,height=16,units="cm")
+}
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # positivity data from TB-predict
 l_PREDICT_data <- list()
@@ -923,247 +1140,6 @@ paste0("output/inflow_progr_immigr/mcmc/exp_model/","n_by_age.png") %>%
 #           vartype %in% "Lf"))$prop_pop,ylim=c(0,0.1),ylab="Lf",type="b")
 # lines((1:36)*2.5, 0.8*dgamma(x = (1:36),shape = 3.5,rate = 0.5) ,col="blue" )
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# ODE sols
-
-# how does age distrib depend on FOI and other params?
-
-l_seir_params <- list()
-l_seir_params$sel_cntr=names(l_cntr_spec_params)[1]
-
-### ### ### ### ### 
-# population data
-# 1881:2020 (simulated)
-plot(1881:2020, with(l_cntr_spec_params[[l_seir_params$sel_cntr]],rowSums(CoB_pop_dyn))/1e6,
-     ylab="pop size (millions)",type = "b")
-# values in 1975
-round(l_cntr_spec_params[[l_seir_params$sel_cntr]]$CoB_pop_dyn[
-  with(joint_CoB_UK_params,data_start_year-sim_start_yr)+1,])
-
-# create param list
-l_seir_params$start_yr_ind=with(joint_CoB_UK_params,data_start_year-sim_start_yr)+1
-l_seir_params <- c(l_seir_params,
-                   with(joint_CoB_UK_params, 
-                      list(n_age=n_age,d_age=d_age,foi_init=0.04, sigma_F=1/3,
-                    # sigma_S=exp( ((1:joint_CoB_UK_params$n_age)-1)*0.11)/1e3,
-                    p_F=0.32,
-                    k_recov=1/5,
-                    death_rate=l_cntr_spec_params[[l_seir_params$sel_cntr]]$m_CoB_deaths_by_age[
-                          with(joint_CoB_UK_params,data_start_year-agestr_data_start_yr),],
-                    birth_rate=l_cntr_spec_params[[l_seir_params$sel_cntr]]$ann_births_from_1950[
-                          with(joint_CoB_UK_params,data_start_year-agestr_data_start_yr)],
-                    cont_matr=l_cntr_spec_params[[l_seir_params$sel_cntr]]$cont_matr,
-                    # initial cond in 1975
-                    init_cond=with(l_seir_params,
-                          l_cntr_spec_params[[sel_cntr]]$CoB_pop_dyn[start_yr_ind,]) )) )
-# stat sol to popul (disregarding TB)
-l_seir_params$K_age <- with(l_seir_params,-diag(rep(1/d_age,n_age)))
-l_seir_params$K_age[
-  row(l_seir_params$K_age)==col(l_seir_params$K_age)+1] <- with(l_seir_params,rep(1/d_age,n_age-1))
-l_seir_params$stat_pop <- solve( diag(l_seir_params$death_rate)-l_seir_params$K_age) %*% 
-  c(l_seir_params$birth_rate,rep(0,l_seir_params$n_age-1))
-# CONTACT MATRIX: HOME OR ALL?
-load("data/contact_matr/contact_all.rdata")
-# l_cm_india <- list(); l_cm_india$all <- contact_all$IND; l_cm_india$home <- contact_home$IND
-l_seir_params$cont_matr <- fcn_add_extra_cols_cont_matr(
-  cont_matr=fcn_double_resol_cont_matrix(contact_home$IND),
-  n_res=2)
-
-# scan in FOI
-# l_seir_params$foi_scale <- 1e3
-# LHS
-l_seir_params$lhs_size <- 20e3
-l_seir_params$lhs_matrix <- randomLHS(l_seir_params$lhs_size, 6)
-# Transform each parameter according to its specified range and scale
-l_seir_params$df_LHS <- with(l_seir_params,data.frame(
-  p_F=lhs_matrix[,1]*(0.95-0.01)+0.01,#Linearfrom0.05to0.8
-  foi_init=10^(lhs_matrix[,2]*(log10(2)-log10(1e-3))+log10(1e-3)) ,#Logfrom0.001to0.1
-  sigma_F=lhs_matrix[,3]*(2-0.05)+0.05, # Linearfrom0.1to1
-  slowprogr_exp_dep=10^(lhs_matrix[,4]*(log10(0.05)-log10(1/1e3))+log10(1/1e3)),#Logfrom1/1e3to0.05
-  slowprogr_baseval=10^(lhs_matrix[,5]*(log10(1/100)-log10(1/1e4))+log10(1/1e4)),#Logfrom1/1e4to1/100
-  k_recov=lhs_matrix[,6]*(1-0.1)+0.1) ) # Linearfrom0.1to1
-
-l_seir_params$seed_size <- 1e5
-tic()
-for (k_foi in 1:nrow(l_seir_params$df_LHS)) {
-
-l_seir_params[colnames(l_seir_params$df_LHS)] <- as.list(l_seir_params$df_LHS[k_foi,])
-l_seir_params$sigma_S <- with(l_seir_params,slowprogr_baseval*exp(slowprogr_exp_dep*(0:35)*2.5))
-# 0.1-0.2s for 500y simul -> 1/3000 sec per yr of simul
-# scale rows of contact matrix to emulate lower susceptibility at younger age
-# l_seir_params$cont_matr_rescale <- sweep(l_seir_params$cont_matr,1,seq.int(10,1,length.out=36),"/")
-
-l_seir_params$ode_sol <- ode(y=with(l_seir_params,c(c(stat_pop)-seed_size, 
-                                      unlist(lapply(rep(seed_size,4),rep,n_age)) )),
-                             times=1:500, func=deriv_seir_CoB_static_pop,
-                             parms=l_seir_params )
-# age group sizes at last timepoint
-l_seir_params$n_by_age_t_end[[k_foi]] <- colSums(matrix(c(tail(l_seir_params$ode_sol[,-1],1)),
-                                                        nrow=5,byrow=T))
-
-l_seir_params$sum_rel_ch_transient <- sum(colSums(sweep(
-                          abs(matrix(c(  tail(l_seir_params$ode_sol[,-1],1) - 
-                           l_seir_params$ode_sol[nrow(l_seir_params$ode_sol)-10,-1]),
-         nrow=5,byrow=T)),2,l_seir_params$n_by_age_t_end[[k_foi]], "/")))
-
-# reshape to datafr
-l_seir_params$out_LHS[[k_foi]] <- data.frame(
-           age=(1:36)*2.5, age_index=1:36,
-           foi=l_seir_params$foi_init,
-           k_par=k_foi,
-           sum_rel_change_last10yrs=l_seir_params$sum_rel_ch_transient,
-           pop_size=l_seir_params$n_by_age_t_end[[k_foi]],
-           S_preval=c(tail(l_seir_params$ode_sol[,-1],1))[(1:36)] / 
-             l_seir_params$n_by_age_t_end[[k_foi]],
-           Ls_preval=c(tail(l_seir_params$ode_sol[,-1],1))[(1:36)+36] / 
-                            l_seir_params$n_by_age_t_end[[k_foi]],
-           Lf_preval=c(tail(l_seir_params$ode_sol[,-1],1))[(1:36)+36*2] / 
-             l_seir_params$n_by_age_t_end[[k_foi]],
-           I_preval=c(tail(l_seir_params$ode_sol[,-1],1))[(1:36)+3*36] / 
-             l_seir_params$n_by_age_t_end[[k_foi]],
-           R_preval=c(tail(l_seir_params$ode_sol[,-1],1))[(1:36)+4*36] / 
-             l_seir_params$n_by_age_t_end[[k_foi]])
-# print progress
-if (k_foi %% (l_seir_params$lhs_size/1e3) ==0) {
-  print(paste0(100*signif(k_foi/l_seir_params$lhs_size,3),"% done")) }
-
-}
-toc()
-
-# select subset from SCAN by some crit
-l_seir_params$sel_crit <- list(S=list(min_lt=0.4,max_lt=NA), 
-                               R=list(min=NA,max_lt=0.02),
-                               Ltot_preval=list(max_st=0.4,max_lt=0.1),
-                               sum_rel_ch=list(st=0.05))
-l_seir_params$out_sel_LHS <- l_seir_params$out_LHS %>% bind_rows() %>%
-  mutate(Ltot_preval=Ls_preval+Lf_preval) %>%
-  group_by(k_par) %>% 
-  filter(min(S_preval) > l_seir_params$sel_crit$S$min_lt & 
-         max(R_preval) > l_seir_params$sel_crit$R$max_lt & 
-         max(Ltot_preval) > l_seir_params$sel_crit$Ltot_preval$max_lt &
-         max(Ltot_preval) < l_seir_params$sel_crit$Ltot_preval$max_st &
-           sum_rel_change_last10yrs<l_seir_params$sel_crit$sum_rel_ch$st ) %>%
-  pivot_longer(!c(age,age_index,pop_size,k_par,foi,sum_rel_change_last10yrs)) 
-# PLOT
-l_seir_params$out_sel_LHS %>%
-ggplot(aes(x=age,y=value,group=foi,color=foi)) + 
-  facet_wrap(~name,scales="free_y",nrow=2) +
-  geom_line(alpha=1/3) + # geom_point() +
-  ggtitle(label="",subtitle=fcn_print_name_vals(with(l_seir_params,
-              unlist(sel_crit)[!is.na(unlist(sel_crit))])) ) +
-  ylab("prevalence (1=100%)") + scale_y_continuous(limits=c(0,NA)) +
-  theme_bw() + joint_CoB_UK_params$standard_theme
-# SAVE
-if (F) {
-paste0("output/inflow_progr_immigr/seir_model_testing/lhs_prevals_",
-       fcn_print_name_vals(c(na.omit(unlist(l_seir_params$sel_crit))),
-                           btwn_name_val="",btwn_vars="_"),".png") %>%
-ggsave(width=33,height=16,units="cm")
-}
-
-# path plots of paired prevalences
-fcn_create_all_variable_pairs(df=l_seir_params$out_sel_LHS %>%
-  filter(!name %in% c("Ltot_preval")) %>% #  & age==25 ,"R_preval"
-  pivot_wider() %>% ungroup() %>%
-  select(k_par,age,S_preval,Ls_preval,Lf_preval,I_preval,R_preval), # 
-  index_cols=c("k_par","age")) %>%
-  mutate(var_pair=gsub("_preval","",var_pair)) %>%
-ggplot() + facet_wrap(~var_pair,scales = "free") + 
-  geom_path(aes(x=var1,y=var2,group=k_par,color=age),alpha=2/3) + 
-  ggtitle(label="",subtitle=fcn_print_name_vals(c(na.omit(unlist(l_seir_params$sel_crit))))) + 
-  theme_bw()
-# SAVE
-if (F) {
-paste0("output/inflow_progr_immigr/seir_model_testing/var_pairs_",
-       fcn_print_name_vals(c(na.omit(unlist(l_seir_params$sel_crit))),
-                           btwn_name_val="",btwn_vars="_"),".png") %>%
-ggsave(width=33,height=16,units="cm")
-}
-
-# investigate contact matrix
-# load("data/contact_matr/contact_all.rdata")
-# l_cm_india <- list()
-# l_cm_india$all <- contact_all$IND; l_cm_india$home <- contact_home$IND
-# 
-# # cont_matr <- fcn_double_resol_cont_matrix(l_cm_india$all)
-# if (ncol(l_cm_india$all)<joint_CoB_UK_params$n_age) {
-# l_cm_india$all <- fcn_add_extra_cols_cont_matr(
-#   cont_matr=fcn_double_resol_cont_matrix(l_cm_india$all),
-#   n_res=2)
-# }
-
-# bind_rows(lapply(1:2,function(x)
-#   fcn_matrix_to_df(l_cm_india[[x]]) %>%
-#     mutate(name=names(l_cm_india)[x]) )) %>%
-# # fcn_matrix_to_df(l_cm_india$home) %>%
-# ggplot(aes(row,col,fill=value)) + 
-#   facet_wrap(~name) +
-#   geom_tile(color="grey") + 
-#   geom_text(aes(label=signif(value,2)),color="red",size=3.5) +
-#   scale_x_continuous(breaks=1:16, expand=c(0,0)) +
-#   scale_y_continuous(breaks=1:16, expand=c(0,0),transform="reverse") +
-#   theme_bw()
-# # SAVE
-# if (F) {
-# paste0("output/inflow_progr_immigr/seir_model_testing/cont_matrs_IND.png") %>%
-# ggsave(width=32,height=24,units="cm")
-# }
-
-
-# distrib of params
-left_join(l_seir_params$out_sel_LHS %>% 
-            select(k_par,sum_rel_change_last10yrs) %>% distinct(), 
-          l_seir_params$df_LHS %>% mutate(k_par=row_number())) %>%
-  pivot_longer(!c(k_par,sum_rel_change_last10yrs)) %>%
-ggplot(aes(x=value)) + facet_wrap(~name,scales = "free") + 
-  geom_histogram() + 
-  ggtitle(label="",subtitle=fcn_print_name_vals(with(l_seir_params,
-            unlist(sel_crit)[!is.na(unlist(sel_crit))]))) +
-  theme_bw()
-# SAVE
-if (F) {
-  paste0("output/inflow_progr_immigr/seir_model_testing/lhs_param_distrib",
-         fcn_print_name_vals(c(na.omit(unlist(l_seir_params$sel_crit))),
-                             btwn_name_val="",btwn_vars="_"),".png") %>%
-    ggsave(width=33,height=16,units="cm")
-}
-
-# peak age for Lf
-l_seir_params$out_sel_LHS %>%
-  filter(name %in% "Lf_preval") %>%
-  group_by(k_par) %>%
-  summarise(peak_age_Lf=age[value==max(value)]) %>%
-#   filter(peak_age_Lf>=20) %>%
-ggplot(aes(x=peak_age_Lf)) + 
-  geom_histogram() + theme_bw()
-
-# median/mean of other params by peak age (Lf)
-left_join(
-l_seir_params$out_sel_LHS %>%
-  filter(name %in% "Lf_preval") %>%
-  group_by(k_par) %>%
-  summarise(peak_age_Lf=age[value==max(value)]),
-l_seir_params$df_LHS %>% mutate(k_par=row_number()) ) %>%
-  pivot_longer(!c(k_par,peak_age_Lf)) %>%
-  group_by(peak_age_Lf,name) %>%
-  summarise(mean=mean(value),
-            median=median(value),
-            ci50_low=quantile(value,probs=0.75),
-            ci50_up=quantile(value,probs=0.25)) %>%
-  pivot_longer(c(mean,median),names_to = "midval_type") %>%
-ggplot(aes(x=peak_age_Lf)) + facet_wrap(~name,scales="free_y") +
-  geom_line(aes(y=value,group=midval_type,color=midval_type)) +
-  geom_point(aes(y=value,group=midval_type,color=midval_type),alpha=1/2) +
-  geom_ribbon(aes(ymin=ci50_low,ymax=ci50_up),color=NA,alpha=1/4) +
-  theme_bw()
-# SAVE
-if (F) {
-  paste0("output/inflow_progr_immigr/seir_model_testing/param_stats_by_Lfpeak_age_",
-         fcn_print_name_vals(
-                x=c(na.omit(unlist(l_seir_params$sel_crit))),
-                btwn_name_val="",btwn_vars="_"),".png") %>%
-    ggsave(width=33,height=16,units="cm")
-}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 

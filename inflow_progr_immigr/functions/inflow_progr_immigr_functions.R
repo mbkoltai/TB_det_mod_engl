@@ -776,6 +776,8 @@ deriv_seir_CoB_ODE <- function(time, state_vars, parms) {
 # ODE with constant birth/death rate
 deriv_seir_CoB_static_pop <- function(time, state_vars, parms) {
   with(parms,{
+    
+    if (!exists("vect_infness")) {vect_infness <- rep(1,n_age)}
     # state variable indices stacked: [S;Ls;Lf;I]
     first_n_inds <- 1:n_age
     S_vect <- state_vars[first_n_inds]
@@ -786,7 +788,7 @@ deriv_seir_CoB_static_pop <- function(time, state_vars, parms) {
     # Force of infection: FoI_vect <- C_M %*% (I_vect/pop_vect)
     pop_vect <- S_vect + Ls_vect + Lf_vect + I_vect + R_vect
     # vector of new infections
-    new_infects <- foi_init*S_vect*(cont_matr %*% (I_vect/pop_vect))
+    new_infects <- foi_init*S_vect*(cont_matr %*% (vect_infness*I_vect/pop_vect))
     # derivatives
     dS_dt <- c(birth_rate,rep(0,n_age-1)) - new_infects + (1/d_age)*c(0,S_vect[1:(n_age-1)]) -
       (1/d_age + death_rate)*S_vect
