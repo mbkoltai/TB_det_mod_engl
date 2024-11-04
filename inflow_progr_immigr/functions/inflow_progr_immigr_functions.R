@@ -682,7 +682,7 @@ deriv_seir_CoB_ODE <- function(time, state_vars, parms) {
     } else { foi_t=1 }
     # message(paste0("FOI value: ",foi_t))
     # vector of new infections
-    new_infects <- foi_init*foi_t*S_vect*(C_M %*% (I_vect/pop_vect))
+    new_infects <- foi_init*foi_t*S_vect*(C_M %*% (vect_infness*I_vect/pop_vect))
     # vector of ages-spec death rates
     death_rate=m_death_rates[t_round,]
     
@@ -753,7 +753,7 @@ solve_algebr_CoB_static_pop <- function(state_vars, parms) {
     # Force of infection: FoI_vect <- C_M %*% (I_vect/pop_vect)
     pop_vect <- S_vect + Ls_vect + Lf_vect + I_vect + R_vect
     # vector of new infections
-    new_infects <- foi_init*S_vect*(cont_matr %*% (I_vect/pop_vect))
+    new_infects <- foi_init*S_vect*(cont_matr %*% (vect_infness*I_vect/pop_vect))
     # derivatives
     dS_dt <- c(birth_rate,rep(0,n_age-1)) - new_infects + (1/d_age)*c(0,S_vect[1:(n_age-1)]) - 
       (1/d_age + death_rate)*S_vect
@@ -793,7 +793,7 @@ dde_seir_CoB_ODE <- function(t_round, state_vars, parms) {
     } else { foi_t=1 }
     
     # vector of new infections
-    new_infects <- foi_init*foi_t*S_vect*(C_M %*% (I_vect/pop_vect))
+    new_infects <- foi_init*foi_t*S_vect*(C_M %*% (vect_infness*I_vect/pop_vect))
     # vector of ages-spec death rates
     death_rate=m_death_rates[t_round,]
     
@@ -1132,7 +1132,7 @@ run_joint_alg_dde_model <- function(l_pop_params) {
     
     # solve for steady state algebraically
     # list for algebr solver
-    l_alg_sol <- l_pop_params[c("n_age","cont_matr","foi_init",
+    l_alg_sol <- l_pop_params[c("n_age","cont_matr","foi_init", "vect_infness",
                                 "k_recov","sigma_F","sigma_S","p_F","d_age","K_age_CoB")]
     l_alg_sol$birth_rate <- ann_births_from1950[data_start_year-agestr_data_start_yr]
     l_alg_sol$death_rate  <- c(m_CoB_deaths_by_age[data_start_year-agestr_data_start_yr,])
@@ -1162,15 +1162,18 @@ run_joint_alg_dde_model <- function(l_pop_params) {
       # run ODE
       if (CoB_model_type %in% "ode") {
         CoB_dyn_sol <- ode(y=sum(pop_struct_1975)*alg_sol/sum(alg_sol),
-                           times=1:length(data_start_year:sim_end_yr), 
-                           func=deriv_seir_CoB_ODE, 
-                           parms=list(n_age=n_age, 
+              times=1:length(data_start_year:sim_end_yr), 
+              func=deriv_seir_CoB_ODE, 
+         parms=list(n_age=n_age, 
                     d_age=d_age,
                     foi_init=foi_init, 
+                    vect_infness=vect_infness,
+                    # fitting pars
                     sigma_F=sigma_F,
                     sigma_S=sigma_S,
                     p_F=p_F,
                     k_recov=k_recov,
+                    # biol constants
                     k_TB_death=k_TB_death,
                     m_death_rates=m_CoB_deaths_by_age[-(1:(data_start_year-agestr_data_start_yr-1)),],
                     birth_rate=ann_births_from1950[-(1:(data_start_year-agestr_data_start_yr-1))],
@@ -1183,10 +1186,17 @@ run_joint_alg_dde_model <- function(l_pop_params) {
         deriv_dde <- t_step_CoB*dde_seir_CoB_ODE(
               t_round = ceiling(t_k*t_step_CoB),
               state_vars = dde_sol[t_k-1,],
-              parms = list(n_age=n_age, d_age=d_age,
-              foi_init=foi_init, 
-              p_F=p_F, sigma_F=sigma_F, sigma_S=sigma_S,
+              parms = list(
+              n_age=n_age, 
+              d_age=d_age,
+              foi_init=foi_init,
+              vect_infness=vect_infness,
+              # fitting
+              p_F=p_F, 
+              sigma_F=sigma_F, 
+              sigma_S=sigma_S,
               k_recov=k_recov,
+              # TB deaths
               k_TB_death=k_TB_death,
               m_death_rates=m_CoB_deaths_by_age[-(1:(data_start_year-agestr_data_start_yr-1)),],
               birth_rate=ann_births_from1950[-(1:(data_start_year-agestr_data_start_yr-1))],
@@ -1254,7 +1264,8 @@ run_joint_alg_dde_model <- function(l_pop_params) {
 # (no need to specify list explicitly)
 
 fcn_single_run_joint_alg_dde_model <- function(sel_eth,
-                                               joint_pars, fit_params,
+                                               joint_pars,
+                                               fit_params,
                                                list_cntr_spec_pars,
                                                l_vect_foi) {
   
@@ -1284,6 +1295,7 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     sim_end_yr=joint_pars$sim_end_yr,
     agestr_data_start_yr=joint_pars$agestr_data_start_yr,
     data_start_year=joint_pars$data_start_year,
+    vect_infness=joint_pars$vect_infness,
     # country-INDEPENDENT fitting params
     p_F=fit_params$p_F,
     sigma_S=fcn_create_progr_vect_matr(l_params=fit_params,
@@ -1425,8 +1437,7 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
                                              list_cntr_spec_params,
                                              list_ets_all_cntrs,
                                              flag_reshape) {
-  if (is.na(model_type)) {
-  model_type=joint_params$CoB_model_type }
+  if (is.na(model_type)) { model_type=joint_params$CoB_model_type }
   ethn_names <- names(list_ets_all_cntrs)
   
   # reassign progr matrices

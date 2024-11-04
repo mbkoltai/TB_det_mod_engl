@@ -171,7 +171,7 @@ l_trans_mod_fitpars$l_plot_preval=list("plot_type"=c("stat","dyn")[1],
                                 "y_scale"=c("fixed","free_y")[2],
                                 "statplot_sel_year"=(1975-joint_CoB_UK_params$data_start_year)+1,
                                 "min_year"=2000,
-                                "val_abline"=30)
+                                "val_abline"=20)
 # plot
 fcn_CoB_prevalence_plot(list_joint_fit_captions=l_trans_mod_fitpars$l_joint_fit_captions, 
                         joint_sol=l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol,
