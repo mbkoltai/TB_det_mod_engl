@@ -11,7 +11,7 @@ cont_matr <- fcn_double_resol_cont_matrix(contact_all[[k_iso]])
 # add two more columns ( -> splitting the last col into 3)
 if (nrow(cont_matr)<joint_CoB_UK_params$n_age | ncol(cont_matr)<joint_CoB_UK_params$n_age) {
   cont_matr <- fcn_add_extra_cols_cont_matr(
-                    cont_matr=fcn_double_resol_cont_matrix(l_cm_india$all),
+                    cont_matr=fcn_double_resol_cont_matrix(cont_matr),
                     n_res=2)
 }
 

@@ -1,0 +1,952 @@
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# sensit analysis of ODE model for CoB
+
+# how does age distrib depend on FOI and other params?
+
+l_seir_params <- list()
+l_seir_params$sel_cntr=names(l_cntr_spec_params)[1]
+
+### ### ### ### ### 
+# population data
+# 1881:2020 (simulated)
+if (F) {
+plot(1881:2020, with(l_cntr_spec_params[[l_seir_params$sel_cntr]],
+  rowSums(CoB_pop_dyn))/1e6,ylab="pop size (millions)",type = "b")
+# values in 1975
+round(l_cntr_spec_params[[l_seir_params$sel_cntr]]$CoB_pop_dyn[
+  with(joint_CoB_UK_params,data_start_year-sim_start_yr)+1,])
+}
+
+# create param list
+l_seir_params$start_yr_ind <- with(joint_CoB_UK_params,data_start_year-sim_start_yr)+1
+l_seir_params$model_params <- with(joint_CoB_UK_params, list(p_F=0.32,
+                    k_recov=1/5,
+                    foi_init=0.04, sigma_F=1/3,
+                    death_rate=l_cntr_spec_params[[l_seir_params$sel_cntr]]$m_CoB_deaths_by_age[
+                          with(joint_CoB_UK_params,data_start_year-agestr_data_start_yr),],
+                    birth_rate=l_cntr_spec_params[[l_seir_params$sel_cntr]]$ann_births_from_1950[
+                          with(joint_CoB_UK_params,data_start_year-agestr_data_start_yr)],
+                    cont_matr=l_cntr_spec_params[[l_seir_params$sel_cntr]]$cont_matr,
+                    n_age=n_age,d_age=d_age) )
+l_seir_params$model_params$K_age <- with(l_seir_params$model_params,-diag(rep(1/d_age,n_age)))
+l_seir_params$model_params$K_age[with(l_seir_params$model_params, row(K_age)==col(K_age)+1)] <- with(
+          l_seir_params$model_params,rep(1/d_age,n_age-1))
+# INITIAL CONDITION
+# historical
+l_seir_params$init_cond <- with(l_seir_params,
+        l_cntr_spec_params[[sel_cntr]]$CoB_pop_dyn[start_yr_ind,])
+# OR stationary popul (disregarding TB, just demogr)
+l_seir_params$stat_pop <- with(l_seir_params$model_params,solve( diag(death_rate)-K_age) %*% 
+  c(birth_rate,rep(0,n_age-1)) )
+# CONTACT MATRIX: HOME OR ALL?
+lapply(list.files("data/contact_matr",full.names=T), load,.GlobalEnv)
+l_cm_india <- setNames(
+  lapply(ls(pattern="contact_"), function(x) get(x)$IND),
+  gsub("contact_","",ls(pattern="contact_")) )
+rm(list=ls(pattern="contact_"))
+# assign
+l_seir_params$cont_matr_type <- "home"
+l_seir_params$model_params$cont_matr <- fcn_add_extra_cols_cont_matr(n_res=2,
+  cont_matr=fcn_double_resol_cont_matrix(
+    input_matr=l_cm_india[[l_seir_params$cont_matr_type]]))
+rm(l_cm_india)
+
+# LHS for parameters
+l_seir_params$lhs_size <- 1e3
+l_seir_params$lhs_matrix <- randomLHS(l_seir_params$lhs_size, 6)
+# Transform each parameter according to its specified range and scale
+l_seir_params$LHS_params <- list(
+  p_F=list(min=0.01,max=0.95),
+  foi_init=list(min=log10(1e-3),max=log10(2)),
+  sigma_F=list(min=0.05,max=2),
+  slowprogr_exp_dep=list(min=log10(1/1e3),max=log10(0.05)),
+  slowprogr_baseval=list(min=log10(1/1e4),max=log10(1/100)),
+  k_recov=list(min=0.1,max=1))
+
+l_seir_params$df_LHS <- with(l_seir_params,data.frame(
+  p_F = with(LHS_params$p_F, lhs_matrix[,1]*(max-min) + min),
+  foi_init = 10^(with(LHS_params$foi_init, lhs_matrix[,2]*(max-min) + min)),
+  sigma_F = with(LHS_params$sigma_F, lhs_matrix[,3]*(max-min) + min),
+  slowprogr_exp_dep=10^(with(LHS_params$slowprogr_exp_dep, lhs_matrix[,4]*(max-min)+min)),
+  slowprogr_baseval=10^(with(LHS_params$slowprogr_baseval, lhs_matrix[,5]*(max-min)+min)),
+  k_recov = with(LHS_params$k_recov, lhs_matrix[,6]*(max-min) + min) ) ) # Linearfrom0.1to1
+# how many ppl in infected compartms?
+l_seir_params$seed_size <- 1e5
+# infectiousNESS by age
+l_seir_params$model_params$vect_infness <- with(list(xval=0:35,ymin=1/20,x_half=8,k=4), 
+  ymin + (1-ymin)*((max(xval)^k+x_half^k)/max(xval)^k)*(xval^k)/(xval^k+x_half^k))
+
+### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### 
+# START LHS LOOP
+tic()
+for (k_foi in 1:nrow(l_seir_params$df_LHS)) {
+
+l_seir_params$model_params[colnames(l_seir_params$df_LHS)] <- as.list(l_seir_params$df_LHS[k_foi,])
+l_seir_params$model_params$sigma_S <- with(l_seir_params$model_params,
+                            slowprogr_baseval*exp(slowprogr_exp_dep*(0:35)*2.5))
+# 0.1-0.2s for 500y simul -> 1/3000 sec per yr of simul
+# scale rows of contact matrix to emulate lower susceptibility at younger age
+
+# SOLVE
+l_seir_params$ode_sol <- ode(y=with(l_seir_params,c(c(stat_pop)-seed_size, 
+                            unlist(lapply(rep(seed_size,4),rep,model_params$n_age)) )),
+                             times=1:500, func=deriv_seir_CoB_static_pop,
+                             parms=l_seir_params$model_params )
+# age group sizes at last timepoint
+l_seir_params$n_by_age_t_end[[k_foi]] <- colSums(matrix(c(tail(l_seir_params$ode_sol[,-1],1)),
+                      nrow=5,byrow=T))
+
+l_seir_params$sum_rel_ch_transient <- sum(colSums(sweep(
+              abs(matrix(c(  tail(l_seir_params$ode_sol[,-1],1) - 
+              l_seir_params$ode_sol[nrow(l_seir_params$ode_sol)-10,-1]),
+              nrow=5,byrow=T)),2,l_seir_params$n_by_age_t_end[[k_foi]],"/")))
+
+# reshape to datafr
+l_seir_params$out_LHS[[k_foi]] <- data.frame(
+           age=(1:36)*2.5, age_index=1:36,
+           foi=l_seir_params$model_params$foi_init,
+           k_par=k_foi,
+           sum_rel_change_last10yrs=l_seir_params$sum_rel_ch_transient,
+           pop_size=l_seir_params$n_by_age_t_end[[k_foi]],
+  data.frame(setNames(
+    lapply(36*(0:4), function(offset) {
+      c(tail(l_seir_params$ode_sol[,-1],1))[(1:36)+offset]/
+        l_seir_params$n_by_age_t_end[[k_foi]] }),
+    paste0(c("S", "Ls", "Lf", "I", "R"), "_preval") ) ) 
+  )
+# print progress
+if (k_foi %% (l_seir_params$lhs_size/1e3) ==0) {
+  print(paste0(100*signif(k_foi/l_seir_params$lhs_size,3),"% done")) }
+
+} # LOOP END
+toc()
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+
+# select subset from SCAN by some crit
+l_seir_params$sel_crit <- list(S=list(min_lt=0.4,max_lt=NA), 
+                               # R=list(min=NA,max_lt=0.02),
+                               Ltot_preval=list(max_st=0.6,max_lt=0.1),
+                               Lf_preval=list(max_lt=0.5/100),
+                               sum_rel_ch=list(st=0.05))
+l_seir_params$out_sel_LHS <- l_seir_params$out_LHS %>% bind_rows() %>%
+  mutate(Ltot_preval=Ls_preval+Lf_preval) %>%
+  group_by(k_par) %>% 
+  filter(min(S_preval) > l_seir_params$sel_crit$S$min_lt & 
+         # max(R_preval) > l_seir_params$sel_crit$R$max_lt & 
+         max(Ltot_preval) > l_seir_params$sel_crit$Ltot_preval$max_lt &
+         max(Ltot_preval) < l_seir_params$sel_crit$Ltot_preval$max_st &
+         max(Lf_preval) > l_seir_params$sel_crit$Lf_preval$max_lt &
+         sum_rel_change_last10yrs<l_seir_params$sel_crit$sum_rel_ch$st ) %>%
+  pivot_longer(!c(age,age_index,pop_size,k_par,foi,sum_rel_change_last10yrs)) 
+# names for saving
+l_seir_params$folder <- paste0("output/inflow_progr_immigr/seir_model_testing/contact_", 
+  l_seir_params$cont_matr_type,"/")
+l_seir_params$subfolder <- paste0(with(l_seir_params$model_params,ifelse(!is.null(vect_infness),
+    ifelse(length(unique(vect_infness))==1,"infness_unif",
+      paste0(c("infness_agedep",signif(range(vect_infness),2)),
+      collapse="_")) ,"")),"/",
+  fcn_print_name_vals(c(na.omit(unlist(l_seir_params$sel_crit))),
+        btwn_name_val="",btwn_vars="_"),"/")
+
+# PLOT
+l_seir_params$out_sel_LHS %>%
+ggplot(aes(x=age,y=value,group=foi,color=foi)) + 
+  facet_wrap(~name,scales="free_y",nrow=2) +
+  geom_line(alpha=1/3) + # geom_point() +
+  ggtitle(label=paste0(l_seir_params$cont_matr_type," contacts"),
+          subtitle=fcn_print_name_vals(with(l_seir_params,
+              unlist(sel_crit)[!is.na(unlist(sel_crit))])) ) +
+  ylab("prevalence (1=100%)") + 
+  scale_y_continuous(limits=c(0,NA)) + # scale_y_log10() +  
+  theme_bw() + joint_CoB_UK_params$standard_theme
+# SAVE
+if (F) {
+with(l_seir_params,paste0(folder,subfolder,"lhs_prevals.png")) %>%
+ggsave(width=33,height=16,units="cm")
+}
+
+# path plots of paired prevalences
+fcn_create_all_variable_pairs(df=l_seir_params$out_sel_LHS %>%
+  filter(!name %in% c("Ltot_preval")) %>% #  & age==25 ,"R_preval"
+  pivot_wider() %>% ungroup() %>%
+  select(k_par,age,S_preval,Ls_preval,Lf_preval,I_preval,R_preval), # 
+  index_cols=c("k_par","age")) %>%
+  mutate(var_pair=gsub("_preval","",var_pair)) %>%
+ggplot() + facet_wrap(~var_pair,scales = "free") + 
+  geom_path(aes(x=var1,y=var2,group=k_par,color=age),alpha=2/3) + 
+  ggtitle(label="",subtitle=fcn_print_name_vals(
+    c(na.omit(unlist(l_seir_params$sel_crit))))) +
+  theme_bw()
+# SAVE
+if (F) {
+with(l_seir_params,paste0(folder,subfolder,"preval_pairs.png")) %>%
+ggsave(width=33,height=16,units="cm")
+}
+
+
+# distrib of params
+left_join(l_seir_params$out_sel_LHS %>% 
+            select(k_par,sum_rel_change_last10yrs) %>% distinct(), 
+          l_seir_params$df_LHS %>% mutate(k_par=row_number())) %>%
+  pivot_longer(!c(k_par,sum_rel_change_last10yrs)) %>%
+ggplot(aes(x=value)) + facet_wrap(~name,scales = "free") + 
+  geom_histogram() + 
+  ggtitle(label="",subtitle=fcn_print_name_vals(with(l_seir_params,
+            unlist(sel_crit)[!is.na(unlist(sel_crit))]))) +
+  theme_bw()
+# SAVE
+if (F) {
+  with(l_seir_params,paste0(folder,subfolder,"lhs_param_distrib.png")) %>%
+    ggsave(width=33,height=16,units="cm")
+}
+
+# peak age for Lf
+l_seir_params$out_sel_LHS %>%
+  filter(name %in% "Lf_preval") %>%
+  group_by(k_par) %>%
+  summarise(peak_age_Lf=age[value==max(value)]) %>%
+  group_by(peak_age_Lf) %>%
+  summarise(n=n()) %>%
+  complete(peak_age_Lf=seq.default(min(peak_age_Lf),
+                  max(peak_age_Lf),by=2.5)) %>%
+#   filter(peak_age_Lf>=20) %>%
+ggplot(aes(x=peak_age_Lf,y=n)) + 
+  geom_bar(stat="identity") +
+  scale_x_continuous(breaks=seq.default(0,60,by=2.5)) +
+  xlab("peak age of Lf") + ylab("n_occurrence") + 
+  theme_bw() + joint_CoB_UK_params$standard_theme
+# SAVE
+if (F) {
+  with(l_seir_params,paste0(folder,subfolder,"Lf_peak_age.png")) %>%
+    ggsave(width=33,height=16,units="cm")
+}
+
+# median/mean of other params by peak age (Lf)
+left_join(
+l_seir_params$out_sel_LHS %>%
+  filter(name %in% "Lf_preval") %>%
+  group_by(k_par) %>%
+  summarise(peak_age_Lf=age[value==max(value)]),
+l_seir_params$df_LHS %>% mutate(k_par=row_number()) ) %>%
+  pivot_longer(!c(k_par,peak_age_Lf)) %>%
+  group_by(peak_age_Lf,name) %>%
+  summarise(mean=mean(value),
+            median=median(value),
+            ci50_low=quantile(value,probs=0.75),
+            ci50_up=quantile(value,probs=0.25)) %>%
+  pivot_longer(c(mean,median),names_to = "midval_type") %>%
+ggplot(aes(x=peak_age_Lf)) + facet_wrap(~name,scales="free_y") +
+  geom_line(aes(y=value,group=midval_type,color=midval_type)) +
+  geom_point(aes(y=value,group=midval_type,color=midval_type),alpha=1/2) +
+  geom_ribbon(aes(ymin=ci50_low,ymax=ci50_up),color=NA,alpha=1/4) +
+  theme_bw()
+# SAVE
+if (F) {
+  with(l_seir_params,paste0(folder,subfolder,"param_stats_by_Lfpeak_age.png")) %>%
+    ggsave(width=33,height=16,units="cm")
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# positivity data from TB-predict
+l_PREDICT_data <- list()
+l_PREDICT_data$raw <- read_csv("data/TB_PREDICT_data/PREDICT_data_for_NG_2020-11-30_JET.csv")
+# columns:
+# ethnicity, countryofbirth, dateofentry, yearssinceentry,
+# tspot_result
+# Negative            Positive            <NA> 
+# 6293                1580                1551 
+#
+# qfngit_result
+# indeterminate negative  positive          <NA> 
+#   124          6678          2153         915 
+#
+# pos_either
+# Negative Positive     <NA> 
+#   6643     2540      687 
+
+# PLOT
+l_PREDICT_data$raw %>%
+  filter(ukborn %in% "No" & grepl("India|Bangl|Pakis|Afric",ethnicity) & 
+           yearsinuk<=5 & yearsinuk>=0 ) %>%
+  mutate(yearsinuk=round(yearsinuk)) %>%
+  group_by(ethnicity,age,yearsinuk) %>%
+  summarise(n=n()) %>%
+ggplot(aes(x=age,y=n)) + # ,group=yearsinuk,color=yearsinuk
+  facet_grid(ethnicity~yearsinuk,scales="free") + 
+  geom_line() + geom_point(alpha=1/3) + 
+  ggtitle(label = "n tests by yrs-since-entry") +
+  theme_bw()
+if (F) {
+  paste0("output/TB_predict/n_tests_tsinceentr.png") %>% 
+    ggsave(width=32,height=20,units="cm")
+}
+ 
+# extract positivity data 
+l_PREDICT_data$positivity <- l_PREDICT_data$raw %>%
+  mutate(yearsinuk=round(yearsinuk)) %>%
+  filter(ukborn %in% "No" & yearsinuk>=0) %>%
+  group_by(ethnicity,age,yearsinuk) %>%
+  summarise(tspot_pos_prop=sum(tspot_result %in% "Positive")/
+              sum(tspot_result %in% c("Positive","Negative")),
+            n_tspot_def=sum(tspot_result %in% c("Positive","Negative")),
+            qfn_pos_prop=sum(qfngit_result %in% "positive")/
+              sum(qfngit_result %in% c("positive","negative")),
+            n_qfn_def=sum(qfngit_result %in% c("positive","negative")) ) %>%
+  pivot_longer(!c(ethnicity,age,yearsinuk)) %>%
+  mutate(test_type=ifelse(grepl("qfn",name),"qfn","tspot"),
+         data_type=ifelse(grepl("pos_prop",name),"positivity","n_test")) %>%
+  select(!name) %>% pivot_wider(names_from = data_type)
+
+# PLOT
+l_PREDICT_data$yrs_in_uk_cutoff <- 2
+l_PREDICT_data$ntest_cutoff <- 2
+l_PREDICT_data$positivity %>%
+  filter(grepl("India|Bangl|Pakis|Afric",ethnicity) & 
+           yearsinuk<=l_PREDICT_data$yrs_in_uk_cutoff & yearsinuk>=0) %>%
+  # group_by(age,ethnicity,test_type) %>%
+  # summarise(positivity=mean(positivity,na.rm=T),
+  #           n_test=sum(n_test)) %>%
+  mutate(positivity=ifelse(is.nan(positivity),NA,positivity)) %>% #  | n_test<2
+  group_by(ethnicity,test_type,yearsinuk) %>% # ,yearsinuk
+  arrange(age) %>% # Use fill to propagate last non-NA value
+  mutate(trail_NA=rev(cumsum( rev(n_test) >= l_PREDICT_data$ntest_cutoff )) !=0,
+         roll_mean=rollmean(positivity,fill=NA,k=3)) %>%
+  # Keep rows where after_non_na is TRUE (removes rows after the last non-NA)
+  filter(trail_NA) %>% # arrange(ethnicity,test_type,age) %>%
+ggplot(aes(x=age,y=positivity,group=yearsinuk,
+           color=factor(yearsinuk))) + # factor
+  facet_grid(ethnicity~test_type) + 
+  geom_point(alpha=1/3,aes(size=n_test)) + 
+  geom_line(aes(y=roll_mean),linewidth=1) + # geom_smooth(method="loess", se=FALSE) +
+  ggtitle(paste0("positivity (≥",
+                 l_PREDICT_data$ntest_cutoff," tests) for t-since-entry ≤",
+                 l_PREDICT_data$yrs_in_uk_cutoff,"yrs immigr.s") ) +
+  # scale_x_continuous(limits=c(10,NA)) +
+  ylab("positivity (1=100%)") +
+  theme_bw() + joint_CoB_UK_params$standard_theme
+if (F) {
+  paste0("output/TB_predict/posit_tsincentr_",
+         l_PREDICT_data$yrs_in_uk_cutoff,"yr_QFN_Tspot.png") %>% 
+    ggsave(width=32,height=20,units="cm")
+  }
+  
+# # for n_data=2, take inverse
+  # with(list(l=as.matrix(xx %>% filter(grepl("India",eth) & preval_id==2820) %>%
+  #                         ungroup() %>% select(incid_const_Lf,incid_const_Ls,n_case))), 
+  #      inv(l[,c("incid_const_Lf","incid_const_Ls")]) %*% l[,"n_case"])
+  # 
+  # # for n_data>2, pseudoinverse
+ 
+  # # FORMULA
+  # l_sol$prev_sol_inv <- with(l_sol,  (inv(t(C_m) %*% C_m) %*% t(C_m)) %*% n_vals)
+  # 
+  # # product (with a guess)
+  # bind_cols(n_pred=l_sol$C_m %*% c(0.05,1/4), n_case=l_sol$n_vals)
+  # # error with sol
+  # sum( ( l_sol$n_vals - l_sol$C_m %*% l_sol$prev_sol )^2 )
+  # # error with guess
+  # sum( (l_sol$n_vals - l_sol$C_m %*% c(0.05,1/4))^2)
+  
+# error with sol
+# sum( ( l_sol$n_vals - l_sol$C_m %*% l_sol$prev_sol_lsei$X )^2 )
+# error with guess
+# sum( (l_sol$n_vals - l_sol$C_m %*% c(0.05,1/4) )^2)
+
+# no. of datapts per unknown (we need at least 2 datapoints)
+ #  ets_with_param_est %>%
+ #    group_by(eth,n_datapts_prev) %>%
+ #    summarise(n_occurence=n()) %>%
+ #    group_by(eth) %>%
+ #    mutate(freq=n_occurence/sum(n_occurence)) %>%
+ # ggplot(aes(x=n_datapts_prev,y=freq)) + facet_wrap(~eth) +
+ #    geom_line() + geom_point() +
+ #    geom_text(data=ets_with_param_est %>% group_by(eth) %>% summarise(n_tot=n()),
+ #              aes(x=1,y=0.1,label=n_tot)) +
+ #    scale_x_continuous(breaks=1:14) + theme_bw()
+
+# library("future.apply")  # For parallelization
+# plan(multisession)  # This uses multiple cores
+# tic()
+# l_regr_out <- future_lapply(seq_along(l_regr_out$ets_split), function(k_ct) {
+#   k_prev_id <- names(l_regr_out$ets_split)[k_ct]
+#   xx_sel <- l_regr_out$ets_split[[k_ct]]
+#   solve_lsei(xx_sel,k_prev_id,
+#              col_names=c("incid_const_Lf","incid_const_Ls"),up_lims=c(1/4,1/4))
+# }, future.packages = c("limSolve", "dplyr"))
+# toc()
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+
+l_seir_params$foi_init=0.03
+l_seir_params$sigma_S=(1/1e4)*exp(0.03*((1:joint_CoB_UK_params$n_age)-1))
+l_seir_params$p_F=0.7
+l_seir_params$k_recov=1/5
+# 0.1-0.2s for 500y simul -> 1/3000 sec per yr of simul
+# tic()
+l_seir_params$ode_sol <- ode(y=c(l_seir_params$init_cond-1e3,
+                                 unlist(lapply(c(0,0,1e3,0),rep,l_seir_params$n_age)) ),
+                             times=1:200, func=deriv_seir_CoB_static_pop,
+                             parms=l_seir_params )
+
+# dataframe with var names
+l_seir_params$df_ode_sol <- data.frame(l_seir_params$ode_sol) %>% pivot_longer(!time) %>%
+  mutate(vartype=c("S","Ls","Lf","I","R")[
+    ceiling(as.numeric(gsub("X","",name))/joint_CoB_UK_params$n_age)],
+    age=as.numeric(gsub("X","",name))-
+      (ceiling(as.numeric(gsub("X","",name))/joint_CoB_UK_params$n_age)-1
+      )*joint_CoB_UK_params$n_age) %>% rename(x_name=name) %>%
+  relocate(value,.after=last_col()) %>%
+  group_by(time,age) %>%
+  mutate(pop_size_agegr=sum(value)) %>% # ,prop_pop=value/pop_size_agegr
+  pivot_longer(cols=c(pop_size_agegr,value)) %>%
+  mutate(vartype=ifelse(name %in% "pop_size_agegr",name,vartype)) %>%
+  select(!c(x_name,name)) %>% unique() %>%
+  mutate(vartype=factor(vartype,levels=c("S","Ls","Lf","I","R","pop_size_agegr"))) %>%
+  group_by(time,age) %>% 
+  mutate(prop_pop=value/value[grepl("pop_size",vartype)]) 
+
+# % of agegroup pop size
+l_seir_params$df_ode_sol %>% 
+  filter(vartype %in% c("Ls","Lf") & time>170 ) %>%
+ggplot(aes(x=age*2.5,y=(prop_pop)*100,group=time,color=time)) +
+  facet_wrap(~vartype,scales = "free_y") + 
+  geom_line() + 
+  ylab("% prevalence") + theme_bw()
+# SAVE
+if (F) {
+paste0("output/inflow_progr_immigr/mcmc/exp_model/","seir_preval_onesim.png") %>% 
+  ggsave(width=33,height=16,units="cm")
+}
+
+# PLOT absolute numbers
+if (F) {
+  l_seir_params$df_ode_sol %>%
+    ggplot(aes(x=time,y=value/1e6,group=age,color=age)) + 
+    facet_wrap(~vartype,scales = "free_y") + 
+    geom_line() + 
+    ylab("million ppl") + theme_bw()   }
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# ALGEBRAIC SOLVER
+
+l_seir_params$foi_init=0.3
+l_seir_params$K_age = -diag(rep(1/l_seir_params$d_age,l_seir_params$n_age))
+l_seir_params$K_age[row(l_seir_params$K_age) == col(l_seir_params$K_age) + 1] <- 1/l_seir_params$d_age
+l_seir_params$stat_pop_size = with(l_seir_params,
+                                   c(-solve(K_age + diag(-death_rate)) %*% c(birth_rate, rep(0,n_age-1))))
+# initial guess (S,Ls,Lf,I,R)
+l_seir_params$init_guess_exp <- with(joint_CoB_UK_params, list(
+  exp(-((1:n_age)-1)*l_seir_params$foi_init/2),
+  (1-exp(-((1:n_age)-1)*l_seir_params$foi_init/4)),
+  rep(l_seir_params$foi_init/10,n_age),
+  rep(l_seir_params$foi_init/8,n_age),
+  (1-exp(-((1:n_age)-1)*7/1e3))) )
+# 
+# l_seir_params$init_guess_coeffs <- c(1,1,0,0,1)
+# l_seir_params$n_age <- joint_CoB_UK_params$n_age
+l_seir_params$init_guess <- unlist( with(l_seir_params,lapply(1:length(init_guess_exp), function(x)
+  stat_pop_size*init_guess_exp[[x]]) ))
+
+# solve algebraically: ~0.02 sec
+tic()
+l_seir_params$x_sol_alg <- nleqslv(x=l_seir_params$init_guess, 
+                                   fn=solve_algebr_CoB_static_pop,
+                                   jac=NULL, l_seir_params)
+toc()
+
+# prevalence
+plot( (l_seir_params$x_sol_alg$x / 
+        rep(colSums(matrix(l_seir_params$x_sol_alg$x,nrow = 5,byrow = T)),5))[1:36] )
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# MCMC library
+
+library(mcmc)
+data(logit)
+out_glm <- glm(y ~ x1 + x2 + x3 + x4, data = logit, family = binomial, x = TRUE)
+
+# LLH calculation
+# lupost_factory <- function(x, y) function(beta) {
+#   eta <- as.numeric(x %*% beta)
+#   logp <- ifelse(eta < 0, eta - log1p(exp(eta)), - log1p(exp(- eta)))
+#   logq <- ifelse(eta < 0, - log1p(exp(eta)), - eta - log1p(exp(- eta)))
+#   logl <- sum(logp[y == 1]) + sum(logq[y == 0])
+#   return(logl - sum(beta^2) / 8)
+# }
+
+# lupost with all arguments
+lupost_multivar <- function(x, y, beta) {
+  eta <- as.numeric(x %*% beta)
+  logp <- ifelse(eta < 0, eta - log1p(exp(eta)), - log1p(exp(- eta)))
+  logq <- ifelse(eta < 0, - log1p(exp(eta)), - eta - log1p(exp(- eta)))
+  logl <- sum(logp[y == 1]) + sum(logq[y == 0])
+  return(logl - sum(beta^2) / 8)
+}
+
+# to get reproducible results
+set.seed(42) 
+# with multivar fcn
+out_multivar <- metrop(obj = lupost_multivar,
+              initial = as.numeric(coefficients(out_glm)), 
+              nbatch = 1e3, x=out_glm$x, y=out_glm$y)
+out_multivar$accept
+
+### ### ### ### ### ### 
+
+out_multivar <- metrop(obj=out_multivar, scale = 0.4, nbatch = 1e3, 
+                       initial = as.numeric(coefficients(out_glm)), 
+                       x=out_glm$x, y=out_glm$y)
+out_multivar$accept
+
+out_multivar <- metrop(out_multivar, nbatch = 1e4, 
+                       initial = out_multivar$initial,
+                       x=out_glm$x, y=out_glm$y)
+t.test(out_multivar$accept.batch)$conf.int
+
+# time series of chain
+plot(ts(out_multivar$batch))
+# autocorr plot
+acf(out_multivar$batch)
+
+tic(); out_multivar <- metrop(out_multivar, nbatch = 500, blen = 400,
+                              initial = as.numeric(coefficients(out_glm)), 
+                              x=out_glm$x, y=out_glm$y); toc()
+# means of posteriors 
+plot(apply(out_multivar$batch, 2, mean),out_glm$coefficients,
+     xlim=c(0.3,1.25),ylim=c(0.3,1.25),col="red"); abline(a=0,b=1)
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# adapt to our functions
+
+# define fitting params
+# l_fit_params <- list(p_F=0.95, sigma_F=1/2,slowprogr_baseval=1.7/1e3,
+#                      slow_progr_expdep=0.04,k_recov=1/3,
+#                      foi_init=list("India"=0.12,"Pakistan"=0.18,
+#                                    "Bangladesh"=0.14,"Sub_Saharan_Africa"=0.15) ) 
+
+# weave into metrop
+# out_multivar <- metrop(obj = lupost_multivar,
+#                        initial = as.numeric(coefficients(out_glm)), 
+#                        nbatch = 1e3, x=out_glm$x, y=out_glm$y)
+#
+# LLH calc
+# lupost_multivar(x=out_glm$x, y=out_glm$y, beta = as.numeric(coefficients(out_glm)) )
+
+l_array <- c(p_F=0.5, sigma_F=1/2,slowprogr_baseval=1/1e3,
+             slow_progr_expdep=0.04,k_recov=1/3, 
+             India=0.12,Pakistan=0.18,
+             Bangladesh=0.14,Sub_Saharan_Africa=0.15)
+
+# fcn_calc_joint_all_groups_LLH(joint_params=joint_CoB_UK_params,
+#                               list_cntr_spec_params=l_cntr_spec_params,
+#                               list_ets_all_cntrs=l_data$l_ets_plot_multi_cntr,
+#                               fit_params_array = l_array,
+#                               names_fit_params_array = names(l_array) )
+
+out_metrop <- metrop(obj = fcn_calc_joint_all_groups_LLH,
+                     initial = as.numeric(l_array),
+                     nbatch = 1e3, scale = 1/1e4, # blen = 50, 
+                     joint_params=joint_CoB_UK_params,
+                     list_cntr_spec_params=l_cntr_spec_params,
+                     list_ets_all_cntrs=l_data$l_ets_plot_multi_cntr,
+                     names_fit_params_array = names(l_array),
+                     debug=T)
+# scale as matrix
+tic()
+out_metrop_scalematr <- metrop(obj = fcn_calc_joint_all_groups_LLH,
+                     initial = as.numeric(tail(out_metrop_scalematr$batch,1)), # as.numeric(l_array),
+                     nbatch = 1e5, 
+                     scale = diag( c(p_F=1/1e2, sigma_F=1/1e2,
+                                     slowprogr_baseval=1/1e4,
+                                     slow_progr_expdep=1/1e2,k_recov=1/1e3,
+                                     India=1/1e3,Pakistan=1/1e3,
+                                     Bangladesh=1/1e2,Sub_Saharan_Africa=1/1e2)/7 ), # blen=50
+                     joint_params=joint_CoB_UK_params,
+                     list_cntr_spec_params=l_cntr_spec_params,
+                     list_ets_all_cntrs=l_data$l_ets_plot_multi_cntr,
+                     names_fit_params_array = names(l_array),
+                     debug=T)
+toc()
+# 35244.743/1e5=0.35 sec/calculation
+# plot time series
+plot(ts(out_metrop_scalematr$batch)) # [1e3:2e3,]
+
+data.frame(out_metrop_scalematr$batch) %>%
+  setNames(names(l_array)) %>%
+  rownames_to_column(var = "n_it") %>%
+  pivot_longer(!n_it) %>%
+  mutate(n_it=as.numeric(n_it),
+         name=case_when(grepl("India",name) ~ "FOI.IND",
+                        grepl("Pakistan",name) ~ "FOI.PAK",
+                        grepl("Bangladesh",name) ~ "FOI.BGD",
+                        grepl("Sub_Saharan_Africa",name) ~ "FOI.SSAfr",
+                        .default = name)) %>%
+ggplot(aes(x=n_it,y=value,group=1)) + geom_line() + facet_wrap(~name,scales = "free_y") +
+  theme_bw() + joint_CoB_UK_params$standard_theme
+# SAVE
+paste0("output/inflow_progr_immigr/mcmc/joint_fits/foi_const/out_metrop_scalematr_1e5/","ts.png") %>%
+  ggsave(width=33,height=16,units="cm")
+
+# speed of convergence (as fraction of value)
+plot( ts(( out_metrop_scalematr$batch[-1,]-
+    out_metrop_scalematr$batch[-nrow(out_metrop_scalematr$batch),])/
+  out_metrop_scalematr$batch[-nrow(out_metrop_scalematr$batch),]) )
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# drjacoby
+# https://mrc-ide.github.io/drjacoby/articles/example.html
+library(drjacoby); check_drjacoby_loaded()
+
+# set random seed
+set.seed(1)
+# define true parameter values
+# mu_true <- 3; sigma_true <- 2
+# draw example data
+# data_list <- list(x = rnorm(10, mean = 3, sd = 2))
+
+# df_params <- define_params(name = "mu", min = -10, max = 10,
+#                            name = "sigma", min = 0, max = Inf)
+
+# define log-likelihood function
+r_loglike <- function(params, data, misc) {
+  # extract parameter values
+  mu <- params["mu"]
+  sigma <- params["sigma"]
+  # calculate log-probability of data
+  ret <- sum(dnorm(data$x, mean = mu, sd = sigma, log = TRUE))
+  # return
+  return(ret)
+}
+
+# define log-prior function
+r_logprior <- function(params, misc) {
+  # extract parameter values
+  mu <- params["mu"]; sigma <- params["sigma"]
+  # calculate log-prior
+  ret <- dunif(mu, min = -10, max = 10, log = TRUE) +
+    dlnorm(sigma, meanlog = 0, sdlog = 1.0, log = TRUE)
+  # return
+  return(ret)
+}
+
+# run MCMC
+drjacob_output_mcmc <- run_mcmc(
+                 data = list(x = rnorm(10, mean = 3, sd = 2) ),
+                 df_params = define_params(name = "mu", min = -10, max = 10,
+                      name = "sigma", min = 0, max = Inf),
+                 loglike = r_loglike,
+                 logprior = r_logprior,
+                 burnin = 1e3,
+                 samples = 1e3,
+                 pb_markdown = TRUE)
+
+plot_trace(drjacob_output_mcmc, show = "sigma", phase = "burnin")
+
+# output as matrix
+xx = fcn_calc_joint_params_all_groups(
+  joint_params=joint_CoB_UK_params,
+  fit_params=l_fit_params,
+  list_cntr_spec_params=l_cntr_spec_params,
+  list_ets_all_cntrs=l_data$l_ets_plot_multi_cntr,
+  flag_reshape=F)
+
+# function to calc likelihood
+fcn_llh_joint_drjac <- function(params,data,misc) {
+  # sum_data <- sum(data)
+  names_fit_params_array <- names(params)
+  l_params = c( params[setdiff(names_fit_params_array,
+                               paste0("foi_init.",names(misc$list_cntr_spec_params)) )],
+          foi_init=list(params[grep("foi",names(params),value = T)]) )
+  names(l_params$foi_init) <- names(misc$list_cntr_spec_params)
+  l_params$foi_init = as.list(l_params$foi_init)
+  # print(l_params$foi_init)
+  # if (F) {
+  # CALC
+  x_out = fcn_calc_joint_params_all_groups(
+    joint_params=misc$joint_params,
+    fit_params=l_params,
+    list_cntr_spec_params=misc$list_cntr_spec_params,
+    list_ets_all_cntrs=misc$list_ets_all_cntrs,
+    flag_reshape=F)
+  
+  sum(unlist(lapply(names(x_out), function(x_n) x_out[[x_n]]$LLH)))
+  # }
+}
+
+# test
+fcn_llh_joint_drjac(params = unlist(l_mcmc_loop$priors$means),
+                    data = NA,
+          misc = list("list_cntr_spec_params"=l_cntr_spec_params,
+                      "list_ets_all_cntrs"=l_data$l_ets_plot_multi_cntr,
+                      "joint_params"=joint_CoB_UK_params))
+
+# priors
+# probability calc from prior
+fcn_prior_llh_drjac <- function(params, misc) {
+  sum(log(misc$llh_function(prop_par=params,
+                            prior_means=unlist(misc$priors$means),
+                            prior_SD=misc$priors$SD,
+                            param_up_lims=misc$priors$param_upper_lims)))
+}
+
+# test
+fcn_prior_llh_drjac(params = unlist(l_mcmc_loop$priors$means),
+                    misc = list(llh_function=calc_prior_prob,
+                                priors=l_mcmc_loop$priors) )
+
+# calc_prior_prob(prop_par=l_int_mcmc$proposedx, 
+#                 prior_means=unlist(list_mcmc_params$priors$means), 
+#                 prior_SD=list_mcmc_params$priors$SD,
+#                 param_up_lims=list_mcmc_params$priors$param_upper_lims)
+
+# 
+# list(x=unlist(lapply(names(l_cntr_spec_params), 
+#                      function(x) c(as.matrix(l_data$l_ets_plot_multi_cntr[[x]]$matr_ets[,-(1:2)])) )))
+
+df_params_min_max <- data.frame(name=names(unlist(l_mcmc_loop$priors$means)),
+                                min=c(p_F=0, sigma_F=0,slowprogr_baseval=0,
+                                      slow_progr_expdep=0,k_recov=0, 
+                                      foi_init.India=0,foi_init.Pakistan=0,
+                                      foi_init.Bangladesh=0,foi_init.Sub_Saharan_Africa=0),
+                                max=c(p_F=Inf, sigma_F=Inf,slowprogr_baseval=Inf,
+                                      slow_progr_expdep=Inf,k_recov=Inf,
+                                      foi_init.India=Inf,foi_init.Pakistan=Inf,
+                                      foi_init.Bangladesh=Inf,foi_init.Sub_Saharan_Africa=Inf))
+rownames(df_params_min_max) <- c()
+
+out_drjacob <- run_mcmc(
+  data = list(x=1),
+  df_params = df_params_min_max,
+  loglike = fcn_llh_joint_drjac,
+  logprior = fcn_prior_llh_drjac,
+  burnin = 10,
+  samples = 100,
+  pb_markdown = TRUE,
+  misc = list("llh_function"=calc_prior_prob,
+              "priors"=l_mcmc_loop$priors,
+              "list_cntr_spec_params"=l_cntr_spec_params,
+              "list_ets_all_cntrs"=l_data$l_ets_plot_multi_cntr,
+              "joint_params"=joint_CoB_UK_params) )
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+
+# 2016-18 prevalences
+
+lapply(c(2011,2021), function(flag_ons)
+lapply(names(l_cntr_spec_params), function(x)
+left_join(l_data$l_ets_plot_multi_cntr[[x]]$df_ets_plot %>% 
+  filter(year %in% as.numeric(ifelse.zoo(flag_ons==2011,2009:2011,2016:2018))) %>%
+  group_by(year,age) %>%
+  summarise(value=sum(value)) %>%
+  mutate(age_num=as.numeric(age)) %>%
+    rename(case=value),
+l_data$l_ONS_data[[ifelse(flag_ons==2011,"ons_2021_ethn_age_ROB","ons_2021_ethn_age_ROB")]] %>%
+  filter(Ethnicity %in% gsub("_","-",x) & grepl("foreign",ROB)) %>%
+  mutate(age_num=as.numeric(agegroup)) %>%
+  rename(pop=value) ) %>%
+  mutate(rate=100*case/pop) ) ) %>%
+  bind_rows() %>%
+ggplot(aes(x=age,y=rate,group=year,color=year)) + facet_wrap(~Ethnicity) +
+  geom_line() + geom_point(shape=21) +
+  xlab("") + ylab("% of popul") + 
+  ggtitle( paste0("2009-2011/2016-2018",
+                 " case numbers per 2011/2021 census popul") ) +
+  theme_bw() + joint_CoB_UK_params$standard_theme
+# save
+paste0("output/ETS_plots/","prevalence_forborn_2011_2021_census.png") %>%
+  ggsave(width=33,height=22,units="cm")
+
+# normalise by inflows
+lapply(c(1,3,5,10,15), function(n_yr_lag) 
+  lapply(names(l_cntr_spec_params), function(x)
+left_join(
+  l_data$l_ets_plot_multi_cntr[[x]]$df_ets_plot %>%
+    group_by(year,age) %>%
+    summarise(value=sum(value)) %>%
+    complete(age) %>% rename(year_ets=year) %>%
+    mutate(age_num=as.numeric(age)),
+  data.frame(sapply(seq(1,ncol(l_cntr_spec_params[[x]]$m_inflow_total_volumes),by=2), 
+           function(i) rowSums(l_cntr_spec_params[[x]]$m_inflow_total_volumes[,i:(i+1)]))) %>% 
+            mutate(year=1975:2025) %>% # filter(year %in% 1996:2018) %>%
+      pivot_longer(!year,names_to = "age_num") %>% 
+      mutate(age_num=as.numeric(gsub("X","",age_num)),
+             year_ets=year+n_yr_lag) %>%
+      rename(year_imm_data=year,n_imm=value) ) %>%
+  mutate(Ethnicity=x,rate=value/n_imm,lag_yrs=n_yr_lag) ) ) %>% 
+  bind_rows() %>% # filter(age_num<=9) %>%
+ggplot(aes(x=age,y=rate,group=year_ets,color=year_ets)) + 
+  facet_grid(lag_yrs~Ethnicity) + # scales = "free_y"
+  geom_line() + geom_point(shape=21) +
+  xlab("") + ylab("cases / imm inflow") + 
+  geom_hline(yintercept = c(1/100,1/10,1),color="red",linewidth=1/2,alpha=1/2) +
+  scale_x_discrete(breaks=show_every_nth(n=2)) + scale_y_log10() +
+  ggtitle( paste0("2006-2018 case numbers per immigrant inflow N yrs ago") ) +
+  theme_bw() + joint_CoB_UK_params$standard_theme
+
+# ETS cases
+lapply(names(l_cntr_spec_params), function(x) 
+  l_data$l_ets_plot_multi_cntr[[x]]$df_ets_plot %>%
+    group_by(year,age) %>%
+    summarise(value=sum(value)) %>%
+    complete(age) %>% 
+    mutate(Ethnicity=x) ) %>%
+  bind_rows() %>%
+  group_by(Ethnicity,year) %>%
+  mutate(prop=value/sum(value,na.rm=T)) %>%
+ggplot(aes(x=age,y=value,group=year,color=year)) + 
+  facet_wrap(~Ethnicity,scales="free_y") + # 
+  geom_line() + geom_point(shape=21) +
+  xlab("") + ylab("# cases") + 
+  scale_y_log10() + #scale_x_discrete(breaks=show_every_nth(n=2)) + # 
+  ggtitle( paste0("2006-2018 case numbers (foreign_born)") ) +
+  theme_bw() + joint_CoB_UK_params$standard_theme
+# save
+paste0("output/ETS_plots/","foreign_born_case_numbers.png") %>%
+  ggsave(width=33,height=25,units="cm")
+
+# PLOT
+lapply(names(l_cntr_spec_params), function(x) 
+data.frame(sapply(
+  seq(1,ncol(l_cntr_spec_params[[x]]$m_inflow_total_volumes),by=2), 
+        function(i) rowSums(l_cntr_spec_params[[x]]$m_inflow_total_volumes[,i:(i+1)]))) %>% 
+  mutate(year=1975:2025) %>% # filter(year %in% 1996:2018) %>%
+  pivot_longer(!year,names_to="age_num") %>%
+  mutate(age_num=as.numeric(gsub("X","",age_num)),
+         age=unique(l_data$l_ets_plot_multi_cntr$India$df_ets_plot$age)[age_num],
+         Ethnicity=x) ) %>%
+  bind_rows() %>%
+  filter(year %in% 1991:2018 & year %% 3 == 2) %>%
+ggplot(aes(x=age,y=value,group=year,color=year)) + 
+  facet_wrap(~Ethnicity,scales="free_y") + # 
+  geom_line() + geom_point(shape=21) +
+  xlab("") + ylab("# immigrants") + 
+  scale_y_log10() + # scale_x_discrete(breaks=show_every_nth(n=2)) + # 
+  ggtitle( paste0("2006-2018 immigration") ) +
+  theme_bw() + joint_CoB_UK_params$standard_theme
+# save
+paste0("output/ETS_plots/","immigr_inflows_byage_2006_2018.png") %>%
+  ggsave(width=33,height=22,units="cm")
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# mcmc diagnost with coda
+# install.packages("coda"); library(coda)
+
+mcmcTrace <- mcmc(df_mcmc_params %>% select(l_mcmc_loop$fit_col_names))
+summary(mcmcTrace)
+1 - rejectionRate(mcmcTrace)
+
+effectiveSize(mcmcTrace)
+# plot(mcmcTrace)
+
+# all iters (incl rejected)
+if (F) {
+df_mcmc_params %>% 
+    select(contains(l_mcmc_loop$fit_col_names)) %>%
+    rownames_to_column(var="it") %>% 
+    mutate(it=as.numeric(it)) %>%
+    pivot_longer(!it) %>%
+    # filter(it>1500) %>%
+ggplot(aes(x=it,y=value,group=1)) + facet_wrap(~name,scales = "free_y") +
+    geom_line(alpha=1/2) + theme_bw()
+  # save
+  paste0(l_mcmc_loop$folder_path,
+         l_mcmc_loop$param_subfolder,"/mcmc_diagn_trace.png") %>%
+    ggsave(width=33,height=16,units="cm")
+}
+
+# geom_hline(data=data.frame(name=rep(l_mcmc_loop$fit_col_names,1),
+#         value=with(l_mcmc_loop$priors,c(param_lower_lims))) %>% # ,param_upper_lims
+#         filter(!is.infinite(value)),aes(yintercept=value),color="red") +
+
+if (F) {
+  # steps when mcmc moves
+  df_mcmc_params %>% # filter(ACCEPT) %>%
+    select(l_mcmc_loop$fit_col_names) %>%
+    rownames_to_column(var = "it") %>%
+    mutate(it=as.numeric(it)) %>%
+    pivot_longer(!it) %>%
+    group_by(name) %>%
+    mutate(diff_val=value-lag(value),
+           diff_val_prop=diff_val/lag(value)) %>%
+  ggplot(aes(x=it,y=diff_val_prop,group=1)) + 
+    facet_wrap(~name,scales = "free_y") +
+    geom_line(alpha=1/2) + 
+    ylab("") + theme_bw()
+  # save
+  paste0(l_mcmc_loop$folder_path,
+         l_mcmc_loop$param_subfolder,"/mcmc_diagn_parvalfractchange.png") %>%
+    ggsave(width=33,height=16,units="cm")
+}
+  
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# plot(mcmcTrace)
+mcmcTraceBurned <- burnAndThin(mcmcTrace, burn =250)
+autocorr.plot(mcmcTraceBurned)
+
+plotEssBurn(mcmcTrace)
+
+
+# adaptive MCMC
+l_adapt <- list()
+l_adapt$scaling = 1
+l_adapt$scaling_max=10
+l_adapt$n_accept=0; l_adapt$accept_rate=0
+l_adapt$threshold=0.2
+l_adapt$it_ct=0
+l_adapt$length=1e5
+l_adapt$thinning_const=l_adapt$length/100
+l_adapt$thin=l_adapt$length/l_adapt$thinning_const
+l_adapt$offset_const=l_adapt$threshold*2.5
+l_adapt$exp_base=1-1/l_adapt$thinning_const
+
+for (i in 1:l_adapt$length) {
+  if (runif(1,min = 0,max = 1)>(1-l_adapt$threshold)) {
+    l_adapt$n_accept=l_adapt$n_accept+1 }
+  # thinning
+  if( (i %% l_adapt$thin)==0){
+    l_adapt$it=i/l_adapt$thin
+    l_adapt$it_ct=l_adapt$it_ct+1
+    # psav[it,]=p_curr
+    # adaptive MCMC
+    if(i>l_adapt$thin*2){
+      # covariance_matrix=cov(psav[1:it,])
+      l_adapt$accept_rate <- l_adapt$n_accept/i
+      l_adapt$offset[l_adapt$it_ct] = l_adapt$accept_rate-l_adapt$offset_const
+      # l_adapt$scaling = exp( log(l_adapt$scaling) + (0.9999)^(i)*(acceptance/(i)-0.234))
+      l_adapt$scaling = l_adapt$scaling*exp( (l_adapt$exp_base^i)*l_adapt$offset[l_adapt$it_ct] )
+      l_adapt$scaling = min(l_adapt$scaling, l_adapt$scaling_max)
+      l_adapt$scaling_vect[l_adapt$it_ct] = l_adapt$scaling
+    }
+  }
+}
+
+plot(l_adapt$scaling_vect[1:(l_adapt$thinning_const/10)],ylim=c(0,1),cex=1/3,type="b")
+abline(h=c(0,1),col="red")
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# truncated distrib in mcmc
+
+m_prop_distr <- matrix(NA,ncol = length(unlist(l_mcmc_loop$priors$means)),nrow = 1e3)
+
+for (k_t in 1:nrow(m_prop_distr)) {
+  tic(); m_prop_distr[k_t,] <- fcn_prop_distrib_covar(list_mcmc_loop = l_mcmc_loop,
+    list_int_mcmc=l_int_mcmc); toc()
+  print(k_t)
+}
+
+colnames(m_prop_distr) <- names(unlist(l_mcmc_loop$priors$means))
+# k_recov
+hist(m_prop_distr[,"k_recov"],breaks = 20)
+hist(df_mcmc_params$k_recov,breaks = 20)
+#
+hist(m_prop_distr[,"slowprogr_baseval"],breaks=20)
+hist(df_mcmc_params$slowprogr_baseval,breaks = 20)

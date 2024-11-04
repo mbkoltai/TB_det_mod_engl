@@ -15,51 +15,6 @@ fcn_seq_range <- function(x,n_s=1) {seq(x[1], x[2],by=n_s)}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-
-# Function to create matplot with single labels with individual offsets
-matplot_single_labels <- function(x, y, type = "l", labels = NULL, label_pos = "end", 
-                                label_offset = 0.2, ...) {
-  # Create the base matplot
-  matplot(x, y, type = type, xlab = "x", ylab = "y", ...)
-  
-  # Get number of lines
-  n_lines <- ncol(if(is.matrix(y)) y else as.matrix(y))
-  
-  # If no labels provided, use column numbers
-  if (is.null(labels)) {
-    labels <- 1:n_lines
-  }
-  
-  # If single offset provided, repeat it for all lines
-  if (length(label_offset) == 1) {
-    label_offset <- rep(label_offset, n_lines)
-  }
-  
-  # Get the positions for labels
-  if (label_pos == "end") {
-    # Put labels at the end of lines
-    x_pos <- tail(x, 1)
-    y_pos <- if(is.matrix(y)) y[nrow(y),] else tail(y, 1)
-  } else {
-    # Put labels at the start of lines
-    x_pos <- x[1]
-    y_pos <- if(is.matrix(y)) y[1,] else y[1]
-  }
-  
-  # Add labels with individual offsets
-  for (i in 1:n_lines) {
-    text(x = x_pos + label_offset[i], y = y_pos[i], labels = labels[i])
-  }
-}
-
-# Example usage:
-# x <- 1:10
-# y <- matrix(rnorm(30), ncol=3)
-# Different offsets for each line:
-# matplot_single_labels(x, y, type="l", col=1:3, lty=1, label_offset=c(0.2, 0.5, 0.8))
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # Function to convert matrix to long format dataframe
 fcn_matrix_to_df <- function(mat) {
   # Create all combinations of row and column indices
@@ -221,27 +176,27 @@ solve_lsei <- function(x_sel, k_prev_id,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # solve lin alg problem with constraints  + SCALE COEFF MATRIX ----------------------------
 
-solve_lsei_scaled <- function(x_sel, k_prev_id,
-                              col_names=c("incid_const_Ls","incid_const_Lf"),
-                              up_lims) {
-  
-  C_m <- as.matrix(x_sel[,col_names])
-  scale_factors <- apply(C_m, 2, function(x) sqrt(sum(x^2)))
-  C_m_scaled <- sweep(C_m, 2, scale_factors, "/")
-  n_vals <- as.matrix(x_sel$n)
-  
-  prev_sol_lsei <- lsei(A = C_m_scaled, B=n_vals,
-                        G = rbind(diag(2), -diag(2)),
-                        H = c(0,0, -up_lims["Ls"], -up_lims["Lf"]), type=2)
-  
-  sol_unscaled <- prev_sol_lsei$X / scale_factors
-  
-  list(preval_id = k_prev_id,
-       prev_Lf_entry = sol_unscaled["incid_const_Lf"],
-       prev_Ls_entry = sol_unscaled["incid_const_Ls"],
-       n_pred = c(C_m_scaled %*% prev_sol_lsei$X),
-       LLH = c(dpois(x = n_vals, lambda = C_m_scaled %*% prev_sol_lsei$X, log = TRUE)) )
-}
+# solve_lsei_scaled <- function(x_sel, k_prev_id,
+#                               col_names=c("incid_const_Ls","incid_const_Lf"),
+#                               up_lims) {
+#   
+#   C_m <- as.matrix(x_sel[,col_names])
+#   scale_factors <- apply(C_m, 2, function(x) sqrt(sum(x^2)))
+#   C_m_scaled <- sweep(C_m, 2, scale_factors, "/")
+#   n_vals <- as.matrix(x_sel$n)
+#   
+#   prev_sol_lsei <- lsei(A = C_m_scaled, B=n_vals,
+#                         G = rbind(diag(2), -diag(2)),
+#                         H = c(0,0, -up_lims["Ls"], -up_lims["Lf"]), type=2)
+#   
+#   sol_unscaled <- prev_sol_lsei$X / scale_factors
+#   
+#   list(preval_id = k_prev_id,
+#        prev_Lf_entry = sol_unscaled["incid_const_Lf"],
+#        prev_Ls_entry = sol_unscaled["incid_const_Ls"],
+#        n_pred = c(C_m_scaled %*% prev_sol_lsei$X),
+#        LLH = c(dpois(x = n_vals, lambda = C_m_scaled %*% prev_sol_lsei$X, log = TRUE)) )
+# }
 
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -1439,6 +1394,46 @@ fcn_single_run_joint_ode_dde_model <- function(fit_params,sel_eth,joint_pars,
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### convert output matrix (domestic prevalence of Ls/Lf) to dataframe ----
+
+fcn_matrix_to_df_incid_age_tfrom_imm <- function(model_output,
+                                                 default_params,
+                                                 new_params)  {
+  
+  age_upp_lim <- default_params$max_agelim
+  age_res <- default_params$age_resol
+  
+  model_output %>% data.frame() %>% 
+    mutate(time=row_number(), # *joint_params$t_step_uk,
+           year=time+default_params$data_start_year-1) %>%
+    pivot_longer(!c(time,year)) %>% # 
+    mutate(var_num=as.numeric(gsub("X","",name)) - 
+             ifelse(as.numeric(gsub("X","",name)) <= default_params$n_dim,0,1)*default_params$n_dim,
+           n_t_imm=ceiling(var_num/(default_params$n_age))*age_res,
+           agegroup=var_num %% (age_upp_lim/age_res),
+           agegroup=ifelse(agegroup==0,age_upp_lim/age_res,agegroup),
+           age_val=agegroup*age_res,
+           n_t_5yr=ceiling(n_t_imm/5)*5,
+           age_5yr=ceiling(age_val/5),
+           L_type=ifelse(as.numeric(
+             gsub("X","",name))<=default_params$n_dim,"L_s","L_f"),
+           # convert prevalence to incidence - consider time steps too!!
+           value=ifelse(as.numeric(gsub("X","",name))<=default_params$n_dim,
+                        value*new_params$sigma_S[agegroup],
+                        value*new_params$sigma_F)) %>%
+    relocate(value,.after=last_col() ) %>%
+    group_by(time,year,n_t_5yr,age_5yr,L_type) %>%
+    summarise(value=sum(value)) %>%
+    mutate(age=paste0("[",(age_5yr-1)*5,",",age_5yr*5,")"),
+           age_5yr=ifelse(age_5yr>(age_upp_lim/5-1),age_upp_lim/5,age_5yr),
+           age=ifelse(age_5yr>=age_upp_lim/5,"85+",age),
+           age=factor(age,levels=unique(age)))
+  
+}
+
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # RUN simuls for all ethnic groups ---------------------
 # with joint params + cntr specific params
 
@@ -1665,7 +1660,7 @@ fcn_exp_model_list_to_df <- function(list_exp_model) {
     pivot_longer(!name,names_to="eth") %>%
     group_by(name,eth) %>%
     mutate(year_index=row_number()) %>%
-    pivot_wider(names_from = name)
+    pivot_wider(names_from=name)
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -3029,78 +3024,6 @@ fcn_CoB_prevalence_plot <- function(list_joint_fit_captions,
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-### convert output matrix (domestic prevalence of Ls/Lf) to dataframe ----
-
-# fcn_incid_age_tfrom_imm <- function(model_output,joint_params)  {
-#   
-#   age_upp_lim <- joint_params$max_agelim
-#   age_res <- joint_params$age_resol
-#   
-#   model_output %>% data.frame() %>% 
-#     mutate(time=row_number(), # *joint_params$t_step_uk,
-#            year=time+joint_params$data_start_year-1) %>%
-#     pivot_longer(!c(time,year)) %>% # 
-#     mutate(var_num=as.numeric(gsub("X","",name)) - 
-#              ifelse(as.numeric(gsub("X","",name)) <= joint_params$n_dim,0,1)*joint_params$n_dim,
-#            n_t_imm=ceiling(var_num/(joint_params$n_age))*age_res,
-#            agegroup=var_num %% (age_upp_lim/age_res),
-#            agegroup=ifelse(agegroup==0,age_upp_lim/age_res,agegroup),
-#            age_val=agegroup*age_res,
-#            n_t_5yr=ceiling(n_t_imm/5)*5,
-#            age_5yr=ceiling(age_val/5),
-#            L_type=ifelse(as.numeric(
-#              gsub("X","",name))<=joint_params$n_dim,"L_s","L_f"),
-#            # convert prevalence to incidence - consider time steps too!!
-#            value=ifelse(as.numeric(gsub("X","",name))<=joint_params$n_dim,
-#                         value*joint_params$sigma_S[agegroup],
-#                         value*joint_params$sigma_F)) %>%
-#     relocate(value,.after=last_col() ) %>%
-#     group_by(time,year,n_t_5yr,age_5yr,L_type) %>%
-#     summarise(value=sum(value)) %>%
-#     mutate(age=paste0("[",(age_5yr-1)*5,",",age_5yr*5,")"),
-#            age_5yr=ifelse(age_5yr>(age_upp_lim/5-1),age_upp_lim/5,age_5yr),
-#            age=ifelse(age_5yr>=age_upp_lim/5,"85+",age),
-#            age=factor(age,levels=unique(age))) 
-#   # %>% relocate(age,.after=age_5yr) %>% relocate(year,.after=time)
-# 
-# }
-
-fcn_matrix_to_df_incid_age_tfrom_imm <- function(model_output,
-                                                 default_params,
-                                                 new_params)  {
-  
-  age_upp_lim <- default_params$max_agelim
-  age_res <- default_params$age_resol
-  
-  model_output %>% data.frame() %>% 
-    mutate(time=row_number(), # *joint_params$t_step_uk,
-           year=time+default_params$data_start_year-1) %>%
-    pivot_longer(!c(time,year)) %>% # 
-    mutate(var_num=as.numeric(gsub("X","",name)) - 
-             ifelse(as.numeric(gsub("X","",name)) <= default_params$n_dim,0,1)*default_params$n_dim,
-           n_t_imm=ceiling(var_num/(default_params$n_age))*age_res,
-           agegroup=var_num %% (age_upp_lim/age_res),
-           agegroup=ifelse(agegroup==0,age_upp_lim/age_res,agegroup),
-           age_val=agegroup*age_res,
-           n_t_5yr=ceiling(n_t_imm/5)*5,
-           age_5yr=ceiling(age_val/5),
-           L_type=ifelse(as.numeric(
-             gsub("X","",name))<=default_params$n_dim,"L_s","L_f"),
-           # convert prevalence to incidence - consider time steps too!!
-           value=ifelse(as.numeric(gsub("X","",name))<=default_params$n_dim,
-                        value*new_params$sigma_S[agegroup],
-                        value*new_params$sigma_F)) %>%
-    relocate(value,.after=last_col() ) %>%
-    group_by(time,year,n_t_5yr,age_5yr,L_type) %>%
-    summarise(value=sum(value)) %>%
-    mutate(age=paste0("[",(age_5yr-1)*5,",",age_5yr*5,")"),
-           age_5yr=ifelse(age_5yr>(age_upp_lim/5-1),age_upp_lim/5,age_5yr),
-           age=ifelse(age_5yr>=age_upp_lim/5,"85+",age),
-           age=factor(age,levels=unique(age)))
-  
-}
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 
 fcn_sigmaS_vals <- function(baseval,slow_progr_expdep,n_age,slow_progr_age) {
@@ -3110,6 +3033,7 @@ fcn_sigmaS_vals <- function(baseval,slow_progr_expdep,n_age,slow_progr_age) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 
+if (F) {
 fcn_wrangle_popdyn_to_df <- function(pop_dyn_matr,pop_dom_pars,age_max) {
   
   pop_dyn_matr %>% data.frame() %>%
@@ -3130,6 +3054,7 @@ fcn_wrangle_popdyn_to_df <- function(pop_dyn_matr,pop_dom_pars,age_max) {
     mutate(age=factor(age,levels=unique(age))) %>%
     relocate(value,.after=last_col())
   
+}
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -3153,6 +3078,7 @@ deriv_pop_linear_age_timefromimmigr <- function(time, state_vars, parms) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # annual change of popul in CoB
+if (F) {
 deriv_pop_struct <- function(time, state_vars, pop_params) {
 # get params
   with(pop_params,{
@@ -3167,6 +3093,7 @@ deriv_pop_struct <- function(time, state_vars, pop_params) {
     dN_dt <- c(n_birth_year_n,rep(0,n_age-1)) + (1/d_age)*c(0,state_vars[1:(n_age-1)]) -
       (1/(d_age) + death_rates)*state_vars
     return(c(dN_dt)) })
+}
 }
 
 # -rep(1-m_forcing_LT_prop[time,]^(1/fast_emigr_dur),n_fast)
@@ -3581,3 +3508,48 @@ deriv_pop_struct <- function(time, state_vars, pop_params) {
 # every_nth = function(n) { return(function(x) {x[c(TRUE, rep(FALSE, n - 1))]}) }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+
+# Function to create matplot with single labels with individual offsets
+# matplot_single_labels <- function(x, y, type = "l", labels = NULL, label_pos = "end", 
+#                                 label_offset = 0.2, ...) {
+#   # Create the base matplot
+#   matplot(x, y, type = type, xlab = "x", ylab = "y", ...)
+#   
+#   # Get number of lines
+#   n_lines <- ncol(if(is.matrix(y)) y else as.matrix(y))
+#   
+#   # If no labels provided, use column numbers
+#   if (is.null(labels)) {
+#     labels <- 1:n_lines
+#   }
+#   
+#   # If single offset provided, repeat it for all lines
+#   if (length(label_offset) == 1) {
+#     label_offset <- rep(label_offset, n_lines)
+#   }
+#   
+#   # Get the positions for labels
+#   if (label_pos == "end") {
+#     # Put labels at the end of lines
+#     x_pos <- tail(x, 1)
+#     y_pos <- if(is.matrix(y)) y[nrow(y),] else tail(y, 1)
+#   } else {
+#     # Put labels at the start of lines
+#     x_pos <- x[1]
+#     y_pos <- if(is.matrix(y)) y[1,] else y[1]
+#   }
+#   
+#   # Add labels with individual offsets
+#   for (i in 1:n_lines) {
+#     text(x = x_pos + label_offset[i], y = y_pos[i], labels = labels[i])
+#   }
+# }
+
+# Example usage:
+# x <- 1:10
+# y <- matrix(rnorm(30), ncol=3)
+# Different offsets for each line:
+# matplot_single_labels(x, y, type="l", col=1:3, lty=1, label_offset=c(0.2, 0.5, 0.8))
