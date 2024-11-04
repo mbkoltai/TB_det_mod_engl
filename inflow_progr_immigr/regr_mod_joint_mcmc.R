@@ -71,7 +71,7 @@ ggplot(aes(x=age_entry,y=n,group=year_ind,color=(year_ind))) +
   geom_point(alpha=1/4) + geom_line() +
   theme_bw() # limits=c(0,NA) # scale_y_log10() + 
 if (F){
-  with(l_fitting_regr, paste0("output/ETS_plots/",
+  with(l_regr_mod_fitpars, paste0("output/ETS_plots/",
                          "foreign_born_case_numbers_age_year_entry.png") ) %>%
     ggsave(width=32,height=20,units="cm")
 }
@@ -115,7 +115,7 @@ lapply(names(l_cntr_spec_params), function(x)
   geom_line() + scale_y_continuous(limits=c(0,1)) + 
   theme_bw()
 if (F) {
-  with(l_fitting_regr, "output/demogr_migration_data_plots/pLT_prop_by_age.png" ) %>%
+  with(l_regr_mod_fitpars, "output/demogr_migration_data_plots/pLT_prop_by_age.png" ) %>%
     ggsave(width=32,height=20,units="cm")
 }
 
@@ -159,7 +159,7 @@ if (F) {
 
 
 # fitting params
-l_fitting_regr <- list(
+l_regr_mod_fitpars <- list(
   fitting_array=list("sigma_F"=1/2,
                      "slowprogr_baseval"=1/1e3,
                      "slow_progr_expdep"=0.05,
@@ -183,21 +183,21 @@ l_regr_mod_simple_mcmc$df <- read_csv(paste0("output/inflow_progr_immigr/mcmc/re
 # OR RUN MCMC
 l_regr_mod_simple_mcmc$df <- fcn_regr_mod_simple_mcmc(
   list_all_inputs=list(
-    "fitting_array"=l_fitting_regr$fitting_array,
+    "fitting_array"=l_regr_mod_fitpars$fitting_array,
     "switch_year"=2004,
-    "Ls_Lf_max"=l_fitting_regr$Ls_Lf_max,
+    "Ls_Lf_max"=l_regr_mod_fitpars$Ls_Lf_max,
     "ets_data"=ETS_time_since_entry_imm %>% mutate(LT_rate_int=0) %>% 
-      filter(n_datapts_prev>=l_fitting_regr$min_datapts | 
-               all(n>=l_fitting_regr$min_n_case) ),
+      filter(n_datapts_prev>=l_regr_mod_fitpars$min_datapts | 
+               all(n>=l_regr_mod_fitpars$min_n_case) ),
     "df_cntr_spec_params"=lapply(names(l_cntr_spec_params), function(x) 
       l_cntr_spec_params[[x]]$df_fit_par) %>% bind_rows(),
     "l_adapt"=list("adapt_T_F"=T,"epsilon"=1/1e4,
                    "exp_acc_rate"=1/4,"start"=10,"max_scaling"=3) ),
   l_cov=list(cov_weight=0.95,cov_matr_start=5,cov_shift=10),
-  lower_bounds=l_fitting_regr$lower_bounds,
-  upper_bounds=l_fitting_regr$upper_bounds,
+  lower_bounds=l_regr_mod_fitpars$lower_bounds,
+  upper_bounds=l_regr_mod_fitpars$upper_bounds,
   n_length=500,
-  step_size_vect=as.numeric(l_fitting_regr$fitting_array)/10,
+  step_size_vect=as.numeric(l_regr_mod_fitpars$fitting_array)/10,
   print_every_nth=list(all_T_F=T,all=10,
                        accept_T_F=T,accept_n=1,acc_val=F))
 
@@ -223,7 +223,7 @@ l_regr_mod_simple_mcmc$ret_vals_mean <- colMeans(
     filter(n_it>l_regr_mod_simple_mcmc$cutoff) %>%
     select(-LLH,-accept_rate,-n_it) )
 l_regr_mod_simple_mcmc$foldername <- paste0("output/inflow_progr_immigr/mcmc/regr_model/",
-                  with(l_fitting_regr,paste0(names(Ls_Lf_max),Ls_Lf_max,collapse="_")),"/",
+                  with(l_regr_mod_fitpars,paste0(names(Ls_Lf_max),Ls_Lf_max,collapse="_")),"/",
                   with(l_regr_mod_simple_mcmc,paste0( gsub("_","",colnames(df %>% 
                             select(-LLH,-accept_rate,-n_it))),
                         signif(unlist(array(ret_vals_mean)),3), 
@@ -250,9 +250,9 @@ if (F){
 # for individual param values
 
 # guess or best val from mcmc
-l_fitting_regr$fitting_array <- as.list(l_regr_mod_simple_mcmc$ret_vals_mean)
+l_regr_mod_fitpars$fitting_array <- as.list(l_regr_mod_simple_mcmc$ret_vals_mean)
 # foldername
-l_fitting_regr$foldername <- with(l_fitting_regr,
+l_regr_mod_fitpars$foldername <- with(l_regr_mod_fitpars,
                     paste0("output/inflow_progr_immigr/mcmc/regr_model/",
                       paste0(names(Ls_Lf_max),Ls_Lf_max,collapse="_"),"/", 
                       paste0( gsub("_","",names(fitting_array)), 
@@ -263,14 +263,14 @@ l_regr_out <- list()
 l_regr_out$ets_with_param_est <- fcn_join_ets_paramlists(
   df_ets=ETS_time_since_entry_imm %>% 
     group_by(preval_id) %>%
-    filter(n_datapts_prev>=l_fitting_regr$min_datapts | all(n>=l_fitting_regr$min_n_case) ) %>%
+    filter(n_datapts_prev>=l_regr_mod_fitpars$min_datapts | all(n>=l_regr_mod_fitpars$min_n_case) ) %>%
     mutate(LT_rate_int=0),
   df_cntr_spec_pars=lapply(names(l_cntr_spec_params), 
                            function(x) l_cntr_spec_params[[x]]$df_fit_par) %>% 
     bind_rows(), #  %>% mutate(p_LT=ifelse(1,,)) 
   col_names=c("eth","year_entry","age_entry","timesinceent",
               "preval_id", "incid_const_Lf","incid_const_Ls","n"),
-  fitting_array=l_fitting_regr$fitting_array,
+  fitting_array=l_regr_mod_fitpars$fitting_array,
   switch_year=2004)
 #
 # col_names=c("eth","year_entry","age_entry","timesinceent","imm_vol",
@@ -292,10 +292,10 @@ l_regr_out$fit_out <- lapply(seq_along(l_regr_out$ets_split), function(k_ct) {
   solve_lsei(x_sel = l_regr_out$ets_split[[k_ct]], 
              k_prev_id = names(l_regr_out$ets_split)[k_ct],
              # col_names=c("incid_const_Lf","incid_const_Ls"),
-             up_lims=l_fitting_regr$Ls_Lf_max ) })
+             up_lims=l_regr_mod_fitpars$Ls_Lf_max ) })
 toc()
 # string for plot titles
-l_regr_out$title_str <- with(l_fitting_regr,paste0( paste0(paste0(names(fitting_array),"=",
+l_regr_out$title_str <- with(l_regr_mod_fitpars,paste0( paste0(paste0(names(fitting_array),"=",
                         signif(unlist(fitting_array),2)),collapse=","),
                         "| Ls_Lf_max=[",paste0(Ls_Lf_max,collapse=","),
                         "] | LLH=",round(sum((l_regr_out$fit_out %>% bind_rows())$LLH)) ))
@@ -329,7 +329,7 @@ ggplot(aes(x=timesinceent)) +
   theme_bw() # scale_y_log10() + 
 # save
 if (F) {
-  paste0(l_fitting_regr$foldername,"cases_by_tsinceent.png") %>%
+  paste0(l_regr_mod_fitpars$foldername,"cases_by_tsinceent.png") %>%
     ggsave(width=33,height=16,units="cm")
 }
 
@@ -348,7 +348,7 @@ ggplot(aes(x=age)) +
   theme_bw() # scale_y_log10() +
 # save
 if (F) {
-  paste0(l_fitting_regr$foldername,"cases_by_age.png") %>% 
+  paste0(l_regr_mod_fitpars$foldername,"cases_by_age.png") %>% 
     ggsave(width=33,height=16,units="cm")
 }
 
@@ -401,7 +401,7 @@ ggplot(aes(x=year_entry,y=mean_val,group=name,color=name)) + # ,group=age_entry,
   theme_bw()
 # save
 if (F) {
-  paste0(l_fitting_regr$foldername,"Ls_Lf_timetrend.png") %>% 
+  paste0(l_regr_mod_fitpars$foldername,"Ls_Lf_timetrend.png") %>% 
     ggsave(width=33,height=16,units="cm")
 }
 
@@ -410,7 +410,7 @@ if (F) {
 l_regr_out$pred_vals_completed$l_prev_var_eth$plots <- lapply(1:8, function(k_plot) 
 with(list(datafr=l_regr_out$pred_vals_completed$l_prev_var_eth$df_plots[[k_plot]]),
      datafr %>% filter(year_entry>=2000 & 
-          value<0.999*l_fitting_regr$Ls_Lf_max[ifelse(grepl("Lf",unique(datafr$name)),"Lf","Ls")]) %>%
+          value<0.999*l_regr_mod_fitpars$Ls_Lf_max[ifelse(grepl("Lf",unique(datafr$name)),"Lf","Ls")]) %>%
        complete(age_entry=full_seq(age_entry,1),
                 name=unique(name)) %>%
 ggplot(aes(x=age_entry,y=value,group=1)) + # 
@@ -426,7 +426,7 @@ ggplot(aes(x=age_entry,y=value,group=1)) + #
 # SAVE
 lapply(1:8, function(k_plot) # save # if (T) {  # }
   with(l_regr_out$pred_vals_completed$l_prev_var_eth, 
-       paste0(l_fitting_regr$foldername, "prevals/",
+       paste0(l_regr_mod_fitpars$foldername, "prevals/",
               paste0(names[[k_plot]][c("Var1","Var2")],
                      collapse="_"),".png") %>%
   ggsave(plot=plots[[k_plot]], width=32,height=20,units="cm") ) )

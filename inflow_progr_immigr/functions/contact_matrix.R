@@ -6,12 +6,13 @@ k_iso <-  c("India"="IND","Pakistan"="PAK",
           "Bangladesh"="BGD","Sub_Saharan_Africa"="NGA")[names(c("India"="IND","Pakistan"="PAK",
           "Bangladesh"="BGD","Sub_Saharan_Africa"="NGA")) %in% joint_CoB_UK_params$sel_eth_group]
 
-cont_matr <- fcn_double_resol_cont_matrix(contact_all[[k_iso]])
+# cont_matr <- fcn_double_resol_cont_matrix(contact_all[[k_iso]])
 
 # add two more columns ( -> splitting the last col into 3)
-if (nrow(cont_matr)<joint_CoB_UK_params$n_age | ncol(cont_matr)<joint_CoB_UK_params$n_age) {
+# nrow(cont_matr)<joint_CoB_UK_params$n_age | ncol(cont_matr)<joint_CoB_UK_params$n_age
+if (!exists("cont_matr")) {
   cont_matr <- fcn_add_extra_cols_cont_matr(
-                    cont_matr=fcn_double_resol_cont_matrix(cont_matr),
+                    cont_matr=fcn_double_resol_cont_matrix(contact_all[[k_iso]]),
                     n_res=2)
 }
 

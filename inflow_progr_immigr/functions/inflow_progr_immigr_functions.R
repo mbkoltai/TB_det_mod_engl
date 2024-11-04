@@ -655,26 +655,6 @@ fcn_plot_immigr_totals <- function(joint_pars,l_cntr_spec_pars,
   
 }
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# set init cond for joint model ----------------------
-
-fcn_init_cond_joint_sol <- function(cob_params,joint_params,m_cob_pop,num_init_infect) {
-  t_max <- with(cob_params,
-                length(sim_start_yr:sim_end_yr) )*(1/joint_params$t_step_uk)
-  joint_sol <- matrix(0,ncol=joint_params$n_age*4 + 
-                        joint_params$n_dim*2,nrow=t_max)
-  
-  # init cond (assuming no latents in the UK at t=0 (in 1975) )
-  for (k in 1:(1/joint_params$t_step_uk) ) {
-    # susceptibles
-    joint_sol[k,1:joint_params$n_age] <- round(m_cob_pop[1,])
-    # infections
-    joint_sol[k,(1:joint_params$n_age)+3*joint_params$n_age] <- num_init_infect 
-  }
-  joint_sol
-}
-
-
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # SEIR ODE model for CoB ------------------
@@ -3028,6 +3008,26 @@ fcn_CoB_prevalence_plot <- function(list_joint_fit_captions,
 
 fcn_sigmaS_vals <- function(baseval,slow_progr_expdep,n_age,slow_progr_age) {
   baseval*exp((0:(n_age-1))*slow_progr_expdep)
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# set init cond for joint model ----------------------
+if (F){
+fcn_init_cond_joint_sol <- function(cob_params,joint_params,m_cob_pop,num_init_infect) {
+  t_max <- with(cob_params,
+                length(sim_start_yr:sim_end_yr) )*(1/joint_params$t_step_uk)
+  joint_sol <- matrix(0,ncol=joint_params$n_age*4 + 
+                        joint_params$n_dim*2,nrow=t_max)
+  
+  # init cond (assuming no latents in the UK at t=0 (in 1975) )
+  for (k in 1:(1/joint_params$t_step_uk) ) {
+    # susceptibles
+    joint_sol[k,1:joint_params$n_age] <- round(m_cob_pop[1,])
+    # infections
+    joint_sol[k,(1:joint_params$n_age)+3*joint_params$n_age] <- num_init_infect 
+  }
+  joint_sol
+}
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###

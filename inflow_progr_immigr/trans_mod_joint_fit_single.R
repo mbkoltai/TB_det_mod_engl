@@ -27,7 +27,7 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 
 # assign fitting params manually
 if (F) {
-  l_fit_params <- list(p_F=0.95, sigma_F=1/2,slowprogr_baseval=1.7/1e3,
+  l_trans_mod_fitpars <- list(p_F=0.95, sigma_F=1/2,slowprogr_baseval=1.7/1e3,
                        slow_progr_expdep=0.04,k_recov=1/3,
                        foi_init=list("India"=0.12,"Pakistan"=0.18,
                                      "Bangladesh"=0.14,"Sub_Saharan_Africa"=0.15) ) 
@@ -35,7 +35,7 @@ if (F) {
 
 # assign fitting params from MCMC sampling ...
 if (F) {
-  l_fit_params <- fcn_assign_single_paramvect_from_mcmc(datafr_mcmc = df_mcmc_params,
+  l_trans_mod_fitpars <- fcn_assign_single_paramvect_from_mcmc(datafr_mcmc = df_mcmc_params,
                                         joint_param = joint_CoB_UK_params,
                                         cntr_names = names(l_cntr_spec_params))
 }
@@ -51,9 +51,9 @@ if (F) {
 
 # or from initial param estim values of the MCMC
 if (F) {
-l_fit_params <- l_mcmc_loop$priors$means[joint_CoB_UK_params$fit_param_names]
-l_fit_params <- fcn_add_caption_l_fit_param(
-                      list_fit_param = l_fit_params,
+l_trans_mod_fitpars <- l_mcmc_loop$priors$means[joint_CoB_UK_params$fit_param_names]
+l_trans_mod_fitpars <- fcn_add_caption_l_fit_param(
+                      list_fit_param = l_trans_mod_fitpars,
                       joint_pars = joint_CoB_UK_params)
 }
 
@@ -67,11 +67,11 @@ l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type = "age",n_age = 20,
 
 # RUN SIMUL (progression matrices re-generated from progression parameters)
 tic()
-l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
+l_incid_age_tfrom_imm <- fcn_calc_joint_params_all_groups(
   joint_params=joint_CoB_UK_params,
-  fit_params=l_fit_params[joint_CoB_UK_params$fit_param_names],
+  fit_params=l_trans_mod_fitpars[joint_CoB_UK_params$fit_param_names],
   list_cntr_spec_params=l_cntr_spec_params,
-  list_ets_all_cntrs=l_ets_truncated, # l_ets_truncated, l_data$l_ets_plot_multi_cntr
+  list_ets_all_cntrs=l_data$l_ets_plot_multi_cntr, # l_ets_truncated, 
   flag_reshape=T)
 toc()
 
@@ -89,11 +89,11 @@ fcn_plot_all_eth_ets_model_yearly_total(
   list_model_incid = l_incid_age_tfrom_imm,
   y_text_adj = 0.1,
   list_ets = l_data$l_ets_plot_multi_cntr, # l_ets_truncated
-  fit_params = l_fit_params, joint_params=joint_CoB_UK_params,
+  fit_params = l_trans_mod_fitpars, joint_params=joint_CoB_UK_params,
   list_cntr_spec_params=l_cntr_spec_params)
 # SAVE
 if (F) {
-  paste0( l_fit_params$full_path,
+  paste0( l_trans_mod_fitpars$full_path,
            "all_eth_totals_fit_Ltypes.png",collapse="") %>% 
     ggsave(width=44,height=22,units="cm")
 }
@@ -104,14 +104,14 @@ if (F) {
 # PLOT case numbers for ALL ETHNs by years-since-entry
 fcn_plot_joint_fit(sel_var="n_t_5yr",
                    list_incid_age_tfrom_imm=l_incid_age_tfrom_imm[names(l_cntr_spec_params)],
-                   joint_params=joint_CoB_UK_params,  fit_params=l_fit_params,
+                   joint_params=joint_CoB_UK_params,  fit_params=l_trans_mod_fitpars,
                    geomtext_yval = 0.7,hjust_val = -0.2,
-                   list_ets_data=l_ets_truncated, # l_ets_truncated l_data$l_ets_plot_multi_cntr
+                   list_ets_data=l_data$l_ets_plot_multi_cntr, # l_ets_truncated 
                    list_cntr_spec_params=l_cntr_spec_params,
                    log_flag=F)
 # SAVE
 if (F) {
-  with(l_fit_params, paste0(l_fit_params$full_path, 
+  with(l_trans_mod_fitpars, paste0(l_trans_mod_fitpars$full_path, 
               "/joint_fit_TSINCE.png")) %>% # _LOG
     ggsave(width=44,height=22,units="cm")
 }
@@ -123,13 +123,13 @@ fcn_plot_joint_fit(sel_var="age",
                    hjust_val=-0.4, geomtext_yval=4/5,
                    list_incid_age_tfrom_imm=l_incid_age_tfrom_imm[names(l_cntr_spec_params)],
                    joint_params=joint_CoB_UK_params, 
-                   fit_params=l_fit_params,
-                   list_ets_data=l_ets_truncated, # l_ets_truncated # l_data$l_ets_plot_multi_cntr
+                   fit_params=l_trans_mod_fitpars,
+                   list_ets_data=l_data$l_ets_plot_multi_cntr, # l_ets_truncated # l_data$l_ets_plot_multi_cntr
                    list_cntr_spec_params=l_cntr_spec_params)
 # SAVE
 if (F) {
-  with(l_fit_params,
-       paste0(l_fit_params$full_path,"/joint_fit_AGE_LOG.png")) %>%
+  with(l_trans_mod_fitpars,
+       paste0(l_trans_mod_fitpars$full_path,"/joint_fit_AGE_LOG.png")) %>%
     ggsave(width=44,height=22,units="cm")
 }
 
@@ -137,12 +137,13 @@ if (F) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # simulate/plot ONE ETHNIC GROUP group -------------------
 
-l_fit_params$l_joint_fit_captions$x_sel=c("India","Pakistan",
-                             "Bangladesh","Sub_Saharan_Africa")[1]
+l_trans_mod_fitpars$l_joint_fit_captions$x_sel=c("India","Pakistan",
+                                                 "Bangladesh",
+                                                 "Sub_Saharan_Africa")[1]
 tic()
 l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
-  sel_eth = l_fit_params$l_joint_fit_captions$x_sel,
-  fit_params = l_fit_params[joint_CoB_UK_params$fit_param_names],
+  sel_eth = l_trans_mod_fitpars$l_joint_fit_captions$x_sel,
+  fit_params = l_trans_mod_fitpars[joint_CoB_UK_params$fit_param_names],
   joint_pars = joint_CoB_UK_params,
   list_cntr_spec_pars = l_cntr_spec_params)
 toc()
@@ -150,26 +151,26 @@ toc()
 if (F) {
 fcn_calc_log_llh(
     list_sol = l_incid_age_tfrom_imm$l_sol,
-    list_ets = l_ets_truncated[[l_fit_params$l_joint_fit_captions$x_sel]], # l_data$l_ets_plot_multi_cntr
+    list_ets = l_ets_truncated[[l_trans_mod_fitpars$l_joint_fit_captions$x_sel]], # l_data$l_ets_plot_multi_cntr
     default_params = joint_CoB_UK_params,
-    new_params = c(l_fit_params, list(sigma_S=with(l_fit_params,slowprogr_baseval*exp(
+    new_params = c(l_trans_mod_fitpars, list(sigma_S=with(l_trans_mod_fitpars,slowprogr_baseval*exp(
                                 ((1:joint_CoB_UK_params$n_age)-1)*slow_progr_expdep)) ) ) )
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # prevalence (in CoB) in 1975 or its dynamics
-l_fit_params$l_plot_preval=list("plot_type"=c("stat","dyn")[1],
-                                "var_name"=c("Ls","Lf","I")[2],
+l_trans_mod_fitpars$l_plot_preval=list("plot_type"=c("stat","dyn")[2],
+                                "var_name"=c("Ls","Lf","I")[1],
                                 "y_scale"=c("fixed","free_y")[2],
                                 "min_year"=2000, "val_abline"=30)
 # plot
-fcn_CoB_prevalence_plot(list_joint_fit_captions=l_fit_params$l_joint_fit_captions, 
+fcn_CoB_prevalence_plot(list_joint_fit_captions=l_trans_mod_fitpars$l_joint_fit_captions, 
                         joint_sol=l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol,
-                        plot_params=l_fit_params$l_plot_preval,
+                        plot_params=l_trans_mod_fitpars$l_plot_preval,
                         joint_params=joint_CoB_UK_params)
 
 if (F) {  
-  with(l_fit_params, paste0(full_path, # l_mcmc_loop$full_path
+  with(l_trans_mod_fitpars, paste0(full_path, # l_mcmc_loop$full_path
                            l_joint_fit_captions$x_sel,"_",
                            l_plot_preval$var_name,"_preval_", 
                            l_plot_preval$plot_type, ".png",collapse="")) %>%
@@ -181,14 +182,14 @@ if (F) {
 fcn_plot_single_ethn_fit_tsince_age(
   df_incid=l_incid_age_tfrom_imm$l_sol,
   l_ets=l_data$l_ets_plot_multi_cntr,
-  sel_eth_group=l_fit_params$l_joint_fit_captions$x_sel,
+  sel_eth_group=l_trans_mod_fitpars$l_joint_fit_captions$x_sel,
   var_plot=c("t_since","age")[1], # log_flag_val=T, 
   default_params = joint_CoB_UK_params,
-  fit_params = l_fit_params[joint_CoB_UK_params$fit_param_names])
+  fit_params = l_trans_mod_fitpars[joint_CoB_UK_params$fit_param_names])
 
 # SAVE
 if (F) {
-  with(l_fit_params,
+  with(l_trans_mod_fitpars,
        paste0("output/inflow_progr_immigr/manual_fits/foi_",foi_opt,"/",
               l_joint_fit_captions$par_names,"/",
               l_joint_fit_captions$x_sel,"_fit.png",collapse="")) %>%
@@ -199,7 +200,7 @@ if (F) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # single calc using `run_joint_alg_dde_model()`
 
-# l_fit_params$l_joint_fit_captions$x_sel <- names(l_cntr_spec_params)[4]
+# l_trans_mod_fitpars$l_joint_fit_captions$x_sel <- names(l_cntr_spec_params)[4]
 
 ll_params = list(
     # universal params
@@ -215,36 +216,36 @@ ll_params = list(
     agestr_data_start_yr=joint_CoB_UK_params$agestr_data_start_yr,
     data_start_year=joint_CoB_UK_params$data_start_year,
     # country-INDEPENDENT fitting params
-    k_recov=l_fit_params$k_recov,
-    p_F=l_fit_params$p_F,
-    sigma_S=fcn_create_progr_vect_matr(l_params=l_fit_params,
+    k_recov=l_trans_mod_fitpars$k_recov,
+    p_F=l_trans_mod_fitpars$p_F,
+    sigma_S=fcn_create_progr_vect_matr(l_params=l_trans_mod_fitpars,
                      default_params=joint_CoB_UK_params)$sigma_S_vals,
-    sigma_F=l_fit_params$sigma_F,
+    sigma_F=l_trans_mod_fitpars$sigma_F,
     # country-SPECIFIC fitting (FOI) params
-    foi_init=l_fit_params$foi_init[[l_fit_params$l_joint_fit_captions$x_sel]],
+    foi_init=l_trans_mod_fitpars$foi_init[[l_trans_mod_fitpars$l_joint_fit_captions$x_sel]],
     # country-specific demogr/FOI params
     scaling_fact_initguess=joint_CoB_UK_params$scaling_fact_initguess,
-    pop_struct_1975=l_cntr_spec_params[[l_fit_params$l_joint_fit_captions$x_sel]]$CoB_pop_dyn[
+    pop_struct_1975=l_cntr_spec_params[[l_trans_mod_fitpars$l_joint_fit_captions$x_sel]]$CoB_pop_dyn[
       with(joint_CoB_UK_params,data_start_year-sim_start_yr)+1,],
-    contact_matr=l_cntr_spec_params[[l_fit_params$l_joint_fit_captions$x_sel]]$cont_matr, 
-    m_CoB_deaths_by_age=l_cntr_spec_params[[l_fit_params$l_joint_fit_captions$x_sel]]$m_CoB_deaths_by_age,
-    ann_births_from1950=l_cntr_spec_params[[l_fit_params$l_joint_fit_captions$x_sel]]$ann_births,
+    contact_matr=l_cntr_spec_params[[l_trans_mod_fitpars$l_joint_fit_captions$x_sel]]$cont_matr, 
+    m_CoB_deaths_by_age=l_cntr_spec_params[[l_trans_mod_fitpars$l_joint_fit_captions$x_sel]]$m_CoB_deaths_by_age,
+    ann_births_from1950=l_cntr_spec_params[[l_trans_mod_fitpars$l_joint_fit_captions$x_sel]]$ann_births,
     # parameters for domestic (UK) pop
-    m_inflow_total_volumes=l_cntr_spec_params[[l_fit_params$l_joint_fit_captions$x_sel]]$m_inflow_total_volumes )
+    m_inflow_total_volumes=l_cntr_spec_params[[l_trans_mod_fitpars$l_joint_fit_captions$x_sel]]$m_inflow_total_volumes )
 # sparse matrices
-ll_params$K_sum_fast <- Matrix(fcn_create_progr_vect_matr(l_params = l_fit_params,
+ll_params$K_sum_fast <- Matrix(fcn_create_progr_vect_matr(l_params = l_trans_mod_fitpars,
                       default_params=joint_CoB_UK_params)$K_progr_fast + 
                        joint_CoB_UK_params$K_age + 
-                       l_cntr_spec_params[[l_fit_params$l_joint_fit_captions$x_sel]]$K_emigr + 
-                       l_cntr_spec_params[[l_fit_params$l_joint_fit_captions$x_sel]]$K_death ,sparse=T)
+                       l_cntr_spec_params[[l_trans_mod_fitpars$l_joint_fit_captions$x_sel]]$K_emigr + 
+                       l_cntr_spec_params[[l_trans_mod_fitpars$l_joint_fit_captions$x_sel]]$K_death ,sparse=T)
 ll_params$K_sum_slow <- Matrix(fcn_create_progr_vect_matr(
-                       l_params = l_fit_params,
+                       l_params = l_trans_mod_fitpars,
                         default_params=joint_CoB_UK_params)$K_progr_slow + 
                         joint_CoB_UK_params$K_age + 
-                        l_cntr_spec_params[[l_fit_params$l_joint_fit_captions$x_sel]]$K_emigr + 
-                        l_cntr_spec_params[[l_fit_params$l_joint_fit_captions$x_sel]]$K_death ,sparse=T)
+                        l_cntr_spec_params[[l_trans_mod_fitpars$l_joint_fit_captions$x_sel]]$K_emigr + 
+                        l_cntr_spec_params[[l_trans_mod_fitpars$l_joint_fit_captions$x_sel]]$K_death ,sparse=T)
 # RUN
-# l_fit_params$l_joint_fit_captions$x_sel
+# l_trans_mod_fitpars$l_joint_fit_captions$x_sel
 tic(); xx=run_joint_alg_dde_model(l_pop_params = ll_params); toc()
 xx$m_Ls_preval <- with(joint_CoB_UK_params, t(as.data.frame(lapply(1:nrow(xx$df_dom),
               function(n_r) unlist(lapply(1:n_age, 
@@ -287,8 +288,8 @@ ggplot(aes(x=time,y=value/1e6,group=age,color=age*2.5)) +
 # SAVE
 if (F) {
   paste0("output/inflow_progr_immigr/manual_fits/foi_",
-         l_fit_params$foi_opt,"/",l_fit_params$l_joint_fit_captions$par_names,
-         "/",l_fit_params$l_joint_fit_captions$x_sel,"_CoB_dyn.png") %>% 
+         l_trans_mod_fitpars$foi_opt,"/",l_trans_mod_fitpars$l_joint_fit_captions$par_names,
+         "/",l_trans_mod_fitpars$l_joint_fit_captions$x_sel,"_CoB_dyn.png") %>% 
     ggsave(width=44,height=22,units="cm")
 }
 
@@ -366,11 +367,11 @@ ggplot(aes(x=year,y=value,)) + facet_wrap(~name,scales = "free_y") +
 #   input_array <- c(p_F=0.16,sigma_F=0.16,slowprogr_baseval=0.000189,
 #                    slow_progr_expdep=0.121,k_recov=0.1,
 #                    foi_init.IND=0.123,foi_init.PAK=0.144,foi_init.BAN=0.199,foi_init.SSA=0.353)
-#   l_fit_params<-list(); names(l_fit_params) <- joint_CoB_UK_params$fit_param_names
-#   l_fit_params$foi_init <- list()
-#   l_fit_params$foi_init[names(l_cntr_spec_params)] <- with(joint_CoB_UK_params, 
+#   l_trans_mod_fitpars<-list(); names(l_trans_mod_fitpars) <- joint_CoB_UK_params$fit_param_names
+#   l_trans_mod_fitpars$foi_init <- list()
+#   l_trans_mod_fitpars$foi_init[names(l_cntr_spec_params)] <- with(joint_CoB_UK_params, 
 #                     input_array[length(fit_param_names):(length(fit_param_names)+3)])
-#   l_fit_params[with(joint_CoB_UK_params,
+#   l_trans_mod_fitpars[with(joint_CoB_UK_params,
 #      fit_param_names[1:(length(fit_param_names)-1)])] <- with(joint_CoB_UK_params,
 #                     input_array[1:(length(fit_param_names)-1)])
 # }
