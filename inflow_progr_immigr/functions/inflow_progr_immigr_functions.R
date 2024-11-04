@@ -1149,7 +1149,8 @@ run_joint_alg_dde_model <- function(l_pop_params) {
     # if there are negative values we need to solve as an ODE
     if (any(alg_sol<0)) {
       
-      alg_sol <- runsteady(y = init_guess, func = deriv_seir_CoB_static_pop,time=c(0,t_max_ODE), l_alg_sol)$y
+      alg_sol <- runsteady(y=init_guess, func=deriv_seir_CoB_static_pop,
+                          time=c(0,t_max_ODE),l_alg_sol)$y
       # if (F) {
       # message("solve as ODE bc algebr solver failed")
       # print(round(alg_sol)) }
@@ -2962,8 +2963,8 @@ fcn_CoB_prevalence_plot <- function(list_joint_fit_captions,
   
   if (grepl("last|stat|end",plot_params$plot_type)) {
     l_preval_t_end <- lapply(1:3, function(x) 
-      100*joint_sol[nrow(joint_sol), (1:joint_params$n_age) + x*joint_params$n_age]/cob_matr_pop_dyn[
-        nrow(joint_sol)*joint_params$t_step_uk,] ) # 
+      100*joint_sol[plot_params$statplot_sel_year,(1:joint_params$n_age)+x*joint_params$n_age]/
+        cob_matr_pop_dyn[plot_params$statplot_sel_year,] ) 
     y_max <- lapply(l_preval_t_end, max)
     par(mfrow=c(1,2))
     plot( (1:joint_params$n_age)*joint_params$d_age, l_preval_t_end[[1]],

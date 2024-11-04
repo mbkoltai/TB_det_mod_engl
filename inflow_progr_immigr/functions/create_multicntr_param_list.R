@@ -47,7 +47,7 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
   joint_CoB_UK_params$age_rep_struct <- c(6,rep(4,6),6)
   # years after immigration during which there is fast emigration
   joint_CoB_UK_params$fast_emigr_dur <- 5
-  joint_CoB_UK_params$LT_emigr <- 1 # if set to 2 -> no LT emigration
+  joint_CoB_UK_params$LT_emigr <- 2 # if set to 2 -> no LT emigration
   joint_CoB_UK_params$fit_param_names <- c("p_F","sigma_F","slowprogr_baseval","slow_progr_expdep","k_recov",
                                            "foi_init") # 
   # DDE (discrete model) parameters

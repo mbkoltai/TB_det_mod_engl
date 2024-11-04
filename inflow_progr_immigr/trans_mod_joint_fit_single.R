@@ -27,7 +27,7 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 
 # assign fitting params manually
 if (F) {
-  l_trans_mod_fitpars <- list(p_F=0.95, sigma_F=1/2,slowprogr_baseval=1.7/1e3,
+  l_trans_mod_fitpars <- list(p_F=0.5, sigma_F=1/2,slowprogr_baseval=1.7/1e3,
                        slow_progr_expdep=0.04,k_recov=1/3,
                        foi_init=list("India"=0.12,"Pakistan"=0.18,
                                      "Bangladesh"=0.14,"Sub_Saharan_Africa"=0.15) ) 
@@ -64,6 +64,11 @@ if (F) {
 l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type = "age",n_age = 20,
                       list_ets=l_data$l_ets_plot_multi_cntr)
 }
+
+# age-dependent infectiousness
+joint_CoB_UK_params$vect_infness <- with(list(
+  xval=0:(joint_CoB_UK_params$n_age-1), ymin=1/20,x_half=8,k=4), 
+  ymin + (1-ymin)*((max(xval)^k+x_half^k)/max(xval)^k)*(xval^k)/(xval^k+x_half^k))
 
 # RUN SIMUL (progression matrices re-generated from progression parameters)
 tic()
@@ -124,7 +129,8 @@ fcn_plot_joint_fit(sel_var="age",
                    list_incid_age_tfrom_imm=l_incid_age_tfrom_imm[names(l_cntr_spec_params)],
                    joint_params=joint_CoB_UK_params, 
                    fit_params=l_trans_mod_fitpars,
-                   list_ets_data=l_data$l_ets_plot_multi_cntr, # l_ets_truncated # l_data$l_ets_plot_multi_cntr
+                   # l_ets_truncated # l_data$l_ets_plot_multi_cntr
+                   list_ets_data=l_data$l_ets_plot_multi_cntr,
                    list_cntr_spec_params=l_cntr_spec_params)
 # SAVE
 if (F) {
@@ -151,7 +157,8 @@ toc()
 if (F) {
 fcn_calc_log_llh(
     list_sol = l_incid_age_tfrom_imm$l_sol,
-    list_ets = l_ets_truncated[[l_trans_mod_fitpars$l_joint_fit_captions$x_sel]], # l_data$l_ets_plot_multi_cntr
+    list_ets =l_data$l_ets_plot_multi_cntr, 
+    # l_ets_truncated[[l_trans_mod_fitpars$l_joint_fit_captions$x_sel]]
     default_params = joint_CoB_UK_params,
     new_params = c(l_trans_mod_fitpars, list(sigma_S=with(l_trans_mod_fitpars,slowprogr_baseval*exp(
                                 ((1:joint_CoB_UK_params$n_age)-1)*slow_progr_expdep)) ) ) )
@@ -159,15 +166,25 @@ fcn_calc_log_llh(
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # prevalence (in CoB) in 1975 or its dynamics
-l_trans_mod_fitpars$l_plot_preval=list("plot_type"=c("stat","dyn")[2],
+l_trans_mod_fitpars$l_plot_preval=list("plot_type"=c("stat","dyn")[1],
                                 "var_name"=c("Ls","Lf","I")[1],
                                 "y_scale"=c("fixed","free_y")[2],
-                                "min_year"=2000, "val_abline"=30)
+                                "statplot_sel_year"=(1975-joint_CoB_UK_params$data_start_year)+1,
+                                "min_year"=2000,
+                                "val_abline"=30)
 # plot
 fcn_CoB_prevalence_plot(list_joint_fit_captions=l_trans_mod_fitpars$l_joint_fit_captions, 
                         joint_sol=l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol,
                         plot_params=l_trans_mod_fitpars$l_plot_preval,
                         joint_params=joint_CoB_UK_params)
+# Ls preval
+# plot((1:36)*2.5,(l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol[,(1:36)+36]/with(
+#   list(mat=l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol), 
+#     apply(array(mat, c(nrow(mat),36,5)), c(1,2),sum) ))[45,],type="b",ylim=c(0,0.45))
+# # Lf preval
+# lines((1:36)*2.5,(l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol[,(1:36)+36*2]/with(
+#   list(mat=l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol), 
+#     apply(array(mat, c(nrow(mat), 36, 5)), c(1,2), sum) ))[45,],type="b",col="blue")
 
 if (F) {  
   with(l_trans_mod_fitpars, paste0(full_path, # l_mcmc_loop$full_path
