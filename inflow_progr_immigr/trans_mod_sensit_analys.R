@@ -1,4 +1,15 @@
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
+
+# add longterm emigr to ETS dataframe
+ETS_time_since_entry_imm <- ETS_time_since_entry_imm %>%
+  # mutate(suff_data_prev=n_datapts_prev>1) %>%
+  # weighted average of long-term emigr rate
+  rowwise() %>%
+  mutate(LT_rate_int=mean(
+    l_cntr_spec_params[[eth]]$LT_em_rate[(age_entry+1):(age+1)],na.rm=T)) %>%
+  ungroup()
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # sensit analysis of ODE model for CoB
 
