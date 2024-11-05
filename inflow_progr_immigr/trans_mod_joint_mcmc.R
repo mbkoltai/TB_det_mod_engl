@@ -120,7 +120,7 @@ if (F){
 # trace LLH of accepted parsets
 plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH",cex=1/3)  # 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in=round(0.8*sum(df_mcmc_params$ACCEPT,na.rm=T))
+l_mcmc_loop$n_burn_in=round(0.85*sum(df_mcmc_params$ACCEPT,na.rm=T))
 abline(v=l_mcmc_loop$n_burn_in,col="red")
 # mean of accepted params, folder names...
 l_mcmc_loop <- fcn_appendto_l_mcmc_loop(list_mcmc_loop = l_mcmc_loop,
@@ -150,7 +150,7 @@ if (F) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # caterpillar plot
-fcn_caterpillar_plot(datafr_mcmc = df_mcmc_params,
+fcn_caterpillar_plot(datafr_mcmc = df_mcmc_params %>% filter(),
                      list_mcmc = l_mcmc_loop,
                      joint_params = joint_CoB_UK_params,
                      cntr_names = names(l_cntr_spec_params))
@@ -199,6 +199,9 @@ if (F) {
   dev.off()
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+
 # sample from posterior distrib
 l_mcmc_loop$l_post_sample_results = fcn_sample_poster_run_sims(
   df_mcmc = df_mcmc_params,
@@ -207,8 +210,6 @@ l_mcmc_loop$l_post_sample_results = fcn_sample_poster_run_sims(
   list_cntr_spec_params = l_cntr_spec_params,
   list_ets_data = l_data$l_ets_plot_multi_cntr )
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by TIME SINCE ENTRY (facets by year, x-axis t since entry)
 # log_flag=F
 fcn_plot_multiple_joint_fits(sel_var="n_t_5yr", 
