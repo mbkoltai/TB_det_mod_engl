@@ -46,7 +46,7 @@ if (exists("df_mcmc_params")) {
   # set up list of mcmc parameters
   l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     l_prior_means=list(
-      p_F=0.18, sigma_F=0.25,slowprogr_baseval=1/1e3,
+      p_F=0.15, sigma_F=0.4,slowprogr_baseval=1/1e3,
       slow_progr_expdep=1/45,k_recov=1/9,
       foi_init=list("India"=0.1,"Pakistan"=0.12,
                     "Bangladesh"=0.14,"Sub_Saharan_Africa"=0.15) ),
@@ -60,14 +60,11 @@ if (exists("df_mcmc_params")) {
     lower_lim_pars = c("p_F"=0, "sigma_F"=0,"k_recov"=0),
     foi_upperlim_vals=0.65,
     foi_lowerlim_vals = 0,
-    rel_step_size=1/1e4, # 1/3.5e6 # 1/6e8
+    rel_step_size=1/3e3, # 1/3.5e6 # 1/6e8
     covar_use_flag=T,
     covar_start=20,
     covar_range=10,
     covar_def_weight=0.05,
-    # scaling_fact=1,
-    # list_adapt = list("adapt_T_F"=T,"epsilon"=1/1e4,
-    #                   "exp_acc_rate"=1/3,"start"=20,"max_scaling"=3),
     use_trunc_distrib=T)
 }
 
@@ -88,7 +85,7 @@ df_mcmc_params <- fcn_run_mcmc(
                    # !!!! FULL DATASET OR TRUNCATED?
                    list_ets_data=l_data$l_ets_plot_multi_cntr, # l_ets_truncated 
                    list_cntr_spec=l_cntr_spec_params,
-                   niter=1e4,
+                   niter=5e4,
                    l_adapt = list("adapt_T_F"=T,"epsilon"=1/1e4,
                                   "exp_acc_rate"=1/4,"start"=20,"max_scaling"=3),
                    print_freq_every_nth = c(1,10), # display every nth acc / rejected parsets
@@ -109,19 +106,23 @@ if (T) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # read in results from CSV
 if (F){
-  df_mcmc_params <- read_csv( paste0("output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/",
-                       "df_mcmc_priors_pF0.091_sigmaF0.14_slowprogr0.0015_expdep0.00014_krecov0.09_",
-                       "IND0.068_PAK0.089_BGD0.62_SSAfr0.24_noscaleinflow.csv") )
+  df_mcmc_params <- read_csv( 
+    paste0("output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/",
+            "df_mcmc_priors_pF0.091_sigmaF0.14_slowprogr0.0015_expdep0.00014_krecov0.09_",
+            "IND0.068_PAK0.089_BGD0.62_SSAfr0.24_noscaleinflow.csv") )
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # EVALUATE results
 
 # trace LLH of accepted parsets
-plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH",cex=1/3)  # 
+plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)  # 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in=round(0.85*sum(df_mcmc_params$ACCEPT,na.rm=T))
-abline(v=l_mcmc_loop$n_burn_in,col="red")
+l_mcmc_loop$n_burn_in <- 155; dev.off() # round(0.2*nrow(df_mcmc_params))
+plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
+      df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
+          xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/3)
+# abline(v=l_mcmc_loop$n_burn_in,col="red")
 # mean of accepted params, folder names...
 l_mcmc_loop <- fcn_appendto_l_mcmc_loop(list_mcmc_loop = l_mcmc_loop,
                                         df_mcmc_results = df_mcmc_params,
@@ -133,8 +134,10 @@ if (F) {
   dir.create(path = l_mcmc_loop$full_path)
   png(paste0(l_mcmc_loop$full_path,"/mcmc_thread_llh.png"),
       width=33,height=23,units="cm",res = 100)
-  plot((df_mcmc_params %>% filter(ACCEPT))$post_LLH,type="b",ylab="logLLH",cex=1/3)
-  abline(v=l_mcmc_loop$n_burn_in,col="red")
+  plot( c(NA,(l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params)),
+    c(NA,df_mcmc_params$post_LLH[-(1:l_mcmc_loop$n_burn_in)]),
+    type="b",ylab="logLLH",cex=1/3)
+  # abline(v=l_mcmc_loop$n_burn_in,col="red")
   dev.off()
 }
 
@@ -150,7 +153,7 @@ if (F) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # caterpillar plot
-fcn_caterpillar_plot(datafr_mcmc = df_mcmc_params %>% filter(),
+fcn_caterpillar_plot(datafr_mcmc = df_mcmc_params,
                      list_mcmc = l_mcmc_loop,
                      joint_params = joint_CoB_UK_params,
                      cntr_names = names(l_cntr_spec_params))
@@ -161,12 +164,16 @@ if (F) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # FOI separately
-df_mcmc_params %>% filter(ACCEPT) %>%
+df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),] %>%
   select(contains("foi")) %>% 
-  rownames_to_column(var = "n_it") %>% mutate(n_it=as.numeric(n_it)) %>%
+  rownames_to_column(var="n_it") %>% 
+  mutate(n_it=as.numeric(n_it)) %>%
   pivot_longer(!n_it) %>%
-ggplot(aes(x=n_it,y=value,group=1)) + facet_wrap(~name,scales="free_y") +
-  geom_line() + theme_bw()
+ggplot(aes(x=n_it,y=value,group=1)) + 
+  facet_wrap(~name,scales="free_y") +
+  geom_line() + theme_bw() + 
+  joint_CoB_UK_params$standard_theme
+
 if (F) {
   paste0(l_mcmc_loop$full_path,"FoI_evolution.png") %>%
     ggsave(width=33,height=16,units="cm")
@@ -175,10 +182,9 @@ if (F) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # cumul accept rate
 if (F) {
-png(paste0(l_mcmc_loop$full_path,"/cumul_accept_rate.png"),
+png(paste0(l_mcmc_loop$full_path,"/accept_rate.png"),
     width=33,height=23,units="cm",res = 100)
-plot(100*( (df_mcmc_params %>% rownames_to_column(var="it") %>% 
-            mutate(cumul_acc_rate=cumsum(ACCEPT)/as.numeric(it)))$cumul_acc_rate),
+plot(100*(1:nrow(df_mcmc_params))/df_mcmc_params$n_it,
     ylab="accept %",cex=1/4,type="l",ylim=c(0,100))
 abline(h=c(0,25),col="red") #,ylim=c(0,1)  ,log="y"
 dev.off()
@@ -190,8 +196,7 @@ if (F) {
   ifelse( loadedNamespaces() %in% "psych", "",  library(psych) )
   png(paste0(l_mcmc_loop$full_path,"corr_plots.png"),
       width=44,height=22,units="cm",res=150) 
-  pairs.panels( (df_mcmc_params %>% 
-                   filter(ACCEPT))[-(1:l_mcmc_loop$n_burn_in),l_mcmc_loop$fit_col_names], 
+  pairs.panels( df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),l_mcmc_loop$fit_col_names], 
                 method="pearson", # correlation method
                 hist.col="lightgrey",cex.labels=1.5, # 
                 density=TRUE,  # show density plots
@@ -212,12 +217,12 @@ l_mcmc_loop$l_post_sample_results = fcn_sample_poster_run_sims(
 
 # PLOT by TIME SINCE ENTRY (facets by year, x-axis t since entry)
 # log_flag=F
-fcn_plot_multiple_joint_fits(sel_var="n_t_5yr", 
+fcn_plot_multiple_joint_fits(sel_var="n_t_5yr",
                              list_post_sample_results = l_mcmc_loop$l_post_sample_results,
                              # l_data$l_ets_plot_multi_cntr l_ets_truncated
                              list_ets_data=l_data$l_ets_plot_multi_cntr, 
                              llh_label_y=0.9,flag_xlab = "yrs-since-entry",
-                             hjust_val=0.12,geomtext_size=3,
+                             hjust_val=0.12,geomtext_size=4,
                              flag_log_y=F,flag_ets_line=T,
                              list_mcmc_loop=l_mcmc_loop,
                              list_cntr_spec_params=l_cntr_spec_params,

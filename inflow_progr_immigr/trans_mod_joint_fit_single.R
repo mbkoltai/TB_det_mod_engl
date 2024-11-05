@@ -35,19 +35,20 @@ if (F) {
 
 # assign fitting params from MCMC sampling ...
 if (F) {
-  l_trans_mod_fitpars <- fcn_assign_single_paramvect_from_mcmc(datafr_mcmc = df_mcmc_params,
-                                        joint_param = joint_CoB_UK_params,
-                                        cntr_names = names(l_cntr_spec_params))
+  l_trans_mod_fitpars <- fcn_assign_single_paramvect_from_mcmc(
+    datafr_mcmc = df_mcmc_params,
+    joint_param = joint_CoB_UK_params,
+    cntr_names = names(l_cntr_spec_params))
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# OR load from LatHypCube sampling ...
-
-if (F) {
-  fcn_assign_single_paramvect_from_LHS(df_lhs = lhs_partable, sel_type = "max",
-                                       joint_params = joint_CoB_UK_params,
-                                       cntr_name = names(l_cntr_spec_params))
-}
+# # OR load from LatHypCube sampling ...
+# 
+# if (F) {
+#   fcn_assign_single_paramvect_from_LHS(df_lhs = lhs_partable, sel_type = "max",
+#                                        joint_params = joint_CoB_UK_params,
+#                                        cntr_name = names(l_cntr_spec_params))
+# }
 
 # or from initial param estim values of the MCMC
 if (F) {
@@ -117,7 +118,7 @@ fcn_plot_joint_fit(sel_var="n_t_5yr",
 # SAVE
 if (F) {
   with(l_trans_mod_fitpars, paste0(l_trans_mod_fitpars$full_path, 
-              "/joint_fit_TSINCE.png")) %>% # _LOG
+              "joint_fit_TSINCE.png")) %>% # _LOG
     ggsave(width=44,height=22,units="cm")
 }
 
@@ -169,7 +170,7 @@ fcn_calc_log_llh(
 l_trans_mod_fitpars$l_plot_preval=list("plot_type"=c("stat","dyn")[1],
                                 "var_name"=c("Ls","Lf","I")[1],
                                 "y_scale"=c("fixed","free_y")[2],
-                                "statplot_sel_year"=(1975-joint_CoB_UK_params$data_start_year)+1,
+                                "statplot_sel_year"=(2010-joint_CoB_UK_params$data_start_year)+1,
                                 "min_year"=2000,
                                 "val_abline"=20)
 # plot

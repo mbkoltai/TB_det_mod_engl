@@ -1912,17 +1912,18 @@ fcn_df_mcmc_filename <- function(foldername,
 # PLOT
 fcn_caterpillar_plot <- function(datafr_mcmc,list_mcmc,joint_params,cntr_names) {
   
-  (datafr_mcmc %>% filter(ACCEPT))[-(1:list_mcmc$n_burn_in),] %>%
-    mutate(n_it=row_number()) %>% # filter(ACCEPT) %>%
+  datafr_mcmc[-(1:list_mcmc$n_burn_in),] %>%
     # select(!contains("exp_last")) %>% 
-    select(!contains("LLH_sum")) %>% select(!contains("prior")) %>%
-    pivot_longer(!c(n_it,post_LLH,ACCEPT)) %>% # post_LLH,
+    select(!contains("LLH_sum")) %>% 
+    select(!contains("prior")) %>%
+    mutate(n_it=row_number()) %>%
+    pivot_longer(!c(n_it,post_LLH)) %>% # post_LLH,
     filter(name %in% c("1/σ_F","1/σ_S",list_mcmc$fit_col_names,
                        paste0("LLH.",cntr_names))) %>%
     mutate(type=ifelse(grepl("LLH",name),"LLH",name),
            # type=ifelse(grepl("foi_init",type),"foi_init",type),
            type=factor(type,levels=c("LLH", # "foi_init",
-                                     list_mcmc$fit_col_names) ), # [!grepl("foi_init",list_mcmc$fit_col_names)]
+                     list_mcmc$fit_col_names) ), # [!grepl("foi_init",list_mcmc$fit_col_names)]
            ethn=factor(ifelse(grepl("LLH",type),gsub(".*\\.", "", name),"JOINT"), # foi_init|
                        levels=c("JOINT",cntr_names )) ) %>% 
     ggplot(aes(x=n_it,y=value,group=name,color=ethn)) + 
@@ -1946,44 +1947,63 @@ fcn_plot_mcmc_posterior_histogr <- function(datafr_mcmc,
                                             list_mcmc,
                                             joint_params) {
   
-  df_vline_post <- (datafr_mcmc %>% filter(ACCEPT))[
-    -(1:list_mcmc$n_burn_in),c(list_mcmc$fit_col_names,"ACCEPT")] %>%
+  df_vline_post <- datafr_mcmc[
+    -(1:list_mcmc$n_burn_in),c(list_mcmc$fit_col_names,"n_it")] %>%
     select(!contains("LLH")) %>% 
     mutate(`1/σ_S`=1/slowprogr_baseval,`1/σ_F`=1/sigma_F) %>% 
     select(!c(slowprogr_baseval,sigma_F)) %>%
-    pivot_longer(!ACCEPT) %>% 
-    group_by(name) %>% summarise(mean=mean(value)) %>%
+    pivot_longer(!n_it) %>% 
+    group_by(name) %>% 
+    summarise(mean=mean(value),
+              median=median(value)) %>%
     mutate(name=factor(name,levels=c("1/σ_F","1/σ_S",
-                                     setdiff(list_mcmc$fit_col_names,"slowprogr_baseval"))))
+               setdiff(list_mcmc$fit_col_names,"slowprogr_baseval"))))
   
-  df_vline_prior <- datafr_mcmc[1,list_mcmc$fit_col_names] %>% 
-    mutate(n=1,`1/σ_S`=1/slowprogr_baseval,`1/σ_F`=1/sigma_F) %>% 
-    select(!c(slowprogr_baseval,sigma_F)) %>% # select(!contains("sigma")) %>% 
-    pivot_longer(!n) %>%
-    mutate(name=factor(name,levels=c("1/σ_F","1/σ_S",
-                                     setdiff(list_mcmc$fit_col_names,"slowprogr_baseval"))))
-  
-  # PLOT
-  (datafr_mcmc %>% filter(ACCEPT))[-(1:list_mcmc$n_burn_in),] %>% 
-    select(!c(LLH_sum,post_LLH,ACCEPT)) %>%
+# df for PLOT
+df_plot <- datafr_mcmc[-(1:list_mcmc$n_burn_in),] %>% 
+    select(!c(LLH_sum,post_LLH)) %>%
     mutate(`1/σ_S`=1/slowprogr_baseval,
-           `1/σ_F`=1/sigma_F,
-           n_it=row_number()) %>% 
+           `1/σ_F`=1/sigma_F) %>% # n_it=row_number()
     select(!c(slowprogr_baseval,sigma_F)) %>%
     # select(!contains("exp_last")) %>%
     select(!contains("LLH")) %>%
     pivot_longer(!n_it) %>%
     filter(name %in% c("1/σ_F","1/σ_S",
-                       setdiff(list_mcmc$fit_col_names,"slowprogr_baseval"))) %>%
+                  setdiff(list_mcmc$fit_col_names,"slowprogr_baseval"))) %>%
     mutate(name=factor(name,levels=c("1/σ_F","1/σ_S",
-                                     setdiff(list_mcmc$fit_col_names,"slowprogr_baseval") ))) %>%
-    ggplot() + facet_wrap(~name,scales="free_x",ncol = 4) +
-    geom_histogram(aes(x=value),fill="lightgrey",color="black",linewidth=1/3) +
-    geom_vline(data=df_vline_prior,aes(xintercept=value,color="prior")) +
-    geom_vline(data=df_vline_post,aes(xintercept=mean,color="mean of \nposterior")) +
-    scale_y_continuous(expand=expansion(mult=c(1/100,1/20))) +
-    scale_color_manual(values=c("prior"="blue","mean of \nposterior"="red")) + labs(color="") +
-    xlab("") + theme_bw() + joint_params$standard_theme + theme(legend.position = "top")
+                  setdiff(list_mcmc$fit_col_names,"slowprogr_baseval") ))) 
+
+# PRIOR VALS
+  df_vline_prior <- left_join(
+          left_join(
+            datafr_mcmc[1,list_mcmc$fit_col_names] %>% 
+    mutate(n=1,`1/σ_S`=1/slowprogr_baseval,`1/σ_F`=1/sigma_F) %>% 
+    select(!c(slowprogr_baseval,sigma_F)) %>% # select(!contains("sigma")) %>% 
+    pivot_longer(!n,values_to="prior_val") %>%
+    mutate(prior_val=signif(prior_val,3),
+      name=factor(name,levels=c("1/σ_F","1/σ_S",
+                    setdiff(list_mcmc$fit_col_names,"slowprogr_baseval")))),
+    df_vline_post), 
+    df_plot %>% group_by(name) %>% 
+      summarise(min_val=min(value),
+        med_val=median(value),
+      n_samples=n()))
+  
+  # print(df_vline_prior)
+  
+# PLOT
+df_plot %>%
+ggplot() + facet_wrap(~name,scales="free_x",ncol = 4) +
+  geom_histogram(aes(x=value),fill="lightgrey",color="black",linewidth=1/3) +
+  # geom_vline(data=df_vline_prior,aes(xintercept=value,color="prior")) +
+  geom_text(data=df_vline_prior,aes(x=(med_val+min_val)/2,
+    y=n_samples/3,label=paste0("prior: ",prior_val),color="prior"),show.legend = F) + 
+  geom_vline(data=df_vline_post,aes(xintercept=mean,color="mean of \nposterior")) +
+  scale_y_continuous(expand=expansion(mult=c(1/100,1/20))) +
+  scale_color_manual(values=c("prior"="blue","mean of \nposterior"="red")) + 
+  labs(color="") +
+  xlab("") + ylab("n_samples") + 
+  theme_bw() + joint_params$standard_theme + theme(legend.position = "top")
   
 }
 
@@ -2042,7 +2062,7 @@ ggplot(aes(x=get(sel_var),y=value,group=1)) +
     geom_line(data=fcn_ets_reshape_plot(sel_plot_var=sel_var, list_ets_plot=list_ets_data), 
              color="red",alpha=1/2,linetype="dashed",linewidth=1/3) +
     geom_text(data=l_caption$df_llh_plot,
-              aes(label=LLH,y=max_ETS_value*geomtext_yval),size=3,hjust=hjust_val) +
+              aes(label=LLH,y=max_ETS_value*geomtext_yval),size=4,hjust=hjust_val) +
     xlab("time since entry") + ylab("# cases") + 
     ggtitle(label=paste0("LLH=",
                round(sum(unlist(lapply(names(list_cntr_spec_params),
@@ -2176,10 +2196,8 @@ fcn_sample_poster_run_sims <- function(sample_size,
          list_foi_estimates=NA) {
   
   list_post_sample <- list()
-  list_post_sample$df_sel = (
-    df_mcmc[,c(list_mcmc_loop$fit_col_names,"post_LLH","ACCEPT")] %>% 
-      mutate(n_it=row_number()) %>% 
-      filter(ACCEPT))[-(1:list_mcmc_loop$n_burn_in),]
+  list_post_sample$df_sel <- df_mcmc[-(1:list_mcmc_loop$n_burn_in),
+                    c(list_mcmc_loop$fit_col_names,"post_LLH","n_it")]
   
   list_post_sample$k_ct=0
   list_post_sample$k_it_sel = sample(1:nrow(list_post_sample$df_sel),
@@ -2265,8 +2283,7 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
   # mean of accepted params
   # if (is.null(list_mcmc_loop$acc_params_signif)) {
   list_mcmc_loop$acc_params_signif = signif(colMeans(
-    ((df_mcmc_results %>% 
-        filter(ACCEPT))[-(1:list_mcmc_loop$n_burn_in),])[,list_mcmc_loop$fit_col_names]),
+    df_mcmc_results[-(1:list_mcmc_loop$n_burn_in),list_mcmc_loop$fit_col_names]),
     digits=2)
   # } else {message("`acc_params_signif` already created")}
   
@@ -2398,7 +2415,7 @@ fcn_run_mcmc <- function(list_mcmc_params,
           list_mcmc_params$l_adapt$scaling_fact <- exp( log(list_mcmc_params$l_adapt$scaling_fact) + 
                                 ( (1 - list_mcmc_params$l_adapt$epsilon)^k_iter)*( l_int_mcmc$acc_rate - 
                                 list_mcmc_params$l_adapt$exp_acc_rate) )
-          print(list_mcmc_params$l_adapt$scaling_fact)
+          # print(list_mcmc_params$l_adapt$scaling_fact)
           list_mcmc_params$l_adapt$scaling_fact <- min( c(list_mcmc_params$l_adapt$max_scaling,
                                                           list_mcmc_params$l_adapt$scaling_fact) )
         }
@@ -2446,8 +2463,8 @@ fcn_run_mcmc <- function(list_mcmc_params,
       flag_reshape=F)
     
     l_int_mcmc$par_string_round <- paste0(" (params: ",
-                                          paste0(signif(l_int_mcmc$proposedx,digits=3),collapse=","),
-                                          ")",collapse = "")
+                 paste0(signif(l_int_mcmc$proposedx,digits=3),collapse=","),
+                 ")",collapse = "")
     
     # Negative values in output
     if ( any( unlist(lapply( l_int_mcmc$l_incid_age_tfrom_imm, 
@@ -2533,6 +2550,9 @@ fcn_run_mcmc <- function(list_mcmc_params,
     
   } # END of whole loop
   
+  mcmc_dataframe <- mcmc_dataframe %>% mutate(n_it=row_number()) %>% 
+                      filter(ACCEPT) %>% select(!ACCEPT)
+    
   return(mcmc_dataframe)
   
 }
@@ -2542,12 +2562,12 @@ fcn_run_mcmc <- function(list_mcmc_params,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # assign last acc iter from MCMC to a single param vector (stored as a list)
 
-fcn_assign_single_paramvect_from_mcmc <- function(datafr_mcmc,
-                                                  joint_param,cntr_names) {
+fcn_assign_single_paramvect_from_mcmc <- function(
+    datafr_mcmc,joint_param,cntr_names) {
   
   # if (!exists("list_fit_param")) { list_fit_param <- list() }
   list_fit_param <- list()
-  l_mcmc_sel<-list(); l_mcmc_sel$df <- tail(df_mcmc_params %>% filter(ACCEPT),1)
+  l_mcmc_sel<-list(); l_mcmc_sel$df <- tail(df_mcmc_params,1) # 
   l_mcmc_sel$parnam <- setdiff(joint_param$fit_param_names,"foi_init")
   list_fit_param$foi_init <- as.list(l_mcmc_sel$df[,paste0("foi_init.",cntr_names)])
   names(list_fit_param$foi_init) <- cntr_names
