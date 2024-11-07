@@ -33,12 +33,14 @@ if (F) {
                                      "Bangladesh"=0.14,"Sub_Saharan_Africa"=0.15) ) 
 }
 
-# assign fitting params from MCMC sampling ...
+# assign fitting params from MCMC sampling (mean of last n / range of rows)...
 if (F) {
   l_trans_mod_fitpars <- fcn_assign_single_paramvect_from_mcmc(
     datafr_mcmc = df_mcmc_params,
     joint_param = joint_CoB_UK_params,
-    cntr_names = names(l_cntr_spec_params))
+    cntr_names = names(l_cntr_spec_params),
+    sel_opt=list("type"=c("last_n","range")[1],
+                  "n_sel"=100,"min_max"=c(700,1000)))
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -49,14 +51,6 @@ if (F) {
 #                                        joint_params = joint_CoB_UK_params,
 #                                        cntr_name = names(l_cntr_spec_params))
 # }
-
-# or from initial param estim values of the MCMC
-if (F) {
-l_trans_mod_fitpars <- l_mcmc_loop$priors$means[joint_CoB_UK_params$fit_param_names]
-l_trans_mod_fitpars <- fcn_add_caption_l_fit_param(
-                      list_fit_param = l_trans_mod_fitpars,
-                      joint_pars = joint_CoB_UK_params)
-}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -155,22 +149,12 @@ l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
   list_cntr_spec_pars = l_cntr_spec_params)
 toc()
 
-if (F) {
-fcn_calc_log_llh(
-    list_sol = l_incid_age_tfrom_imm$l_sol,
-    list_ets =l_data$l_ets_plot_multi_cntr, 
-    # l_ets_truncated[[l_trans_mod_fitpars$l_joint_fit_captions$x_sel]]
-    default_params = joint_CoB_UK_params,
-    new_params = c(l_trans_mod_fitpars, list(sigma_S=with(l_trans_mod_fitpars,slowprogr_baseval*exp(
-                                ((1:joint_CoB_UK_params$n_age)-1)*slow_progr_expdep)) ) ) )
-}
-
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # prevalence (in CoB) in 1975 or its dynamics
-l_trans_mod_fitpars$l_plot_preval=list("plot_type"=c("stat","dyn")[1],
+l_trans_mod_fitpars$l_plot_preval=list("plot_type"=c("stat","dyn")[2],
                                 "var_name"=c("Ls","Lf","I")[1],
-                                "y_scale"=c("fixed","free_y")[2],
-                                "statplot_sel_year"=(2010-joint_CoB_UK_params$data_start_year)+1,
+                                "y_scale"=c("fixed","free_y")[1],
+                                "statplot_sel_year"=2020-joint_CoB_UK_params$data_start_year+1,
                                 "min_year"=2000,
                                 "val_abline"=20)
 # plot

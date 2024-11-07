@@ -85,7 +85,7 @@ df_mcmc_params <- fcn_run_mcmc(
                    # !!!! FULL DATASET OR TRUNCATED?
                    list_ets_data=l_data$l_ets_plot_multi_cntr, # l_ets_truncated 
                    list_cntr_spec=l_cntr_spec_params,
-                   niter=5e4,
+                   niter=2e4,
                    l_adapt = list("adapt_T_F"=T,"epsilon"=1/1e4,
                                   "exp_acc_rate"=1/4,"start"=20,"max_scaling"=3),
                    print_freq_every_nth = c(1,10), # display every nth acc / rejected parsets
@@ -118,7 +118,7 @@ if (F){
 # trace LLH of accepted parsets
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)  # 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 155; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 800; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/3)

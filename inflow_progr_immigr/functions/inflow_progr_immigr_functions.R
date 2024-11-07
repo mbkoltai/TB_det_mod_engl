@@ -2562,14 +2562,25 @@ fcn_run_mcmc <- function(list_mcmc_params,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # assign last acc iter from MCMC to a single param vector (stored as a list)
 
-fcn_assign_single_paramvect_from_mcmc <- function(
-    datafr_mcmc,joint_param,cntr_names) {
+fcn_assign_single_paramvect_from_mcmc <- function(datafr_mcmc,
+                                            joint_param,
+                                            cntr_names,
+                                            sel_opt) {
   
   # if (!exists("list_fit_param")) { list_fit_param <- list() }
   list_fit_param <- list()
-  l_mcmc_sel<-list(); l_mcmc_sel$df <- tail(df_mcmc_params,1) # 
+  l_mcmc_sel<-list(); 
+  # 
+  # l_mcmc_sel$df <- tail(df_mcmc_params,1) 
+  if (grepl("last",sel_opt$type)) {
+    l_mcmc_sel$df <- colMeans(tail(df_mcmc_params,sel_opt$n_sel))
+  } else {
+    l_mcmc_sel$df <- colMeans(df_mcmc_params[with(sel_opt,min_max[1]:min_max[2]),])
+    }
+
   l_mcmc_sel$parnam <- setdiff(joint_param$fit_param_names,"foi_init")
-  list_fit_param$foi_init <- as.list(l_mcmc_sel$df[,paste0("foi_init.",cntr_names)])
+  list_fit_param$foi_init <- as.list(l_mcmc_sel$df[paste0("foi_init.",cntr_names)])
+  print(list_fit_param$foi_init)
   names(list_fit_param$foi_init) <- cntr_names
   list_fit_param[l_mcmc_sel$parnam] <- l_mcmc_sel$df[l_mcmc_sel$parnam]
   print( signif(unlist(list_fit_param[joint_param$fit_param_names]),3))
