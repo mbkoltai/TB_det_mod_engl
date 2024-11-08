@@ -38,7 +38,7 @@ l_mcmc_loop <-  fcn_set_l_mcmc_all_param(
               "Bangladesh"=0.14,
               "Sub_Saharan_Africa"=0.15)),NA)[[ifelse(grepl("manual",l_mcmc_loop$hist),1,2)]],
     fit_param_names = joint_CoB_UK_params$fit_param_names,
-    folder_path = "output/inflow_progr_immigr/mcmc/joint_fits/",
+    folder_path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/",
     cntr_names = names(l_cntr_spec_params),
     upper_lim_pars = c("p_F"=2,"slow_progr_expdep"=1/3), # "sigma_F"=2,
     lower_lim_pars = c("p_F"=0, "sigma_F"=0.15,"k_recov"=1/3),

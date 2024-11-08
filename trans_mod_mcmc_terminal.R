@@ -86,7 +86,8 @@ source("inflow_progr_immigr/functions/main_fcns.R")
 # truncate_ETS_data=0 \ # truncate ETS if >0
 # truncate_by_age_ntsince=1 \ 
 # truncate_index=10 > 
-# output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/logs/output_sigmaF_lowlim0.15_krecov_lowlim0.3.log 2>&1 &
+# output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/logs/
+# output_sigmaF_lowlim0.15_krecov_lowlim0.3.log 2>&1 &
 #
 # print arguments
 print("# cmd line arguments:"); print(length(commandArgs(trailingOnly=TRUE)))
@@ -130,7 +131,7 @@ l_mcmc_loop$init_guess = list(p_F=command_arg_vals[1], # 0.23
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
   l_prior_means=l_mcmc_loop$init_guess,
   fit_param_names = joint_CoB_UK_params$fit_param_names,
-  folder_path = "output/inflow_progr_immigr/mcmc/joint_fits/",
+  folder_path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/",
   foi_sel_opt=c("const")[command_arg_vals[10]],
   CoB_model_type = joint_CoB_UK_params$CoB_model_type,
   cntr_names = names(l_cntr_spec_params),
