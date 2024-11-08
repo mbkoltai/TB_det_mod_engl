@@ -3162,7 +3162,7 @@ deriv_pop_linear_age_timefromimmigr <- function(time, state_vars, parms) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # annual change of popul in CoB
-if (F) {
+if (T) {
 deriv_pop_struct <- function(time, state_vars, pop_params) {
 # get params
   with(pop_params,{

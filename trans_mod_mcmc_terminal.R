@@ -83,9 +83,10 @@ source("inflow_progr_immigr/functions/main_fcns.R")
 # flag_init_cond_corr=1 \
 # print_flags_acc=1 \
 # print_flags_rej=1 \
-# truncate_ETS_data=1 \
-# truncate_by_age_ntsince=1 \
-# truncate_index=10 > output.log 2>&1 &
+# truncate_ETS_data=0 \ # truncate ETS if >0
+# truncate_by_age_ntsince=1 \ 
+# truncate_index=10 > 
+# output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/logs/output_sigmaF_lowlim0.15_krecov_lowlim0.3.log 2>&1 &
 #
 # print arguments
 print("# cmd line arguments:"); print(length(commandArgs(trailingOnly=TRUE)))
