@@ -167,6 +167,12 @@ if (command_arg_vals[32]>0){
   l_ets_data <- l_data$l_ets_plot_multi_cntr
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### 
+# variable infectiousness by age
+joint_CoB_UK_params$vect_infness <- with(list(
+  xval=0:(joint_CoB_UK_params$n_age-1), ymin=1/20,x_half=8,k=4), 
+  ymin + (1-ymin)*((max(xval)^k+x_half^k)/max(xval)^k)*(xval^k)/(xval^k+x_half^k))
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # RUN
 df_mcmc_params <- fcn_run_mcmc(
