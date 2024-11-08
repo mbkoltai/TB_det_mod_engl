@@ -541,6 +541,30 @@ fcn_load_mort_rates <- function(file_path_age_sex_pyramid,folder_path_surv_rates
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# convert solution of SEIR ODE system to dataframe
+
+fcn_odesol_to_df <- function(ode_sol,n_age,varname) {
+# c("S","Ls","Lf","I","R")
+data.frame(ode_sol) %>% 
+    pivot_longer(!time) %>%
+    ungroup() %>%
+  mutate(vartype=varname[ceiling(as.numeric(gsub("X","",name))/n_age)],
+    age=as.numeric(gsub("X","",name))-
+      (ceiling(as.numeric(gsub("X","",name))/n_age)-1
+      )*n_age) %>% rename(x_name=name) %>%
+  relocate(value,.after=last_col()) %>%
+  group_by(time,age) %>%
+  mutate(pop_size_agegr=sum(value)) %>% # ,prop_pop=value/pop_size_agegr
+  pivot_longer(cols=c(pop_size_agegr,value)) %>%
+  mutate(vartype=ifelse(name %in% "pop_size_agegr",name,vartype)) %>%
+  select(!c(x_name,name)) %>% unique() %>%
+  mutate(vartype=factor(vartype,levels=c(varname,"pop_size_agegr"))) %>%
+  group_by(time,age) %>% 
+  mutate(prop_pop=value/value[grepl("pop_size",vartype)]) 
+  }
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # functions to create params and ODE system
 
 # create matrices for ageing and disease progression
@@ -896,7 +920,7 @@ fcn_lmcmc_from_last_acc_param_df_mcmc <- function(list_mcmc=NULL,
                                                   df_mcmc,
                                                   cntr_names) {
   
-  l_mcmc_sel<-list(); l_mcmc_sel$df <- tail(df_mcmc %>% filter(ACCEPT),1)
+  l_mcmc_sel <- list(); l_mcmc_sel$df <- tail(df_mcmc,1)
   l_mcmc_sel$parnam <- setdiff(fit_param_names,"foi_init")
   list_mcmc <- list() # 
   list_mcmc$priors$means[l_mcmc_sel$parnam] <- l_mcmc_sel$df[l_mcmc_sel$parnam]
@@ -972,8 +996,7 @@ fcn_set_l_mcmc_all_param <- function(df_mcmc=NA,
                                      rel_step_size, # SD_per_param,
                                      covar_use_flag,
                                      covar_start,covar_range,
-                                     covar_def_weight,
-                                     # list_adapt, # scaling_fact
+                                     covar_def_weight, # list_adapt, # scaling_fact
                                      use_trunc_distrib,
                                      upper_lim_pars,
                                      lower_lim_pars,
@@ -1125,7 +1148,8 @@ run_joint_alg_dde_model <- function(l_pop_params) {
       rep(foi_init*scaling_fact_initguess[4],n_age), # I
       1 - exp(-(0:(n_age-1))*foi_init*scaling_fact_initguess[5])) # R
     # proportions should sum to 1 for all age groups
-    k_pop_norm <- unlist(lapply(1:n_age, function(k) sum(unlist(lapply(init_guess_exp, function(x) x[k]))  )))
+    k_pop_norm <- unlist(lapply(1:n_age, 
+            function(k) sum(unlist(lapply(init_guess_exp, function(x) x[k])) )))
     # print(unlist(lapply(1:n_age, function(k) sum(unlist(lapply(init_guess_exp, function(x) x[k]))))))
     init_guess_exp <- lapply(init_guess_exp, function(x) x/k_pop_norm)
     # print(unlist(lapply(1:n_age, function(k) sum(unlist(lapply(init_guess_exp, function(x) x[k]))))))
@@ -1144,11 +1168,11 @@ run_joint_alg_dde_model <- function(l_pop_params) {
     # this is the solution for stationary pop struct; we need to use it as %s to 1975 age structure
     # print(length(stat_pop_1975))
     alg_sol <- round(nleqslv(x=init_guess, fn=solve_algebr_CoB_static_pop,jac=NULL, l_alg_sol)$x) # +1
+    # print(matrix(alg_sol,ncol=5))
     
-    # print(matrix(alg_sol,ncol = 5))
     # if there are negative values we need to solve as an ODE
-    if (any(alg_sol<0)) {
-      
+    if (any(alg_sol<0) | all(alg_sol[(n_age+1):length(alg_sol)]==0) ) {
+      # print("solve as ODE instead")
       alg_sol <- runsteady(y=init_guess, func=deriv_seir_CoB_static_pop,
                           time=c(0,t_max_ODE),l_alg_sol)$y
       # if (F) {
@@ -1157,6 +1181,7 @@ run_joint_alg_dde_model <- function(l_pop_params) {
     }
     
     if (any(alg_sol[(n_age+1):length(alg_sol)]>0)) {
+      
       # [(n_age+1):length(alg_sol)]
       # any(alg_sol[n_age+(1:(2*n_age))]>0) & all(alg_sol>=0)
       # run ODE
@@ -2484,8 +2509,8 @@ fcn_run_mcmc <- function(list_mcmc_params,
     if ( any( unlist(lapply( l_int_mcmc$l_incid_age_tfrom_imm, 
                              function(x) any(is.na(x$result)) )) ) ) {
       l_int_mcmc$k_NA=l_int_mcmc$k_NA+1
-      message( paste0("*** NA in output! *** ", " (",l_int_mcmc$k_NA,"/",k_iter,")") )
-      # l_int_mcmc$par_string_round
+      message( paste0("*** NA in output! *** ", " (",l_int_mcmc$k_NA,"/",k_iter,")",
+        "[",gsub("\\(|\\)","",l_int_mcmc$par_string_round),"]") ) # message()
     }
     
     # assign likelihoods by ethnicity
@@ -2493,6 +2518,11 @@ fcn_run_mcmc <- function(list_mcmc_params,
       lapply(l_int_mcmc$l_incid_age_tfrom_imm, function(x) x$LLH))
     
     # probability wrt priors
+    all_prior_LLHs <- log( calc_prior_prob(prop_par=l_int_mcmc$proposedx, 
+                           prior_means=unlist(list_mcmc_params$priors$means), 
+                           prior_SD=list_mcmc_params$priors$SD,
+                           param_up_lims=list_mcmc_params$priors$param_upper_lims) )
+    
     mcmc_dataframe$prior_LLH[k_iter] = sum(
       log( calc_prior_prob(prop_par=l_int_mcmc$proposedx, 
                            prior_means=unlist(list_mcmc_params$priors$means), 
@@ -2508,6 +2538,7 @@ fcn_run_mcmc <- function(list_mcmc_params,
          is.na(mcmc_dataframe$prior_LLH[k_iter]) | 
          is.nan(mcmc_dataframe$prior_LLH[k_iter]) ) {
       message("parameter likelihood wrt prior non-numeric!") 
+      print(signif(unlist(l_int_mcmc$proposedx),3))
     }
     
     # score
@@ -3008,13 +3039,23 @@ fcn_CoB_prevalence_plot <- function(list_joint_fit_captions,
       100*joint_sol[plot_params$statplot_sel_year,(1:joint_params$n_age)+x*joint_params$n_age]/
         cob_matr_pop_dyn[plot_params$statplot_sel_year,] ) 
     y_max <- lapply(l_preval_t_end, max)
-    par(mfrow=c(1,2))
-    plot( (1:joint_params$n_age)*joint_params$d_age, l_preval_t_end[[1]],
-          xlab="Age",ylab="% L_s",type="b",
-          ylim=c(0,lapply(l_preval_t_end,max)[[1]]*1.05))
-    plot( (1:joint_params$n_age)*joint_params$d_age,l_preval_t_end[[2]],
-          col="blue",type="b",ylab="% L_f (blue), I",
-          ylim=c(0,lapply(l_preval_t_end, max)[[2]]*1.05),xlab="age"); abline(v=plot_params$val_abline)
+    
+    data.frame(age=(1:joint_params$n_age)*joint_params$d_age,
+      Ls=l_preval_t_end[[1]],
+      Lf=l_preval_t_end[[2]]) %>%
+      pivot_longer(!age) %>%
+    ggplot(aes(x=age,y=value)) + facet_wrap(~name,scales = "free_y") +
+      geom_point(alpha=1/2) + geom_line() + ylab("% popul") +
+      scale_y_continuous(limits = c(0,NA)) +
+      theme_bw() + joint_params$standard_theme
+    
+    # par(mfrow=c(1,2))
+    # plot( (1:joint_params$n_age)*joint_params$d_age, l_preval_t_end[[1]],
+    #       xlab="Age",ylab="% L_s",type="b",
+    #       ylim=c(0,lapply(l_preval_t_end,max)[[1]]*1.05))
+    # plot( (1:joint_params$n_age)*joint_params$d_age,l_preval_t_end[[2]],
+    #       col="blue",type="b",ylab="% L_f (blue), I",
+    #       ylim=c(0,lapply(l_preval_t_end, max)[[2]]*1.05),xlab="age"); abline(v=plot_params$val_abline)
     
     # dev.off()
   } else {

@@ -22,13 +22,15 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 # ALGEBR
 # LLH: -23217 (0.177,0.0634,1.89e-06,0.284 0.197,0.234,0.219,0.303)
 # LLH: -22589.79 (0.1373,0.05297,1.327e-06  0.2934,0.337, 0.467, 0.6426387)
+# LLH: -19876 (0.238,0.49,0.00494,0.000388,0.229,  0.159,0.163,0.164,0.231)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 
 # assign fitting params manually
 if (F) {
-  l_trans_mod_fitpars <- list(p_F=0.5, sigma_F=1/2,slowprogr_baseval=1.7/1e3,
-                       slow_progr_expdep=0.04,k_recov=1/3,
+  l_trans_mod_fitpars <- list(p_F=0.5, sigma_F=1/2,slowprogr_baseval=1/1e3,
+                       slow_progr_expdep=0.04,
+                       k_recov=1/3,
                        foi_init=list("India"=0.12,"Pakistan"=0.18,
                                      "Bangladesh"=0.14,"Sub_Saharan_Africa"=0.15) ) 
 }
@@ -42,15 +44,6 @@ if (F) {
     sel_opt=list("type"=c("last_n","range")[1],
                   "n_sel"=100,"min_max"=c(700,1000)))
 }
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# # OR load from LatHypCube sampling ...
-# 
-# if (F) {
-#   fcn_assign_single_paramvect_from_LHS(df_lhs = lhs_partable, sel_type = "max",
-#                                        joint_params = joint_CoB_UK_params,
-#                                        cntr_name = names(l_cntr_spec_params))
-# }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -140,7 +133,7 @@ if (F) {
 
 l_trans_mod_fitpars$l_joint_fit_captions$x_sel=c("India","Pakistan",
                                                  "Bangladesh",
-                                                 "Sub_Saharan_Africa")[1]
+                                                 "Sub_Saharan_Africa")[2]
 tic()
 l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
   sel_eth = l_trans_mod_fitpars$l_joint_fit_captions$x_sel,
@@ -151,25 +144,18 @@ toc()
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # prevalence (in CoB) in 1975 or its dynamics
-l_trans_mod_fitpars$l_plot_preval=list("plot_type"=c("stat","dyn")[2],
+l_trans_mod_fitpars$l_plot_preval=list("plot_type"=c("stat","dyn")[1],
                                 "var_name"=c("Ls","Lf","I")[1],
                                 "y_scale"=c("fixed","free_y")[1],
                                 "statplot_sel_year"=2020-joint_CoB_UK_params$data_start_year+1,
                                 "min_year"=2000,
                                 "val_abline"=20)
 # plot
-fcn_CoB_prevalence_plot(list_joint_fit_captions=l_trans_mod_fitpars$l_joint_fit_captions, 
-                        joint_sol=l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol,
-                        plot_params=l_trans_mod_fitpars$l_plot_preval,
-                        joint_params=joint_CoB_UK_params)
-# Ls preval
-# plot((1:36)*2.5,(l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol[,(1:36)+36]/with(
-#   list(mat=l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol), 
-#     apply(array(mat, c(nrow(mat),36,5)), c(1,2),sum) ))[45,],type="b",ylim=c(0,0.45))
-# # Lf preval
-# lines((1:36)*2.5,(l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol[,(1:36)+36*2]/with(
-#   list(mat=l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol), 
-#     apply(array(mat, c(nrow(mat), 36, 5)), c(1,2), sum) ))[45,],type="b",col="blue")
+fcn_CoB_prevalence_plot(
+  list_joint_fit_captions=l_trans_mod_fitpars$l_joint_fit_captions, 
+  joint_sol=l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol,
+  plot_params=l_trans_mod_fitpars$l_plot_preval,
+  joint_params=joint_CoB_UK_params)
 
 if (F) {  
   with(l_trans_mod_fitpars, paste0(full_path, # l_mcmc_loop$full_path
@@ -376,4 +362,12 @@ ggplot(aes(x=year,y=value,)) + facet_wrap(~name,scales = "free_y") +
 #   l_trans_mod_fitpars[with(joint_CoB_UK_params,
 #      fit_param_names[1:(length(fit_param_names)-1)])] <- with(joint_CoB_UK_params,
 #                     input_array[1:(length(fit_param_names)-1)])
+# }
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# # OR load from LatHypCube sampling ...
+# 
+# if (F) {
+#   fcn_assign_single_paramvect_from_LHS(df_lhs = lhs_partable, sel_type = "max",
+#                                        joint_params = joint_CoB_UK_params,
+#                                        cntr_name = names(l_cntr_spec_params))
 # }

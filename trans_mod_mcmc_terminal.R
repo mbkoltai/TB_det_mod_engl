@@ -157,10 +157,11 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # TRUNCATE the data? 
 if (command_arg_vals[32]>0){
-  l_ets_data <- fcn_trunc_ets_by_tsince_age(type = c("age","n_t_since")[command_arg_vals[33]], 
-                                            n_age = c(command_arg_vals[34],NA)[command_arg_vals[33]], 
-                                            n_t_since=c(NA,command_arg_vals[34])[command_arg_vals[33]],
-                                                 list_ets=l_data$l_ets_plot_multi_cntr)
+  l_ets_data <- fcn_trunc_ets_by_tsince_age(
+                  type = c("age","n_t_since")[command_arg_vals[33]], 
+                  n_age = c(command_arg_vals[34],NA)[command_arg_vals[33]], 
+                  n_t_since=c(NA,command_arg_vals[34])[command_arg_vals[33]],
+                            list_ets=l_data$l_ets_plot_multi_cntr)
 } else {
   l_ets_data <- l_data$l_ets_plot_multi_cntr
 }
