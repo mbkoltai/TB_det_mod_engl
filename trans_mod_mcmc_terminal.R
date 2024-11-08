@@ -147,7 +147,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
   covar_start=command_arg_vals[21], # 100,200
   covar_range=command_arg_vals[22], # 50,100
   covar_def_weight=command_arg_vals[23], # 0.05
-  scaling_fact=command_arg_vals[24], # 0.65
+  # scaling_fact=command_arg_vals[24], # 0.65
   use_trunc_distrib=c(T,F)[command_arg_vals[25]])
 
 # message("l_mcmc_loop created")
@@ -176,7 +176,9 @@ df_mcmc_params <- fcn_run_mcmc(
   list_ets_data=l_ets_data, 
   list_cntr_spec = l_cntr_spec_params, 
   niter=command_arg_vals[26],
-  print_freq_every_nth = command_arg_vals[27],
+  l_adapt=list("adapt_T_F"=T,"epsilon"=1/1e4,
+                "exp_acc_rate"=1/4,"start"=20,"max_scaling"=3),
+  print_freq_every_nth = c(command_arg_vals[27],100),
   print_flags_acc_rej=c(ifelse(command_arg_vals[30]==1,T,F),
                         ifelse(command_arg_vals[31]==1,T,F)) 
   )
