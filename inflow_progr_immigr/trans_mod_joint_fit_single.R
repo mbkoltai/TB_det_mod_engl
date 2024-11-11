@@ -13,26 +13,31 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# some relat good fits:
-# ODE
-# LLH: -24156.2 (params: 0.132,0.171,0.000267,0.0995,0.391,0.425,0.268,0.385)
-# LLH: -23237.5 (params: 0.12,0.0839,3.84e-05,0.174,      0.38,0.513,0.447,0.631)
-# LLH: -28612.2 (params:  0.444,0.293,0.000477,0.102,  0.063,0.0634,0.0545,0.0627)
-# LLH: -23562.81 (params: 0.235,0.0695,1.57e-06,0.296 0.119,0.144,0.134,0.162)
+# some ~good fits:
 # ALGEBR
 # LLH: -23217 (0.177,0.0634,1.89e-06,0.284 0.197,0.234,0.219,0.303)
 # LLH: -22589.79 (0.1373,0.05297,1.327e-06  0.2934,0.337, 0.467, 0.6426387)
 # LLH: -19876 (0.238,0.49,0.00494,0.000388,0.229,  0.159,0.163,0.164,0.231)
 
+# plot ETS data (grouped into 5-yr brackets)
+lapply(names(l_data$l_ets_plot_multi_cntr), function(x)
+  l_data$l_ets_plot_multi_cntr[[x]]$df_ets_plot %>% 
+    mutate(eth=x)) %>% bind_rows() %>%
+  group_by(eth,year,n_t_5yr) %>%
+  summarise(value=sum(value)) %>%
+ggplot(aes(x=n_t_5yr,y=value)) + facet_grid(eth~year,scales = "free_y") +
+  geom_point(alpha=1/5) + geom_line() +
+  theme_bw() + joint_CoB_UK_params$standard_theme
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 
 # assign fitting params manually
 if (F) {
-  l_trans_mod_fitpars <- list(p_F=0.5, sigma_F=1/2,slowprogr_baseval=1/1e3,
-                       slow_progr_expdep=0.04,
-                       k_recov=1/3,
-                       foi_init=list("India"=0.12,"Pakistan"=0.18,
-                                     "Bangladesh"=0.14,"Sub_Saharan_Africa"=0.15) ) 
+  l_trans_mod_fitpars <- list(p_F=0.23, sigma_F=1/2,
+                          slowprogr_baseval=1/200,slow_progr_expdep=1/2e3,
+                          k_recov=1/4,
+                          foi_init=list("India"=0.16,"Pakistan"=0.16,
+                                        "Bangladesh"=0.16,"Sub_Saharan_Africa"=0.23) )
 }
 
 # assign fitting params from MCMC sampling (mean of last n / range of rows)...

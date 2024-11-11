@@ -857,7 +857,7 @@ run_joint_ode_dde_model <- function(l_pop_params) {
                                  m_CoB_deaths_by_age)
     # run ODE
     ode_sol <- ode(y=y_init,
-                   times=1:(length(sim_start_yr:sim_end_yr)-1), 
+                   times=1:(length(CoB_pop_start_year:sim_end_yr)-1), 
                    func=deriv_seir_CoB_ODE, 
                    parms=list(n_age=n_age, 
                               d_age=d_age,
@@ -874,7 +874,7 @@ run_joint_ode_dde_model <- function(l_pop_params) {
                               C_M=cont_matr) )
     
     # order of variables: 1) S_vect, 2) Ls_vect, 3) Lf_vect, I_vect, R_vect
-    inds_yr_dom <- (data_start_year-sim_start_yr):nrow(ode_sol)
+    inds_yr_dom <- (data_start_year-CoB_pop_start_year):nrow(ode_sol)
     m_cob_pop_age_struct <- matrix(unlist(lapply(1:n_age, function(x) 
       rowSums(ode_sol[,1+x+(0:4)*n_age]))),nrow=nrow(ode_sol))[inds_yr_dom,]
     # prevalence matrices
@@ -1130,6 +1130,82 @@ fcn_create_df_mcmc <- function(list_mcmc_loop,niter,cntr_names) {
   
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# run JOINT ALGEBR+DISCRETE MODEL for a selected ethnic group ------ 
+# (no need to specify list explicitly)
+
+fcn_single_run_joint_alg_dde_model <- function(sel_eth,
+                                               joint_pars,
+                                               fit_params,
+                                               list_cntr_spec_pars,
+                                               l_vect_foi) {
+  
+  if (is.null(fit_params$K_progr_slow)) {
+    fit_params$K_progr_slow <- fcn_create_progr_vect_matr(l_params = fit_params,
+                                  default_params=joint_pars)$K_progr_slow
+  }
+  
+  if (is.null(fit_params$K_progr_fast)) {
+    fit_params$K_progr_fast <- fcn_create_progr_vect_matr(l_params = fit_params,
+                                     default_params=joint_pars)$K_progr_fast
+  }
+  
+  ll_pop_params = list(
+    eth_name=sel_eth,
+    # universal params
+    t_step_uk=joint_pars$t_step_uk,
+    t_step_CoB=joint_pars$t_step_CoB,
+    t_max_ODE=joint_pars$t_max_ODE,
+    CoB_model_type=joint_pars$CoB_model_type,
+    n_dim=joint_pars$n_dim,
+    d_age=joint_pars$d_age,
+    n_age=joint_pars$n_age,
+    K_age_CoB=joint_pars$K_age_CoB,
+    k_TB_death=joint_pars$k_TB_death,
+    CoB_pop_start_year=joint_pars$CoB_pop_start_year,
+    sim_end_yr=joint_pars$sim_end_yr,
+    agestr_data_start_yr=joint_pars$agestr_data_start_yr,
+    data_start_year=joint_pars$data_start_year,
+    vect_infness=joint_pars$vect_infness,
+    # country-INDEPENDENT fitting params
+    p_F=fit_params$p_F,
+    sigma_S=fcn_create_progr_vect_matr(l_params=fit_params,
+                    default_params=joint_pars)$sigma_S_vals,
+    sigma_F=fit_params$sigma_F,
+    k_recov=fit_params$k_recov,
+    # country-SPECIFIC fitting (FOI) params
+    foi_init=fit_params$foi_init[[sel_eth]], # vect_foi=l_vect_foi,
+    # country-specific demogr/FOI params
+    scaling_fact_initguess=joint_pars$scaling_fact_initguess,
+    pop_struct_uk_sim_start=list_cntr_spec_pars[[sel_eth]]$CoB_pop_dyn[
+      with(joint_pars,data_start_year-CoB_pop_start_year)+1,],
+    cont_matr=list_cntr_spec_pars[[sel_eth]]$cont_matr, 
+    m_CoB_deaths_by_age=list_cntr_spec_pars[[sel_eth]]$m_CoB_deaths_by_age,
+    ann_births_from1950=list_cntr_spec_pars[[sel_eth]]$ann_births_from_1950,
+    # parameters for domestic (UK) pop
+    m_inflow_total_volumes=list_cntr_spec_pars[[sel_eth]]$m_inflow_total_volumes,
+    # use an initial value for 1975 in the UK?
+    flag_init_cond=joint_pars$flag_init_cond,
+    init_cond=list_cntr_spec_pars[[sel_eth]]$init_cond_1975
+    )
+  # sparse matrices
+  ll_pop_params$K_sum_fast <- Matrix(fit_params$K_progr_fast + 
+                                       joint_pars$K_age + 
+                                       list_cntr_spec_pars[[sel_eth]]$K_emigr + 
+                                       list_cntr_spec_pars[[sel_eth]]$K_death ,sparse=T)
+  
+  ll_pop_params$K_sum_slow <- Matrix(fit_params$K_progr_slow + 
+                                       joint_pars$K_age + 
+                                       list_cntr_spec_pars[[sel_eth]]$K_emigr + 
+                                       list_cntr_spec_pars[[sel_eth]]$K_death ,sparse=T)
+  
+  
+  # RUN
+  run_joint_alg_dde_model(l_pop_params=ll_pop_params)
+  
+}
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN JOINT ALGEBR+DDE MODEL for ONE ETHN GROUP ---------------------
@@ -1186,7 +1262,7 @@ run_joint_alg_dde_model <- function(l_pop_params) {
       # any(alg_sol[n_age+(1:(2*n_age))]>0) & all(alg_sol>=0)
       # run ODE
       if (CoB_model_type %in% "ode") {
-        CoB_dyn_sol <- ode(y=sum(pop_struct_1975)*alg_sol/sum(alg_sol),
+        CoB_dyn_sol <- ode(y=sum(pop_struct_uk_sim_start)*alg_sol/sum(alg_sol),
               times=1:length(data_start_year:sim_end_yr), 
               func=deriv_seir_CoB_ODE, 
          parms=list(n_age=n_age, 
@@ -1206,7 +1282,7 @@ run_joint_alg_dde_model <- function(l_pop_params) {
     } else {
       
       dde_sol <- matrix(0,nrow = (1/t_step_CoB)*length(data_start_year:sim_end_yr), ncol=n_age*5)
-      dde_sol[1,] = sum(pop_struct_1975)*alg_sol/sum(alg_sol)
+      dde_sol[1,] = sum(pop_struct_uk_sim_start)*alg_sol/sum(alg_sol)
       for (t_k in 2:nrow(dde_sol) ) {
         deriv_dde <- t_step_CoB*dde_seir_CoB_ODE(
               t_round = ceiling(t_k*t_step_CoB),
@@ -1285,82 +1361,6 @@ run_joint_alg_dde_model <- function(l_pop_params) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# run JOINT ALGEBR+DISCRETE MODEL for a selected ethnic group ------ 
-# (no need to specify list explicitly)
-
-fcn_single_run_joint_alg_dde_model <- function(sel_eth,
-                                               joint_pars,
-                                               fit_params,
-                                               list_cntr_spec_pars,
-                                               l_vect_foi) {
-  
-  if (is.null(fit_params$K_progr_slow)) {
-    fit_params$K_progr_slow <- fcn_create_progr_vect_matr(l_params = fit_params,
-                                  default_params=joint_pars)$K_progr_slow
-  }
-  
-  if (is.null(fit_params$K_progr_fast)) {
-    fit_params$K_progr_fast <- fcn_create_progr_vect_matr(l_params = fit_params,
-                                     default_params=joint_pars)$K_progr_fast
-  }
-  
-  ll_pop_params = list(
-    eth_name=sel_eth,
-    # universal params
-    t_step_uk=joint_pars$t_step_uk,
-    t_step_CoB=joint_pars$t_step_CoB,
-    t_max_ODE=joint_pars$t_max_ODE,
-    CoB_model_type=joint_pars$CoB_model_type,
-    n_dim=joint_pars$n_dim,
-    d_age=joint_pars$d_age,
-    n_age=joint_pars$n_age,
-    K_age_CoB=joint_pars$K_age_CoB,
-    k_TB_death=joint_pars$k_TB_death,
-    sim_start_yr=joint_pars$sim_start_yr,
-    sim_end_yr=joint_pars$sim_end_yr,
-    agestr_data_start_yr=joint_pars$agestr_data_start_yr,
-    data_start_year=joint_pars$data_start_year,
-    vect_infness=joint_pars$vect_infness,
-    # country-INDEPENDENT fitting params
-    p_F=fit_params$p_F,
-    sigma_S=fcn_create_progr_vect_matr(l_params=fit_params,
-                    default_params=joint_pars)$sigma_S_vals,
-    sigma_F=fit_params$sigma_F,
-    k_recov=fit_params$k_recov,
-    # country-SPECIFIC fitting (FOI) params
-    foi_init=fit_params$foi_init[[sel_eth]], # vect_foi=l_vect_foi,
-    # country-specific demogr/FOI params
-    scaling_fact_initguess=joint_pars$scaling_fact_initguess,
-    pop_struct_1975=list_cntr_spec_pars[[sel_eth]]$CoB_pop_dyn[
-      with(joint_pars,data_start_year-sim_start_yr)+1,],
-    cont_matr=list_cntr_spec_pars[[sel_eth]]$cont_matr, 
-    m_CoB_deaths_by_age=list_cntr_spec_pars[[sel_eth]]$m_CoB_deaths_by_age,
-    ann_births_from1950=list_cntr_spec_pars[[sel_eth]]$ann_births_from_1950,
-    # parameters for domestic (UK) pop
-    m_inflow_total_volumes=list_cntr_spec_pars[[sel_eth]]$m_inflow_total_volumes,
-    # use an initial value for 1975 in the UK?
-    flag_init_cond=joint_pars$flag_init_cond,
-    init_cond=list_cntr_spec_pars[[sel_eth]]$init_cond_1975
-    )
-  # sparse matrices
-  ll_pop_params$K_sum_fast <- Matrix(fit_params$K_progr_fast + 
-                                       joint_pars$K_age + 
-                                       list_cntr_spec_pars[[sel_eth]]$K_emigr + 
-                                       list_cntr_spec_pars[[sel_eth]]$K_death ,sparse=T)
-  
-  ll_pop_params$K_sum_slow <- Matrix(fit_params$K_progr_slow + 
-                                       joint_pars$K_age + 
-                                       list_cntr_spec_pars[[sel_eth]]$K_emigr + 
-                                       list_cntr_spec_pars[[sel_eth]]$K_death ,sparse=T)
-  
-  
-  # RUN
-  run_joint_alg_dde_model(l_pop_params=ll_pop_params)
-  
-}
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # run JOINT MODEL for a selected ethnic group ------ 
 # (no need to specify list explicitly)
 
@@ -1374,7 +1374,7 @@ fcn_single_run_joint_ode_dde_model <- function(fit_params,sel_eth,joint_pars,
     d_age=joint_pars$d_age,
     n_age=joint_pars$n_age,
     k_TB_death=joint_pars$k_TB_death,
-    sim_start_yr=joint_pars$sim_start_yr,
+    CoB_pop_start_year=joint_pars$CoB_pop_start_year,
     sim_end_yr=joint_pars$sim_end_yr,
     data_start_year=joint_pars$data_start_year,
     n_switch_yr=joint_pars$n_switch_yr,
@@ -2986,7 +2986,11 @@ fcn_trunc_ets_by_tsince_age <- function(type,n_t_since=NA,n_age=NA,
 # shape ETS data ---------------------------
 
 # ETS_time_since_entry_aggr,,levels(incid_age_tfrom_imm$age)
-fcn_df_ETS_plot <- function(ETS_tsince_aggr,sel_eth,cob_params,joint_params) {
+fcn_df_ETS_plot <- function(ETS_tsince_aggr,
+                            sel_eth,
+                            cob_params,
+                            joint_params,
+                            age_resol_aggr) {
   
   # age_levels
   age_levels = with(joint_params,c(paste0("[",(0:(n_age/2-2))*age_resol*2,",",
@@ -2995,11 +2999,14 @@ fcn_df_ETS_plot <- function(ETS_tsince_aggr,sel_eth,cob_params,joint_params) {
   
   df_ets <- ETS_tsince_aggr %>% select(!age) %>%
     filter(grepl(ifelse(grepl("Africa",sel_eth),"Africa",sel_eth),ethgrp)) %>% 
-    rename(age=age_grp5,n_t_5yr=yr_since_imm) %>%
+    rename(age=age_grp5, n_t_5yr=yr_since_imm) %>%
     mutate(age=as.character(age),
            age=factor(gsub("-",",",age), levels=age_levels) ) %>%
     group_by(year,age,n_t_5yr) %>% 
-    summarise(value=sum(n)) 
+    summarise(value=sum(n)) %>%
+    group_by(year) %>% 
+    complete(# age=full_seq(age,age_resol_aggr),
+            n_t_5yr=full_seq(n_t_5yr,age_resol_aggr))
   
   # row indices
   ets_row_inds <- seq.default(
@@ -3010,7 +3017,7 @@ fcn_df_ETS_plot <- function(ETS_tsince_aggr,sel_eth,cob_params,joint_params) {
   # ETS DATA in matrix format (has years 2006-2018)
   # in matrix form, for LLH calculation
   m_ets <- df_ets  %>% 
-    mutate(n_t_since_imm=n_t_5yr/5) %>%
+    mutate(n_t_since_imm=n_t_5yr/age_resol_aggr) %>%
     arrange(year,n_t_since_imm,age) %>% ungroup() %>%
     select(!c(n_t_5yr)) %>%
     pivot_wider(names_from=age,names_sort=T) %>%
@@ -3099,7 +3106,7 @@ fcn_sigmaS_vals <- function(baseval,slow_progr_expdep,n_age,slow_progr_age) {
 if (F){
 fcn_init_cond_joint_sol <- function(cob_params,joint_params,m_cob_pop,num_init_infect) {
   t_max <- with(cob_params,
-                length(sim_start_yr:sim_end_yr) )*(1/joint_params$t_step_uk)
+                length(CoB_pop_start_year:sim_end_yr) )*(1/joint_params$t_step_uk)
   joint_sol <- matrix(0,ncol=joint_params$n_age*4 + 
                         joint_params$n_dim*2,nrow=t_max)
   
@@ -3232,8 +3239,8 @@ deriv_pop_struct <- function(time, state_vars, pop_params) {
 #       Lsdom_vect <- state_vars[(1:n_dim)+4*n_age]
 #       Lfdom_vect <- state_vars[(1:n_dim)+4*n_age+n_dim]
 #       # volume inflows: L_s, L_f
-#       time_dom <- time - (data_start_year-sim_start_yr)
-#       if (time+sim_start_yr < data_start_year) {
+#       time_dom <- time - (data_start_year-CoB_pop_start_year)
+#       if (time+CoB_pop_start_year < data_start_year) {
 #         dLsdom_dt <- rep(0,n_dim)
 #         dLfdom_dt <- rep(0,n_dim)
 #       } else {
@@ -3269,7 +3276,7 @@ deriv_pop_struct <- function(time, state_vars, pop_params) {
 #                     sigma_F=orig_cntr_params$sigma_F,
 #                     k_recov=orig_cntr_params$k_recov,
 #                     k_TB_death=orig_cntr_params$k_TB_death,
-#                     sim_start_yr=orig_cntr_params$sim_start_yr,
+#                     CoB_pop_start_year=orig_cntr_params$CoB_pop_start_year,
 #                     m_CoB_deaths_by_age=orig_cntr_params$m_CoB_deaths_by_age,
 #                     data_start_year=joint_params$data_start_year,
 #                     n_switch_yr=orig_cntr_params$n_switch_yr,
@@ -3389,10 +3396,10 @@ deriv_pop_struct <- function(time, state_vars, pop_params) {
 # ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## ## 
 # # population structure for CoB (eg. India)
 # 
-# # cntr_orig_params$sim_start_yr <- 1881
+# # cntr_orig_params$CoB_pop_start_year <- 1881
 # # cntr_orig_params$agestr_data_start_yr <- 1950
 # # cntr_orig_params$n_switch_yr <- cntr_orig_params$agestr_data_start_yr - 
-# #     cntr_orig_params$sim_start_yr
+# #     cntr_orig_params$CoB_pop_start_year
 # # cntr_orig_params$death_rate_1950 <- c(v_death_stat)
 # # cntr_orig_params$ann_births_before_1950
 # 

@@ -17,9 +17,44 @@ names_cntr_spec_params <- c("cont_matr",
                             "baseline_emigr_aggr", "immigr_agedistrib_aggr",
                             # "CoB_init_cond",
                             "K_emigr")
+
+# PARAMETER LIST
+  joint_CoB_UK_params <- list()
+  joint_CoB_UK_params$max_agelim <- 90
+    # this is when immigr inflows shld start in the model. we have data from 1975, but need
+  # earlier inflows in the model
+  # extra params
+# before 1950 we have no death rates, 
+# we use the rates to result in 1950 distribution
+  joint_CoB_UK_params$CoB_pop_start_year <- 1881
+  joint_CoB_UK_params$agestr_data_start_yr <- 1950
+  joint_CoB_UK_params$sim_end_yr <- 2020
+  joint_CoB_UK_params$imm_data_start_year <- 1975
+  joint_CoB_UK_params$imm_flow_sim_start_yr <- 1950
+  joint_CoB_UK_params$assumed_imm_flow <- c("same","grad_buildup")[1]
+  
+  joint_CoB_UK_params$max_t_fromimmigr <- with(joint_CoB_UK_params,sim_end_yr-imm_flow_sim_start_yr)
+  joint_CoB_UK_params$age_resol <- 2.5
+  joint_CoB_UK_params$fitting_age_res <- 5
+  joint_CoB_UK_params$n_init_infect <- 1e3
+  # scale up to account for immigr from other countries?
+  joint_CoB_UK_params$flag_imm_scaling=F
+  joint_CoB_UK_params$scale_start_yr=ifelse(joint_CoB_UK_params$flag_imm_scaling,2000,NA)
+  joint_CoB_UK_params$age_rep_struct <- c(6,rep(4,6),6)
+  # years after immigration during which there is fast emigration
+  joint_CoB_UK_params$fast_emigr_dur <- 5
+  joint_CoB_UK_params$LT_emigr <- 2 # if set to 2 -> no LT emigration
+  joint_CoB_UK_params$fit_param_names <- c("p_F","sigma_F",
+                                           "slowprogr_baseval","slow_progr_expdep","k_recov",
+                                           "foi_init") # 
+  # DDE (discrete model) parameters
+  joint_CoB_UK_params$t_step_CoB=1/4
+  joint_CoB_UK_params$CoB_model_type=c("ode","dde")[2]
+  joint_CoB_UK_params$scaling_fact_initguess=c(1,1/2,1/5,1/4,1/3)
+
 # select ethnic group
 for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
-  joint_CoB_UK_params <- list()  
+
   joint_CoB_UK_params$sel_eth_group=x
   message(joint_CoB_UK_params$sel_eth_group)
   # source ETS/ONS data
@@ -37,28 +72,11 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
   # load immigration data
   source("inflow_progr_immigr/functions/load_immigr_data.R")
   
-  # PARAMETER LIST
-  joint_CoB_UK_params$max_agelim <- 90
-  joint_CoB_UK_params$age_resol <- 2.5
-  joint_CoB_UK_params$n_init_infect <- 1e3
-  # scale up to account for immigr from other countries?
-  joint_CoB_UK_params$flag_imm_scaling=F
-  joint_CoB_UK_params$scale_start_yr=ifelse(joint_CoB_UK_params$flag_imm_scaling,2000,NA)
-  joint_CoB_UK_params$age_rep_struct <- c(6,rep(4,6),6)
-  # years after immigration during which there is fast emigration
-  joint_CoB_UK_params$fast_emigr_dur <- 5
-  joint_CoB_UK_params$LT_emigr <- 2 # if set to 2 -> no LT emigration
-  joint_CoB_UK_params$fit_param_names <- c("p_F","sigma_F","slowprogr_baseval","slow_progr_expdep","k_recov",
-                                           "foi_init") # 
-  # DDE (discrete model) parameters
-  joint_CoB_UK_params$t_step_CoB=1/4
-  joint_CoB_UK_params$CoB_model_type=c("ode","dde")[2]
-  joint_CoB_UK_params$scaling_fact_initguess=c(1,1/2,1/5,1/4,1/3)
-  
   # params in country of origin
   source("inflow_progr_immigr/functions/cntr_orig_age_struct_params.R")
   assign_pars <- c("n_age","d_age","p_F","sigma_F","slowprogr_baseval","slow_progr_expdep",
                    "vect_foi","foi_init","foi_exp_last_yrs","k_recov","k_TB_death")
+  
   for (k_par in 1:length(assign_pars)) {
     ll <- list(
       n_age=joint_CoB_UK_params$max_agelim/joint_CoB_UK_params$age_resol,
@@ -70,9 +88,11 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
       ]]/l_foi_estimates[[joint_CoB_UK_params$sel_eth_group]][1],
       k_recov=1/3, # recovery from TB
       k_TB_death=0) # TB deaths
+    
     joint_CoB_UK_params[[assign_pars[k_par]]] <- ll[[assign_pars[k_par] ]]
     if (k_par==length(assign_pars)) {rm(assign_pars); rm(ll)}
   }
+  
   # build the list
   source("inflow_progr_immigr/functions/construc_param_list.R")
   # load contact matrix for country of orig
@@ -82,7 +102,7 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
   # CoB population dynam
   source("inflow_progr_immigr/functions/cntr_of_orig_pop_model.R")
   joint_CoB_UK_params[["CoB_init_cond"]]=with(joint_CoB_UK_params,
-                            CoB_pop_dyn[nrow(CoB_pop_dyn)-(sim_end_yr-sim_start_yr),])
+                            CoB_pop_dyn[nrow(CoB_pop_dyn)-(sim_end_yr-CoB_pop_start_year),])
   # time_step for UK model
   joint_CoB_UK_params$t_step_uk=1/4
   
@@ -101,7 +121,9 @@ l_ets_plot_multi_cntr <- list()
 for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
   l_ets_plot_multi_cntr[[x]] = fcn_df_ETS_plot(
     ETS_tsince_aggr = joint_CoB_UK_params$ETS_time_since_entry_aggr,
-    sel_eth = x, joint_params = joint_CoB_UK_params)
+    sel_eth = x, 
+    joint_params = joint_CoB_UK_params,
+    age_resol_aggr=5)
 }
 
 # remove unused variables
@@ -118,9 +140,10 @@ vars_to_rm <- setdiff(names(joint_CoB_UK_params), c("t_step_uk",
                                                     "n_age",
                                                     "k_recov",
                                                     "k_TB_death",
-                                                    "sim_start_yr",
+                                                    "CoB_pop_start_year",
                                                     "sim_end_yr",
                                                     "agestr_data_start_yr",
+                                                    "imm_flow_sim_start_yr",
                                                     "data_start_year",
                                                     "p_F",
                                                     "sigma_S",
@@ -286,9 +309,6 @@ for (k_cntr in names(l_cntr_spec_params)) {
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### 
-
-
-
 ### ### ### ### ### ### ### ### ### ### ### ### 
 
 # clean up list of variables

@@ -82,6 +82,31 @@ for (k_t in (joint_CoB_UK_params$t_emigr_data_start):(joint_CoB_UK_params$max_t+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # trend of total immigration (forcing)
+
+# if we want years before 1975, we don't have data on this.
+# these yrs need to be pre-pended to joint_CoB_UK_params$norm_total_immigr_array
+# either assuming it was the same before 1975, or rising 
+if (with(joint_CoB_UK_params,imm_data_start_year>imm_flow_sim_start_yr)) {
+
+  if (joint_CoB_UK_params$assumed_imm_flow %in% "same") {
+  prepend_imm <- with(joint_CoB_UK_params,
+        rep(as.numeric(norm_total_immigr_array[1]),length(imm_flow_sim_start_yr:
+                        (as.numeric(names(norm_total_immigr_array))[1]-1)))) 
+  } else {
+    prepend_imm <- head(with(joint_CoB_UK_params,
+                    seq.default(0,as.numeric(norm_total_immigr_array[1]),
+                      length.out=length(imm_flow_sim_start_yr:
+                        as.numeric(names(norm_total_immigr_array))[1]) )),-1)
+  }
+  names(prepend_imm) <- with(joint_CoB_UK_params,imm_flow_sim_start_yr:
+                            (as.numeric(names(norm_total_immigr_array)[1])-1))
+  
+  joint_CoB_UK_params$norm_total_immigr_array <- c(prepend_imm,
+                                    joint_CoB_UK_params$norm_total_immigr_array)
+  rm(prepend_imm)
+  
+}
+
 joint_CoB_UK_params$forcing_immigr_tot_prop_lastval <- approxfun(
   x=0:(length(joint_CoB_UK_params$norm_total_immigr_array)-1), 
   y=joint_CoB_UK_params$norm_total_immigr_array, rule=2)

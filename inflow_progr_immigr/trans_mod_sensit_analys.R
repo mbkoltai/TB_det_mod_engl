@@ -11,6 +11,14 @@ ETS_time_since_entry_imm <- ETS_time_since_entry_imm %>%
   ungroup()
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# ETS data summary
+ETS_time_since_entry_imm %>% 
+  group_by(timesinceent,eth) %>% summarise(n=n()) %>%
+ggplot(aes(x=timesinceent,y=n)) + facet_wrap(~eth,scales = "free") +
+  geom_line() + geom_point(alpha=1/3) +
+  theme_bw() + joint_CoB_UK_params$standard_themes
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # sensit analysis of ODE model for CoB
 
 # how does age distrib depend on FOI and other params?

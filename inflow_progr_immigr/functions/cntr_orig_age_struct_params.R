@@ -143,7 +143,7 @@ joint_CoB_UK_params$fcn_CoB_death_rate_by_year$CoB_pop_age_struct <- lapply(uniq
                function(x) approxfun(
       x=unique(joint_CoB_UK_params$CoB_annual_deaths_by_age$age_num),
       y=unlist(lapply(unique(joint_CoB_UK_params$CoB_annual_deaths_by_age$age_num), function(x_age)
-                          fcn_CoB_death_rate_byage[[x_age]](x-1950))),rule=1) )
+                          fcn_CoB_death_rate_byage[[x_age]](x-joint_CoB_UK_params$agestr_data_start_yr))),rule=1) )
 # values in matrix
 joint_CoB_UK_params$m_CoB_deaths_by_age <- t(bind_cols(
   lapply(1:length(unique(joint_CoB_UK_params$CoB_annual_deaths_by_age$Year)),

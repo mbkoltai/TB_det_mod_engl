@@ -96,7 +96,8 @@ l_ONS_data$ons_2021_ethn_age_ROB_yrarriv <- fcn_ons_census_agegr_ethn(
          yrs_since_arr_max=2021-
            as.numeric(
              str_extract(`Year of arrival in the UK (11 categories)`, "\\b\\d+\\b")),
-         yrs_since_arr_max=ifelse(yrs_since_arr_max==50 & yrs_since_arr_min==50,
+         yrs_since_arr_max=ifelse(
+           yrs_since_arr_max==50 & yrs_since_arr_min==50,
                                   80,yrs_since_arr_max),
          yrs_since_arr_min=ifelse(yrs_since_arr_min==50,51,yrs_since_arr_min),
          yrs_since_arr_bracket=paste0(yrs_since_arr_min,"-",yrs_since_arr_max),
@@ -111,17 +112,21 @@ ons_imm_cutpoints <- unique(sort(as.numeric(unlist(strsplit(
 # ETS data by time since entry
 
 # aggregate (cumulative numbers 2006-2018)
-joint_CoB_UK_params$ETS_time_since_entry_aggr <-  read_csv("data/ETS files/ETS_time_since_entry.csv") %>% 
+joint_CoB_UK_params$ETS_time_since_entry_aggr <-  with(joint_CoB_UK_params,
+  read_csv("data/ETS files/ETS_time_since_entry.csv") %>% 
   filter(!is.na(timesinceent) & !is.na(age) & 
-           grepl("Indian|Bangl|Black_Afr|Pakist",ethgrp)) %>% # 
-  mutate(age_grp5_num=floor(age/5),
-         age_grp5=paste0("[",age_grp5_num*5,"-",(age_grp5_num+1)*5,")"),
+           grepl("Indian|Bangl|Black_Afr|Pakist",ethgrp) & 
+      timesinceent <= max_t_fromimmigr ) %>% # 
+  mutate(age_grp5_num=floor(age/fitting_age_res),
+         age_grp5=paste0("[",age_grp5_num*fitting_age_res,"-",
+                  (age_grp5_num+1)*fitting_age_res,")"),
          age_grp5=ifelse(age_grp5_num>16,"85+",age_grp5),
          age_grp5=reorder(age_grp5,age_grp5_num),
-         yr_since_imm=floor(timesinceent/5)*5+5,
-         yr_since_imm=ifelse(yr_since_imm>60,60,yr_since_imm),
-         age_at_immigr=(floor(age/5)-floor(timesinceent/5))*5,
+         yr_since_imm=(floor(timesinceent/fitting_age_res)+1)*fitting_age_res,
+         # yr_since_imm=ifelse(yr_since_imm>60,60,yr_since_imm),
+         age_at_immigr=(floor(age/fitting_age_res)-floor(timesinceent/fitting_age_res))*fitting_age_res,
          age_at_immigr=ifelse(age_at_immigr>85,85,age_at_immigr))
+      )
 
 # join with time-since-entry brackets of ONS data
 joint_CoB_UK_params$ETS_time_since_entry_aggr$yrs_since_arr_bracket <- factor(

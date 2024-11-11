@@ -109,7 +109,7 @@ if (grepl("Africa",joint_CoB_UK_params$sel_eth_group)) {
        filter(Country %in% joint_CoB_UK_params$sel_eth_group))$value )/
     (joint_CoB_UK_params$migrant_journey_totals %>% 
        filter(Country %in% joint_CoB_UK_params$sel_eth_group & 
-                                         EntryYear==2019))$value  
+                                         EntryYear==(joint_CoB_UK_params$sim_end_yr-1)))$value  
   names(joint_CoB_UK_params$norm_total_immigr_array) <- c(
     # (bangl_india_pak_1975_2000_total_migr %>% filter(region %in% joint_CoB_UK_params$sel_eth_group))$year,
     # <2004 IPS
@@ -181,7 +181,7 @@ sel_var <- c("value","norm_val")[1]
 joint_CoB_UK_params$all_immigr_sources %>%
     filter(!grepl("Non",region)) %>%
 ggplot(aes(x=year,y=get(sel_var)/ifelse(grepl("norm",sel_var),1,1e3),color=name)) + 
-    geom_line() + geom_point() + facet_wrap(~region,scales="free") +
+    facet_wrap(~region,scales="free") + geom_line() + geom_point() + 
     xlab("") + ylab(ifelse(grepl("norm",sel_var),"normalised value","thousand ppl")) +
     scale_y_continuous(limits=c(0,NA),expand=expansion(add=c(0.3,0.3))) +
     scale_x_continuous(breaks=1975+(0:9)*5,expand=expansion(0.01,0.01)) +
