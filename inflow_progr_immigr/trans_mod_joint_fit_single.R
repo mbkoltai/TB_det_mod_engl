@@ -2,7 +2,7 @@
 
 # should we use an initial condition for 1975?
 if (!exists("joint_CoB_UK_params")) {
-flag_init_cond=T
+flag_init_cond=F
 # should census data of 1981 be adjusted by subtracting 1975-1980 immigration
 flag_init_cond_corr=F
 # load country-specific params into the list `l_cntr_spec_params`
@@ -102,7 +102,8 @@ if (F) {
 # PLOT case numbers for ALL ETHNs by years-since-entry
 fcn_plot_joint_fit(sel_var="n_t_5yr",
                    list_incid_age_tfrom_imm=l_incid_age_tfrom_imm[names(l_cntr_spec_params)],
-                   joint_params=joint_CoB_UK_params,  fit_params=l_trans_mod_fitpars,
+                   joint_params=joint_CoB_UK_params,  
+                   fit_params=l_trans_mod_fitpars,
                    geomtext_yval = 0.7,hjust_val = -0.2,
                    list_ets_data=l_data$l_ets_plot_multi_cntr, # l_ets_truncated 
                    list_cntr_spec_params=l_cntr_spec_params,

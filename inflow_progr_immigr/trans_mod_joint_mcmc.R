@@ -7,7 +7,8 @@
 # load country-specific params into the list `l_cntr_spec_params`
 # should we use an initial condition for 1975?
 # should census data of 1981 be adjusted by subtracting 1975-1980 immigration
-flag_init_cond=T; flag_init_cond_corr=F
+flag_init_cond=F
+flag_init_cond_corr=F
 source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 
 # with k_recov

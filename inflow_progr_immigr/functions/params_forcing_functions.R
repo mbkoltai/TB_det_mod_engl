@@ -44,7 +44,7 @@ joint_CoB_UK_params$fcn_dyn_agedistrib <- lapply(unique(joint_CoB_UK_params$dyn_
 # trend of proportion long-term
 # forcing function for proportion of longterm immigrants
 joint_CoB_UK_params$prop_LT_tspan <- joint_CoB_UK_params$LT_prop$EntryYear[
-  joint_CoB_UK_params$LT_prop$n_agegroup %in% 1] - joint_CoB_UK_params$data_start_year
+  joint_CoB_UK_params$LT_prop$n_agegroup %in% 1] - joint_CoB_UK_params$imm_data_start_year
 # LT proportion
 joint_CoB_UK_params$forcing_LT_prop <- lapply(unlist(lapply(unique(joint_CoB_UK_params$LT_prop$n_agegroup), 
                     function(x) rep(x, joint_CoB_UK_params$age_rep_struct[x] ))), function(n_age)
@@ -113,7 +113,7 @@ joint_CoB_UK_params$forcing_immigr_tot_prop_lastval <- approxfun(
 
 # rep( ifelse(T,india_total_immigr[1],0),  # before 1975: 0 or last value?
 # length.out=length(
-# (joint_CoB_UK_params$last_yr-joint_CoB_UK_params$max_t):(joint_CoB_UK_params$data_start_year-1)) )
+# (joint_CoB_UK_params$last_yr-joint_CoB_UK_params$max_t):(joint_CoB_UK_params$imm_data_start_year-1)) )
 
 # there is immigration from countries other than the main one, scaling factors for that
 joint_CoB_UK_params$immigr_scaling <- read_csv(
@@ -138,9 +138,9 @@ joint_CoB_UK_params$exp_series <- rep(0,length(0:joint_CoB_UK_params$max_t))
 if (joint_CoB_UK_params$flag_imm_scaling) {
   # joint_CoB_UK_params$scale_start_yr <- 1990
   joint_CoB_UK_params$exp_series <- c(rep(0,
-      length(0:(joint_CoB_UK_params$scale_start_yr-joint_CoB_UK_params$data_start_year))),
+      length(0:(joint_CoB_UK_params$scale_start_yr-joint_CoB_UK_params$imm_data_start_year))),
                   rep(1,length( 
-    (joint_CoB_UK_params$scale_start_yr-joint_CoB_UK_params$data_start_year+1):joint_CoB_UK_params$max_t)) )
+    (joint_CoB_UK_params$scale_start_yr-joint_CoB_UK_params$imm_data_start_year+1):joint_CoB_UK_params$max_t)) )
   message(paste0("scaling up immigration flows from ",joint_CoB_UK_params$scale_start_yr))
 }
 
@@ -247,7 +247,7 @@ bind_rows(
   lapply(1:length(joint_CoB_UK_params$forcing_prop_LT_smooth), 
                    function(n_age) data.frame(year=2000:2019,n_age=n_age,
           smooth=joint_CoB_UK_params$forcing_prop_LT_smooth[[n_age]]((2000:2019)-
-    joint_CoB_UK_params$data_start_year)) )) %>%
+    joint_CoB_UK_params$imm_data_start_year)) )) %>%
     pivot_longer(!c(year,n_age)) %>%
     mutate(age_5yr=(1+floor((n_age-1)/2))*5) %>%
 ggplot(aes(x=year,y=value,color=factor(n_age %% 2),linetype=factor(n_age %% 2))) + 
@@ -260,7 +260,7 @@ ggplot(aes(x=year,y=value,color=factor(n_age %% 2),linetype=factor(n_age %% 2)))
          width=44,height=22,units="cm")
   
   # approx_dir=forcing_prop_LT[[n_age]]((2000:2019)-
-  #      joint_CoB_UK_params$data_start_year),
+  #      joint_CoB_UK_params$imm_data_start_year),
   
 }
 

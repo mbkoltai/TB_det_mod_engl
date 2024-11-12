@@ -144,7 +144,7 @@ vars_to_rm <- setdiff(names(joint_CoB_UK_params), c("t_step_uk",
                                                     "sim_end_yr",
                                                     "agestr_data_start_yr",
                                                     "imm_flow_sim_start_yr",
-                                                    "data_start_year",
+                                                    "imm_data_start_year",
                                                     "p_F",
                                                     "sigma_S",
                                                     "slowprogr_baseval",
@@ -257,7 +257,7 @@ ETS_time_since_entry_imm <- read_csv("data/ETS files/ETS_time_since_entry.csv") 
                        grepl("Pak",ethgrp) ~ "Pakistan")) %>%
   filter(!is.na(timesinceent) & !is.na(age)) %>% # ungroup() %>%
   rowwise() %>%
-  mutate(year_index=max(1,year_entry-joint_CoB_UK_params$data_start_year),
+  mutate(year_index=max(1,year_entry-joint_CoB_UK_params$imm_data_start_year),
          age_index_trunc=min(c(joint_CoB_UK_params$n_age, 
                                max(c(1,ceiling(age_entry/joint_CoB_UK_params$d_age))) )),
          imm_vol=l_cntr_spec_params[[eth]]$m_inflow_total_volumes[year_index,age_index_trunc]/2.5) %>%
