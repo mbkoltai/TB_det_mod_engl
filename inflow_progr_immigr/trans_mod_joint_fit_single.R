@@ -1,10 +1,9 @@
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 
-# should we use an initial condition for 1975?
+# should we use an initial condition for first year of UK simul?
 if (!exists("joint_CoB_UK_params")) {
-flag_init_cond=F
-# should census data of 1981 be adjusted by subtracting 1975-1980 immigration
-flag_init_cond_corr=F
+  # should census data of 1981 be adjusted by subtracting 1975-1980 immigration
+  flag_init_cond=F; flag_init_cond_corr=F
 # load country-specific params into the list `l_cntr_spec_params`
 # generic params into `joint_CoB_UK_params`
 # this loads ETS data as well
@@ -17,6 +16,7 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 # ALGEBR
 # LLH: -23217 (0.177,0.0634,1.89e-06,0.284 0.197,0.234,0.219,0.303)
 # LLH: -22589.79 (0.1373,0.05297,1.327e-06  0.2934,0.337, 0.467, 0.6426387)
+# 
 # LLH: -19876 (0.238,0.49,0.00494,0.000388,0.229,  0.159,0.163,0.164,0.231)
 
 # plot ETS data (grouped into 5-yr brackets)
@@ -24,7 +24,7 @@ lapply(names(l_data$l_ets_plot_multi_cntr), function(x)
   l_data$l_ets_plot_multi_cntr[[x]]$df_ets_plot %>% 
     mutate(eth=x)) %>% bind_rows() %>%
   group_by(eth,year,n_t_5yr) %>%
-  summarise(value=sum(value)) %>%
+  summarise(value=sum(value,na.rm=T)) %>%
 ggplot(aes(x=n_t_5yr,y=value)) + facet_grid(eth~year,scales = "free_y") +
   geom_point(alpha=1/5) + geom_line() +
   theme_bw() + joint_CoB_UK_params$standard_theme
@@ -34,10 +34,10 @@ ggplot(aes(x=n_t_5yr,y=value)) + facet_grid(eth~year,scales = "free_y") +
 # assign fitting params manually
 if (F) {
   l_trans_mod_fitpars <- list(p_F=0.23, sigma_F=1/2,
-                          slowprogr_baseval=1/200,slow_progr_expdep=1/2e3,
-                          k_recov=1/4,
-                          foi_init=list("India"=0.16,"Pakistan"=0.16,
-                                        "Bangladesh"=0.16,"Sub_Saharan_Africa"=0.23) )
+                          slowprogr_baseval=1/2e3,slow_progr_expdep=1/15,
+                          k_recov=1/3,
+                          foi_init=list("India"=0.245,"Pakistan"=0.15,
+                                        "Bangladesh"=0.135,"Sub_Saharan_Africa"=0.215) )
 }
 
 # assign fitting params from MCMC sampling (mean of last n / range of rows)...
@@ -47,7 +47,7 @@ if (F) {
     joint_param = joint_CoB_UK_params,
     cntr_names = names(l_cntr_spec_params),
     sel_opt=list("type"=c("last_n","range")[1],
-                  "n_sel"=100,"min_max"=c(700,1000)))
+                  "n_sel"=50,"min_max"=c(700,1000)))
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -153,7 +153,7 @@ toc()
 l_trans_mod_fitpars$l_plot_preval=list("plot_type"=c("stat","dyn")[1],
                                 "var_name"=c("Ls","Lf","I")[1],
                                 "y_scale"=c("fixed","free_y")[1],
-                                "statplot_sel_year"=2020-joint_CoB_UK_params$data_start_year+1,
+                                "statplot_sel_year"=2020-joint_CoB_UK_params$imm_flow_sim_start_yr+1,
                                 "min_year"=2000,
                                 "val_abline"=20)
 # plot

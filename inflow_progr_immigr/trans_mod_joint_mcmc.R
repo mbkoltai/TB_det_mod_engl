@@ -27,10 +27,12 @@ l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type="age",
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 #
 # SET MCMC params
-l_mcmc_loop$hist <- c("manual","last_mcmc")[2]
+l_mcmc_loop <- list()
+l_mcmc_loop$hist <- c("manual","last_mcmc")[1]
 # LAST accepted iter from mcmc
 l_mcmc_loop <-  fcn_set_l_mcmc_all_param(
-    df_mcmc = list(df_mcmc_params,NA)[[ifelse(grepl("last",l_mcmc_loop$hist),1,2)]],
+    df_mcmc = list(ifelse(exists("df_mcmc_params"),df_mcmc_params,NA),
+                   NA)[[ifelse(grepl("last",l_mcmc_loop$hist),1,2)]],
     l_prior_means=list(list(p_F=0.5, sigma_F=1/2,
                             slowprogr_baseval=1/100, slow_progr_expdep=0.02,
                             k_recov=1,
@@ -100,7 +102,7 @@ if (F){
 # trace LLH of accepted parsets
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)  # 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 900; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 100; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/2)

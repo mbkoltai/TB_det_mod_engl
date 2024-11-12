@@ -2096,7 +2096,7 @@ fcn_plot_joint_fit <- function(sel_var,
   df_ETS_plot <- fcn_ets_reshape_plot(sel_plot_var=sel_var, 
                           list_ets_plot=list_ets_data,
                             joint_pars=joint_params)
-  print(unique(df_ETS_plot$n_t_5yr))
+  # print(unique(df_ETS_plot$n_t_5yr))
   
 # if (T) {
 p <- df_plot %>%
@@ -3019,16 +3019,20 @@ fcn_df_ETS_plot <- function(ETS_tsince_aggr,
                                                   (1:(n_age/2-1))*age_resol*2,")"),
                                    paste0(max_agelim-age_resol*2,"+")))
   
-  df_ets <- ETS_tsince_aggr %>% select(!age) %>%
+  df_ets <- ETS_tsince_aggr %>% 
+    select(!age) %>%
     filter(grepl(ifelse(grepl("Africa",sel_eth),"Africa",sel_eth),ethgrp)) %>% 
     rename(age=age_grp5, n_t_5yr=yr_since_imm) %>%
     mutate(age=as.character(age),
            age=factor(gsub("-",",",age), levels=age_levels) ) %>%
     group_by(year,age,n_t_5yr) %>% 
-    summarise(value=sum(n)) %>%
-    group_by(year) %>% 
-    complete(# age=full_seq(age,age_resol_aggr),
-            n_t_5yr=full_seq(n_t_5yr,age_resol_aggr))
+    summarise(value=sum(n)) 
+  
+  df_ets <- df_ets %>% group_by(year) %>% 
+    complete(age=levels(df_ets$age),
+             n_t_5yr=seq.default(from=joint_params$fitting_age_res,
+                                 to=joint_params$max_t,
+                                 by=joint_params$fitting_age_res))
   
   # row indices
   ets_row_inds <- seq.default(
@@ -3061,13 +3065,15 @@ fcn_CoB_prevalence_plot <- function(list_joint_fit_captions,
   plot_theme=joint_params$standard_theme
   cob_matr_pop_dyn <- sapply(1:joint_params$n_age, function(x) rowSums(joint_sol[,
           seq(x,ncol(joint_sol),by=joint_params$n_age)]))
-  # message(dim(cob_matr_pop_dyn))
+  # message(paste0(dim(cob_matr_pop_dyn),collapse=","))
   
   if (grepl("last|stat|end",plot_params$plot_type)) {
     l_preval_t_end <- lapply(1:3, function(x) 
       100*joint_sol[plot_params$statplot_sel_year,(1:joint_params$n_age)+x*joint_params$n_age]/
         cob_matr_pop_dyn[plot_params$statplot_sel_year,] ) 
     y_max <- lapply(l_preval_t_end, max)
+    
+    # print(l_preval_t_end)
     
     data.frame(age=(1:joint_params$n_age)*joint_params$d_age,
       Ls=l_preval_t_end[[1]],

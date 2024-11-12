@@ -145,6 +145,7 @@ vars_to_rm <- setdiff(names(joint_CoB_UK_params), c("t_step_uk",
                                                     "agestr_data_start_yr",
                                                     "imm_flow_sim_start_yr",
                                                     "imm_data_start_year",
+                                                    "fitting_age_res",
                                                     "p_F",
                                                     "sigma_S",
                                                     "slowprogr_baseval",
@@ -177,7 +178,7 @@ l_data$l_ONS_data <- l_ONS_data; rm(l_ONS_data)
 # immigration in the years 1975-80
 
 # should the initial conditions be used?
-if (!exists("flag_init_cond")) {flag_init_cond=T}
+if (!exists("flag_init_cond")) {flag_init_cond=F}
 if (!exists("flag_init_cond_corr")) {flag_init_cond_corr=F}
 joint_CoB_UK_params$flag_init_cond=flag_init_cond
 # should census data of 1981 be adjusted by subtracting 1975-1980 immigration
