@@ -33,12 +33,24 @@ ggplot(aes(x=n_t_5yr,y=value)) + facet_grid(eth~year,scales = "free_y") +
 
 # assign fitting params manually
 if (F) {
-  l_trans_mod_fitpars <- list(p_F=0.23, sigma_F=1/2,
-                          slowprogr_baseval=1/2e3,slow_progr_expdep=1/15,
-                          k_recov=1/3,
-                          foi_init=list("India"=0.245,"Pakistan"=0.15,
-                                        "Bangladesh"=0.135,"Sub_Saharan_Africa"=0.215) )
+  l_trans_mod_fitpars <- fcn_add_caption_l_fit_param(
+    list_fit_param = create_named_fit_param_list(
+      c( 0.4549,0.5932,0.01242,0.01545, k_recov=0.7362,  0.1903,0.1326,0.1167,0.1671 # 0.7362
+        # 0.452,0.578,0.01227,0.01663,0.7403,0.1889,0.1294,0.1173,0.1617
+        )),
+    joint_pars = joint_CoB_UK_params)
 }
+
+# list(p_F=0.4549,
+#      sigma_F=0.5932,
+#      slowprogr_baseval=0.01242,
+#      slow_progr_expdep=0.01545,
+#      k_recov=0.7362,
+#      foi_init=list("India"=0.1903,
+#                    "Pakistan"=0.1326,
+#                    "Bangladesh"=0.1167,
+#                    "Sub_Saharan_Africa"=0.1671) )
+
 
 # assign fitting params from MCMC sampling (mean of last n / range of rows)...
 if (F) {
@@ -129,7 +141,7 @@ fcn_plot_joint_fit(sel_var="age",
 # SAVE
 if (F) {
   with(l_trans_mod_fitpars,
-       paste0(l_trans_mod_fitpars$full_path,"/joint_fit_AGE_LOG.png")) %>%
+       paste0(l_trans_mod_fitpars$full_path,"/joint_fit_AGE.png")) %>% # _LOG
     ggsave(width=44,height=22,units="cm")
 }
 
@@ -137,9 +149,10 @@ if (F) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # simulate/plot ONE ETHNIC GROUP group -------------------
 
-l_trans_mod_fitpars$l_joint_fit_captions$x_sel=c("India","Pakistan",
+l_trans_mod_fitpars$l_joint_fit_captions$x_sel=c("India",
+                                                 "Pakistan",
                                                  "Bangladesh",
-                                                 "Sub_Saharan_Africa")[2]
+                                                 "Sub_Saharan_Africa")[4]
 tic()
 l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
   sel_eth = l_trans_mod_fitpars$l_joint_fit_captions$x_sel,
@@ -149,8 +162,8 @@ l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
 toc()
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# prevalence (in CoB) in 1975 or its dynamics
-l_trans_mod_fitpars$l_plot_preval=list("plot_type"=c("stat","dyn")[1],
+# prevalence (in CoB) in start year or its dynamics
+l_trans_mod_fitpars$l_plot_preval=list("plot_type"=c("stat","dyn")[2],
                                 "var_name"=c("Ls","Lf","I")[1],
                                 "y_scale"=c("fixed","free_y")[1],
                                 "statplot_sel_year"=2020-joint_CoB_UK_params$imm_flow_sim_start_yr+1,
@@ -164,7 +177,7 @@ fcn_CoB_prevalence_plot(
   joint_params=joint_CoB_UK_params)
 
 if (F) {  
-  with(l_trans_mod_fitpars, paste0(full_path, # l_mcmc_loop$full_path
+  with(l_trans_mod_fitpars, paste0(full_path, 
                            l_joint_fit_captions$x_sel,"_",
                            l_plot_preval$var_name,"_preval_", 
                            l_plot_preval$plot_type, ".png",collapse="")) %>%

@@ -28,10 +28,10 @@ l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type="age",
 #
 # SET MCMC params
 l_mcmc_loop <- list()
-l_mcmc_loop$hist <- c("manual","last_mcmc")[1]
+l_mcmc_loop$hist <- c("manual","last_mcmc")[2]
 # LAST accepted iter from mcmc
 l_mcmc_loop <-  fcn_set_l_mcmc_all_param(
-    df_mcmc = list(ifelse(exists("df_mcmc_params"),df_mcmc_params,NA),
+    df_mcmc = list(if (exists("df_mcmc_params")) {df_mcmc_params} else {NA},
                    NA)[[ifelse(grepl("last",l_mcmc_loop$hist),1,2)]],
     l_prior_means=list(list(p_F=0.5, sigma_F=1/2,
                             slowprogr_baseval=1/100, slow_progr_expdep=0.02,
@@ -46,7 +46,10 @@ l_mcmc_loop <-  fcn_set_l_mcmc_all_param(
     upper_lim_pars = c("p_F"=2,"slow_progr_expdep"=1/3), # "sigma_F"=2,
     lower_lim_pars = c("p_F"=0, "sigma_F"=0.15,"k_recov"=1/3),
     foi_lowerlim_vals = 0, foi_upperlim_vals=0.65,
-    rel_step_size=1/1e4, # 1/3.5e6 # 1/6e8
+    rel_step_size=if (grepl("man",l_mcmc_loop$hist)) {
+      1/1e5   # # 1/3.5e6 # 1/6e8
+      } else { apply(df_mcmc_params %>% 
+              select(contains(joint_CoB_UK_params$fit_param_names)),2,sd)}, 
     covar_use_flag=T,
     covar_start=10, covar_range=10, covar_def_weight=0.05,
     use_trunc_distrib=T)
@@ -71,7 +74,7 @@ df_mcmc_params <- fcn_run_mcmc(
                    l_adapt=list("adapt_T_F"=T,"epsilon"=1/1e4,
                                 "exp_acc_rate"=1/4,"start"=20,"max_scaling"=3),
                    print_freq_every_nth = c(1,10), # display every nth acc / rejected parsets
-                   print_flags_acc_rej=c(T,F) )
+                   print_flags_acc_rej=c(T,T) )
 toc()
 
 ########################## ########################## ##########################
@@ -102,7 +105,7 @@ if (F){
 # trace LLH of accepted parsets
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)  # 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 100; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 50; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/2)
@@ -146,6 +149,18 @@ if (F) {
   paste0(l_mcmc_loop$full_path,"/param_histograms.png") %>%
     ggsave(width=33,height=16,units="cm")
 }
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# LLHs separately
+df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),] %>%
+  select(contains("LLH")) %>% 
+  rownames_to_column(var="n_it") %>% 
+  mutate(n_it=as.numeric(n_it)) %>%
+  pivot_longer(!n_it) %>%
+ggplot(aes(x=n_it,y=value,group=1)) + 
+  facet_wrap(~name,scales="free_y") +
+  geom_line() + theme_bw() + 
+  joint_CoB_UK_params$standard_theme
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # FOI separately

@@ -968,9 +968,11 @@ fcn_set_l_mcmc_covar_params <- function(list_mcmc,
                                         # scaling_fact,
                                         use_trunc_distrib) {
   # list_mcmc <- list()
-  list_mcmc$rel_step_size <- rel_step_size# 0.0001/5 # 5e-06
+  list_mcmc$rel_step_size <- rel_step_size # 0.0001/5 # 5e-06
   list_mcmc$priors$SD <- with(list_mcmc, lapply( priors$means, function(x) if (length(x)>1) { 
     lapply(x, function(x_l) x_l*rel_step_size)} else { x*rel_step_size } ))
+  
+  
   # covariance matrix: shld it be used?
   list_mcmc$covar_use_flag <- covar_use_flag # T
   # params
@@ -2507,7 +2509,7 @@ fcn_run_mcmc <- function(list_mcmc_params,
       flag_reshape=F)
     
     l_int_mcmc$par_string_round <- paste0(" (params: ",
-                 paste0(signif(l_int_mcmc$proposedx,digits=3),collapse=","),
+                 paste0(signif(l_int_mcmc$proposedx,digits=4),collapse=","),
                  ")",collapse = "")
     
     # Negative values in output
@@ -2557,7 +2559,7 @@ fcn_run_mcmc <- function(list_mcmc_params,
          is.na(mcmc_dataframe$prior_LLH[k_iter]) | 
          is.nan(mcmc_dataframe$prior_LLH[k_iter]) ) {
       message("parameter likelihood wrt prior non-numeric!") 
-      print(signif(unlist(l_int_mcmc$proposedx),3))
+      print(signif(unlist(l_int_mcmc$proposedx),4))
     }
     
     # score
@@ -2586,8 +2588,6 @@ fcn_run_mcmc <- function(list_mcmc_params,
       }
     } else {
       # REJECTED
-      mcmc_dataframe[k_iter,] = mcmc_dataframe[k_iter-1,]
-      mcmc_dataframe$ACCEPT[k_iter]=F
       if (print_flags_acc_rej[2]) {
         if ( (k_iter-(l_int_mcmc$k_acc+l_int_mcmc$k_nan)) %% print_freq_every_nth[2] == 0) {
           message( paste0("REJECT (",
@@ -2596,6 +2596,8 @@ fcn_run_mcmc <- function(list_mcmc_params,
                           round(mcmc_dataframe[k_iter,"post_LLH"],1), l_int_mcmc$par_string_round ) )
         } # print reject (every nth)
       } # print ANY rejected parset?
+      mcmc_dataframe[k_iter,] = mcmc_dataframe[k_iter-1,]
+      mcmc_dataframe$ACCEPT[k_iter]=F
     } # proposal rejected
     
   } # END of whole loop
@@ -2643,6 +2645,30 @@ fcn_assign_single_paramvect_from_mcmc <- function(datafr_mcmc,
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+
+create_named_fit_param_list <- function(par_vals,
+                              par_names=NA) {
+  
+  if (is.na(par_names)) {
+    names(par_vals) <- c("p_F","sigma_F","slowprogr_baseval","slow_progr_expdep","k_recov",
+                   "foi_India","foi_Pakistan","foi_Bangladesh","foi_SubSahAfrica")
+  }
+  
+  list(
+    p_F = as.numeric(par_vals["p_F"]),
+    sigma_F = as.numeric(par_vals["sigma_F"]),
+    slowprogr_baseval = as.numeric(par_vals["slowprogr_baseval"]),
+    slow_progr_expdep = as.numeric(par_vals["slow_progr_expdep"]),
+    k_recov = as.numeric(par_vals["k_recov"]),
+    foi_init = list(
+      "India" = as.numeric(par_vals["foi_India"]),
+      "Pakistan" = as.numeric(par_vals["foi_Pakistan"]),
+      "Bangladesh" = as.numeric(par_vals["foi_Bangladesh"]),
+      "Sub_Saharan_Africa" = as.numeric(par_vals["foi_SubSahAfrica"])
+    )
+  )
+}
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # assign best LLH iter from LHS to a single param vector (stored as a list)
 
@@ -2738,14 +2764,20 @@ fcn_ets_reshape_plot <- function(sel_plot_var,
 
 fcn_add_caption_l_fit_param <- function(list_fit_param,joint_pars,
                                         foi_opt="const") {
+  
   list_fit_param$l_joint_fit_captions$par_names <- paste0( 
     paste0(gsub("_","",
                 gsub("Sub_Saharan_Africa","SSAfr",
                      gsub("Bangladesh","BGD", 
                           gsub("Pakistan","PAK", 
-                               gsub("India","IND", gsub("foi.init.|baseval|slow_progr_","", 
+                               gsub("India","IND", 
+                                    gsub("foi.init.","", 
                          names(unlist(list_fit_param[joint_pars$fit_param_names])) ))))) ),
            signif(unlist(list_fit_param[joint_pars$fit_param_names]),2)),collapse="_")
+  
+  list_fit_param$l_joint_fit_captions$par_names <- gsub("slow_progr","slowprogr",
+                                                        list_fit_param$l_joint_fit_captions$par_names)
+    
   # list_fit_param$l_joint_fit_captions$log_flag=F
   list_fit_param$foi_opt = foi_opt
   list_fit_param$full_path <- paste0(c("output/inflow_progr_immigr/manual_fits/foi_",
@@ -3068,6 +3100,7 @@ fcn_CoB_prevalence_plot <- function(list_joint_fit_captions,
   # message(paste0(dim(cob_matr_pop_dyn),collapse=","))
   
   if (grepl("last|stat|end",plot_params$plot_type)) {
+    
     l_preval_t_end <- lapply(1:3, function(x) 
       100*joint_sol[plot_params$statplot_sel_year,(1:joint_params$n_age)+x*joint_params$n_age]/
         cob_matr_pop_dyn[plot_params$statplot_sel_year,] ) 
@@ -3079,9 +3112,10 @@ fcn_CoB_prevalence_plot <- function(list_joint_fit_captions,
       Ls=l_preval_t_end[[1]],
       Lf=l_preval_t_end[[2]]) %>%
       pivot_longer(!age) %>%
-    ggplot(aes(x=age,y=value)) + facet_wrap(~name,scales = "free_y") +
+    ggplot(aes(x=age,y=value)) + facet_wrap(~name,scales="free_y") +
       geom_point(alpha=1/2) + geom_line() + ylab("% popul") +
-      scale_y_continuous(limits = c(0,NA)) +
+      scale_y_continuous(limits=c(0,NA)) +
+      ggtitle(paste0(sel_eth," prevalence % by age (fast and slow infections)")) +
       theme_bw() + joint_params$standard_theme
     
     # par(mfrow=c(1,2))
