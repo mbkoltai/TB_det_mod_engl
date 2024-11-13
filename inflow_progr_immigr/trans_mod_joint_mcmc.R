@@ -33,25 +33,19 @@ l_mcmc_loop$hist <- c("manual","last_mcmc")[2]
 l_mcmc_loop <-  fcn_set_l_mcmc_all_param(
     df_mcmc = list(if (exists("df_mcmc_params")) {df_mcmc_params} else {NA},
                    NA)[[ifelse(grepl("last",l_mcmc_loop$hist),1,2)]],
-    l_prior_means=list(list(p_F=0.5, sigma_F=1/2,
-                            slowprogr_baseval=1/100, slow_progr_expdep=0.02,
-                            k_recov=1,
-          foi_init=list(
-              "India"=0.12,"Pakistan"=0.18,
-              "Bangladesh"=0.14,
-              "Sub_Saharan_Africa"=0.15)),NA)[[ifelse(grepl("manual",l_mcmc_loop$hist),1,2)]],
+    l_prior_means=list(create_named_fit_param_list(
+      c( 0.455,0.59,0.012,0.0155, 0.74,  0.19,0.133,0.117,0.167) ),
+      NA)[[ifelse(grepl("manual",l_mcmc_loop$hist),1,2)]],
     fit_param_names = joint_CoB_UK_params$fit_param_names,
     folder_path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/",
     cntr_names = names(l_cntr_spec_params),
     upper_lim_pars = c("p_F"=2,"slow_progr_expdep"=1/3), # "sigma_F"=2,
     lower_lim_pars = c("p_F"=0, "sigma_F"=0.15,"k_recov"=1/3),
     foi_lowerlim_vals = 0, foi_upperlim_vals=0.65,
-    rel_step_size=if (grepl("man",l_mcmc_loop$hist)) {
-      1/1e5   # # 1/3.5e6 # 1/6e8
-      } else { apply(df_mcmc_params %>% 
-              select(contains(joint_CoB_UK_params$fit_param_names)),2,sd)}, 
+    rel_step_size=fcn_calc_mcmc_sd(step_opt=l_mcmc_loop$hist,sd_scale=1/1e3, # step_size=1/1e5
+      df_mcmc=df_mcmc_params %>% select(contains(joint_CoB_UK_params$fit_param_names))),
     covar_use_flag=T,
-    covar_start=10, covar_range=10, covar_def_weight=0.05,
+    covar_start=5, covar_range=10, covar_def_weight=0.05,
     use_trunc_distrib=T)
 
 ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -72,7 +66,7 @@ df_mcmc_params <- fcn_run_mcmc(
                    list_cntr_spec=l_cntr_spec_params,
                    niter=500,
                    l_adapt=list("adapt_T_F"=T,"epsilon"=1/1e4,
-                                "exp_acc_rate"=1/4,"start"=20,"max_scaling"=3),
+                                "exp_acc_rate"=0.23,"start"=5,"max_scaling"=3),
                    print_freq_every_nth = c(1,10), # display every nth acc / rejected parsets
                    print_flags_acc_rej=c(T,T) )
 toc()

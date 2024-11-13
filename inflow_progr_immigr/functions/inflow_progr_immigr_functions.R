@@ -969,9 +969,12 @@ fcn_set_l_mcmc_covar_params <- function(list_mcmc,
                                         use_trunc_distrib) {
   # list_mcmc <- list()
   list_mcmc$rel_step_size <- rel_step_size # 0.0001/5 # 5e-06
-  list_mcmc$priors$SD <- with(list_mcmc, lapply( priors$means, function(x) if (length(x)>1) { 
-    lapply(x, function(x_l) x_l*rel_step_size)} else { x*rel_step_size } ))
-  
+  if (length(rel_step_size)==1) {
+    list_mcmc$priors$SD <- with(list_mcmc, lapply( priors$means, function(x) if (length(x)>1) { 
+      lapply(x, function(x_l) x_l*rel_step_size)} else { x*rel_step_size } ))
+  } else {
+    list_mcmc$priors$SD <- create_named_fit_param_list(rel_step_size)
+  }
   
   # covariance matrix: shld it be used?
   list_mcmc$covar_use_flag <- covar_use_flag # T
@@ -990,6 +993,17 @@ fcn_set_l_mcmc_covar_params <- function(list_mcmc,
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### calc SD or single stepsize from mcmc results ------------------------
+
+fcn_calc_mcmc_sd <- function(df_mcmc,fit_param_names,step_opt,step_size,sd_scale=1) {
+if (grepl("man",step_opt)) {
+          out_step_size <- step_size   # # 1/3.5e6 # 1/6e8
+      } else { 
+          out_step_size <- apply(df_mcmc,2,sd)*sd_scale
+      }
+  return(out_step_size)
+}
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### set all mcmc params ------------------------
 
@@ -2653,6 +2667,8 @@ create_named_fit_param_list <- function(par_vals,
     names(par_vals) <- c("p_F","sigma_F","slowprogr_baseval","slow_progr_expdep","k_recov",
                    "foi_India","foi_Pakistan","foi_Bangladesh","foi_SubSahAfrica")
   }
+  
+  
   
   list(
     p_F = as.numeric(par_vals["p_F"]),
