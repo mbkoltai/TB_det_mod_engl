@@ -110,7 +110,8 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # assign the fitting params
 l_mcmc_loop <- list()
-l_mcmc_loop$init_guess = list(p_F=command_arg_vals[1], # 0.23
+l_mcmc_loop$init_guess = list(
+                    p_F=command_arg_vals[1], # 0.23
                     sigma_F=command_arg_vals[2], # 0.26
                     slowprogr_baseval=command_arg_vals[3], # 1/1e4
                     slow_progr_expdep=command_arg_vals[4], # 0.1
