@@ -627,7 +627,8 @@ fcn_params_list_create <- function(max_age,max_t_fromimmigr,age_bracket_size,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### create the progression vector (sigma_F/sigma_S and matrices from scalars
 
-fcn_create_progr_vect_matr <- function(l_params,default_params) {
+fcn_create_progr_vect_matr <- function(l_params,
+                                      default_params) {
   
   l_params$sigma_S_vals <- with(l_params,
                                 slowprogr_baseval*exp(slow_progr_expdep*(0:(default_params$n_age-1))))
@@ -635,7 +636,7 @@ fcn_create_progr_vect_matr <- function(l_params,default_params) {
                                   ncol=default_params$n_dim)
   l_params$K_progr_fast <- l_params$K_progr_slow
   diag(l_params$K_progr_slow) = with(l_params,-rep(sigma_S_vals,
-                                                   default_params$max_t/default_params$d_age))
+                                      default_params$max_t/default_params$d_age))
   diag(l_params$K_progr_fast) = with(l_params,
                                      -rep(sigma_F,default_params$n_dim))
   
@@ -1061,6 +1062,7 @@ fcn_set_l_mcmc_all_param <- function(df_mcmc=NA,
   
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # generate proposal distrib, using multivariate normal distr --------------
 
@@ -1493,6 +1495,7 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
                                              list_cntr_spec_params,
                                              list_ets_all_cntrs,
                                              flag_reshape) {
+  
   if (is.na(model_type)) { model_type=joint_params$CoB_model_type }
   ethn_names <- names(list_ets_all_cntrs)
   
@@ -1966,9 +1969,13 @@ fcn_df_mcmc_filename <- function(foldername,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # PLOT
-fcn_caterpillar_plot <- function(datafr_mcmc,list_mcmc,joint_params,cntr_names) {
+fcn_caterpillar_plot <- function(datafr_mcmc,
+                          list_mcmc,
+                          joint_params,
+                          cntr_names,
+                          plot_opts) { # =list(show_LLH=F,geom_point=F)
   
-  datafr_mcmc[-(1:list_mcmc$n_burn_in),] %>%
+df_caterpillar <- datafr_mcmc[-(1:list_mcmc$n_burn_in),] %>%
     # select(!contains("exp_last")) %>% 
     select(!contains("LLH_sum")) %>% 
     select(!contains("prior")) %>%
@@ -1981,19 +1988,41 @@ fcn_caterpillar_plot <- function(datafr_mcmc,list_mcmc,joint_params,cntr_names) 
            type=factor(type,levels=c("LLH", # "foi_init",
                      list_mcmc$fit_col_names) ), # [!grepl("foi_init",list_mcmc$fit_col_names)]
            ethn=factor(ifelse(grepl("LLH",type),gsub(".*\\.", "", name),"JOINT"), # foi_init|
-                       levels=c("JOINT",cntr_names )) ) %>% 
-    ggplot(aes(x=n_it,y=value,group=name,color=ethn)) + 
+                       levels=c("JOINT",cntr_names )) ) 
+    
+  # print(plot_opts$geom_point)
+  if (!plot_opts$show_LLH) {
+    df_caterpillar <- df_caterpillar %>%
+      filter(!type %in% "LLH")
+  }
+  
+p <- df_caterpillar %>%
+ggplot(aes(x=n_it,y=value,group=name,color=ethn)) + 
     facet_wrap(~type,scales="free_y") +
     geom_line(linewidth=1/3) + 
-    xlab("") + labs(caption=gsub("foi_init.India","\nfoi_init.India",
-                                 gsub("foi_exp_last_yrs.India","\nfoi_exp_last_yrs.India",
-                                      list_mcmc$param_caption)),color="") +
-    scale_size_manual(values=c(0,1)) + 
+    xlab("") + 
+    labs(caption=gsub("foi_init.India","\nfoi_init.India",
+            gsub("foi_exp_last_yrs.India","\nfoi_exp_last_yrs.India",
+            list_mcmc$param_caption)),color="") +
     scale_color_manual(values=c("JOINT"="black",
-                                "India"="red","Pakistan"="darkorange",
-                                "Bangladesh"="violet","Sub_Saharan_Africa"="blue")) + 
+          "India"="red","Pakistan"="darkorange",
+          "Bangladesh"="violet","Sub_Saharan_Africa"="blue")) +
+    scale_size_manual(values=c(0,1)) + 
     ylab("") + theme_bw() + 
     joint_params$standard_theme + theme(legend.position="top")
+
+if (plot_opts$geom_point) {
+  p <- p + geom_point(shape=21,show.legend = F)
+}
+
+# if (plot_opts$show_LLH) {
+# p <- p + scale_color_manual(values=c("JOINT"="black",
+#           "India"="red","Pakistan"="darkorange",
+#           "Bangladesh"="violet","Sub_Saharan_Africa"="blue"))
+# }
+
+p
+
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -2050,10 +2079,10 @@ df_plot <- datafr_mcmc[-(1:list_mcmc$n_burn_in),] %>%
 # PLOT
 df_plot %>%
 ggplot() + facet_wrap(~name,scales="free_x",ncol = 4) +
-  geom_histogram(aes(x=value),fill="lightgrey",color="black",linewidth=1/3) +
+  geom_histogram(aes(x=value),fill="lightgrey",color="black",linewidth=1/6) +
   # geom_vline(data=df_vline_prior,aes(xintercept=value,color="prior")) +
   geom_text(data=df_vline_prior,aes(x=(med_val+min_val)/2,
-    y=n_samples/3,label=paste0("prior: ",prior_val),color="prior"),show.legend = F) + 
+    y=n_samples/10,label=paste0("prior: ",prior_val),color="prior"),show.legend = F) + 
   geom_vline(data=df_vline_post,aes(xintercept=mean,color="mean of \nposterior")) +
   scale_y_continuous(expand=expansion(mult=c(1/100,1/20))) +
   scale_color_manual(values=c("prior"="blue","mean of \nposterior"="red")) + 
@@ -2144,21 +2173,25 @@ p
 
 fcn_plot_multiple_joint_fits <- function(
     list_post_sample_results,
+    joint_params,
+    list_mcmc_loop,  
+    list_cntr_spec_params,
     list_ets_data,
     sel_var, x_var=NULL, facet_2nd_var="year",
     flag_aggreg_age=F,k_age=NA,
-    llh_label_y=0.75,hjust_val=-0.002,geomtext_size=4,
-    flag_xlab="", flag_ets_line=F, flag_log_y=F,
-    list_mcmc_loop,  
-    list_cntr_spec_params,
-    plot_theme) {
+    llh_label_y=0.75,hjust_val=(-0.002),geomtext_size=4,
+    flag_xlab="",
+    flag_ets_line=F,
+    flag_log_y=F) {
   
+  plot_theme <- joint_params$plot_theme
   # list_post_sample_results=list_mcmc_loop$l_post_sample_results
   
   if (is.null(x_var)) {x_var=sel_var}
   
   df_ets <- fcn_ets_reshape_plot(sel_plot_var=sel_var,
-                                 list_ets_plot = list_ets_data) 
+                                 list_ets_plot = list_ets_data,
+                                 joint_pars = joint_params)
   
   # print(df_ets)
   
@@ -2461,8 +2494,23 @@ fcn_run_mcmc <- function(list_mcmc_params,
           # use covar matrix
           l_int_mcmc$covar_rows <- c(list_mcmc_params$covar_start:k_iter)
           # max(list_mcmc_params$covar_start, k_iter-list_mcmc_params$covar_range)
-          l_int_mcmc$covar_matr_mcmc <- cov( mcmc_dataframe[list_mcmc_params$covar_start:k_iter,] %>% 
-                        filter(ACCEPT) %>% select(list_mcmc_params$fit_col_names) )
+          cov_df <- cov( mcmc_dataframe[list_mcmc_params$covar_start:k_iter,] %>% 
+                        filter(ACCEPT) %>% select(list_mcmc_params$fit_col_names) ) # 
+          # set covars for indep params to 0
+          foi_params <- grep("foi", colnames(cov_df), value = TRUE)
+          cov_df <- matrix(rnorm(n=81),nrow = 9)
+          colnames(cov_df) <- names(unlist(l_mcmc_loop$priors$means))
+          rownames(cov_df) <- names(unlist(l_mcmc_loop$priors$means))
+          # Find column names containing 'foi'
+          foi_params <- grep("foi", colnames(cov_df), value = TRUE)
+          diag_cov_df <- diag(cov_df)
+          cov_df[foi_params,foi_params] <- 0
+          diag(cov_df) <- diag_cov_df
+
+          l_int_mcmc$covar_matr_mcmc <- cov_df
+          # check covar matr
+          # print(signif(l_int_mcmc$covar_matr_mcmc,3))
+          
         } else {
           # use default cov matrix (first n iters)
           l_int_mcmc$covar_matr_mcmc <- list_mcmc_params$covar_matr_def
@@ -2471,7 +2519,8 @@ fcn_run_mcmc <- function(list_mcmc_params,
         
         # l_int_mcmc$acc_rate = l_int_mcmc$k_acc/k_iter
         # adaptive step size
-        if (list_mcmc_params$l_adapt$adapt_T_F & l_int_mcmc$k_acc > list_mcmc_params$l_adapt$start ) {
+        if (list_mcmc_params$l_adapt$adapt_T_F & 
+            l_int_mcmc$k_acc > list_mcmc_params$l_adapt$start ) {
           list_mcmc_params$l_adapt$scaling_fact <- exp( log(list_mcmc_params$l_adapt$scaling_fact) + 
                                 ( (1 - list_mcmc_params$l_adapt$epsilon)^k_iter)*( l_int_mcmc$acc_rate - 
                                 list_mcmc_params$l_adapt$exp_acc_rate) )
@@ -2479,7 +2528,7 @@ fcn_run_mcmc <- function(list_mcmc_params,
           list_mcmc_params$l_adapt$scaling_fact <- min( c(list_mcmc_params$l_adapt$max_scaling,
                                                           list_mcmc_params$l_adapt$scaling_fact) )
         }
-        
+        # print(list_mcmc_params$l_adapt$scaling_fact)
         
         # generate proposal distribution
         l_int_mcmc$proposedx <- fcn_prop_distrib_covar(list_mcmc_loop=list_mcmc_params,
@@ -2661,28 +2710,21 @@ fcn_assign_single_paramvect_from_mcmc <- function(datafr_mcmc,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 
 create_named_fit_param_list <- function(par_vals,
-                              par_names=NA) {
+                              par_names=NA,
+                              cntr_names=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
   
-  if (is.na(par_names)) {
+  if (all(is.na(par_names))) {
     names(par_vals) <- c("p_F","sigma_F","slowprogr_baseval","slow_progr_expdep","k_recov",
-                   "foi_India","foi_Pakistan","foi_Bangladesh","foi_SubSahAfrica")
+                   "foi_India","foi_Pakistan","foi_Bangladesh","foi_Sub_Saharan_Africa")
+  } else {
+    names(par_vals) <- c(par_names[-length(par_names)],paste0("foi_",cntr_names))
   }
-  
-  
-  
-  list(
-    p_F = as.numeric(par_vals["p_F"]),
-    sigma_F = as.numeric(par_vals["sigma_F"]),
-    slowprogr_baseval = as.numeric(par_vals["slowprogr_baseval"]),
-    slow_progr_expdep = as.numeric(par_vals["slow_progr_expdep"]),
-    k_recov = as.numeric(par_vals["k_recov"]),
-    foi_init = list(
-      "India" = as.numeric(par_vals["foi_India"]),
-      "Pakistan" = as.numeric(par_vals["foi_Pakistan"]),
-      "Bangladesh" = as.numeric(par_vals["foi_Bangladesh"]),
-      "Sub_Saharan_Africa" = as.numeric(par_vals["foi_SubSahAfrica"])
-    )
-  )
+
+  joint_pars <- (par_vals[!grepl("foi",names(par_vals))])
+  foi_pars <- as.list(par_vals[grepl("foi",names(par_vals))]); names(foi_pars) <- cntr_names
+
+  # return
+  return( c( as.list(joint_pars), list("foi_init" = foi_pars) ))
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###

@@ -34,23 +34,12 @@ ggplot(aes(x=n_t_5yr,y=value)) + facet_grid(eth~year,scales = "free_y") +
 # assign fitting params manually
 if (F) {
   l_trans_mod_fitpars <- fcn_add_caption_l_fit_param(
+    joint_pars = joint_CoB_UK_params,
     list_fit_param = create_named_fit_param_list(
-      c( 0.4549,0.5932,0.01242,0.01545, k_recov=0.7362,  0.1903,0.1326,0.1167,0.1671 # 0.7362
-        # 0.452,0.578,0.01227,0.01663,0.7403,0.1889,0.1294,0.1173,0.1617
-        )),
-    joint_pars = joint_CoB_UK_params)
+      par_vals = c(0.5013,1.022,0.005263,0.02282,0.4725,  0.3468,0.1027,0.08732,0.1408),
+      par_names = joint_CoB_UK_params$fit_param_names,
+      cntr_names=names(l_cntr_spec_params)) )
 }
-
-# list(p_F=0.4549,
-#      sigma_F=0.5932,
-#      slowprogr_baseval=0.01242,
-#      slow_progr_expdep=0.01545,
-#      k_recov=0.7362,
-#      foi_init=list("India"=0.1903,
-#                    "Pakistan"=0.1326,
-#                    "Bangladesh"=0.1167,
-#                    "Sub_Saharan_Africa"=0.1671) )
-
 
 # assign fitting params from MCMC sampling (mean of last n / range of rows)...
 if (F) {
@@ -59,7 +48,7 @@ if (F) {
     joint_param = joint_CoB_UK_params,
     cntr_names = names(l_cntr_spec_params),
     sel_opt=list("type"=c("last_n","range")[1],
-                  "n_sel"=50,"min_max"=c(700,1000)))
+                  "n_sel"=200)) # ,"min_max"=c(700,1000)
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -95,6 +84,7 @@ unlist(lapply(names(l_cntr_spec_params),
 }
 
 # plot total numbers in ETS vs model
+if (F){
 fcn_plot_all_eth_ets_model_yearly_total(
   list_model_incid = l_incid_age_tfrom_imm,
   y_text_adj = 0.1,
@@ -107,6 +97,8 @@ if (F) {
            "all_eth_totals_fit_Ltypes.png",collapse="") %>% 
     ggsave(width=44,height=22,units="cm")
 }
+}
+
 
 ########################## ########################## ##########################
 ########################## ########################## ##########################
@@ -152,7 +144,7 @@ if (F) {
 l_trans_mod_fitpars$l_joint_fit_captions$x_sel=c("India",
                                                  "Pakistan",
                                                  "Bangladesh",
-                                                 "Sub_Saharan_Africa")[4]
+                                                 "Sub_Saharan_Africa")[2]
 tic()
 l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
   sel_eth = l_trans_mod_fitpars$l_joint_fit_captions$x_sel,
@@ -163,7 +155,7 @@ toc()
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # prevalence (in CoB) in start year or its dynamics
-l_trans_mod_fitpars$l_plot_preval=list("plot_type"=c("stat","dyn")[2],
+l_trans_mod_fitpars$l_plot_preval=list("plot_type"=c("stat","dyn")[1],
                                 "var_name"=c("Ls","Lf","I")[1],
                                 "y_scale"=c("fixed","free_y")[1],
                                 "statplot_sel_year"=2020-joint_CoB_UK_params$imm_flow_sim_start_yr+1,

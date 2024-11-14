@@ -34,18 +34,19 @@ l_mcmc_loop <-  fcn_set_l_mcmc_all_param(
     df_mcmc = list(if (exists("df_mcmc_params")) {df_mcmc_params} else {NA},
                    NA)[[ifelse(grepl("last",l_mcmc_loop$hist),1,2)]],
     l_prior_means=list(create_named_fit_param_list(
-      c( 0.455,0.59,0.012,0.0155, 0.74,  0.19,0.133,0.117,0.167) ),
-      NA)[[ifelse(grepl("manual",l_mcmc_loop$hist),1,2)]],
+# signif(as.numeric(colMeans(tail(df_mcmc_params %>% select(contains(joint_CoB_UK_params$fit_param_names)),100))),2),
+      c(0.5013,1.022,0.005263,0.02282,0.4725,0.3468,0.1027,0.08732,0.1408)
+      ), NA)[[ifelse(grepl("manual",l_mcmc_loop$hist),1,2)]],
     fit_param_names = joint_CoB_UK_params$fit_param_names,
     folder_path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/",
     cntr_names = names(l_cntr_spec_params),
-    upper_lim_pars = c("p_F"=2,"slow_progr_expdep"=1/3), # "sigma_F"=2,
-    lower_lim_pars = c("p_F"=0, "sigma_F"=0.15,"k_recov"=1/3),
+    upper_lim_pars = c("p_F"=1,"slow_progr_expdep"=1/3), # "sigma_F"=2,
+    lower_lim_pars = c("sigma_F"=0.15,"k_recov"=1/3), # "p_F"=0, 
     foi_lowerlim_vals = 0, foi_upperlim_vals=0.65,
-    rel_step_size=fcn_calc_mcmc_sd(step_opt=l_mcmc_loop$hist,sd_scale=1/1e3, # step_size=1/1e5
+    rel_step_size=fcn_calc_mcmc_sd(step_opt=l_mcmc_loop$hist, sd_scale=1/5e3,step_size=1/2e4, #
       df_mcmc=df_mcmc_params %>% select(contains(joint_CoB_UK_params$fit_param_names))),
     covar_use_flag=T,
-    covar_start=5, covar_range=10, covar_def_weight=0.05,
+    covar_start=2, covar_range=2, covar_def_weight=0.05,
     use_trunc_distrib=T)
 
 ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -64,9 +65,9 @@ df_mcmc_params <- fcn_run_mcmc(
                    # !!!! FULL DATASET OR TRUNCATED?
                    list_ets_data=l_data$l_ets_plot_multi_cntr, # l_ets_truncated 
                    list_cntr_spec=l_cntr_spec_params,
-                   niter=500,
-                   l_adapt=list("adapt_T_F"=T,"epsilon"=1/1e4,
-                                "exp_acc_rate"=0.23,"start"=5,"max_scaling"=3),
+                   niter=1e3,
+                   l_adapt=list("adapt_T_F"=T,"epsilon"=1e-4,
+                                "exp_acc_rate"=0.23,"start"=2,"max_scaling"=10),
                    print_freq_every_nth = c(1,10), # display every nth acc / rejected parsets
                    print_flags_acc_rej=c(T,T) )
 toc()
@@ -97,9 +98,9 @@ if (F){
 # EVALUATE results
 
 # trace LLH of accepted parsets
-plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)  # 
+plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3) # 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 50; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 150; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/2)
@@ -128,7 +129,8 @@ if (F) {
 fcn_caterpillar_plot(datafr_mcmc = df_mcmc_params,
                      list_mcmc = l_mcmc_loop,
                      joint_params = joint_CoB_UK_params,
-                     cntr_names = names(l_cntr_spec_params))
+                     cntr_names = names(l_cntr_spec_params),
+                  plot_opts=list(show_LLH=F,geom_point=F))
 if (F) {
   paste0(l_mcmc_loop$full_path,"param_traces.png") %>%
     ggsave(width=33,height=16,units="cm")
@@ -136,9 +138,9 @@ if (F) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # histograms of parameters (what logLLH cutoff?)
-fcn_plot_mcmc_posterior_histogr(datafr_mcmc = df_mcmc_params,
-                                list_mcmc = l_mcmc_loop,
-                                joint_params = joint_CoB_UK_params)
+fcn_plot_mcmc_posterior_histogr(datafr_mcmc=df_mcmc_params,
+                                list_mcmc=l_mcmc_loop,
+                                joint_params=joint_CoB_UK_params)
 if (F) {
   paste0(l_mcmc_loop$full_path,"/param_histograms.png") %>%
     ggsave(width=33,height=16,units="cm")
@@ -151,10 +153,11 @@ df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),] %>%
   rownames_to_column(var="n_it") %>% 
   mutate(n_it=as.numeric(n_it)) %>%
   pivot_longer(!n_it) %>%
+  filter(!grepl("prior|sum",name)) %>%
 ggplot(aes(x=n_it,y=value,group=1)) + 
   facet_wrap(~name,scales="free_y") +
-  geom_line() + theme_bw() + 
-  joint_CoB_UK_params$standard_theme
+  geom_line() + geom_point(shape=21,alpha=1/3) +
+  theme_bw() + joint_CoB_UK_params$standard_theme
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # FOI separately
@@ -213,14 +216,14 @@ l_mcmc_loop$l_post_sample_results = fcn_sample_poster_run_sims(
 # log_flag=F
 fcn_plot_multiple_joint_fits(sel_var="n_t_5yr",
                              list_post_sample_results = l_mcmc_loop$l_post_sample_results,
-                             # l_data$l_ets_plot_multi_cntr l_ets_truncated
-                             list_ets_data=l_data$l_ets_plot_multi_cntr, 
-                             llh_label_y=0.9,flag_xlab = "yrs-since-entry",
-                             hjust_val=0.12,geomtext_size=4,
-                             flag_log_y=F,flag_ets_line=T,
                              list_mcmc_loop=l_mcmc_loop,
                              list_cntr_spec_params=l_cntr_spec_params,
-                             plot_theme=joint_CoB_UK_params$standard_theme)
+                             joint_params=joint_CoB_UK_params,
+                             # l_data$l_ets_plot_multi_cntr l_ets_truncated
+                             list_ets_data=l_data$l_ets_plot_multi_cntr, 
+                             llh_label_y=0.9,flag_xlab="yrs-since-entry",
+                             hjust_val=0.12,geomtext_size=4,
+                             flag_log_y=F,flag_ets_line=T)
 # SAVE
 if (F) {
   paste0(l_mcmc_loop$full_path,"sampling_from_post_TSINCE.png") %>% 
@@ -230,13 +233,13 @@ if (F) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by AGE (facets by years, x-axis age)
 fcn_plot_multiple_joint_fits(list_post_sample_results = l_mcmc_loop$l_post_sample_results,
+                             list_mcmc_loop=l_mcmc_loop,
+                             list_cntr_spec_params=l_cntr_spec_params,
+                             joint_params=joint_CoB_UK_params,
                              # l_data$l_ets_plot_multi_cntr, l_ets_truncated
                              list_ets_data=l_data$l_ets_plot_multi_cntr, 
                              llh_label_y=1,
-                             sel_var="age", flag_ets_line=T,
-                             list_mcmc_loop=l_mcmc_loop,
-                             list_cntr_spec_params=l_cntr_spec_params,
-                             plot_theme=joint_CoB_UK_params$standard_theme)
+                             sel_var="age", flag_ets_line=T)
 # SAVE
 if (F) {
   paste0(l_mcmc_loop$full_path, "sampling_from_post_AGE.png") %>% 
