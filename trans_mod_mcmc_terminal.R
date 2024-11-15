@@ -102,12 +102,12 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
   foi_sel_opt=c("const","exp")[command_arg_vals[["foi_sel_opt"]]],
   CoB_model_type = joint_CoB_UK_params$CoB_model_type,
   cntr_names = names(l_cntr_spec_params),
-  upper_lim_pars = c(# "p_F"=command_arg_vals[[11], # 1
-                     # "sigma_F"=command_arg_vals[[12], # 1
-                     "slow_progr_expdep"=command_arg_vals[["slowprogrexpdep_uplim"]]), # 1/3
-  lower_lim_pars = c( # "p_F"=command_arg_vals[[14], # 1/10
-                      # "sigma_F"=command_arg_vals[[15], # 1/6
-                     "k_recov"=command_arg_vals[["krecov_lowlim"]]), # 1/10
+  upper_lim_pars = c(
+    "p_F"=command_arg_vals[["p_F_uplim"]],
+    "slow_progr_expdep"=command_arg_vals[["slowprogrexpdep_uplim"]]
+    # "sigma_F"=command_arg_vals[[12]
+                    ),
+  lower_lim_pars = c("k_recov"=command_arg_vals[["krecov_lowlim"]]), # 1/10
   foi_upperlim_vals=command_arg_vals[["foi_uplim_vals"]], # 0.65
   foi_lowerlim_vals = command_arg_vals[["foi_lowlim_vals"]], # 0.06
   rel_step_size=command_arg_vals[["rel_step_size"]], #  1e-05 # 1/3.5e6 # 1/6e8
