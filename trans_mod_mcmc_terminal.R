@@ -85,7 +85,7 @@ l_mcmc_loop$init_guess = list(
                     foi_init=list("India"=command_arg_vals[["foi_init_India"]], # 0.3
                                   "Pakistan"=command_arg_vals[["foi_init_Pak"]], # 0.33
                                   "Bangladesh"=command_arg_vals[["foi_init_Bangl"]], # 0.08
-                                  "Sub_Saharan_Africa"=command_arg_vals[["Sub_Saharan_Africa"]]) # 0.25
+                                  "Sub_Saharan_Africa"=command_arg_vals[["foi_init_SSAfr"]]) # 0.25
                     )
 
 # message("l_mcmc_loop$init_guess created")
