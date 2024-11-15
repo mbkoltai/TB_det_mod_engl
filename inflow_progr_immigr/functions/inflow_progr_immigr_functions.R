@@ -2429,32 +2429,52 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### calculate param LLHs from priors
-calc_prior_prob <- function(prop_par,prior_means,
-         prior_SD,param_up_lims,
-         alpha_par=2) {
-  # return probabilities
-  probs <- c(
-    # (1) p_F
-    dbeta(x=prop_par["p_F"],shape1=alpha_par,
-          shape2=alpha_par*(1-prior_means["p_F"])/prior_means["p_F"]),
-    # (2) sigma_F ~ exp(log(1/5) + rnorm(1,mean=0,sd=1/3))
-    dnorm(x=log(prop_par["sigma_F"]),mean=log(prior_means["sigma_F"]),
-          sd=abs(log(prior_means["sigma_F"])) ), # prior_SD["sigma_F"])
-    # (3) sigma_S (baseline) ~ exp(-log(300)+rnorm(1,mean=0,sd=1/2))
-    dnorm(x=log(prop_par["slowprogr_baseval"]),
-          mean=log(prior_means["slowprogr_baseval"]),
-          sd=abs(log(prior_means["slowprogr_baseval"])) ),
-    # (4) age dependence of slow progression over the age of 60
-    dunif(prop_par["slow_progr_expdep"],
-          min=0,max=param_up_lims["slow_progr_expdep"]) # ,
-    # (5) initial foi_init
-  )
-  
-  for (k_name in grep("foi",names(prop_par),value=T)) {
+calc_prior_prob <- function(prop_par,
+                          prior_means,
+                          prior_SD,
+                          param_up_lims,
+                          alpha_par=2) {
+  probs <- c()
+  for (k_name in names(prop_par) ) {
+    # FOI and exp_dep uniform
+    if (grepl("foi|slow_progr_expdep",k_name)) {
     probs[k_name] <- dunif(prop_par[k_name], min=0,max=param_up_lims[k_name]) 
+    } else {
+      # p_F beta distrib
+    if (grepl("p_F",k_name)) {
+    probs[k_name] <- dbeta(x=prop_par[k_name],shape1=alpha_par,
+          shape2=alpha_par*(1-prior_means[k_name])/prior_means[k_name]) 
+    } else {
+      # others log-normal
+    probs[k_name] <- dnorm(x=log(prop_par[k_name]),mean=log(prior_means[k_name]),
+          sd=1 )
+    }
   }
+    }
   return(probs)
 }
+
+  # return probabilities
+  # probs <- c(
+  #   # (1) p_F
+  #   dbeta(x=prop_par["p_F"],shape1=alpha_par,
+  #         shape2=alpha_par*(1-prior_means["p_F"])/prior_means["p_F"]),
+  #   # (2) sigma_F ~ exp(log(1/5) + rnorm(1,mean=0,sd=1/3))
+  #   dnorm(x=log(prop_par["sigma_F"]),mean=log(prior_means["sigma_F"]),
+  #         sd=1 ), # prior_SD["sigma_F"]) # abs(log(prior_means["sigma_F"]))
+  #   # (3) sigma_S (baseline) ~ exp(-log(300)+rnorm(1,mean=0,sd=1/2))
+  #   dnorm(x=log(prop_par["slowprogr_baseval"]),
+  #         mean=log(prior_means["slowprogr_baseval"]),
+  #         sd=1 ), # abs(log(prior_means["slowprogr_baseval"]))
+  #   # (4) age dependence of slow progression over the age of 60
+  #   dunif(prop_par["slow_progr_expdep"],
+  #         min=0,max=param_up_lims["slow_progr_expdep"]) # ,
+  #   # (5) initial foi_init
+  # )
+  # 
+  # for (k_name in grep("foi",names(prop_par),value=T)) {
+  #   probs[k_name] <- dunif(prop_par[k_name], min=0,max=param_up_lims[k_name]) 
+  # }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### RUN MCMC LOOP -------------------------
@@ -2625,25 +2645,26 @@ fcn_run_mcmc <- function(list_mcmc_params,
                            prior_SD=list_mcmc_params$priors$SD,
                            param_up_lims=list_mcmc_params$priors$param_upper_lims) )
     
-    print(all_prior_LLHs)
+    if (any(is.infinite(all_prior_LLHs))) {
+      print("infinite prob from prior")
+      # all_prior_LLHs[is.infinite(all_prior_LLHs)] <- 0
+    }
+    # print(all_prior_LLHs)
     
-    mcmc_dataframe$prior_LLH[k_iter] = sum(
-      log( calc_prior_prob(prop_par=l_int_mcmc$proposedx, 
-                           prior_means=unlist(list_mcmc_params$priors$means), 
-                           prior_SD=list_mcmc_params$priors$SD,
-                           param_up_lims=list_mcmc_params$priors$param_upper_lims) ) )
+    mcmc_dataframe$prior_LLH[k_iter] = sum(all_prior_LLHs)
     # sum of likelihoods
     mcmc_dataframe$LLH_sum[k_iter] = sum( unlist(lapply(names(list_cntr_spec), 
                                function(x) l_int_mcmc$l_incid_age_tfrom_imm[[x]]$LLH)) )
     mcmc_dataframe[k_iter,"post_LLH"] = mcmc_dataframe$LLH_sum[k_iter] + 
       mcmc_dataframe$prior_LLH[k_iter]
+    
     # infinite LLH values
-    if ( is.infinite(mcmc_dataframe$prior_LLH[k_iter]) | 
-         is.na(mcmc_dataframe$prior_LLH[k_iter]) | 
-         is.nan(mcmc_dataframe$prior_LLH[k_iter]) ) {
-      message("parameter likelihood wrt prior non-numeric!") 
-      print(signif(unlist(l_int_mcmc$proposedx),4))
-    }
+    # if ( is.infinite(mcmc_dataframe$prior_LLH[k_iter]) | 
+    #      is.na(mcmc_dataframe$prior_LLH[k_iter]) | 
+    #      is.nan(mcmc_dataframe$prior_LLH[k_iter]) ) {
+    #   message("parameter likelihood wrt prior non-numeric!") 
+    #   print(signif(unlist(l_int_mcmc$proposedx),4))
+    # }
     
     # score
     if (k_iter==1) { l_int_mcmc$A=1 } else {
