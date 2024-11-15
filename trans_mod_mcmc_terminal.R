@@ -54,10 +54,12 @@ source("inflow_progr_immigr/functions/main_fcns.R")
 # output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/logs/output_nocovarFOI.log 2>&1 &
 #
 # print arguments
-print("# cmd line arguments:"); print(length(commandArgs(trailingOnly=TRUE)))
-# what are the cmd line args?
-command_arg_vals <- as.numeric(parse_args(commandArgs(trailingOnly = TRUE)))
-print("# cmd line arguments:"); print(paste0(command_arg_vals,collapse = " | "))
+# print("# cmd line arguments:"); print(length(commandArgs(trailingOnly=TRUE)))
+# # what are the cmd line args?
+# command_arg_vals <- as.numeric(parse_args(commandArgs(trailingOnly = TRUE)))
+# print("# cmd line arguments:"); print(paste0(command_arg_vals,collapse = " | "))
+command_arg_vals <- parse_args(commandArgs(trailingOnly = TRUE)) # as.numeric
+print("# values:"); print(paste0(command_arg_vals,collapse=" | "))
 
 if (T) {
   
