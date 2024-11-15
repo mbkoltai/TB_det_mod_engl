@@ -1995,7 +1995,22 @@ df_caterpillar <- datafr_mcmc[-(1:list_mcmc$n_burn_in),] %>%
     df_caterpillar <- df_caterpillar %>%
       filter(!type %in% "LLH")
   }
-  
+
+if (plot_opts$mean_norm) {
+    df_caterpillar <- df_caterpillar %>%
+  group_by(name) %>%
+  mutate(mean_val=mean(value),
+        value=value/ifelse(grepl("LLH",type),1,mean_val))
+    
+    df_caterpillar_means <- df_caterpillar %>%
+                group_by(type) %>%
+                summarise(mean_vals=unique(mean_val),
+                  y_min=(1+min(value))/2)
+    # print(df_caterpillar_means)
+  }
+
+# y_val <- ifelse(plot_opts$mean_norm,"norm_val")
+
 p <- df_caterpillar %>%
 ggplot(aes(x=n_it,y=value,group=name,color=ethn)) + 
     facet_wrap(~type,scales="free_y") +
@@ -2012,14 +2027,17 @@ ggplot(aes(x=n_it,y=value,group=name,color=ethn)) +
     joint_params$standard_theme + theme(legend.position="top")
 
 if (plot_opts$geom_point) {
-  p <- p + geom_point(shape=21,show.legend = F)
+  p <- p + geom_point( # aes(x=n_it,y=value,group=name,color=ethn),
+                  alpha=1/2,shape=21,show.legend=F)
 }
 
-# if (plot_opts$show_LLH) {
-# p <- p + scale_color_manual(values=c("JOINT"="black",
-#           "India"="red","Pakistan"="darkorange",
-#           "Bangladesh"="violet","Sub_Saharan_Africa"="blue"))
-# }
+if (plot_opts$mean_norm) {
+p <- p + 
+  geom_text(data=df_caterpillar_means,
+              aes(x=10,y=y_min,group=1,
+                label=paste0("μ=",signif(mean_vals,3))),
+    color="blue",size=5)
+}
 
 p
 

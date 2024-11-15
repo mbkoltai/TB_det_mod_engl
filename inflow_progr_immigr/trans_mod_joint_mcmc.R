@@ -95,12 +95,12 @@ if (F){
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# EVALUATE results
+# EVALUATE MCMC results ---------------
 
 # trace LLH of accepted parsets
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3) # 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 150; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 170; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/2)
@@ -112,7 +112,7 @@ l_mcmc_loop <- fcn_appendto_l_mcmc_loop(
                     joint_par=joint_CoB_UK_params)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# save mcmc evolution
+# save mcmc evolution ---------------
 if (F) {
   dir.create(path = l_mcmc_loop$full_path)
   png(paste0(l_mcmc_loop$full_path,"/mcmc_thread_llh.png"),
@@ -125,19 +125,21 @@ if (F) {
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# caterpillar plot
+# caterpillar plot ---------------
+
 fcn_caterpillar_plot(datafr_mcmc = df_mcmc_params,
                      list_mcmc = l_mcmc_loop,
                      joint_params = joint_CoB_UK_params,
                      cntr_names = names(l_cntr_spec_params),
-                  plot_opts=list(show_LLH=F,geom_point=F))
+                     plot_opts=list(show_LLH=F,geom_point=T,
+                                mean_norm=T))
 if (F) {
   paste0(l_mcmc_loop$full_path,"param_traces.png") %>%
     ggsave(width=33,height=16,units="cm")
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# histograms of parameters (what logLLH cutoff?)
+# histograms of parameters  ---------------
 fcn_plot_mcmc_posterior_histogr(datafr_mcmc=df_mcmc_params,
                                 list_mcmc=l_mcmc_loop,
                                 joint_params=joint_CoB_UK_params)
