@@ -33,15 +33,17 @@ l_mcmc_loop$hist <- c("manual","last_mcmc")[2]
 l_mcmc_loop <-  fcn_set_l_mcmc_all_param(
     df_mcmc = list(if (exists("df_mcmc_params")) {df_mcmc_params} else {NA},
                    NA)[[ifelse(grepl("last",l_mcmc_loop$hist),1,2)]],
+    # 
+    # signif(as.numeric(colMeans(tail(df_mcmc_params %>% 
+    # select(contains(joint_CoB_UK_params$fit_param_names)),100))),2),
     l_prior_means=list(create_named_fit_param_list(
-# signif(as.numeric(colMeans(tail(df_mcmc_params %>% select(contains(joint_CoB_UK_params$fit_param_names)),100))),2),
       c(0.5013,1.022,0.005263,0.02282,0.4725,0.3468,0.1027,0.08732,0.1408)
       ), NA)[[ifelse(grepl("manual",l_mcmc_loop$hist),1,2)]],
     fit_param_names = joint_CoB_UK_params$fit_param_names,
     folder_path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/",
     cntr_names = names(l_cntr_spec_params),
     upper_lim_pars = c("p_F"=1,"slow_progr_expdep"=1/3), # "sigma_F"=2,
-    lower_lim_pars = c("sigma_F"=0.15,"k_recov"=1/3), # "p_F"=0, 
+    lower_lim_pars = c("k_recov"=1/3), # "sigma_F"=0.15, "p_F"=0, 
     foi_lowerlim_vals = 0, foi_upperlim_vals=0.65,
     rel_step_size=fcn_calc_mcmc_sd(step_opt=l_mcmc_loop$hist, sd_scale=1/5e3,step_size=1/2e4, #
       df_mcmc=df_mcmc_params %>% select(contains(joint_CoB_UK_params$fit_param_names))),

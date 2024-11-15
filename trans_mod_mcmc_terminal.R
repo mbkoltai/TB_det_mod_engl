@@ -11,54 +11,46 @@ source("inflow_progr_immigr/functions/main_fcns.R")
 # CMD LINE ARGS
 #
 # COMMAND:
-# nohup Rscript --vanilla trans_mod_mcmc_terminal.R \
+# nohup Rscript --vanilla trans_mod_mcmc_terminal.R  \
 # p_F=0.5 \
 # sigma_F=1 \
-# slowprogr_baseval=0.0053 \
-# slow_progr_expdep=0.023 \
-# k_recov=0.47 \
+# slowprogr_baseval=0.005 \
+# slow_progr_expdep=0.02 \
+# k_recov=0.5 \
 # foi_init_India=0.35 \
 # foi_init_Pak=0.1 \
 # foi_init_Bangl=0.08 \
 # foi_init_SSAfr=0.14 \
 # foi_sel_opt=1 \
 # p_F_uplim=1 \
-# sigmaF_uplim=1 \
 # slowprogrexpdep_uplim=0.33 \
-# pF_lowlim=0.1 \
-# sigmaF_lowlim=0.16 \
 # krecov_lowlim=0.1 \
 # foi_uplim_vals=0.6 \
 # foi_lowlim_vals=0.06 \
-# rel_step_size=0.00001 \
+# rel_step_size=0.01 \
 # covar_use_flag=1 \
-# covar_start=201 \
-# covar_range=200 \
+# covar_start=2 \
+# covar_range=2 \
 # covar_def_weight=0.05 \
 # scaling_fact=1 \
 # use_trunc_distrib=1 \
-# niter=5000 \
-# print_freq_every_nth_acc=10 \
-# print_freq_every_nth_all_iter=100 \
+# niter=5 \
+# print_freq_every_nth_acc=1 \
+# print_freq_every_nth_all_iter=1 \
 # flag_init_cond=1 \
 # flag_init_cond_corr=1 \
 # print_flags_acc=1 \
 # print_flags_rej=1 \
 # truncate_ETS_data=0 \
-# truncate_by_age_ntsince=1 \
-# truncate_index=10 \
 # adapt_start=3 \
 # adapt_epsilon=1e-4 \
 # exp_acc_rate=0.23 \
-# adapt_max_scaling=10 >
+# adapt_max_scaling=10 > \
 # output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/logs/output_nocovarFOI.log 2>&1 &
-#
+
 # print arguments
-# print("# cmd line arguments:"); print(length(commandArgs(trailingOnly=TRUE)))
-# # what are the cmd line args?
-# command_arg_vals <- as.numeric(parse_args(commandArgs(trailingOnly = TRUE)))
-# print("# cmd line arguments:"); print(paste0(command_arg_vals,collapse = " | "))
 command_arg_vals <- parse_args(commandArgs(trailingOnly = TRUE)) # as.numeric
+print(command_arg_vals)
 print("# values:"); print(paste0(command_arg_vals,collapse=" | "))
 
 if (T) {
@@ -90,10 +82,6 @@ l_mcmc_loop$init_guess = list(
 
 # message("l_mcmc_loop$init_guess created")
 
-# paste0(paste0(names(l_mcmc_loop$priors$means),"=",
-#               unlist(l_mcmc_loop$priors$means)),collapse=", ")
-
-
 # set up all MCMC params
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
   l_prior_means=l_mcmc_loop$init_guess,
@@ -102,16 +90,13 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
   foi_sel_opt=c("const","exp")[command_arg_vals[["foi_sel_opt"]]],
   CoB_model_type = joint_CoB_UK_params$CoB_model_type,
   cntr_names = names(l_cntr_spec_params),
-  upper_lim_pars = c(
-    "p_F"=command_arg_vals[["p_F_uplim"]],
-    "slow_progr_expdep"=command_arg_vals[["slowprogrexpdep_uplim"]]
-    # "sigma_F"=command_arg_vals[[12]
-                    ),
+  upper_lim_pars = c("p_F"=command_arg_vals[["p_F_uplim"]],
+                     "slow_progr_expdep"=command_arg_vals[["slowprogrexpdep_uplim"]] ),
   lower_lim_pars = c("k_recov"=command_arg_vals[["krecov_lowlim"]]), # 1/10
   foi_upperlim_vals=command_arg_vals[["foi_uplim_vals"]], # 0.65
   foi_lowerlim_vals = command_arg_vals[["foi_lowlim_vals"]], # 0.06
   rel_step_size=command_arg_vals[["rel_step_size"]], #  1e-05 # 1/3.5e6 # 1/6e8
-  covar_use_flag=c(T,F)[command_arg_vals[["covar_use_flag"]]],
+  covar_use_flag=c(T,F)[command_arg_vals[["covar_use_flag"]] ],
   covar_start=command_arg_vals[["covar_start"]], # 100,200
   covar_range=command_arg_vals[["covar_range"]], # 50,100
   covar_def_weight=command_arg_vals[["covar_def_weight"]], # 0.05

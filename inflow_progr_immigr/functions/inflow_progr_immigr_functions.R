@@ -2625,6 +2625,8 @@ fcn_run_mcmc <- function(list_mcmc_params,
                            prior_SD=list_mcmc_params$priors$SD,
                            param_up_lims=list_mcmc_params$priors$param_upper_lims) )
     
+    print(all_prior_LLHs)
+    
     mcmc_dataframe$prior_LLH[k_iter] = sum(
       log( calc_prior_prob(prop_par=l_int_mcmc$proposedx, 
                            prior_means=unlist(list_mcmc_params$priors$means), 
