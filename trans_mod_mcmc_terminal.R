@@ -77,15 +77,15 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 # assign the fitting params
 l_mcmc_loop <- list()
 l_mcmc_loop$init_guess = list(
-                    p_F=command_arg_vals[[["p_F"]]], # 0.23
-                    sigma_F=command_arg_vals[[["sigma_F"]]], # 0.26
-                    slowprogr_baseval=command_arg_vals[[["slowprogr_baseval"]]], # 1/1e4
-                    slow_progr_expdep=command_arg_vals[[["slow_progr_expdep"]]], # 0.1
-                    k_recov=command_arg_vals[[["k_recov"]]],
-                    foi_init=list("India"=command_arg_vals[[["foi_init_India"]]], # 0.3
-                                  "Pakistan"=command_arg_vals[[["foi_init_Pak"]]], # 0.33
-                                  "Bangladesh"=command_arg_vals[[["foi_init_Bangl"]]], # 0.08
-                                  "Sub_Saharan_Africa"=command_arg_vals[[["Sub_Saharan_Africa"]]]) # 0.25
+                    p_F=command_arg_vals[["p_F"]], # 0.23
+                    sigma_F=command_arg_vals[["sigma_F"]], # 0.26
+                    slowprogr_baseval=command_arg_vals[["slowprogr_baseval"]], # 1/1e4
+                    slow_progr_expdep=command_arg_vals[["slow_progr_expdep"]], # 0.1
+                    k_recov=command_arg_vals[["k_recov"]],
+                    foi_init=list("India"=command_arg_vals[["foi_init_India"]], # 0.3
+                                  "Pakistan"=command_arg_vals[["foi_init_Pak"]], # 0.33
+                                  "Bangladesh"=command_arg_vals[["foi_init_Bangl"]], # 0.08
+                                  "Sub_Saharan_Africa"=command_arg_vals[["Sub_Saharan_Africa"]]) # 0.25
                     )
 
 # message("l_mcmc_loop$init_guess created")
@@ -152,13 +152,13 @@ df_mcmc_params <- fcn_run_mcmc(
   niter=command_arg_vals[["niter"]],
   l_adapt=list("adapt_T_F"=T,
                 "epsilon"=command_arg_vals[["adapt_epsilon"]],
-                "exp_acc_rate"=command_arg_vals[[],
+                "exp_acc_rate"=command_arg_vals[["exp_acc_rate"]],
                 "start"=command_arg_vals[["adapt_start"]],
                 "max_scaling"=command_arg_vals[["adapt_max_scaling"]]),
   print_freq_every_nth = c(command_arg_vals[["print_freq_every_nth_acc"]],
                            command_arg_vals[["print_freq_every_nth_all_iter"]]),
   print_flags_acc_rej=c(ifelse(command_arg_vals[["print_flags_acc"]]==1,T,F),
-                        ifelse(command_arg_vals[["print_flags_rej"]]==1,T,F)) 
+                        ifelse(command_arg_vals[["print_flags_rej"]]==1,T,F))
   )
 
 ########################## ########################## ##########################
