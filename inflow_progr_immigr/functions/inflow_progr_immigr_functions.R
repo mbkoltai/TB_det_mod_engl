@@ -2617,9 +2617,10 @@ fcn_run_mcmc <- function(list_mcmc_params,
     if ( any( unlist(lapply( l_int_mcmc$l_incid_age_tfrom_imm, 
                              function(x) any(x$result<0 & is.numeric(x$result) ))) )  ) {
       message("Negative values in output!") 
-      neg_vals <- lapply( names(l_int_mcmc$l_incid_age_tfrom_imm), function(x) 
-              l_int_mcmc$l_incid_age_tfrom_imm[[x]]$result %>% mutate(eth=x)) %>% 
-        bind_rows() %>% filter(value<0)
+      ll <- l_int_mcmc$l_incid_age_tfrom_imm
+      neg_vals <- lapply(names(ll), 
+              function(x) which(apply(ll[[x]]$result, 1, function(x) any(x<0))))
+      print(names(ll)[sapply(neg_vals,length)>0])
       print(neg_vals)
     }
     
