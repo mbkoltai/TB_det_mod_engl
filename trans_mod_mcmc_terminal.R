@@ -2,18 +2,12 @@
 # load main functions
 source("inflow_progr_immigr/functions/main_fcns.R")
 
-# nohup Rscript --vanilla mcmc_transm_model_terminal.R \
-# p_F=0.23 \
-# sigma_F=0.17 \
-# # ... rest of command ... \
-# print_freq_every_nth=100 > output.log 2>&1 &
-
 # CMD LINE ARGS
 #
 # COMMAND:
-# nohup Rscript --vanilla trans_mod_mcmc_terminal.R  \
-# p_F=0.5 \
-# sigma_F=1 \
+# nohup Rscript --vanilla trans_mod_mcmc_terminal.R \
+# p_F=0.51 \
+# sigma_F=0.99 \
 # slowprogr_baseval=0.005 \
 # slow_progr_expdep=0.02 \
 # k_recov=0.5 \
@@ -26,30 +20,29 @@ source("inflow_progr_immigr/functions/main_fcns.R")
 # slowprogrexpdep_uplim=0.33 \
 # krecov_lowlim=0.1 \
 # foi_uplim_vals=0.6 \
-# foi_lowlim_vals=0.06 \
-# rel_step_size=0.01 \
+# foi_lowlim_vals=0 \
+# rel_step_size=0.0001 \
 # covar_use_flag=1 \
 # covar_start=2 \
 # covar_range=2 \
 # covar_def_weight=0.05 \
-# scaling_fact=1 \
 # use_trunc_distrib=1 \
-# niter=5 \
+# niter=50 \
 # print_freq_every_nth_acc=1 \
 # print_freq_every_nth_all_iter=1 \
-# flag_init_cond=1 \
-# flag_init_cond_corr=1 \
+# flag_init_cond=0 \
+# flag_init_cond_corr=0 \
 # print_flags_acc=1 \
 # print_flags_rej=1 \
 # truncate_ETS_data=0 \
 # adapt_start=3 \
 # adapt_epsilon=1e-4 \
 # exp_acc_rate=0.23 \
-# adapt_max_scaling=10 > \
-# output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/logs/output_nocovarFOI.log 2>&1 &
+# adapt_max_scaling=10 \
+# > output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/logs/output_nocovarFOI.log 2>&1 &
 
 # print arguments
-command_arg_vals <- parse_args(commandArgs(trailingOnly = TRUE)) # as.numeric
+command_arg_vals <- parse_args(commandArgs(trailingOnly=TRUE))
 print(command_arg_vals)
 print("# values:"); print(paste0(command_arg_vals,collapse=" | "))
 
