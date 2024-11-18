@@ -1185,7 +1185,6 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     d_age=joint_pars$d_age,
     n_age=joint_pars$n_age,
     K_age_CoB=joint_pars$K_age_CoB,
-    k_TB_death=joint_pars$k_TB_death,
     CoB_pop_start_year=joint_pars$CoB_pop_start_year,
     sim_end_yr=joint_pars$sim_end_yr,
     agestr_data_start_yr=joint_pars$agestr_data_start_yr,
@@ -1197,6 +1196,7 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
                     default_params=joint_pars)$sigma_S_vals,
     sigma_F=fit_params$sigma_F,
     k_recov=fit_params$k_recov,
+    k_TB_death=fit_params$k_TB_death,
     # country-SPECIFIC fitting (FOI) params
     foi_init=fit_params$foi_init[[sel_eth]], # vect_foi=l_vect_foi,
     # country-specific demogr/FOI params
@@ -2759,12 +2759,12 @@ create_named_fit_param_list <- function(par_vals,
                               par_names=NA,
                               cntr_names=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
   
-  if (all(is.na(par_names))) {
-    names(par_vals) <- c("p_F","sigma_F","slowprogr_baseval","slow_progr_expdep","k_recov",
-                   "foi_India","foi_Pakistan","foi_Bangladesh","foi_Sub_Saharan_Africa")
-  } else {
-    names(par_vals) <- c(par_names[-length(par_names)],paste0("foi_",cntr_names))
-  }
+  # if (all(is.na(par_names))) {
+  #   names(par_vals) <- c("p_F","sigma_F","slowprogr_baseval","slow_progr_expdep","k_recov",
+  #                  paste0("foi_",cntr_names) )
+  # } else {
+    names(par_vals) <- c(par_names[!grepl("foi",par_names)],paste0("foi_",cntr_names))
+  # }
 
   joint_pars <- (par_vals[!grepl("foi",names(par_vals))])
   foi_pars <- as.list(par_vals[grepl("foi",names(par_vals))]); names(foi_pars) <- cntr_names
@@ -2823,9 +2823,8 @@ fcn_calc_log_llh <- function(list_sol,
   ets_array <- c(as.matrix(
     (list_ets$matr_ets %>% filter(n_t_since_imm<=default_params$max_t/5))[,-(1:2)] ) )
   # some cells in the data are NA, these shld be removed
-  # zero outputs from model are very
   valid_inds <- !is.na(ets_array) & c(matrix_model)!=0
-  if (sum(valid_inds)>0) {
+  if (sum(valid_inds,na.rm = T)>0) {
   LOG_LLH_VAL = dpois(x=ets_array[valid_inds], lambda=c(matrix_model)[valid_inds], log=T)
   } else {LOG_LLH_VAL = NA}
   } else {

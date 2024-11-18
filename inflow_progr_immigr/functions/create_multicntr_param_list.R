@@ -10,13 +10,13 @@ source("inflow_progr_immigr/functions/load_foi_estims.R")
 
 l_cntr_spec_params <- list()
 names_cntr_spec_params <- c("cont_matr",
-                            "K_death","m_CoB_deaths_by_age", # "death_rate_1950",
+                            "K_death","m_CoB_deaths_by_age",
                             "CoB_pop_dyn", # "CoB_pop_age_struct",
-                            "ann_births_before_1950","ann_births_from_1950",
+                            "ann_births_before_1950",
+                            "ann_births_from_1950",
                             "m_inflow_total_volumes",
                             "baseline_emigr_aggr", "immigr_agedistrib_aggr",
-                            # "CoB_init_cond",
-                            "K_emigr")
+                            "K_emigr"   )
 
 # PARAMETER LIST
   joint_CoB_UK_params <- list()
@@ -44,15 +44,12 @@ names_cntr_spec_params <- c("cont_matr",
   # years after immigration during which there is fast emigration
   joint_CoB_UK_params$fast_emigr_dur <- 5
   joint_CoB_UK_params$LT_emigr <- 2 # if set to 2 -> no LT emigration
-  joint_CoB_UK_params$fit_param_names <- c("p_F","sigma_F",
-                                           "slowprogr_baseval","slow_progr_expdep","k_recov",
-                                           "foi_init") # 
   # DDE (discrete model) parameters
   joint_CoB_UK_params$t_step_CoB=1/4
   joint_CoB_UK_params$CoB_model_type=c("ode","dde")[2]
   joint_CoB_UK_params$scaling_fact_initguess=c(1,1/2,1/5,1/4,1/3)
 
-# select ethnic group
+# loop through ethnic groups
 for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
 
   joint_CoB_UK_params$sel_eth_group=x
@@ -74,24 +71,24 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
   
   # params in country of origin
   source("inflow_progr_immigr/functions/cntr_orig_age_struct_params.R")
-  assign_pars <- c("n_age","d_age","p_F","sigma_F","slowprogr_baseval","slow_progr_expdep",
-                   "vect_foi","foi_init","foi_exp_last_yrs","k_recov","k_TB_death")
   
-  for (k_par in 1:length(assign_pars)) {
-    ll <- list(
+  joint_CoB_UK_params <- c(joint_CoB_UK_params,
+      list(
       n_age=joint_CoB_UK_params$max_agelim/joint_CoB_UK_params$age_resol,
       d_age=joint_CoB_UK_params$age_resol,
       p_F=0.37,
-      sigma_F=2/5, slowprogr_baseval=11/1e4, slow_progr_expdep=0.12,
-      foi_init=7/100, foi_exp_last_yrs=1,
-      vect_foi=l_foi_estimates[[joint_CoB_UK_params$sel_eth_group
-      ]]/l_foi_estimates[[joint_CoB_UK_params$sel_eth_group]][1],
+      sigma_F=2/5, 
+      slowprogr_baseval=11/1e4, 
+      slow_progr_expdep=0.12,
+      foi_init=7/100,
       k_recov=1/3, # recovery from TB
-      k_TB_death=0) # TB deaths
-    
-    joint_CoB_UK_params[[assign_pars[k_par]]] <- ll[[assign_pars[k_par] ]]
-    if (k_par==length(assign_pars)) {rm(assign_pars); rm(ll)}
-  }
+      k_TB_death=0,  # TB deaths
+      foi_exp_last_yrs=1,
+      vect_foi=l_foi_estimates[[joint_CoB_UK_params$sel_eth_group
+      ]]/l_foi_estimates[[joint_CoB_UK_params$sel_eth_group]][1]
+      )
+    )
+
   
   # build the list
   source("inflow_progr_immigr/functions/construc_param_list.R")
@@ -111,10 +108,10 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
       joint_CoB_UK_params[names_cntr_spec_params]
   }
   
-}
-
+} # end of loop through ethnic groups
 rm(names_cntr_spec_params)
 
+### ### ### ### ### ### 
 
 # load ETS data
 l_ets_plot_multi_cntr <- list()
@@ -131,36 +128,7 @@ for (xx in names(l_cntr_spec_params)) {
   l_cntr_spec_params[[xx]][c("CoB_pop_age_struct","death_rate_1950")] = NULL
 }
 
-# clean param list
-vars_to_rm <- setdiff(names(joint_CoB_UK_params), c("t_step_uk",
-                                                    "t_step_CoB",
-                                                    "CoB_model_type",
-                                                    "n_dim",
-                                                    "d_age",
-                                                    "n_age",
-                                                    "k_recov",
-                                                    "k_TB_death",
-                                                    "CoB_pop_start_year",
-                                                    "sim_end_yr",
-                                                    "agestr_data_start_yr",
-                                                    "imm_flow_sim_start_yr",
-                                                    "imm_data_start_year",
-                                                    "fitting_age_res",
-                                                    "p_F",
-                                                    "sigma_S",
-                                                    "slowprogr_baseval",
-                                                    "sigma_F",
-                                                    "K_age",
-         "age_resol","flag_imm_scaling","max_agelim","n_init_infect",
-         "scale_start_yr","age_rep_struct","LT_emigr","fit_param_names",
-                                                    "scaling_fact_initguess", "slow_progr_expdep",
-                                                    "max_t","last_yr",
-                                                    "fast_emigr_dur", # "val_fast_emigr_dur",
-         "t_emigr_data_start","K_age_CoB","n_switch_yr", # "m_fast_emigr_exps",
-         "immigr_scaling","immigr_scaling_reps","exp_series","all_immigr_sources"))
-# remove
-joint_CoB_UK_params[vars_to_rm] = NULL
-joint_CoB_UK_params[joint_CoB_UK_params$fit_param_names]=NULL
+
 # if algebr solver fails, ODE solver shld run for how many yrs?
 joint_CoB_UK_params$t_max_ODE=200
 
@@ -173,9 +141,9 @@ l_data <- list()
 l_data$l_ets_plot_multi_cntr <- l_ets_plot_multi_cntr; rm(l_ets_plot_multi_cntr)
 l_data$l_ONS_data <- l_ONS_data; rm(l_ONS_data)
 
-### ### ### ### ### ### ### ### ### ### ### ### 
-# imputed initial conditions in 1975
-# immigration in the years 1975-80
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# imputed initial conditions in 1950
 
 # should the initial conditions be used?
 if (!exists("flag_init_cond")) {flag_init_cond=F}
@@ -184,6 +152,7 @@ joint_CoB_UK_params$flag_init_cond=flag_init_cond
 # should census data of 1981 be adjusted by subtracting 1975-1980 immigration
 joint_CoB_UK_params$flag_init_cond_corr=flag_init_cond_corr
 
+# initial conditions (in the UK - any initial immigrant population)
 if (joint_CoB_UK_params$flag_init_cond) {
   l_data$l_ONS_data$init_cond_1975$cumul_imm_1975_1980 <- data.frame(CoB=names(l_cntr_spec_params),
                  tot_imm_1975_1980=unlist(lapply(names(l_cntr_spec_params), 
@@ -240,7 +209,92 @@ if (joint_CoB_UK_params$flag_init_cond) {
     l_cntr_spec_params[[k_cntr]]$init_cond_1975 <- ll[[k_cntr]] 
   }
   
-}
+} # end of IF on initial condition
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+
+# variable infectiousness by age
+joint_CoB_UK_params$vect_infness <- with(list(
+  xval=0:(joint_CoB_UK_params$n_age-1), ymin=1/20,x_half=8,k=4), 
+  ymin + (1-ymin)*((max(xval)^k+x_half^k)/max(xval)^k)*(xval^k)/(xval^k+x_half^k))
+
+# REORDER joint param list
+# params that will be fitted
+  joint_CoB_UK_params$all_adj_params <- c("p_F" ,
+                                           "sigma_F",
+                                           "slowprogr_baseval","slow_progr_expdep",
+                                           "k_recov",
+                                           "foi_init",
+                                            "k_TB_death") 
+  joint_CoB_UK_params$fit_param_names <- c("p_F" # ,
+                                           # "sigma_F",
+                                           # "slowprogr_baseval","slow_progr_expdep",
+                                           # "k_recov",
+                                           # "foi_init"
+                                            )
+  # fixed params
+  joint_CoB_UK_params$fixed_param_names <- with(joint_CoB_UK_params,
+                                setdiff(all_adj_params,fit_param_names))
+  
+  joint_CoB_UK_params$fixed_param_vals <- joint_CoB_UK_params[joint_CoB_UK_params$fixed_param_names]
+  
+  # SET FOI by CoB
+  if (any(grepl("foi",joint_CoB_UK_params$fixed_param_names))) {
+    joint_CoB_UK_params$fixed_param_vals$foi_init <- as.list(rep(0.1,length(l_cntr_spec_params)))
+    names(joint_CoB_UK_params$fixed_param_vals$foi_init) <- names(l_cntr_spec_params)
+  }
+  
+# clean param list
+vars_to_rm <- setdiff( names(joint_CoB_UK_params), 
+                  # params to keep
+                      c("all_adj_params",
+                        # "fixed_param_names",
+                        "fixed_param_vals",
+                        "standard_theme",
+                        "t_max_ODE",
+                        "t_step_uk",
+                        "l_foi_estimates",
+                        "data_col_dict",
+                        "flag_init_cond",
+                        "flag_init_cond_corr",
+                        "vect_infness",
+                        "t_step_CoB",
+                        "CoB_model_type",
+                        "n_dim",
+                        "d_age",
+                        "n_age",
+                        "CoB_pop_start_year",
+                        "sim_end_yr",
+                        "agestr_data_start_yr",
+                        "imm_flow_sim_start_yr",
+                        "imm_data_start_year",
+                        "fitting_age_res",
+                        "K_age_CoB",                        
+                        "K_age",
+                        "age_resol",
+                        "flag_imm_scaling",
+                        "max_agelim",
+                        "n_init_infect",
+                        "scale_start_yr",
+                        "age_rep_struct",
+                        "LT_emigr",
+                        "fit_param_names",
+                        "scaling_fact_initguess", 
+                        "max_t",
+                        "last_yr",
+                        "fast_emigr_dur",
+                        "t_emigr_data_start",
+                        "n_switch_yr",
+                        "immigr_scaling",
+                        "immigr_scaling_reps",
+                        "exp_series",
+                        "all_immigr_sources")
+  )
+
+# remove unused elements of list
+joint_CoB_UK_params <- joint_CoB_UK_params[
+  !names(joint_CoB_UK_params) %in% c(vars_to_rm,joint_CoB_UK_params$fit_param_names) ]
+
+joint_CoB_UK_params <- joint_CoB_UK_params[order(names(joint_CoB_UK_params))]
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 
