@@ -28,12 +28,11 @@ l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type="age",
 #
 # SET MCMC params
 # LAST accepted iter from mcmc
-l_mcmc_loop <-  fcn_set_l_mcmc_all_param(
+l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     type=c("manual","last_mcmc")[1],
     df_mcmc = df_mcmc_params,
-    l_prior_means=create_named_fit_param_list(
-      c(setNames(c(0.556,2.5,0.00612), joint_CoB_UK_params$fit_param_names))),
-    fit_param_names = joint_CoB_UK_params$fit_param_names,
+    prior_means=c(setNames(c(0.556,2.5,0.00612), joint_CoB_UK_params$fit_param_names)),
+    joint_params = joint_CoB_UK_params, # $fit_param_names,
     folder_path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/",
     cntr_names = names(l_cntr_spec_params),
     upper_lim_pars = c("p_F"=1), # ,"slow_progr_expdep"=1/3), 
@@ -94,7 +93,7 @@ if (F){
 # trace LLH of accepted parsets
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3) # 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 200; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 250; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/2)
@@ -113,7 +112,7 @@ if (F) {
       width=33,height=23,units="cm",res = 100)
   plot( c(NA,(l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params)),
     c(NA,df_mcmc_params$post_LLH[-(1:l_mcmc_loop$n_burn_in)]),
-    type="b",ylab="logLLH",cex=1/3)
+    type="b",ylab="logLLH",cex=1/3,xlab="n iter")
   # abline(v=l_mcmc_loop$n_burn_in,col="red")
   dev.off()
 }
@@ -125,10 +124,9 @@ fcn_caterpillar_plot(datafr_mcmc = df_mcmc_params,
                      list_mcmc = l_mcmc_loop,
                      joint_params = joint_CoB_UK_params,
                      cntr_names = names(l_cntr_spec_params),
-                     plot_opts=list(
-                                show_LLH=F,
-                                geom_point=T,
-                                mean_norm=F))
+                     plot_opts=list( show_LLH=F,
+                                     geom_point=T,
+                                     mean_norm=F))
 if (F) {
   paste0(l_mcmc_loop$full_path,"param_traces.png") %>%
     ggsave(width=33,height=16,units="cm")
@@ -206,9 +204,10 @@ if (F) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 
 # sample from posterior distrib
-l_mcmc_loop$l_post_sample_results = fcn_sample_poster_run_sims(
+l_mcmc_loop$l_post_sample_results <- fcn_sample_poster_run_sims(
   df_mcmc = df_mcmc_params,
-  sample_size = 20, 
+  sample_size = 10, 
+  joint_pars=joint_CoB_UK_params,
   list_mcmc_loop = l_mcmc_loop,
   list_cntr_spec_params = l_cntr_spec_params,
   list_ets_data = l_data$l_ets_plot_multi_cntr )
@@ -220,7 +219,6 @@ fcn_plot_multiple_joint_fits(sel_var="n_t_5yr",
                              list_mcmc_loop=l_mcmc_loop,
                              list_cntr_spec_params=l_cntr_spec_params,
                              joint_params=joint_CoB_UK_params,
-                             # l_data$l_ets_plot_multi_cntr l_ets_truncated
                              list_ets_data=l_data$l_ets_plot_multi_cntr, 
                              llh_label_y=0.9,flag_xlab="yrs-since-entry",
                              hjust_val=0.12,geomtext_size=4,
@@ -234,13 +232,13 @@ if (F) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by AGE (facets by years, x-axis age)
 fcn_plot_multiple_joint_fits(list_post_sample_results = l_mcmc_loop$l_post_sample_results,
+                             sel_var="age",                            
                              list_mcmc_loop=l_mcmc_loop,
                              list_cntr_spec_params=l_cntr_spec_params,
                              joint_params=joint_CoB_UK_params,
-                             # l_data$l_ets_plot_multi_cntr, l_ets_truncated
                              list_ets_data=l_data$l_ets_plot_multi_cntr, 
                              llh_label_y=1,
-                             sel_var="age", flag_ets_line=T)
+                             flag_ets_line=T)
 # SAVE
 if (F) {
   paste0(l_mcmc_loop$full_path, "sampling_from_post_AGE.png") %>% 

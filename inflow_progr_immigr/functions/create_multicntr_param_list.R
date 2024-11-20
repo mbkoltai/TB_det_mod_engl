@@ -231,6 +231,7 @@ joint_CoB_UK_params$vect_infness <- with(list(
                                            "k_recov",
                                            "foi_init",
                                             "k_TB_death") 
+  
   joint_CoB_UK_params$fit_param_names <- c("p_F",
                                            "sigma_F",
                                            "slowprogr_baseval"

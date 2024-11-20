@@ -68,7 +68,7 @@ joint_CoB_UK_params$vect_infness <- with(list(
 
 # RUN SIMUL (progression matrices re-generated from progression parameters)
 tic()
-l_incid_age_tfrom_imm <- fcn_calc_joint_params_all_groups(
+l_singlerun_params$l_incid_age_tfrom_imm <- fcn_calc_joint_params_all_groups(
   joint_params=joint_CoB_UK_params,
   fit_params=l_singlerun_params[joint_CoB_UK_params$all_adj_params],
   list_cntr_spec_params=l_cntr_spec_params,
@@ -82,13 +82,13 @@ toc()
 # all likelihoods
 if (F) {
 unlist(lapply(names(l_cntr_spec_params), 
-              function(x) l_incid_age_tfrom_imm[[x]]$LLH)) %>% sum() 
+              function(x) l_singlerun_params$l_incid_age_tfrom_imm[[x]]$LLH)) %>% sum() 
 }
 
 # plot total numbers in ETS vs model
 if (F){
 fcn_plot_all_eth_ets_model_yearly_total(
-  list_model_incid = l_incid_age_tfrom_imm,
+  list_model_incid = l_singlerun_params$l_incid_age_tfrom_imm,
   y_text_adj = 0.1,
   list_ets = l_data$l_ets_plot_multi_cntr, # l_ets_truncated
   fit_params = l_singlerun_params, joint_params=joint_CoB_UK_params,
@@ -107,7 +107,7 @@ if (F) {
 
 # PLOT case numbers for ALL ETHNs by years-since-entry
 fcn_plot_joint_fit(sel_var="n_t_5yr",
-                   list_incid_age_tfrom_imm=l_incid_age_tfrom_imm[names(l_cntr_spec_params)],
+                   list_incid_age_tfrom_imm=l_singlerun_params$l_incid_age_tfrom_imm[names(l_cntr_spec_params)],
                    joint_params=joint_CoB_UK_params,  
                    fit_params=l_singlerun_params,
                    geomtext_yval = 0.7,hjust_val = -0.2,
@@ -126,7 +126,7 @@ if (F) {
 
 fcn_plot_joint_fit(sel_var="age",
                    hjust_val=-0.4, geomtext_yval=4/5,
-                   list_incid_age_tfrom_imm=l_incid_age_tfrom_imm[names(l_cntr_spec_params)],
+                   list_incid_age_tfrom_imm=l_singlerun_params$l_incid_age_tfrom_imm[names(l_cntr_spec_params)],
                    joint_params=joint_CoB_UK_params, 
                    fit_params=l_singlerun_params,
                    # l_ets_truncated # l_data$l_ets_plot_multi_cntr
@@ -148,7 +148,7 @@ l_singlerun_params$l_joint_fit_captions$x_sel=c("India",
                                                  "Bangladesh",
                                                  "Sub_Saharan_Africa")[3]
 tic()
-l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
+l_singlerun_params$l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
   sel_eth = l_singlerun_params$l_joint_fit_captions$x_sel,
   fit_params = l_singlerun_params[joint_CoB_UK_params$all_adj_params],
   joint_pars = joint_CoB_UK_params,
@@ -166,7 +166,7 @@ l_singlerun_params$l_plot_preval=list("plot_type"=c("stat","dyn")[1],
 # plot
 fcn_CoB_prevalence_plot(
   list_joint_fit_captions=l_singlerun_params$l_joint_fit_captions, 
-  joint_sol=l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol,
+  joint_sol=l_singlerun_params$l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol,
   plot_params=l_singlerun_params$l_plot_preval,
   joint_params=joint_CoB_UK_params)
 
@@ -181,7 +181,7 @@ if (F) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # plot fit for ONE ETHNIC group (in UK)
 fcn_plot_single_ethn_fit_tsince_age(
-  df_incid=l_incid_age_tfrom_imm$l_sol,
+  df_incid=l_singlerun_params$l_incid_age_tfrom_imm$l_sol,
   l_ets=l_data$l_ets_plot_multi_cntr,
   sel_eth_group=l_singlerun_params$l_joint_fit_captions$x_sel,
   var_plot=c("t_since","age")[1], # log_flag_val=T, 
@@ -274,7 +274,7 @@ if (F) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # plot CoB dynamics (absolute numbers [millions])
 
-data.frame(l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol) %>% 
+data.frame(l_singlerun_params$l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol) %>% 
   setNames(c(unlist(lapply(c("S","L_s","L_f","I","R"), 
             function(x) paste0(x,1:joint_CoB_UK_params$n_age))))) %>%
   mutate(time=with(joint_CoB_UK_params,data_start_year:sim_end_yr)) %>%

@@ -1022,15 +1022,16 @@ if (grepl("man",step_opt)) {
 
 fcn_set_l_mcmc_all_param <- function(type,
                                      df_mcmc=NA,
-                                     l_prior_means=NA,
-                                     fit_param_names,
+                                     prior_means=NA, 
+                                     joint_params,
                                      folder_path,
                                      foi_sel_opt="const",
                                      CoB_model_type="dde",
                                      cntr_names=NA,
                                      l_step_size, 
                                      covar_use_flag,
-                                     covar_start,covar_range,
+                                     covar_start,
+                                     covar_range,
                                      covar_def_weight, 
                                      use_trunc_distrib,
                                      upper_lim_pars,
@@ -1038,14 +1039,20 @@ fcn_set_l_mcmc_all_param <- function(type,
   
   if (grepl("last|mcmc",type)) { # 
     l_prior_means <- fcn_lmcmc_from_last_acc_param_df_mcmc(
-      fit_param_names = fit_param_names, 
+      fit_param_names = joint_params$fit_param_names, 
       cntr_names=cntr_names,
       df_mcmc=df_mcmc)$priors$means
+  } else {
+    if (is.null(names(prior_means))) {
+      prior_means <- c(setNames(prior_means, joint_params$fit_param_names))
+    }
+    
+    l_prior_means <- create_named_fit_param_list(par_vals = prior_means )
   }
   
   # list_mcmc_loop <- list()
   # create basic struct of list
-  list_mcmc_loop <- fcn_create_l_mcmc(fit_param_names=fit_param_names, 
+  list_mcmc_loop <- fcn_create_l_mcmc(fit_param_names=joint_params$fit_param_names, 
                                       folder_path=folder_path,
                                       foi_sel_opt=foi_sel_opt,
                                       CoB_model_type = CoB_model_type,
@@ -1061,7 +1068,7 @@ fcn_set_l_mcmc_all_param <- function(type,
                       sd_scale=l_step_size$sd_scale,
                       step_size=l_step_size$rel_step_size_scalar,
                       df_mcmc=df_mcmc_params %>% 
-                          select(contains(joint_CoB_UK_params$fit_param_names)))
+                          select(contains(joint_params$fit_param_names)))
   
   list_mcmc_loop <- fcn_set_l_mcmc_covar_params(list_mcmc = list_mcmc_loop,
                                                 rel_step_size=step_size_val,
@@ -1070,7 +1077,9 @@ fcn_set_l_mcmc_all_param <- function(type,
                                                 covar_range=covar_range,
                                                 covar_def_weight=covar_def_weight,
                                                 use_trunc_distrib=use_trunc_distrib)
-  list_mcmc_loop$fit_col_names <- fit_param_names
+  list_mcmc_loop$fit_col_names <- joint_params$fit_param_names
+  list_mcmc_loop$fixed_param_vals <- joint_params$fixed_param_vals
+  
   return(list_mcmc_loop)
   
 }
@@ -2002,8 +2011,8 @@ fcn_df_mcmc_filename <- function(foldername,
                    "Bangladesh"="BGD",
                    "Sub_Saharan_Africa"="SSAfr")[x],x) )) ),
                         signif(unlist(priors$means),digits=2))), collapse="_" ), 
-         ifelse(joint_CoB_UK_params$flag_imm_scaling,
-                paste0("inflowscale",joint_CoB_UK_params$scale_start_yr),
+         ifelse(joint_pars$flag_imm_scaling,
+                paste0("inflowscale",joint_pars$scale_start_yr),
                 "_noscaleinflow"), ".csv"))
 }
 
@@ -2265,13 +2274,15 @@ fcn_plot_multiple_joint_fits <- function(
   
   if (!grepl("age",sel_var)) {
   message(sel_var)
-    df_model <- list_post_sample_results$sols %>% bind_rows() %>%
-    filter(year %in% unique(list_ets_data[[1]]$df_ets_plot$year)) %>%
-    group_by(ethn,year,!!sym(sel_var),k_it) %>%
-    summarise(value=sum(value)) %>%
-    mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn))) 
+    df_model <- list_post_sample_results$sols %>% 
+      bind_rows() %>%
+      filter(year %in% unique(list_ets_data[[1]]$df_ets_plot$year)) %>%
+      group_by(ethn,year,!!sym(sel_var),k_it) %>%
+      summarise(value=sum(value)) %>%
+      mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn)))
   } else {
-      df_model <- list_post_sample_results$sols %>% bind_rows() %>%
+      df_model <- list_post_sample_results$sols %>% 
+        bind_rows() %>%
         filter(year %in% unique(list_ets_data[[1]]$df_ets_plot$year)) %>%
         group_by(ethn,year,!!sym(sel_var),age_5yr,k_it) %>%
         summarise(value=sum(value)) %>%
@@ -2283,9 +2294,10 @@ fcn_plot_multiple_joint_fits <- function(
   if (flag_aggreg_age) {
     age_lim = paste0(gsub("\\)","",strsplit(split=",",levels(df_model$age)[k_age])[[1]][2]),"+")
     df_ets <- df_ets %>% 
-    mutate(age=factor(ifelse(as.numeric(age)>k_age,age_lim,as.character(age)),
+      mutate(age=factor(ifelse(as.numeric(age)>k_age,age_lim,as.character(age)),
                       levels=c(levels(list_ets_data$India$df_ets_plot$age)[1:k_age],age_lim) )) %>%
-    group_by(ethn,year,age) %>% summarise(value=sum(value))
+      group_by(ethn,year,age) %>% 
+      summarise(value=sum(value))
     # model output
     df_model <- df_model %>%
       mutate(age=factor(ifelse(age_5yr>k_age,age_lim,as.character(age)),
@@ -2304,37 +2316,40 @@ fcn_plot_multiple_joint_fits <- function(
       summarise(value=max(value)*llh_label_y) %>%
       mutate(ethn_orig=ethn,ethn=gsub("-|\n","_",ethn_orig))) %>%
     select(!ethn) %>% rename(ethn=ethn_orig)
+  
   if (!facet_2nd_var %in% "year") {
     df_llh_labels <- df_llh_labels %>% 
       mutate(!!sym(facet_2nd_var):=unlist(unique(df_model[,facet_2nd_var]))[1])
   }
   
-  # print(df_llh_labels)
+  title_str <- paste0("LLH=",round(mean(list_post_sample_results$df_sel$post_LLH[
+      unique((list_post_sample_results$sols %>% bind_rows())$k_it)])),
+      " (by ",ifelse(grepl("n_t_",facet_2nd_var),"time since entry",facet_2nd_var),")")
   
 p <- df_model %>%
 ggplot(aes(x=get(x_var),y=value)) + 
     facet_grid(ethn~get(facet_2nd_var),scales="free_y") +
     geom_line(aes(group=k_it),alpha=1/3) + # color="darkgrey",
     geom_point(data=df_ets,aes(x=get(x_var),y=value,group=1),color="red",alpha=1/2) +
-    xlab(ifelse(nchar(flag_xlab)>0,flag_xlab,"")) + ylab("# cases") + 
-    ggtitle(label=paste0("LLH=",round(mean(list_post_sample_results$df_sel$post_LLH[
-      unique((list_post_sample_results$sols %>% bind_rows())$k_it)])),
-      " (by ",ifelse(grepl("n_t_",facet_2nd_var),"time since entry",facet_2nd_var),")") ) +
-    geom_text(data=df_llh_labels,aes(label=paste0("LLH=",llh)),hjust=hjust_val,size=geomtext_size) + # 
-    labs(caption=gsub("foi_init.India=","\nfoi_init.India=",
-                      gsub("foi_exp_last_yrs.India","\nfoi_exp_last_yrs.India",
-                           list_mcmc_loop$param_caption))) +
+    xlab(ifelse(nchar(flag_xlab)>0,flag_xlab,"")) + 
+    ylab("# cases") + 
+    ggtitle(label=title_str ) +
+    geom_text(data=df_llh_labels,aes(label=paste0("LLH=",llh)),
+              hjust=hjust_val,size=geomtext_size) + # 
+    labs(caption=list_mcmc_loop$param_caption) +
     theme_bw() + plot_theme + 
-    theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=10),
+    theme(axis.text.x=element_text(size=10),
+          axis.text.y=element_text(size=10),
           strip.text=element_text(size=13))
 
   if (grepl("age",x_var)) {
-  p <- p + scale_x_discrete(breaks=show_every_nth(n=ifelse(grepl("age",sel_var),3,1)))
+  p <- p + scale_x_discrete(breaks=show_every_nth(n=ifelse(grepl("age",sel_var),4,1)))
   }
 
 if (flag_ets_line) {
   p <- p + geom_line(data=df_ets,aes(x=get(x_var),y=value,group=1),
-      color="red",alpha=1/2,linewidth=1/3,linetype="dashed")
+      color="red",alpha=1/2,linewidth=1/3,linetype="dashed") + 
+    theme(axis.text.x=element_text(angle=90,vjust=0.5))
 }
 
 if (flag_log_y) {
@@ -2351,18 +2366,23 @@ p
 
 fcn_sample_poster_run_sims <- function(sample_size,
          df_mcmc,
+         joint_pars,
          list_mcmc_loop,
          list_cntr_spec_params,
          list_ets_data,
          list_foi_estimates=NA) {
   
   list_post_sample <- list()
-  list_post_sample$df_sel <- df_mcmc[-(1:list_mcmc_loop$n_burn_in),
-                    c(list_mcmc_loop$fit_col_names,"post_LLH","n_it")]
+  list_post_sample$df_sel <- bind_cols(
+    df_mcmc[-(1:list_mcmc_loop$n_burn_in),
+                    c(list_mcmc_loop$fit_col_names,"post_LLH","n_it")], 
+    data.frame(t(unlist(list_mcmc_loop$fixed_param_vals))) )
+  
+  # print(head(list_post_sample$df_sel,3))
   
   list_post_sample$k_ct=0
   list_post_sample$k_it_sel = sample(1:nrow(list_post_sample$df_sel),
-                                     size = min(c(sample_size, nrow(list_post_sample$df_sel)) ) )
+                                     size=min(c(sample_size, nrow(list_post_sample$df_sel)) ) )
   
   for (k_par in  list_post_sample$k_it_sel) {
     list_post_sample$k_ct=list_post_sample$k_ct+1
@@ -2370,20 +2390,25 @@ fcn_sample_poster_run_sims <- function(sample_size,
     message(paste0(list_post_sample$k_ct,"/",
                    length(list_post_sample$k_it_sel) ))
     
-    ll_post <- list(
-      p_F=list_post_sample$df_sel$p_F[k_par], 
-      sigma_F=list_post_sample$df_sel$sigma_F[k_par], 
-      slowprogr_baseval=list_post_sample$df_sel$slowprogr_baseval[k_par], 
-      slow_progr_expdep=list_post_sample$df_sel$slow_progr_expdep[k_par],
-      k_recov=list_post_sample$df_sel$k_recov[k_par],
-      foi_init=list( "India"=list_post_sample$df_sel$foi_init.India[k_par],
-                     "Pakistan"=list_post_sample$df_sel$foi_init.Pakistan[k_par], 
-                     "Bangladesh"=list_post_sample$df_sel$foi_init.Bangladesh[k_par],
-                     "Sub_Saharan_Africa"=list_post_sample$df_sel$foi_init.Sub_Saharan_Africa[k_par]) )
+    sel_colnames <- grep("foi",with(list_mcmc_loop,c(names(fixed_param_vals),fit_col_names)),
+      value=T,invert=T)
+    # print("df colnames: "); print(colnames(list_post_sample$df_sel))
+    # print("list colnames: "); print(sel_colnames)
+    
+    
+    ll_post <- c(
+      as.list(list_post_sample$df_sel[k_par, sel_colnames]),
+      list(foi_init=as.list(c(
+        "India"=as.numeric(list_post_sample$df_sel$foi_init.India[k_par]),
+        "Pakistan"=as.numeric(list_post_sample$df_sel$foi_init.Pakistan[k_par]), 
+        "Bangladesh"=as.numeric(list_post_sample$df_sel$foi_init.Bangladesh[k_par]),
+        "Sub_Saharan_Africa"=as.numeric(list_post_sample$df_sel$foi_init.Sub_Saharan_Africa[k_par])))) )
+    
+    # print("list: "); print((ll_post))
     
     # run simul
     list_post_sample$l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
-      joint_params=joint_CoB_UK_params,
+      joint_params=joint_pars,
       fit_params=ll_post,
       model_type=list_mcmc_loop$CoB_model_type,
       list_cntr_spec_params=list_cntr_spec_params,
@@ -2434,6 +2459,28 @@ fnc_reshape_modeloutput_matrix <- function(model_output,param_list,row_inds) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# replace full geogr names with abbrevs -------------------
+
+fcn_shorten_geogr_names <- function(your_string,replace_map=NA) {
+
+if (is.na(replace_map)) {
+replace_map <- c( "India" = "IND", 
+    "Pakistan" = "PAK", 
+    "Bangladesh" = "BAN", 
+    "Sub_Saharan_Africa" = "SSAfr")
+}
+
+  return(str_replace_all(string = your_string, replace_map))
+  
+}
+
+
+
+# gsub(paste(names(replace_map), collapse="|"), 
+#      function(x) replace_map[x], 
+#      your_string)
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # list of fitting results for plots, folder names...
 
 fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
@@ -2466,11 +2513,20 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
   
   # parameter caption
   # if (is.null(list_mcmc_loop$param_caption)) {
-  list_mcmc_loop$param_caption = with(joint_par,
-                          paste(c(list_mcmc_loop$fit_col_names,"inflowscale"),"=",
-                            c(list_mcmc_loop$acc_params_signif,scale_start_yr),
-                            sep="",collapse=",") )
-  # } else {message("`param_caption` already created")}
+  # } else { message("`param_caption` already created") }
+  fixed_par_names_string <- fcn_print_name_vals(signif(unlist(list_mcmc_loop$fixed_param_vals),3))
+  
+  
+  list_mcmc_loop$param_caption = with(
+    joint_par, 
+    paste0("fitted: ",paste( 
+           c(list_mcmc_loop$fit_col_names,"inflowscale"),"=",
+           c(list_mcmc_loop$acc_params_signif,scale_start_yr),
+                            sep="",collapse=","), 
+      "\n", "default: ", fcn_shorten_geogr_names(fixed_par_names_string) )
+    )
+  
+  
   
   list_mcmc_loop$full_path <- with(list_mcmc_loop,paste0(folder_path,param_subfolder,"/"))
   
