@@ -27,29 +27,18 @@ l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type="age",
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 #
 # SET MCMC params
-l_mcmc_loop <- list()
-l_mcmc_loop$hist <- c("manual","last_mcmc")[1]
 # LAST accepted iter from mcmc
 l_mcmc_loop <-  fcn_set_l_mcmc_all_param(
-    df_mcmc = list(if (exists("df_mcmc_params")) {df_mcmc_params} else {NA},
-                   NA)[[ifelse(grepl("last",l_mcmc_loop$hist),1,2)]],
-    # 
-    # signif(as.numeric(colMeans(tail(df_mcmc_params %>% 
-    # select(contains(joint_CoB_UK_params$fit_param_names)),100))),2),
-    l_prior_means=list(create_named_fit_param_list(
-      c(0.501,1.022,0.0052,0.023,0.47,0.35,0.103,0.087,0.141)
-      ), NA)[[ifelse(grepl("manual",l_mcmc_loop$hist),1,2)]],
+    type=c("manual","last_mcmc")[1],
+    df_mcmc = df_mcmc_params,
+    l_prior_means=create_named_fit_param_list(
+      c(setNames(c(0.556,2.5,0.00612), joint_CoB_UK_params$fit_param_names))),
     fit_param_names = joint_CoB_UK_params$fit_param_names,
     folder_path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/",
     cntr_names = names(l_cntr_spec_params),
-    upper_lim_pars = c("p_F"=1,"slow_progr_expdep"=1/3), # "sigma_F"=2,
-    lower_lim_pars = c("k_recov"=1/3), # "sigma_F"=0.15, "p_F"=0, 
-    foi_lowerlim_vals = 0, foi_upperlim_vals=0.65,
-    rel_step_size=fcn_calc_mcmc_sd(step_opt=l_mcmc_loop$hist, 
-                      sd_scale=1/5e3,
-                      step_size=1/1e3,
-                      df_mcmc=df_mcmc_params %>% 
-                          select(contains(joint_CoB_UK_params$fit_param_names))),
+    upper_lim_pars = c("p_F"=1), # ,"slow_progr_expdep"=1/3), 
+    lower_lim_pars = c("k_recov"=1/3),
+    l_step_size=list(sd_scale=1,rel_step_size_scalar=1/1e4),
     covar_use_flag=T,
     covar_start=2, covar_range=2, covar_def_weight=0.05,
     use_trunc_distrib=T)
@@ -62,7 +51,6 @@ l_mcmc_loop <-  fcn_set_l_mcmc_all_param(
 
 ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN THE LOOP
-# tic(); source("inflow_progr_immigr/functions/run_joint_fit_mcmc_loop.R"); toc()
 tic()
 df_mcmc_params <- fcn_run_mcmc(
                    list_mcmc_params = l_mcmc_loop,
@@ -70,10 +58,10 @@ df_mcmc_params <- fcn_run_mcmc(
                    # !!!! FULL DATASET OR TRUNCATED?
                    list_ets_data=l_data$l_ets_plot_multi_cntr, # l_ets_truncated 
                    list_cntr_spec=l_cntr_spec_params,
-                   niter=200,
+                   niter=2e3,
                    l_adapt=list("adapt_T_F"=T,"epsilon"=1e-4,
                                 "exp_acc_rate"=0.23,"start"=2,"max_scaling"=10),
-                   print_freq_every_nth = c(1,10), # display every nth acc / rejected parsets
+                   print_freq_every_nth = c(1,1), # display every nth acc / rejected parsets
                    print_flags_acc_rej=c(T,T) )
 toc()
 
@@ -95,7 +83,8 @@ if (F){
   df_mcmc_params <- read_csv( 
     paste0("output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/",
       "df_mcmc_priors_",
-      "pF0.51_sigmaF0.99_slowprogr0.005_expdep0.02_krecov0.5_IND0.35_PAK0.1_BGD0.08_SSAfr0.14_noscaleinflow",
+      "pF0.51_sigmaF0.99_slowprogr0.005_expdep0.02_krecov0.5_",
+      "IND0.15_PAK0.1_BGD0.08_SSAfr0.14_noscaleinflow",
       ".csv") )
 }
 
@@ -105,7 +94,7 @@ if (F){
 # trace LLH of accepted parsets
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3) # 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 2e3; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 200; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/2)
@@ -136,7 +125,9 @@ fcn_caterpillar_plot(datafr_mcmc = df_mcmc_params,
                      list_mcmc = l_mcmc_loop,
                      joint_params = joint_CoB_UK_params,
                      cntr_names = names(l_cntr_spec_params),
-                     plot_opts=list(show_LLH=F,geom_point=T,
+                     plot_opts=list(
+                                show_LLH=F,
+                                geom_point=T,
                                 mean_norm=F))
 if (F) {
   paste0(l_mcmc_loop$full_path,"param_traces.png") %>%
@@ -165,6 +156,10 @@ ggplot(aes(x=n_it,y=value,group=1)) +
   facet_wrap(~name,scales="free_y") +
   geom_line() + geom_point(shape=21,alpha=1/3) +
   theme_bw() + joint_CoB_UK_params$standard_theme
+if (F) {
+  paste0(l_mcmc_loop$full_path,"/LLH_trace.png") %>%
+    ggsave(width=33,height=16,units="cm")
+  }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # FOI separately
@@ -177,7 +172,6 @@ ggplot(aes(x=n_it,y=value,group=1)) +
   facet_wrap(~name,scales="free_y") +
   geom_line() + theme_bw() + 
   joint_CoB_UK_params$standard_theme
-
 if (F) {
   paste0(l_mcmc_loop$full_path,"FoI_evolution.png") %>%
     ggsave(width=33,height=16,units="cm")

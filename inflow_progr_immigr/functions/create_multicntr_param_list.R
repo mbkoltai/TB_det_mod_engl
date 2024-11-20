@@ -6,7 +6,6 @@ conflicted::conflict_prefer("filter", "dplyr")
 conflicted::conflict_prefer("lag", "dplyr")
 
 source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
-source("inflow_progr_immigr/functions/load_foi_estims.R")
 
 l_cntr_spec_params <- list()
 names_cntr_spec_params <- c("cont_matr",
@@ -48,7 +47,10 @@ names_cntr_spec_params <- c("cont_matr",
   joint_CoB_UK_params$t_step_CoB=1/4
   joint_CoB_UK_params$CoB_model_type=c("ode","dde")[2]
   joint_CoB_UK_params$scaling_fact_initguess=c(1,1/2,1/5,1/4,1/3)
-
+  joint_CoB_UK_params$foi_type <- c("const","exp")[1]
+  
+  source("inflow_progr_immigr/functions/load_foi_estims.R")
+  
 # loop through ethnic groups
 for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
 
@@ -133,7 +135,11 @@ for (xx in names(l_cntr_spec_params)) {
 joint_CoB_UK_params$t_max_ODE=200
 
 # aggregate into main list
-joint_CoB_UK_params$l_foi_estimates <- l_foi_estimates; rm(l_foi_estimates)
+joint_CoB_UK_params$l_foi_estimates <- l_foi_estimates; 
+joint_CoB_UK_params$l_foi_estimates$type <- if (!is.null(joint_CoB_UK_params$l_foi_estimates$const)) {
+  joint_CoB_UK_params$l_foi_estimates$type <- "const"
+}
+rm(l_foi_estimates)
 joint_CoB_UK_params$data_col_dict <- data_col_dict; rm(data_col_dict)
 joint_CoB_UK_params$standard_theme <- standard_theme; rm(standard_theme)
 # data lists
@@ -225,9 +231,10 @@ joint_CoB_UK_params$vect_infness <- with(list(
                                            "k_recov",
                                            "foi_init",
                                             "k_TB_death") 
-  joint_CoB_UK_params$fit_param_names <- c("p_F" # ,
-                                           # "sigma_F",
-                                           # "slowprogr_baseval","slow_progr_expdep",
+  joint_CoB_UK_params$fit_param_names <- c("p_F",
+                                           "sigma_F",
+                                           "slowprogr_baseval"
+                                           # "slow_progr_expdep",
                                            # "k_recov",
                                            # "foi_init"
                                             )
@@ -237,9 +244,9 @@ joint_CoB_UK_params$vect_infness <- with(list(
   
   joint_CoB_UK_params$fixed_param_vals <- joint_CoB_UK_params[joint_CoB_UK_params$fixed_param_names]
   
-  # SET FOI by CoB
+  # SET FOI by CoBs
   if (any(grepl("foi",joint_CoB_UK_params$fixed_param_names))) {
-    joint_CoB_UK_params$fixed_param_vals$foi_init <- as.list(rep(0.1,length(l_cntr_spec_params)))
+    joint_CoB_UK_params$fixed_param_vals$foi_init <- as.list( rep(0.1,length(l_cntr_spec_params)) )
     names(joint_CoB_UK_params$fixed_param_vals$foi_init) <- names(l_cntr_spec_params)
   }
   

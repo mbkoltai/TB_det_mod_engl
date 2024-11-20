@@ -36,10 +36,11 @@ if (F) {
   l_singlerun_params <- fcn_add_caption_l_fit_param(
     joint_pars = joint_CoB_UK_params,
     list_fit_param = create_named_fit_param_list(
-      par_vals = c(0.5017,1.003,0.005119,0.02294,
-            0.4694,0.3511,0.09929,0.08048,0.1404, 0),
+      par_vals = c(0.5017,1.003,0.005119,0.02294,0.4694, 0,  
+                    0.3511,0.09929,0.08048,0.1404),
       par_names = joint_CoB_UK_params$all_adj_params,
-      cntr_names=names(l_cntr_spec_params)) )
+      cntr_names=names(l_cntr_spec_params))
+    )
 }
 
 # assign fitting params from MCMC sampling (mean of last n / range of rows)...
