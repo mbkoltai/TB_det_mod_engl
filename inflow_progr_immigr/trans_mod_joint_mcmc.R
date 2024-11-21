@@ -7,8 +7,16 @@
 # load country-specific params into the list `l_cntr_spec_params`
 # should we use an initial condition for 1975?
 # should census data of 1981 be adjusted by subtracting 1975-1980 immigration
-flag_init_cond=F
-flag_init_cond_corr=F
+flag_init_cond=F; flag_init_cond_corr=F
+all_adj_params <- c("p_F",               # 1
+                    "sigma_F",           # 2
+                    "slowprogr_baseval", # 3
+                    "slow_progr_expdep", # 4
+                    "k_recov",           # 5
+                    "k_TB_death",        # 6
+                    "foi_init")          # 7 (7-10)         
+fit_param_names <- all_adj_params[c(1:4)]
+
 source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 
 # with k_recov
@@ -39,7 +47,9 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     lower_lim_pars = c("k_recov"=1/3),
     l_step_size=list(sd_scale=1,rel_step_size_scalar=1/1e3),
     covar_use_flag=T,
-    covar_start=2, covar_range=2, covar_def_weight=0.05,
+    covar_start=2, 
+    covar_range=2, 
+    covar_def_weight=0.05,
     min_eig_val=1e-8,
     use_trunc_distrib=T)
 

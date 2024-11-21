@@ -50,8 +50,7 @@ fcn_objs_mem_use <- function(min_size){
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### multiple assignment --------------
 # use as: g(a,b,c) %=% c(1,2,3)
 '%=%' = function(l, r, ...) UseMethod('%=%')
@@ -114,6 +113,13 @@ standard_theme <- theme(plot.title=element_text(hjust=0.5,size=16),
 # This function accepts two arguments — the name of the repo
 # and the path to the file of interest from the main
 # directory (including the filename)
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+###  download file from private github repo  --------------
+# gh_account <- 'your_account_here'
+# This function accepts two arguments — the name of the repo
+# and the path to the file of interest from the main
+# directory (including the filename)
 fetchGHdata <- function(repo, path,gh_account) {
   # First you have to authenticate.
   # Store a personal access token in .Renviron
@@ -165,51 +171,6 @@ fcn_objs_mem_use <- function(min_size){
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-### aggregate ONS data --------------
-
-fcn_ons_census_agegr_ethn <- function(ons_custom_data,extra_cols,sel_ethn_grps_ins_code) {
-  
-eth_name_col <- colnames(ons_custom_data)[grepl("Ethnic",colnames(ons_custom_data)) & 
-         !grepl("Code",colnames(ons_custom_data))] # `Ethnic group (20 categories)`
-cob_colname <- colnames(ons_custom_data)[grepl("of birth",colnames(ons_custom_data)) & 
-                           !grepl("Code",colnames(ons_custom_data))]
-agegrps_colname <- colnames(ons_custom_data)[grepl("Age",colnames(ons_custom_data)) & 
-                                           !grepl("Code",colnames(ons_custom_data))]
-agegrps_code_colname <- colnames(ons_custom_data)[grepl("Age",colnames(ons_custom_data)) & 
-                                               grepl("Code",colnames(ons_custom_data))]
-
-orig_age_grps <- unlist(array(unique(ons_custom_data %>% select(!!sym(agegrps_colname)))))
-ons2021_age_groups <- gsub( paste0(gsub(
-                  pattern="\\D",replacement="", orig_age_grps[1])," and under"),
-                            paste0("0-",gsub(pattern = "\\D",replacement = "", orig_age_grps[1])),
-                              gsub(" to ","-",
-                                  gsub(" years","",
-                                     gsub(" years and over","+",
-                                        gsub("Aged ","", orig_age_grps ) ) ) ) )
-
-ons_custom_data %>%
-  filter(grepl(paste0(sel_ethn_grps_ins_code,collapse="|"),!!sym(eth_name_col)) & 
-           !(!!sym(cob_colname) %in% "Does not apply")) %>%
-  mutate(ROB=ifelse(grepl("in the UK",!!sym(cob_colname)), "UK-born","foreign-born"),
-         agegroup=factor(ons2021_age_groups[!!sym(agegrps_code_colname)],
-                         levels=ons2021_age_groups)) %>% 
-  rowwise() %>% 
-  mutate(ethnicity=sel_ethn_grps_ins_code[unlist(lapply(sel_ethn_grps_ins_code, 
-                                                        grepl, !!sym(eth_name_col)))],
-         Ethnicity=case_when(grepl("White",ethnicity) ~ "White",
-                             grepl("Bangl",ethnicity) ~ "Bangladesh",
-                             grepl("Indian",ethnicity) ~ "India",
-                             grepl("Chinese",ethnicity) ~ "China",
-                             grepl("Pakistani",ethnicity) ~ "Pakistan",
-                             grepl("Africa",ethnicity) ~ "Sub-Saharan-Africa",
-                             .default = ethnicity ) ) %>% 
-  group_by(Ethnicity,ROB,agegroup,!!sym(eth_name_col),!!sym(extra_cols)) %>% 
-  summarise(Observation=sum(Observation)) %>%
-  group_by(Ethnicity,ROB) %>% mutate(perc_pop=Observation/sum(Observation))
-
-}
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### IBM input files --------------
 url_list <- paste0("https://raw.githubusercontent.com/tmp-org-tb/TB-IBM/main/DataFiles/",
                    c("starting_pop_2011_L_6c.txt",
@@ -222,9 +183,13 @@ url_list <- paste0("https://raw.githubusercontent.com/tmp-org-tb/TB-IBM/main/Dat
                      "EmmRates_2011-2060_L_6c.txt"))
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### check if data file exists, if not, download --------------
 
-fcn_readin_or_downloadgithub <- function(folder_path,filename,url_path) {
+fcn_readin_or_downloadgithub <- function(folder_path,
+                                    filename,
+                                    url_path) {
+  
 full_path <- paste0(folder_path,filename)
   if (!file.exists(full_path)) {
   message("File doesnt exist, downloading...")
@@ -246,6 +211,8 @@ full_path <- paste0(folder_path,filename)
 out_df
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### check if data file exists, if not, download --------------
 
 fcn_immigr_age_distrib <- function(source_name,urllist,folderpath,plot_flag,ons_dataframe) {
@@ -303,7 +270,8 @@ immigr_flows_agedistrib
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # funcn create reciprocal matrix  --------------
-fun_recipr_contmatr <- function(C_m_full,age_group_sizes){
+fun_recipr_contmatr <- function(C_m_full,
+                                age_group_sizes){
   
   all_perms <- as.matrix(expand.grid(1:nrow(C_m_full), 1:nrow(C_m_full))) 
   # permutations(n=nrow(C_m_full),r=2,repeats.allowed=T)
@@ -319,13 +287,13 @@ fun_recipr_contmatr <- function(C_m_full,age_group_sizes){
   C_m_full_symm
 }
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# function to reshape vector of state variables into dataframe demogr x agegroups  --------------
-fcn_reshape_vect_age_demogr_df <- function(agegrp_vect,N_age,N_subgrp,input_vector) {
-
-  data.frame(agegroup=agegrp_vect, 
-           t(round(do.call(rbind, lapply(lapply((1:N_subgrp)-1, 
-            function(x) x*N_age+1:N_age), 
-              function(n_r) rowSums(matrix(input_vector,nrow=N_age*N_subgrp)[n_r,]) )))) ) %>% 
-  rename(`UK-born`=X1,nonukborn_LT=X2,nonukborn_ST=X3)
-}
+# ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# # function to reshape vector of state variables into dataframe demogr x agegroups  --------------
+# fcn_reshape_vect_age_demogr_df <- function(agegrp_vect,N_age,N_subgrp,input_vector) {
+# 
+#   data.frame(agegroup=agegrp_vect, 
+#            t(round(do.call(rbind, lapply(lapply((1:N_subgrp)-1, 
+#             function(x) x*N_age+1:N_age), 
+#               function(n_r) rowSums(matrix(input_vector,nrow=N_age*N_subgrp)[n_r,]) )))) ) %>% 
+#   rename(`UK-born`=X1,nonukborn_LT=X2,nonukborn_ST=X3)
+# }

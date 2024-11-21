@@ -52,7 +52,20 @@ if (T) {
   flag_init_cond <- (command_arg_vals[["flag_init_cond"]]==1)
   # should census data of 1981 be adjusted by subtracting 1975-1980 immigration
   flag_init_cond_corr <- (command_arg_vals[["flag_init_cond_corr"]]==1)
-# load country-specific params into the list `l_cntr_spec_params`
+
+  # parameters
+all_adj_params <- c("p_F",               # 1
+                    "sigma_F",           # 2
+                    "slowprogr_baseval", # 3
+                    "slow_progr_expdep", # 4
+                    "k_recov",           # 5
+                    "k_TB_death",        # 6
+                    "foi_init")          # 7 (7-10)         
+  # fit params
+  fit_param_names <- all_adj_params[c(1:4)]
+  
+  
+  # load country-specific params into the list `l_cntr_spec_params`
 source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 
   # message("global params loaded")
@@ -60,46 +73,59 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # assign the fitting params
-l_mcmc_loop <- list()
-l_mcmc_loop$init_guess = list(
-                    p_F=command_arg_vals[["p_F"]], # 0.23
+# l_mcmc_loop <- list()
+init_guess = c(    p_F=command_arg_vals[["p_F"]], # 0.23
                     sigma_F=command_arg_vals[["sigma_F"]], # 0.26
                     slowprogr_baseval=command_arg_vals[["slowprogr_baseval"]], # 1/1e4
                     slow_progr_expdep=command_arg_vals[["slow_progr_expdep"]], # 0.1
                     k_recov=command_arg_vals[["k_recov"]],
-                    foi_init=list("India"=command_arg_vals[["foi_init_India"]], # 0.3
-                                  "Pakistan"=command_arg_vals[["foi_init_Pak"]], # 0.33
-                                  "Bangladesh"=command_arg_vals[["foi_init_Bangl"]], # 0.08
-                                  "Sub_Saharan_Africa"=command_arg_vals[["foi_init_SSAfr"]]) # 0.25
+                    k_TB_death=command_arg_vals[["k_TB_death"]],
+                    "foi_init_India"=command_arg_vals[["foi_init_India"]], # 0.3
+                    "foi_init_Pakistan"=command_arg_vals[["foi_init_Pak"]], # 0.33
+                    "foi_init_Bangladesh"=command_arg_vals[["foi_init_Bangl"]], # 0.08
+                    "foi_init_Sub_Saharan_Africa"=command_arg_vals[["foi_init_SSAfr"]] # 0.25
                     )
+
+# ASSIGN FIXED PARAMS
+# FOIs
+if (any( grepl("foi", names(joint_CoB_UK_params$fixed_param_vals) ) )) {
+    joint_CoB_UK_params$fixed_param_vals$foi_init <- as.list(
+                                  as.numeric(init_guess[grepl("foi",names(init_guess))]))
+    names(joint_CoB_UK_params$fixed_param_vals$foi_init) <- names(l_cntr_spec_params)
+}
+# others
+joint_CoB_UK_params$fixed_param_vals[grep("foi",
+                        names(joint_CoB_UK_params$fixed_param_vals),value=T,invert = T)] = 
+  as.list(init_guess[grep("foi",
+                        names(joint_CoB_UK_params$fixed_param_vals),value=T,invert = T)])
+
+# create_named_fit_param_list(par_vals = c(1,2,3, 4,5,6,7), 
+#     par_names = c("p_F","sigma_F","slow","foi"))
 
 # message("l_mcmc_loop$init_guess created")
 
 # set up all MCMC params
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
-  l_prior_means=l_mcmc_loop$init_guess,
-  fit_param_names = joint_CoB_UK_params$fit_param_names,
-  folder_path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/",
-  foi_sel_opt=c("const","exp")[command_arg_vals[["foi_sel_opt"]]],
-  CoB_model_type = joint_CoB_UK_params$CoB_model_type,
-  cntr_names = names(l_cntr_spec_params),
-  upper_lim_pars = c("p_F"=command_arg_vals[["p_F_uplim"]],
-                     "slow_progr_expdep"=command_arg_vals[["slowprogrexpdep_uplim"]] ),
-  lower_lim_pars = c("k_recov"=command_arg_vals[["krecov_lowlim"]]), # 1/10
-  foi_upperlim_vals=command_arg_vals[["foi_uplim_vals"]], # 0.65
-  foi_lowerlim_vals = command_arg_vals[["foi_lowlim_vals"]], # 0.06
-  rel_step_size=command_arg_vals[["rel_step_size"]], #  1e-05 # 1/3.5e6 # 1/6e8
-  covar_use_flag=c(T,F)[command_arg_vals[["covar_use_flag"]] ],
-  covar_start=command_arg_vals[["covar_start"]], # 100,200
-  covar_range=command_arg_vals[["covar_range"]], # 50,100
-  covar_def_weight=command_arg_vals[["covar_def_weight"]], # 0.05
-  # scaling_fact=command_arg_vals[[24], # 0.65
-  use_trunc_distrib=c(T,F)[command_arg_vals[["use_trunc_distrib"]]])
+    type=c("manual","last_mcmc")[ command_arg_vals[["mcmc_type"]] ],
+    df_mcmc = df_mcmc_params,
+    prior_means=c(init_guess[grep(paste0(c(joint_CoB_UK_params$fit_param_names),collapse="|"),
+                      names(init_guess),value=T)]),
+    joint_params = joint_CoB_UK_params, # $fit_param_names,
+    folder_path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/",
+    cntr_names = names(l_cntr_spec_params),
+    upper_lim_pars = c("p_F"=command_arg_vals[["p_F_uplim"]] ), 
+    # ,"slow_progr_expdep"=command_arg_vals[["slowprogrexpdep_uplim"]]
+    lower_lim_pars = c("k_recov"=command_arg_vals[["krecov_lowlim"]]),
+    l_step_size=list(sd_scale=1,rel_step_size_scalar=command_arg_vals[["rel_step_size"]]),
+    covar_use_flag=c(T,F)[command_arg_vals[["covar_use_flag"]] ],
+  	covar_start=command_arg_vals[["covar_start"]], # 100,200
+  	covar_range=command_arg_vals[["covar_range"]], # 50,100
+  	covar_def_weight=command_arg_vals[["covar_def_weight"]], # 0.05
+    min_eig_val=1e-8,
+    use_trunc_distrib=c(T,F)[ command_arg_vals[["use_trunc_distrib"]] ])
 
 # message("l_mcmc_loop created")
 
-# message("### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###")
-# message(paste0(names(l_mcmc_loop),", "))
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # TRUNCATE the data? 
@@ -122,22 +148,23 @@ joint_CoB_UK_params$vect_infness <- with(list(
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # RUN
 df_mcmc_params <- fcn_run_mcmc(
-  list_mcmc_params = l_mcmc_loop,
-  joint_params = joint_CoB_UK_params,
-  # full dataset or truncated?
-  list_ets_data=l_ets_data, 
-  list_cntr_spec = l_cntr_spec_params, 
-  niter=command_arg_vals[["niter"]],
-  l_adapt=list("adapt_T_F"=T,
-                "epsilon"=command_arg_vals[["adapt_epsilon"]],
-                "exp_acc_rate"=command_arg_vals[["exp_acc_rate"]],
-                "start"=command_arg_vals[["adapt_start"]],
-                "max_scaling"=command_arg_vals[["adapt_max_scaling"]]),
-  print_freq_every_nth = c(command_arg_vals[["print_freq_every_nth_acc"]],
+        list_mcmc_params = l_mcmc_loop,
+        joint_params = joint_CoB_UK_params,
+		# !!!! FULL DATASET OR TRUNCATED?
+        list_ets_data=l_data$l_ets_plot_multi_cntr, # l_ets_truncated 
+        list_cntr_spec=l_cntr_spec_params,
+        niter=command_arg_vals[["niter"]],
+        l_adapt=list(
+						"adapt_T_F"=T,
+    	      "epsilon"=command_arg_vals[["adapt_epsilon"]],
+    	      "exp_acc_rate"=command_arg_vals[["exp_acc_rate"]],
+		        "start"=command_arg_vals[["adapt_start"]],
+    		    "max_scaling"=command_arg_vals[["adapt_max_scaling"]]),
+		print_freq_every_nth = c(command_arg_vals[["print_freq_every_nth_acc"]],
                            command_arg_vals[["print_freq_every_nth_all_iter"]]),
-  print_flags_acc_rej=c(ifelse(command_arg_vals[["print_flags_acc"]]==1,T,F),
+		print_flags_acc_rej=c(ifelse(command_arg_vals[["print_flags_acc"]]==1,T,F),
                         ifelse(command_arg_vals[["print_flags_rej"]]==1,T,F))
-  )
+)
 
 ########################## ########################## ##########################
 ########################## ########################## ##########################

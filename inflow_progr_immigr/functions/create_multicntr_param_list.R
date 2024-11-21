@@ -225,28 +225,15 @@ joint_CoB_UK_params$vect_infness <- with(list(
 
 # REORDER joint param list
 # params that will be fitted
-  joint_CoB_UK_params$all_adj_params <- c("p_F" ,
-                                           "sigma_F",
-                                           "slowprogr_baseval","slow_progr_expdep",
-                                           "k_recov",
-                                           "foi_init",
-                                            "k_TB_death") 
-  
-  joint_CoB_UK_params$fit_param_names <- c("p_F",
-                                           "sigma_F",
-                                           "slowprogr_baseval",
-                                           "slow_progr_expdep" # ,
-                                           # "k_recov",
-                                           # "foi_init"
-                                            )
+  joint_CoB_UK_params$all_adj_params <- all_adj_params
+  joint_CoB_UK_params$fit_param_names <- fit_param_names
+
   # fixed params
-  joint_CoB_UK_params$fixed_param_names <- with(joint_CoB_UK_params,
-                                setdiff(all_adj_params,fit_param_names))
-  
-  joint_CoB_UK_params$fixed_param_vals <- joint_CoB_UK_params[joint_CoB_UK_params$fixed_param_names]
+  joint_CoB_UK_params$fixed_param_vals <- joint_CoB_UK_params[grep(pattern = "foi",with(joint_CoB_UK_params,
+                                setdiff(all_adj_params,fit_param_names)),value=T,invert=T)]
   
   # SET FOI by CoBs
-  if (any(grepl("foi",joint_CoB_UK_params$fixed_param_names))) {
+  if (any( grepl("foi", names(joint_CoB_UK_params$fixed_param_vals) ) )) {
     joint_CoB_UK_params$fixed_param_vals$foi_init <- as.list( rep(0.1,length(l_cntr_spec_params)) )
     names(joint_CoB_UK_params$fixed_param_vals$foi_init) <- names(l_cntr_spec_params)
   }
@@ -255,7 +242,6 @@ joint_CoB_UK_params$vect_infness <- with(list(
 vars_to_rm <- setdiff( names(joint_CoB_UK_params), 
                   # params to keep
                       c("all_adj_params",
-                        # "fixed_param_names",
                         "fixed_param_vals",
                         "standard_theme",
                         "t_max_ODE",
