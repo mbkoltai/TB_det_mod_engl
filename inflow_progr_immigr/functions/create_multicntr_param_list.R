@@ -234,8 +234,8 @@ joint_CoB_UK_params$vect_infness <- with(list(
   
   joint_CoB_UK_params$fit_param_names <- c("p_F",
                                            "sigma_F",
-                                           "slowprogr_baseval"
-                                           # "slow_progr_expdep",
+                                           "slowprogr_baseval",
+                                           "slow_progr_expdep" # ,
                                            # "k_recov",
                                            # "foi_init"
                                             )
