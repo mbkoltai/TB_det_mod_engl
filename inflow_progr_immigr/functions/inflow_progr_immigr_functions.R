@@ -2683,24 +2683,27 @@ fcn_run_mcmc <- function(list_mcmc_params,
         
         # adaptive step size
         if (list_mcmc_params$l_adapt$adapt_T_F & 
-            l_int_mcmc$k_acc > list_mcmc_params$l_adapt$start ) {
+            k_iter > list_mcmc_params$l_adapt$start ) {
           
+          # print("adaptive step size")
           # min(list_mcmc_params$l_adapt$epsilon, 1/sqrt(k_iter))
           # CALCULATE SCALING FACTOR
           adapt_exp_term <- with(list_mcmc_params$l_adapt,exp( ( (1-epsilon)^k_iter)*(
             l_int_mcmc$acc_rate-exp_acc_rate) ))
           list_mcmc_params$l_adapt$scaling_fact <- list_mcmc_params$l_adapt$scaling_fact*adapt_exp_term
-          # print(list_mcmc_params$l_adapt$scaling_fact)
+          # PRINT
+          # print(paste0("adapt scaling factor: ",list_mcmc_params$l_adapt$scaling_fact))
+          # print(paste0("acc rate:", l_int_mcmc$acc_rate))
+          
           list_mcmc_params$l_adapt$scaling_fact <- min( c(list_mcmc_params$l_adapt$max_scaling,
                                                           list_mcmc_params$l_adapt$scaling_fact) )
           mcmc_dataframe[k_iter,c("adapt_exp_term","adapt_scale_fact","acc_rate")] = c(
                                               adapt_exp_term,
                                               list_mcmc_params$l_adapt$scaling_fact,
                                               acc_rate=l_int_mcmc$acc_rate)
-          
-          # print(mcmc_dataframe[k_iter,c("adapt_scale_fact","acc_rate")])
+        } else {
+          list_mcmc_params$l_adapt$scaling_fact <- 1
         }
-        # print(list_mcmc_params$l_adapt$scaling_fact)
         
         # generate proposal distribution
         # print(l_int_mcmc$covar_matr_mcmc)
@@ -2710,7 +2713,7 @@ fcn_run_mcmc <- function(list_mcmc_params,
         # covar matrix not used
         l_int_mcmc$proposedx = rnorm(n=length(l_int_mcmc$currentx),
                                      mean=l_int_mcmc$currentx,
-                                     sd=unlist(list_mcmc_params$priors$SD) )
+                                     sd=list_mcmc_params$l_adapt$scaling_fact*unlist(list_mcmc_params$priors$SD) )
         names(l_int_mcmc$proposedx)=list_mcmc_params$fit_col_names
       }
       
@@ -2842,6 +2845,7 @@ fcn_run_mcmc <- function(list_mcmc_params,
         } 
       }
     } else {
+      l_int_mcmc$acc_rate = l_int_mcmc$k_acc/k_iter
       # REJECTED
       if (print_flags_acc_rej[2]) {
         if ( (k_iter-(l_int_mcmc$k_acc+l_int_mcmc$k_nan)) %% print_freq_every_nth[2] == 0) {

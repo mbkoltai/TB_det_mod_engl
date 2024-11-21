@@ -31,7 +31,7 @@ l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type="age",
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     type=c("manual","last_mcmc")[1],
     df_mcmc = df_mcmc_params,
-    prior_means=c(setNames(c(0.442,1.786,0.0131,1.29e-4), joint_CoB_UK_params$fit_param_names)),
+    prior_means=c(setNames(c(0.5,2.12,0.0118,0.0022), joint_CoB_UK_params$fit_param_names)),
     joint_params = joint_CoB_UK_params, # $fit_param_names,
     folder_path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/",
     cntr_names = names(l_cntr_spec_params),
@@ -58,9 +58,9 @@ df_mcmc_params <- fcn_run_mcmc(
                    # !!!! FULL DATASET OR TRUNCATED?
                    list_ets_data=l_data$l_ets_plot_multi_cntr, # l_ets_truncated 
                    list_cntr_spec=l_cntr_spec_params,
-                   niter=1e3,
+                   niter=3e4,
                    l_adapt=list("adapt_T_F"=T,
-                     "epsilon"=1/1e4,
+                     "epsilon"=1e-4,
                      "exp_acc_rate"=0.234, # /sqrt(length(joint_CoB_UK_params$fit_param_names))
                      "start"=2,
                      "max_scaling"=10),
@@ -97,7 +97,7 @@ if (F){
 # trace LLH of accepted parsets
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3) # 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 170; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 1e3; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/2)
@@ -129,10 +129,10 @@ fcn_caterpillar_plot(datafr_mcmc = df_mcmc_params,
                      joint_params = joint_CoB_UK_params,
                      cntr_names = names(l_cntr_spec_params),
                      plot_opts=list( show_LLH=F,
-                                     geom_point=T,
+                                     geom_point=F,
                                      mean_norm=F))
 if (F) {
-  paste0(l_mcmc_loop$full_path,"param_traces.png") %>%
+  paste0(l_mcmc_loop$full_path,"param_traces_caterpillar.png") %>%
     ggsave(width=33,height=16,units="cm")
 }
 
@@ -156,7 +156,7 @@ df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),] %>%
   filter(!grepl("prior|sum",name)) %>%
 ggplot(aes(x=n_it,y=value,group=1)) + 
   facet_wrap(~name,scales="free_y") +
-  geom_line() + geom_point(shape=21,alpha=1/3) +
+  geom_line(alpha=2/3) + # geom_point(shape=21,alpha=1/3) +
   theme_bw() + joint_CoB_UK_params$standard_theme
 if (F) {
   paste0(l_mcmc_loop$full_path,"/LLH_trace.png") %>%
@@ -186,7 +186,7 @@ png(paste0(l_mcmc_loop$full_path,"/accept_rate.png"),
     width=33,height=23,units="cm",res = 100)
 plot(100*(1:nrow(df_mcmc_params))/df_mcmc_params$n_it,
     ylab="accept %",cex=1/4,type="l",ylim=c(0,100))
-abline(h=c(0,25),col="red") #,ylim=c(0,1)  ,log="y"
+abline(h=c(0,23),col="red") #,ylim=c(0,1)  ,log="y"
 dev.off()
 }
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
