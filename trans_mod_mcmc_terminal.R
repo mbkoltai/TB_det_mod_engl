@@ -2,9 +2,7 @@
 # load main functions
 source("inflow_progr_immigr/functions/main_fcns.R")
 
-# CMD LINE ARGS
-#
-# COMMAND:
+# # CMD LINE ARGS
 # nohup Rscript --vanilla trans_mod_mcmc_terminal.R \
 # p_F_FIT_ON=1 \
 # sigma_F_FIT_ON=1 \
