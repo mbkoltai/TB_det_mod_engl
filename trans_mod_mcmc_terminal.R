@@ -6,21 +6,24 @@ source("inflow_progr_immigr/functions/main_fcns.R")
 #
 # COMMAND:
 # nohup Rscript --vanilla trans_mod_mcmc_terminal.R \
+# p_F_FIT_ON=1 \
+# sigma_F_FIT_ON=1 \
+# slowprogr_baseval_FIT_ON=1 \
+# slow_progr_expdep_FIT_ON=1 \
+# foi_init_FIT_ON=1 \
 # p_F=0.51 \
 # sigma_F=0.99 \
 # slowprogr_baseval=0.005 \
 # slow_progr_expdep=0.02 \
 # k_recov=0.5 \
+# k_TB_death=0 \
 # foi_init_India=0.35 \
 # foi_init_Pak=0.1 \
 # foi_init_Bangl=0.08 \
 # foi_init_SSAfr=0.14 \
 # foi_sel_opt=1 \
 # p_F_uplim=1 \
-# slowprogrexpdep_uplim=0.33 \
 # krecov_lowlim=0.1 \
-# foi_uplim_vals=0.6 \
-# foi_lowlim_vals=0 \
 # rel_step_size=0.0001 \
 # covar_use_flag=1 \
 # covar_start=2 \
@@ -62,9 +65,13 @@ all_adj_params <- c("p_F",               # 1
                     "k_TB_death",        # 6
                     "foi_init")          # 7 (7-10)         
   # fit params
-  fit_param_names <- all_adj_params[c(1:4)]
+  extr_fit_params <- gsub("_FIT_ON","",grep("_FIT_ON",names(command_arg_vals),value = T))
+  fit_param_names <- all_adj_params[extr_fit_params]
   
+  print(extr_fit_params)
+  print(fit_param_names)
   
+  if (F) {
   # load country-specific params into the list `l_cntr_spec_params`
 source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 
@@ -74,16 +81,16 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # assign the fitting params
 # l_mcmc_loop <- list()
-init_guess = c(    p_F=command_arg_vals[["p_F"]], # 0.23
-                    sigma_F=command_arg_vals[["sigma_F"]], # 0.26
-                    slowprogr_baseval=command_arg_vals[["slowprogr_baseval"]], # 1/1e4
-                    slow_progr_expdep=command_arg_vals[["slow_progr_expdep"]], # 0.1
-                    k_recov=command_arg_vals[["k_recov"]],
-                    k_TB_death=command_arg_vals[["k_TB_death"]],
-                    "foi_init_India"=command_arg_vals[["foi_init_India"]], # 0.3
-                    "foi_init_Pakistan"=command_arg_vals[["foi_init_Pak"]], # 0.33
-                    "foi_init_Bangladesh"=command_arg_vals[["foi_init_Bangl"]], # 0.08
-                    "foi_init_Sub_Saharan_Africa"=command_arg_vals[["foi_init_SSAfr"]] # 0.25
+init_guess = c(    "p_F"=command_arg_vals[["p_F"]], # 0.23
+                    "sigma_F"=command_arg_vals[["sigma_F"]], # 0.26
+                    "slowprogr_baseval"=command_arg_vals[["slowprogr_baseval"]], # 1/1e4
+                    "slow_progr_expdep"=command_arg_vals[["slow_progr_expdep"]], # 0.1
+                    "k_recov"=command_arg_vals[["k_recov"]],
+                    "k_TB_death"=command_arg_vals[["k_TB_death"]],
+                    "foi_init_India"=command_arg_vals[["foi_IND"]], # 0.3
+                    "foi_init_Pakistan"=command_arg_vals[["foi_PAK"]], # 0.33
+                    "foi_init_Bangladesh"=command_arg_vals[["foi_BAN"]], # 0.08
+                    "foi_init_Sub_Saharan_Africa"=command_arg_vals[["foi_SSA"]] # 0.25
                     )
 
 # ASSIGN FIXED PARAMS
@@ -179,4 +186,7 @@ if (T) {
     write_csv(file = mcmc_filename, df_mcmc_params )
 }
 
-}
+  }
+  
+  
+} # IF gate
