@@ -1473,6 +1473,9 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
   if (is.na(model_type)) { model_type=joint_params$CoB_model_type }
   ethn_names <- names(list_ets_all_cntrs)
   
+  fit_params <- c(fit_params[joint_params$fit_param_names],
+                  joint_params$fixed_param_vals) 
+  
   # reassign progr matrices
   fit_params <- fcn_create_progr_vect_matr(l_params = fit_params,
                                            default_params = joint_params)
@@ -1842,7 +1845,8 @@ fcn_plot_joint_fit <- function(sel_var,
                                list_incid_age_tfrom_imm,
                                joint_params,
                                fit_params,
-                               hjust_val=0,geomtext_yval=1,
+                               hjust_val=0,
+                               geomtext_yval=1,
                                list_ets_data,
                                list_cntr_spec_params,
                                log_flag=F,
@@ -1850,6 +1854,8 @@ fcn_plot_joint_fit <- function(sel_var,
   # list_foi_estimates=NA
   colnames_df_result <- colnames(list_incid_age_tfrom_imm[[1]]$result)
   if (is.na(plot_theme)) { plot_theme <- joint_params$standard_theme }
+  
+  list_incid_age_tfrom_imm <- list_incid_age_tfrom_imm[names(list_cntr_spec_params)]
   
   l_caption <- fcn_joint_fit_caption_df_llh(
     x_axis_var=sel_var, 
@@ -1899,7 +1905,8 @@ ggplot(aes(x=get(sel_var),y=value,group=1)) +
     ggtitle(label=paste0("LLH=",
                round(sum(unlist(lapply(names(list_cntr_spec_params),
                       function(xx) list_incid_age_tfrom_imm[[xx]]$LLH))))) ) +
-    labs(caption = paste0(l_caption$caption_str,",FOI:",fit_params$foi_opt)) + 
+    labs(caption = paste0("fitted: ",l_caption$caption_str,",FOI:",fit_params$foi_opt, "\n", 
+                        "default: ",fcn_print_name_vals(x = joint_params$fixed_param_vals) ) ) + 
     theme_bw() + plot_theme + 
     theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=10),
           strip.text=element_text(size=13))
@@ -2543,10 +2550,13 @@ fcn_assign_single_paramvect_from_mcmc <- function(datafr_mcmc,
 
   l_mcmc_sel$parnam <- setdiff(joint_param$fit_param_names,"foi_init")
   list_fit_param$foi_init <- as.list(l_mcmc_sel$df[paste0("foi_init.",cntr_names)])
-  print(list_fit_param$foi_init)
+  # print(list_fit_param$foi_init)
   names(list_fit_param$foi_init) <- cntr_names
   list_fit_param[l_mcmc_sel$parnam] <- l_mcmc_sel$df[l_mcmc_sel$parnam]
   print( signif(unlist(list_fit_param[joint_param$fit_param_names]),3))
+  
+  # add fixed params too (this is not for mcmc)
+  list_fit_param <- c(list_fit_param,joint_param$fixed_param_vals)
   
   list_fit_param <- fcn_add_caption_l_fit_param(
     list_fit_param = list_fit_param,
@@ -2704,15 +2714,10 @@ fcn_plot_single_ethn_fit_tsince_age <- function(
                  default_params=default_params)$sigma_S_vals,
                       sigma_F=fit_params$sigma_F))
   # calc LLH
-  LLH_flag <- fcn_calc_log_llh(
-    list_sol = df_incid,
-    list_ets = l_ets[[sel_eth_group]],
-    default_params=default_params,
-    new_params=list(sigma_S=fcn_create_progr_vect_matr(l_params=fit_params,
-                              default_params=default_params)$sigma_S_vals,
-                    sigma_F=fit_params$sigma_F) )
-  
+  LLH_flag <- l_singlerun_params$l_incid_age_tfrom_imm[[sel_eth_group]]$LLH
+  # ETS data
   df_ets = l_ets[[sel_eth_group]]$df_ets_plot
+  # fit params
   fit_params = c(fit_params[!grepl("foi",names(fit_params))],
                  fit_params$foi_init[sel_eth_group])
   fit_param_names=names(fit_params)
@@ -2728,17 +2733,21 @@ fcn_plot_single_ethn_fit_tsince_age <- function(
   #           ifelse(default_params$flag_imm_scale,default_params$scale_year,NA) ),",") )
   
   if (grepl("t|t_since",var_plot)) {
-    p_model_data <- bind_rows(
+    df_concat <- bind_rows(
       # model
       df_dom_reshaped %>%
         group_by(n_t_5yr,year) %>%
         summarise(value=sum(value),type="model"),
       # data
       df_ets %>% group_by(n_t_5yr,year) %>%
-        summarise(value=sum(value),type="ETS") ) %>%
-      filter(year %in% unique(df_ets$year)) %>%
-      ggplot(aes(x=n_t_5yr,y=value,color=type)) +
-      facet_wrap(~year,scales = "free_y") + # 
+        summarise(value=sum(value,na.rm = T),type="ETS") ) %>%
+      filter(year %in% unique(df_ets$year)) 
+    
+    # print(tail(df_concat))
+    
+p_model_data <- df_concat %>%
+ggplot(aes(x=n_t_5yr,y=value,color=type)) +
+      facet_wrap(~year) + # ,scales = "free_y"
       geom_line(aes(linewidth=type)) + 
       geom_point(aes(size=type),alpha=1/2) + 
       scale_linewidth_manual(values=c(0,1/2)) + 
@@ -2890,7 +2899,7 @@ fcn_joint_fit_caption_df_llh <- function(
                                         function(xx) list_incid_age_tfrom_imm[[xx]]$LLH))))  %>%
     mutate(LLH=paste0("LLH=",LLH_val,"\n","  foi=",
                   signif(unlist(list_fit_params$foi_init),3)),
-      !!sym(x_axis_var):=unique(unlist(l_incid_age_tfrom_imm$India$result[,x_axis_var]))[1],
+      !!sym(x_axis_var):=unique(unlist(list_incid_age_tfrom_imm$India$result[,x_axis_var]))[1],
            max_ETS_value=unlist(lapply(names(l_ets_plot),
                                    function(x)
                                      max( (l_ets_plot[[x]]$df_ets_plot %>%

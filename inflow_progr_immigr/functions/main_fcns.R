@@ -81,7 +81,7 @@ extendToMatch <- function(source, destin) {
   return (source)
 }
 # Grouping the left hand side
-g = function(...) {
+assign_multi_var <- function(...) {
   List = as.list(substitute(list(...)))[-1L]
   class(List) = 'lbunch'
   return(List)

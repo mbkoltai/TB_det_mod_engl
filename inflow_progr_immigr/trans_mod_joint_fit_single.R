@@ -4,20 +4,24 @@
 if (!exists("joint_CoB_UK_params")) {
   # should census data of 1981 be adjusted by subtracting 1975-1980 immigration
   flag_init_cond=F; flag_init_cond_corr=F
+  all_adj_params <- c("p_F",               # 1
+                    "sigma_F",           # 2
+                    "slowprogr_baseval", # 3
+                    "slow_progr_expdep", # 4
+                    "k_recov",           # 5
+                    "k_TB_death",        # 6
+                    "foi_init")          # 7 (7-10)         
+  fit_param_names <- all_adj_params[c(1:4)]
+
 # load country-specific params into the list `l_cntr_spec_params`
 # generic params into `joint_CoB_UK_params`
-# this loads ETS data as well
+# load all params and data (from scratch or save values)
+create_params_from_scratch=F
 source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# some ~good fits:
-# ALGEBR
-# LLH: -23217 (0.177,0.0634,1.89e-06,0.284 0.197,0.234,0.219,0.303)
-# LLH: -22589.79 (0.1373,0.05297,1.327e-06  0.2934,0.337, 0.467, 0.6426387)
-# 
-# LLH: -19876 (0.238,0.49,0.00494,0.000388,0.229,  0.159,0.163,0.164,0.231)
 
 # plot ETS data (grouped into 5-yr brackets)
 lapply(names(l_data$l_ets_plot_multi_cntr), function(x)
@@ -66,11 +70,13 @@ joint_CoB_UK_params$vect_infness <- with(list(
   xval=0:(joint_CoB_UK_params$n_age-1), ymin=1/20,x_half=8,k=4), 
   ymin + (1-ymin)*((max(xval)^k+x_half^k)/max(xval)^k)*(xval^k)/(xval^k+x_half^k))
 
-# RUN SIMUL (progression matrices re-generated from progression parameters)
+
+# !!!!!!!!!! RUN SIMUL !!!!!!!!!!!!!!!
+# (progression matrices re-generated from progression parameters)
 tic()
 l_singlerun_params$l_incid_age_tfrom_imm <- fcn_calc_joint_params_all_groups(
   joint_params=joint_CoB_UK_params,
-  fit_params=l_singlerun_params[joint_CoB_UK_params$all_adj_params],
+  fit_params=l_singlerun_params,
   list_cntr_spec_params=l_cntr_spec_params,
   list_ets_all_cntrs=l_data$l_ets_plot_multi_cntr, # l_ets_truncated, 
   flag_reshape=T)
@@ -107,8 +113,7 @@ if (F) {
 
 # PLOT case numbers for ALL ETHNs by years-since-entry
 fcn_plot_joint_fit(sel_var="n_t_5yr",
-                   list_incid_age_tfrom_imm=l_singlerun_params$l_incid_age_tfrom_imm[
-                                          names(l_cntr_spec_params)],
+                   list_incid_age_tfrom_imm=l_singlerun_params$l_incid_age_tfrom_imm,
                    joint_params=joint_CoB_UK_params,  
                    fit_params=l_singlerun_params,
                    geomtext_yval = 0.7,hjust_val = -0.2,
@@ -127,11 +132,9 @@ if (F) {
 
 fcn_plot_joint_fit(sel_var="age",
                    hjust_val=-0.4, geomtext_yval=4/5,
-                   list_incid_age_tfrom_imm=l_singlerun_params$l_incid_age_tfrom_imm[
-                                  names(l_cntr_spec_params)],
+                   list_incid_age_tfrom_imm=l_singlerun_params$l_incid_age_tfrom_imm,
                    joint_params=joint_CoB_UK_params, 
                    fit_params=l_singlerun_params,
-                   # l_ets_truncated # l_data$l_ets_plot_multi_cntr
                    list_ets_data=l_data$l_ets_plot_multi_cntr,
                    list_cntr_spec_params=l_cntr_spec_params)
 # SAVE
@@ -146,13 +149,14 @@ if (F) {
 # simulate/plot ONE ETHNIC GROUP group -------------------
 
 l_singlerun_params$l_joint_fit_captions$x_sel=c("India",
-                                                 "Pakistan",
-                                                 "Bangladesh",
-                                                 "Sub_Saharan_Africa")[3]
+                                                "Pakistan",
+                                                "Bangladesh",
+                                                "Sub_Saharan_Africa")[1]
 tic()
 l_singlerun_params$l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
   sel_eth = l_singlerun_params$l_joint_fit_captions$x_sel,
-  fit_params = l_singlerun_params[joint_CoB_UK_params$all_adj_params],
+  fit_params = c(l_singlerun_params[joint_CoB_UK_params$fit_param_names], 
+                  joint_CoB_UK_params$fixed_param_vals),
   joint_pars = joint_CoB_UK_params,
   list_cntr_spec_pars = l_cntr_spec_params)
 toc()
@@ -186,16 +190,15 @@ fcn_plot_single_ethn_fit_tsince_age(
   df_incid=l_singlerun_params$l_incid_age_tfrom_imm$l_sol,
   l_ets=l_data$l_ets_plot_multi_cntr,
   sel_eth_group=l_singlerun_params$l_joint_fit_captions$x_sel,
-  var_plot=c("t_since","age")[1], # log_flag_val=T, 
+  var_plot=c("t_since","age")[1], 
+  log_flag_val=T, 
   default_params = joint_CoB_UK_params,
   fit_params = l_singlerun_params[joint_CoB_UK_params$fit_param_names])
 
 # SAVE
 if (F) {
   with(l_singlerun_params,
-       paste0("output/inflow_progr_immigr/manual_fits/foi_",foi_opt,"/",
-              l_joint_fit_captions$par_names,"/",
-              l_joint_fit_captions$x_sel,"_fit.png",collapse="")) %>%
+       paste0(full_path, l_joint_fit_captions$x_sel,"_fit.png",collapse="")) %>%
     ggsave(width=44,height=22,units="cm")
 }
 

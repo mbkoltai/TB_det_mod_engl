@@ -7,6 +7,8 @@ conflicted::conflict_prefer("lag", "dplyr")
 
 source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 
+
+if (create_params_from_scratch) {
 l_cntr_spec_params <- list()
 names_cntr_spec_params <- c("cont_matr",
                             "K_death","m_CoB_deaths_by_age",
@@ -229,8 +231,9 @@ joint_CoB_UK_params$vect_infness <- with(list(
   joint_CoB_UK_params$fit_param_names <- fit_param_names
 
   # fixed params
-  joint_CoB_UK_params$fixed_param_vals <- joint_CoB_UK_params[grep(pattern = "foi",with(joint_CoB_UK_params,
-                                setdiff(all_adj_params,fit_param_names)),value=T,invert=T)]
+  joint_CoB_UK_params$fixed_param_vals <- joint_CoB_UK_params[
+    grep(pattern = "foi",with(joint_CoB_UK_params,
+    setdiff(all_adj_params,fit_param_names)),value=T,invert=T)]
   
   # SET FOI by CoBs
   if (any( grepl("foi", names(joint_CoB_UK_params$fixed_param_vals) ) )) {
@@ -361,8 +364,40 @@ for (k_cntr in names(l_cntr_spec_params)) {
 ### ### ### ### ### ### ### ### ### ### ### ### 
 
 # clean up list of variables
-rm(list=ls()[(nchar(ls())<6 & !grepl("=",ls())) | grepl("flag",ls()) | 
-               grepl("flag_init_cond|fcn_CoB_death_rate_byage|k_cntr|vars_to_rm|url|dupl_col|k_multi|lbunch",ls())] )
+rm(list=ls()[(nchar(ls())<6 & !grepl("=",ls())) | grepl("flag",ls()) | grepl(
+  "flag_init_cond|fcn_CoB_death_rate_byage|k_cntr|vars_to_rm|url|dupl_col|k_multi|lbunch",ls())] )
+
+} else {
+  
+  load("inflow_progr_immigr/inputs.Rdata")
+  
+  rm(create_params_from_scratch)
+  
+  # IF LOADED LISTS not identical (bc other params to fit)
+  if (!identical(joint_CoB_UK_params$fit_param_names,fit_param_names)) {
+    joint_CoB_UK_params$fit_param_names <- fit_param_names
+    
+    # fixed params
+    joint_CoB_UK_params$fixed_param_vals <- as.list(rep(1,length(setdiff(all_adj_params,fit_param_names))))
+    names(joint_CoB_UK_params$fixed_param_vals) <- setdiff(all_adj_params,fit_param_names)
+      
+    # joint_CoB_UK_params[
+    # grep(pattern = "foi",with(joint_CoB_UK_params,
+    # setdiff(all_adj_params,fit_param_names)),value=T,invert=T)]
+  
+  # SET FOI by CoBs
+  if (any( grepl("foi", names(joint_CoB_UK_params$fixed_param_vals) ) )) {
+    joint_CoB_UK_params$fixed_param_vals$foi_init <- as.list( rep(0.1,length(l_cntr_spec_params)) )
+    names(joint_CoB_UK_params$fixed_param_vals$foi_init) <- names(l_cntr_spec_params)
+  }
+    
+  }
+  
+  
+  rm(list = c("all_adj_params","fit_param_names",
+    "flag_init_cond","flag_init_cond_corr","url_list","standard_theme"))
+  
+}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # fits for mortality rates (mort_rate ~ baseline*exp(k*age))

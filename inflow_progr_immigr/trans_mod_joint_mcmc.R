@@ -16,7 +16,8 @@ all_adj_params <- c("p_F",               # 1
                     "k_TB_death",        # 6
                     "foi_init")          # 7 (7-10)         
 fit_param_names <- all_adj_params[c(1:4)]
-
+# shld params be re-created or loaded from file?
+create_params_from_scratch=F
 source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 
 # with k_recov
@@ -239,7 +240,8 @@ fcn_plot_multiple_joint_fits(sel_var="n_t_5yr",
                              list_ets_data=l_data$l_ets_plot_multi_cntr, 
                              llh_label_y=0.9,flag_xlab="yrs-since-entry",
                              hjust_val=0.12,geomtext_size=4,
-                             flag_log_y=F,flag_ets_line=T)
+                             flag_log_y=F,
+                             flag_ets_line=T)
 # SAVE
 if (F) {
   paste0(l_mcmc_loop$full_path,"sampling_from_post_TSINCE.png") %>% 
