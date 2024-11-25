@@ -171,7 +171,7 @@ l_singlerun_params$l_plot_preval=list("plot_type"=c("stat","dyn")[1],
                                 "val_abline"=20)
 # plot
 fcn_CoB_prevalence_plot(
-  list_joint_fit_captions=l_singlerun_params$l_joint_fit_captions, 
+  list_joint_fit_captions=l_singlerun_params$l_joint_fit_captions,
   joint_sol=l_singlerun_params$l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol,
   plot_params=l_singlerun_params$l_plot_preval,
   joint_params=joint_CoB_UK_params)

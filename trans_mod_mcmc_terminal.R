@@ -6,6 +6,7 @@ options(dplyr.summarise.inform=FALSE)
 
 # # CMD LINE ARGS
 # nohup Rscript --vanilla trans_mod_mcmc_terminal.R \
+# create_params_flag=0 \
 # p_F_FIT_ON=1 \
 # sigma_F_FIT_ON=1 \
 # slowprogr_baseval_FIT_ON=1 \
@@ -51,9 +52,9 @@ print("# values:"); print(paste0(command_arg_vals,collapse=" | "))
 
   
 # should we use an initial condition for 1975?
-  flag_init_cond <- (command_arg_vals[["flag_init_cond"]]==1)
+  flag_init_cond <- command_arg_vals[["flag_init_cond"]]==1
 # should census data of 1981 be adjusted by subtracting 1975-1980 immigration
-  flag_init_cond_corr <- (command_arg_vals[["flag_init_cond_corr"]]==1)
+  flag_init_cond_corr <- command_arg_vals[["flag_init_cond_corr"]]==1
 
 # parameters
 all_adj_params <- c("p_F",               # 1
@@ -70,7 +71,9 @@ all_adj_params <- c("p_F",               # 1
   
   print("fit_param_names: "); print(fit_param_names)
   
-    
+  # create params from scratch (slow) or load them
+  create_params_from_scratch <- command_arg_vals[["create_params_flag"]]==1
+  
   # load all params
   source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 
