@@ -99,8 +99,8 @@ if (F){
   df_mcmc_params <- read_csv( 
     paste0("output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/",
       "df_mcmc_priors_",
-      "pF0.51_sigmaF0.99_slowprogr0.005_expdep0.02_krecov0.5_",
-      "IND0.15_PAK0.1_BGD0.08_SSAfr0.14_noscaleinflow",
+      "pF0.51_sigmaF0.99_slowprogr0.005_expdep0.02_",
+      "IND0.35_PAK0.1_BGD0.08_SSAfr0.14_noscaleinflow",
       ".csv") )
 }
 
@@ -110,7 +110,7 @@ if (F){
 # trace LLH of accepted parsets
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3) # 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 1200; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 4e3; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
@@ -169,7 +169,7 @@ df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),] %>%
   filter(!grepl("prior|sum",name)) %>%
 ggplot(aes(x=n_it,y=value,group=1)) + 
   facet_wrap(~name,scales="free_y") +
-  geom_line(alpha=2/3) + # geom_point(shape=21,alpha=1/3) +
+  geom_line(alpha=2/3,linewidth=1/4) + # geom_point(shape=21,alpha=1/3) +
   theme_bw() + joint_CoB_UK_params$standard_theme
 if (F) {
   paste0(l_mcmc_loop$full_path,"/LLH_trace.png") %>%
@@ -185,7 +185,7 @@ df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),] %>%
   pivot_longer(!n_it) %>%
 ggplot(aes(x=n_it,y=value,group=1)) + 
   facet_wrap(~name,scales="free_y") +
-  geom_line() + theme_bw() + 
+  geom_line(linewidth=1/5) + theme_bw() + 
   joint_CoB_UK_params$standard_theme
 if (F) {
   paste0(l_mcmc_loop$full_path,"FoI_evolution.png") %>%
@@ -213,7 +213,7 @@ if (F) {
                 method="pearson", # correlation method
                 hist.col="lightgrey",cex.labels=1.5, # 
                 density=TRUE,  # show density plots
-                ellipses=TRUE,cex.cor=10,cex=1/2,alpha=1/3) # cex.cor adjust?
+                ellipses=TRUE,cex.cor=1,cex=1/2,alpha=1/3) # cex.cor adjust?
   dev.off()
 }
 

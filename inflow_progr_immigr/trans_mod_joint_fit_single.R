@@ -107,7 +107,8 @@ if (F) {
 
 # PLOT case numbers for ALL ETHNs by years-since-entry
 fcn_plot_joint_fit(sel_var="n_t_5yr",
-                   list_incid_age_tfrom_imm=l_singlerun_params$l_incid_age_tfrom_imm[names(l_cntr_spec_params)],
+                   list_incid_age_tfrom_imm=l_singlerun_params$l_incid_age_tfrom_imm[
+                                          names(l_cntr_spec_params)],
                    joint_params=joint_CoB_UK_params,  
                    fit_params=l_singlerun_params,
                    geomtext_yval = 0.7,hjust_val = -0.2,
@@ -126,7 +127,8 @@ if (F) {
 
 fcn_plot_joint_fit(sel_var="age",
                    hjust_val=-0.4, geomtext_yval=4/5,
-                   list_incid_age_tfrom_imm=l_singlerun_params$l_incid_age_tfrom_imm[names(l_cntr_spec_params)],
+                   list_incid_age_tfrom_imm=l_singlerun_params$l_incid_age_tfrom_imm[
+                                  names(l_cntr_spec_params)],
                    joint_params=joint_CoB_UK_params, 
                    fit_params=l_singlerun_params,
                    # l_ets_truncated # l_data$l_ets_plot_multi_cntr
@@ -228,23 +230,29 @@ ll_params = list(
     scaling_fact_initguess=joint_CoB_UK_params$scaling_fact_initguess,
     pop_struct_1975=l_cntr_spec_params[[l_singlerun_params$l_joint_fit_captions$x_sel]]$CoB_pop_dyn[
       with(joint_CoB_UK_params,data_start_year-sim_start_yr)+1,],
-    contact_matr=l_cntr_spec_params[[l_singlerun_params$l_joint_fit_captions$x_sel]]$cont_matr, 
-    m_CoB_deaths_by_age=l_cntr_spec_params[[l_singlerun_params$l_joint_fit_captions$x_sel]]$m_CoB_deaths_by_age,
-    ann_births_from1950=l_cntr_spec_params[[l_singlerun_params$l_joint_fit_captions$x_sel]]$ann_births,
+    contact_matr=l_cntr_spec_params[[
+      l_singlerun_params$l_joint_fit_captions$x_sel]]$cont_matr, 
+    m_CoB_deaths_by_age=l_cntr_spec_params[[
+      l_singlerun_params$l_joint_fit_captions$x_sel]]$m_CoB_deaths_by_age,
+    ann_births_from1950=l_cntr_spec_params[[
+      l_singlerun_params$l_joint_fit_captions$x_sel]]$ann_births,
     # parameters for domestic (UK) pop
-    m_inflow_total_volumes=l_cntr_spec_params[[l_singlerun_params$l_joint_fit_captions$x_sel]]$m_inflow_total_volumes )
+    m_inflow_total_volumes=l_cntr_spec_params[[
+      l_singlerun_params$l_joint_fit_captions$x_sel]]$m_inflow_total_volumes )
 # sparse matrices
 ll_params$K_sum_fast <- Matrix(fcn_create_progr_vect_matr(l_params = l_singlerun_params,
                       default_params=joint_CoB_UK_params)$K_progr_fast + 
                        joint_CoB_UK_params$K_age + 
-                       l_cntr_spec_params[[l_singlerun_params$l_joint_fit_captions$x_sel]]$K_emigr + 
-                       l_cntr_spec_params[[l_singlerun_params$l_joint_fit_captions$x_sel]]$K_death ,sparse=T)
+                       l_cntr_spec_params[[
+                          l_singlerun_params$l_joint_fit_captions$x_sel]]$K_emigr + 
+                       l_cntr_spec_params[[
+                          l_singlerun_params$l_joint_fit_captions$x_sel]]$K_death ,sparse=T)
 ll_params$K_sum_slow <- Matrix(fcn_create_progr_vect_matr(
                        l_params = l_singlerun_params,
                         default_params=joint_CoB_UK_params)$K_progr_slow + 
                         joint_CoB_UK_params$K_age + 
-                        l_cntr_spec_params[[l_singlerun_params$l_joint_fit_captions$x_sel]]$K_emigr + 
-                        l_cntr_spec_params[[l_singlerun_params$l_joint_fit_captions$x_sel]]$K_death ,sparse=T)
+          l_cntr_spec_params[[l_singlerun_params$l_joint_fit_captions$x_sel]]$K_emigr + 
+          l_cntr_spec_params[[l_singlerun_params$l_joint_fit_captions$x_sel]]$K_death ,sparse=T)
 # RUN
 # l_singlerun_params$l_joint_fit_captions$x_sel
 tic(); xx=run_joint_alg_dde_model(l_pop_params = ll_params); toc()

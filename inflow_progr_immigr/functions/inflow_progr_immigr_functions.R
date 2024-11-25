@@ -1828,7 +1828,7 @@ ggplot() + facet_wrap(~name,scales="free_x",ncol = 4) +
   geom_vline(data=df_vline_post,aes(xintercept=mean,color="mean of \nposterior")) +
   scale_y_continuous(expand=expansion(mult=c(1/100,1/20))) +
   scale_color_manual(values=c("prior"="blue","mean of \nposterior"="red")) + 
-  labs(color="") +
+  labs(color="",caption=strsplit(list_mcmc$param_caption, "\n")[[1]][2] ) +
   xlab("") + ylab("n_samples") + 
   theme_bw() + joint_params$standard_theme + theme(legend.position = "top")
   
@@ -2183,7 +2183,8 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
   list_mcmc_loop$param_caption = with(
     joint_par, 
     paste0("fitted: ",paste( 
-           c(list_mcmc_loop$fit_col_names,"inflowscale"),"=",
+           c(fcn_shorten_geogr_names(list_mcmc_loop$fit_col_names),
+             "inflowscale"),"=",
            c(list_mcmc_loop$acc_params_signif,scale_start_yr),
                             sep="",collapse=","), 
       "\n", "default: ", fcn_shorten_geogr_names(fixed_par_names_string) )
