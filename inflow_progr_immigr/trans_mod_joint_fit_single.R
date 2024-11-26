@@ -70,7 +70,6 @@ joint_CoB_UK_params$vect_infness <- with(list(
   xval=0:(joint_CoB_UK_params$n_age-1), ymin=1/20,x_half=8,k=4), 
   ymin + (1-ymin)*((max(xval)^k+x_half^k)/max(xval)^k)*(xval^k)/(xval^k+x_half^k))
 
-
 # !!!!!!!!!! RUN SIMUL !!!!!!!!!!!!!!!
 # (progression matrices re-generated from progression parameters)
 tic()
@@ -91,24 +90,22 @@ unlist(lapply(names(l_cntr_spec_params),
               function(x) l_singlerun_params$l_incid_age_tfrom_imm[[x]]$LLH)) %>% sum() 
 }
 
-# plot total numbers in ETS vs model
-if (F){
-fcn_plot_all_eth_ets_model_yearly_total(
-  list_model_incid = l_singlerun_params$l_incid_age_tfrom_imm,
-  y_text_adj = 0.1,
-  list_ets = l_data$l_ets_plot_multi_cntr, # l_ets_truncated
-  fit_params = l_singlerun_params, joint_params=joint_CoB_UK_params,
-  list_cntr_spec_params=l_cntr_spec_params)
-# SAVE
+########################## ########################## ##########################
+# time since entry, fill by latent type
+
+fcn_plot_tsince_Ltype(
+  list_singlerun_params = l_singlerun_params,
+  sel_var = "age",
+  l_ets_data = l_data$l_ets_plot_multi_cntr,
+  cntr_names = names(l_cntr_spec_params), 
+  standard_theme = joint_CoB_UK_params$standard_theme)
+
 if (F) {
   paste0( l_singlerun_params$full_path,
-           "all_eth_totals_fit_Ltypes.png",collapse="") %>% 
+           c("t_since_entr_","age_")[2],"L_type.png",collapse="") %>% 
     ggsave(width=44,height=22,units="cm")
 }
-}
-
-
-########################## ########################## ##########################
+  
 ########################## ########################## ##########################
 
 # PLOT case numbers for ALL ETHNs by years-since-entry
@@ -394,4 +391,20 @@ ggplot(aes(x=year,y=value,)) + facet_wrap(~name,scales = "free_y") +
 #   fcn_assign_single_paramvect_from_LHS(df_lhs = lhs_partable, sel_type = "max",
 #                                        joint_params = joint_CoB_UK_params,
 #                                        cntr_name = names(l_cntr_spec_params))
+# }
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# # plot total numbers in ETS vs model
+# if (F){
+# fcn_plot_all_eth_ets_model_yearly_total(
+#   list_model_incid = l_singlerun_params$l_incid_age_tfrom_imm,
+#   y_text_adj = 0.1,
+#   list_ets = l_data$l_ets_plot_multi_cntr, # l_ets_truncated
+#   fit_params = l_singlerun_params, joint_params=joint_CoB_UK_params,
+#   list_cntr_spec_params=l_cntr_spec_params)
+# # SAVE
+# if (F) {
+#   paste0( l_singlerun_params$full_path,
+#            "all_eth_totals_fit_Ltypes.png",collapse="") %>% 
+#     ggsave(width=44,height=22,units="cm")
+# }
 # }

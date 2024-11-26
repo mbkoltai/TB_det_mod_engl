@@ -1914,8 +1914,64 @@ ggplot(aes(x=get(sel_var),y=value,group=1)) +
 if (log_flag) {p <- p + scale_y_log10()} 
 if (grepl("age",sel_var)) { p <- p + scale_x_discrete(breaks=show_every_nth(n=2)) } # 
 p
-# }
+
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# PLOT JOINT FIT by n_t_since/age, showing type of LATENT INF -------------------
+
+fcn_plot_tsince_Ltype <- function(
+  list_singlerun_params,  
+    l_ets_data,
+    sel_var="n_t_5yr",
+    sel_yrs=NA,
+    n_show_age=3,
+    cntr_names,
+    standard_theme=NA) {
   
+  if (is.na(sel_yrs)) {sel_yrs <- unique(l_ets_data$year)}
+  
+  l_incid_age_tfrom_imm <- list_singlerun_params$l_incid_age_tfrom_imm
+  par_names <- list_singlerun_params$l_joint_fit_captions$par_names
+  age_levels <- levels(l_incid_age_tfrom_imm$India$result$age)
+  
+  
+p_plot <- left_join(
+  lapply(cntr_names, function(x) 
+      l_incid_age_tfrom_imm[[x]]$result %>%
+      mutate(eth=x) %>%
+  group_by(!!sym(sel_var),year,L_type,eth) %>%
+  summarise(value=sum(value)) %>%
+  filter(year %in% 2006:2018)) %>% 
+    bind_rows(),
+  lapply(cntr_names, function(x) 
+  l_ets_data[[x]]$df_ets_plot %>% 
+    group_by(!!sym(sel_var),year) %>%
+    summarise(value=sum(value,na.rm=T)) %>%
+      mutate(age=factor(age,levels=age_levels)) %>%
+    rename(data_val=value) %>% 
+    mutate(eth=x)) %>% 
+    bind_rows() ) %>%
+ggplot(aes(x=get(sel_var))) + facet_grid(eth~year,scales = "free_y") + 
+  geom_bar(aes(y=value,fill=L_type),color="black",linewidth=1/5,stat="identity",alpha=2/3) +
+  geom_point(aes(y=data_val),color="black",alpha=1/2) +
+  theme_bw() + theme(legend.position="top") +
+  scale_y_continuous(expand = expansion(mult=c(0.02,0.03))) +
+  xlab("") + ylab("") +
+  labs(caption=gsub("_",", ",gsub("([a-zA-Z]+)([0-9.]+)","\\1=\\2",
+    par_names))) + standard_theme
+
+if (grepl("age",sel_var)) {
+  p_plot <- p_plot + scale_x_discrete(breaks=show_every_nth(n=n_show_age))
+}
+
+if (!any(is.na(standard_theme))) {
+  p_plot <- p_plot + standard_theme
+}
+
+p_plot
+
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
