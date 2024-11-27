@@ -93,7 +93,7 @@ unlist(lapply(names(l_cntr_spec_params),
 ########################## ########################## ##########################
 # time since entry, fill by latent type
 
-fcn_plot_tsince_Ltype(
+fcn_plot_tsince_age_Ltype(
   list_singlerun_params = l_singlerun_params,
   sel_var = "age",
   l_ets_data = l_data$l_ets_plot_multi_cntr,

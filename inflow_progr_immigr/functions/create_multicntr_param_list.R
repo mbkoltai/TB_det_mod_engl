@@ -43,7 +43,7 @@ names_cntr_spec_params <- c("cont_matr",
   joint_CoB_UK_params$scale_start_yr=ifelse(joint_CoB_UK_params$flag_imm_scaling,2000,NA)
   joint_CoB_UK_params$age_rep_struct <- c(6,rep(4,6),6)
   # years after immigration during which there is fast emigration
-  joint_CoB_UK_params$fast_emigr_dur <- 5
+  joint_CoB_UK_params$fast_emigr_dur <- 7.5
   joint_CoB_UK_params$LT_emigr <- 2 # if set to 2 -> no LT emigration
   # DDE (discrete model) parameters
   joint_CoB_UK_params$t_step_CoB=1/4
@@ -366,6 +366,8 @@ for (k_cntr in names(l_cntr_spec_params)) {
 # clean up list of variables
 rm(list=ls()[(nchar(ls())<6 & !grepl("=",ls())) | grepl("flag",ls()) | grepl(
   "flag_init_cond|fcn_CoB_death_rate_byage|k_cntr|vars_to_rm|url|dupl_col|k_multi|lbunch",ls())] )
+
+rm(create_params_from_scratch,all_adj_params,fit_param_names)
 
 } else {
   

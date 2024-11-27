@@ -38,8 +38,8 @@ l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type="age",
 # SET MCMC params
 # LAST accepted iter from mcmc
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
-    niter=6e3,
-    type=c("manual","last_mcmc")[1],
+    niter=1e3,
+    type=c("manual","last_mcmc")[2],
     df_mcmc = df_mcmc_params,
     prior_means=c( setNames( signif(colMeans(tail(df_mcmc_params,100)),3)[1:8],
       # c(0.5,2.12,0.0118,0.05, c(0.15, 0.09,0.08, 0.14)), 
@@ -48,13 +48,13 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     joint_params = joint_CoB_UK_params, # $fit_param_names,
     folder_path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/",
     cntr_names = names(l_cntr_spec_params),
-    upper_lim_pars = c("p_F"=1,"slow_progr_expdep"=1/3,"foi_init"=1), # , 
+    upper_lim_pars = c("p_F"=1,"slow_progr_expdep"=1/3,"foi_init"=3), # , 
     lower_lim_pars = c("k_recov"=1/3),
-    l_step_size=list(sd_scale=1,rel_step_size_scalar=1/1e3),
+    l_step_size=list(sd_scale=1,rel_step_size_scalar=1/200),
     # COVAR matrix
-    l_covar=list(covar_use_flag=T,
-    covar_start=2,  covar_range=2,  covar_def_weight=0.05,
-    min_eig_val=1e-8, use_trunc_distrib=T),
+    l_covar=list(covar_use_flag=T,block_covar=F,
+                 covar_start=2, covar_range=2, covar_def_weight=0.05,
+                 min_eig_val=1e-8, use_trunc_distrib=T),
   # ADAPTIVE step size
     l_adapt=list("adapt_T_F"=T,
                  "epsilon"=1e-4,
@@ -78,7 +78,7 @@ df_mcmc_params <- fcn_run_mcmc(
                    # !!!! FULL DATASET OR TRUNCATED?
                    list_ets_data=l_data$l_ets_plot_multi_cntr, # l_ets_truncated 
                    list_cntr_spec=l_cntr_spec_params,
-                   print_freq_every_nth = c(1,10), # display every nth acc / rejected parsets
+                   print_freq_every_nth = c(1,10), # show every nth acc / rejected parsets
                    print_flags_acc_rej=c(T,T) )
 toc()
 
@@ -97,11 +97,10 @@ if (T) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # read in results from CSV
 if (F){
-  df_mcmc_params <- read_csv( 
+  df_mcmc_params <- read_csv(
     paste0("output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/",
       "df_mcmc_priors_",
-      "pF0.51_sigmaF0.99_slowprogr0.005_expdep0.02_",
-      "IND0.35_PAK0.1_BGD0.08_SSAfr0.14_noscaleinflow",
+      "pF0.25_sigmaF1.1_slowprogr0.0043_expdep1e-04_IND1.8_PAK0.21_BGD0.16_SSAfr0.3_noscaleinflow",
       ".csv") )
 }
 
@@ -111,7 +110,7 @@ if (F){
 # trace LLH of accepted parsets
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3) # 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 4e3; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 100; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
@@ -207,7 +206,7 @@ dev.off()
 # correlations? scatter plots
 
 if (F) {
-  ifelse( loadedNamespaces() %in% "psych", "",  library(psych) )
+  ifelse(loadedNamespaces() %in% "psych", "",  library(psych) )
   png(paste0(l_mcmc_loop$full_path,"corr_plots.png"),
       width=44,height=22,units="cm",res=150) 
   pairs.panels( df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),l_mcmc_loop$fit_col_names], 
@@ -233,15 +232,12 @@ l_mcmc_loop$l_post_sample_results <- fcn_sample_poster_run_sims(
 # PLOT by TIME SINCE ENTRY (facets by year, x-axis t since entry)
 # log_flag=F
 fcn_plot_multiple_joint_fits(sel_var="n_t_5yr",
-                             list_post_sample_results = l_mcmc_loop$l_post_sample_results,
                              list_mcmc_loop=l_mcmc_loop,
                              list_cntr_spec_params=l_cntr_spec_params,
                              joint_params=joint_CoB_UK_params,
                              list_ets_data=l_data$l_ets_plot_multi_cntr, 
                              llh_label_y=0.9,flag_xlab="yrs-since-entry",
-                             hjust_val=0.12,geomtext_size=4,
-                             flag_log_y=F,
-                             flag_ets_line=T)
+                             hjust_val=0.12,geomtext_size=4) # flag_log_y=F,flag_ets_line=T
 # SAVE
 if (F) {
   paste0(l_mcmc_loop$full_path,"sampling_from_post_TSINCE.png") %>% 
@@ -250,14 +246,12 @@ if (F) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by AGE (facets by years, x-axis age)
-fcn_plot_multiple_joint_fits(list_post_sample_results = l_mcmc_loop$l_post_sample_results,
-                             sel_var="age",                            
+fcn_plot_multiple_joint_fits(sel_var="age",                            
                              list_mcmc_loop=l_mcmc_loop,
                              list_cntr_spec_params=l_cntr_spec_params,
                              joint_params=joint_CoB_UK_params,
                              list_ets_data=l_data$l_ets_plot_multi_cntr, 
-                             llh_label_y=1,
-                             flag_ets_line=T)
+                             llh_label_y=1)
 # SAVE
 if (F) {
   paste0(l_mcmc_loop$full_path, "sampling_from_post_AGE.png") %>% 
@@ -268,13 +262,13 @@ if (F) {
 # PLOT by year & Age (facets by age, x-axis year)
 fcn_plot_multiple_joint_fits(list_post_sample_results = l_mcmc_loop$l_post_sample_results,
                              list_ets_data=l_data$l_ets_plot_multi_cntr,
+                             joint_params=joint_CoB_UK_params,
                              llh_label_y=0.9,hjust_val = 0.05,
                              sel_var="age", x_var="year",
                              facet_2nd_var="age",k_age=13,
                              flag_ets_line=T,flag_aggreg_age=T,
                              list_mcmc_loop=l_mcmc_loop,
-                             list_cntr_spec_params=l_cntr_spec_params,
-                             plot_theme=joint_CoB_UK_params$standard_theme)
+                             list_cntr_spec_params=l_cntr_spec_params)
 # SAVE
 if (F) {
   paste0(l_mcmc_loop$full_path,"sampling_from_post_YEAR_AGE.png",collapse="") %>%

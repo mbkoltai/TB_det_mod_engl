@@ -759,6 +759,7 @@ dde_seir_CoB_ODE <- function(t_round, state_vars, parms) {
 # RUN JOINT ODE+DDE MODEL for ONE ETHN GROUP ---------------------
 # CoB solved as an ODE, domestic dynamics as discrete system
 
+if (F) {
 run_joint_ode_dde_model <- function(l_pop_params) {
   
   # CoB dynamics from ODE
@@ -830,6 +831,7 @@ run_joint_ode_dde_model <- function(l_pop_params) {
   })
 }
 
+}
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # generate mcmc arguments list from last accepted param set of last mcmc --------------
 fcn_lmcmc_from_last_acc_param_df_mcmc <- function(list_mcmc=NULL,
@@ -986,6 +988,7 @@ fcn_set_l_mcmc_all_param <- function(niter,
                                                 covar_range=l_covar$covar_range,
                                                 covar_def_weight=l_covar$covar_def_weight,
                                                 use_trunc_distrib=l_covar$use_trunc_distrib)
+  
   if (!any(grepl("foi",joint_params$fit_param_names))) {
   list_mcmc_loop$fit_col_names <- joint_params$fit_param_names 
   } else {
@@ -995,6 +998,16 @@ fcn_set_l_mcmc_all_param <- function(niter,
   }
   list_mcmc_loop$fixed_param_vals <- joint_params$fixed_param_vals
   list_mcmc_loop$min_eig_val <- l_covar$min_eig_val
+  
+  covar_names <- c("covar_use_flag","covar_start","covar_range","covar_def_weight",
+                "covar_matr_def","use_trunc_distrib","min_eig_val")
+  
+  list_mcmc_loop$l_covar <- list_mcmc_loop[covar_names]
+  list_mcmc_loop[covar_names] <- NULL
+  
+  if (any(grepl("block_covar",names(l_covar)))) {
+    list_mcmc_loop$l_covar$block_covar <- l_covar$block_covar
+  }
   
   list_mcmc_loop$niter <- niter
   list_mcmc_loop$l_adapt <- l_adapt
@@ -1010,28 +1023,28 @@ fcn_set_l_mcmc_all_param <- function(niter,
 fcn_prop_distrib_covar <- function(list_mcmc_loop,
                                     list_int_mcmc) {
   
-  if (list_mcmc_loop$use_trunc_distrib) {
+  if (list_mcmc_loop$l_covar$use_trunc_distrib) {
     # truncated distrib
     if (all(c(list_int_mcmc$covar_matr_mcmc)==0) ) {
       # any(c(list_int_mcmc$covar_matr_mcmc)<0) |
       # if covariance matrix hasnt been calc yet (bc it's too early in the chain)
-      list_int_mcmc$covar_matr_mcmc <- list_mcmc_loop$covar_matr_def 
+      list_int_mcmc$covar_matr_mcmc <- list_mcmc_loop$l_covar$covar_matr_def 
       cov_baseline <- 1 
       if (any(c(list_int_mcmc$covar_matr_mcmc)<0)) {
         message("negat values in covar matr") }
       
     } else {
-      cov_baseline <- list_mcmc_loop$covar_def_weight 
+      cov_baseline <- list_mcmc_loop$l_covar$covar_def_weight 
     }
     
     # check if covar matrix posit definite
-    if (min(eigen(list_int_mcmc$covar_matr_mcmc)$values) <= list_mcmc_loop$min_eig_val) {
+    if (min(eigen(list_int_mcmc$covar_matr_mcmc)$values) <= list_mcmc_loop$l_covar$min_eig_val) {
           list_int_mcmc$covar_matr_mcmc <- nearPD(list_int_mcmc$covar_matr_mcmc)$mat
     }
     
     prop_distr <- with(list_mcmc_loop,
                        cov_baseline*rtmvnorm(n=1,mean=as.numeric(list_int_mcmc$currentx),
-                                             sigma=l_adapt$scaling_fact*covar_matr_def,
+                                             sigma=l_adapt$scaling_fact*l_covar$covar_matr_def,
                                              lower=priors$param_lower_lims,
                                              upper=priors$param_upper_lims) +
                          (1-cov_baseline)*rtmvnorm(1,mean=as.numeric(list_int_mcmc$currentx),
@@ -1041,9 +1054,9 @@ fcn_prop_distrib_covar <- function(list_mcmc_loop,
   } else {
     prop_distr <- with(list_mcmc_loop,
                        covar_def_weight*mvrnorm(1,mu=as.numeric(list_int_mcmc$currentx),
-                                                Sigma=l_adapt$scaling_fact*covar_matr_def ) +
+                                Sigma=l_adapt$scaling_fact*l_covar$covar_matr_def ) +
                          (1-covar_def_weight)*mvrnorm(1,mu=as.numeric(list_int_mcmc$currentx),
-                                                      Sigma=l_adapt$scaling_fact*list_int_mcmc$covar_matr_mcmc))
+                                Sigma=l_adapt$scaling_fact*list_int_mcmc$covar_matr_mcmc))
   }
   prop_distr <- as.numeric(prop_distr)
   names(prop_distr)=list_mcmc_loop$fit_col_names
@@ -1139,7 +1152,8 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
                                                l_vect_foi) {
   
   if (is.null(fit_params$K_progr_slow)) {
-    fit_params$K_progr_slow <- fcn_create_progr_vect_matr(l_params = fit_params,
+    fit_params$K_progr_slow <- fcn_create_progr_vect_matr(
+                                  l_params = fit_params,
                                   default_params=joint_pars)$K_progr_slow
   }
   
@@ -1175,7 +1189,7 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     foi_init=fit_params$foi_init[[sel_eth]], # vect_foi=l_vect_foi,
     # country-specific demogr/FOI params
     scaling_fact_initguess=joint_pars$scaling_fact_initguess,
-    pop_struct_uk_sim_start=list_cntr_spec_pars[[sel_eth]]$CoB_pop_dyn[
+    pop_struct_CoB_sim_start=list_cntr_spec_pars[[sel_eth]]$CoB_pop_dyn[
       with(joint_pars,imm_flow_sim_start_yr-CoB_pop_start_year)+1,],
     cont_matr=list_cntr_spec_pars[[sel_eth]]$cont_matr, 
     m_CoB_deaths_by_age=list_cntr_spec_pars[[sel_eth]]$m_CoB_deaths_by_age,
@@ -1215,10 +1229,10 @@ run_joint_alg_dde_model <- function(l_pop_params) {
     # order of variables: S_vect, Ls_vect, Lf_vect, I_vect, R_vect
     # solve for steady state in 1975
     init_guess_exp <- list(
-      exp(-(0:(n_age-1))*foi_init*scaling_fact_initguess[1]), # S
+      exp(-(0:(n_age-1))*foi_init*scaling_fact_initguess[1]),     # S
       1 - exp(-(0:(n_age-1))*foi_init*scaling_fact_initguess[2]), # Ls
-      rep(foi_init*scaling_fact_initguess[3],n_age), # Lf
-      rep(foi_init*scaling_fact_initguess[4],n_age), # I
+      rep(foi_init*scaling_fact_initguess[3],n_age),              # Lf
+      rep(foi_init*scaling_fact_initguess[4],n_age),              # I
       1 - exp(-(0:(n_age-1))*foi_init*scaling_fact_initguess[5])) # R
     # proportions should sum to 1 for all age groups
     k_pop_norm <- unlist(lapply(1:n_age, 
@@ -1234,12 +1248,12 @@ run_joint_alg_dde_model <- function(l_pop_params) {
     l_alg_sol$birth_rate <- ann_births_from1950[imm_flow_sim_start_yr-agestr_data_start_yr+1]
     l_alg_sol$death_rate  <- c(m_CoB_deaths_by_age[imm_flow_sim_start_yr-agestr_data_start_yr+1,])
     
-    stat_pop_1975 <- c( -solve(l_alg_sol$K_age_CoB + diag(-l_alg_sol$death_rate)) %*% c(
+    stat_pop_init <- c( -solve(l_alg_sol$K_age_CoB + diag(-l_alg_sol$death_rate)) %*% c(
       l_alg_sol$birth_rate, rep(0,n_age-1)) )
-    init_guess <- unlist( lapply(1:length(init_guess_exp), function(x) stat_pop_1975*init_guess_exp[[x]]) )
+    init_guess <- unlist( lapply(1:length(init_guess_exp), function(x) stat_pop_init*init_guess_exp[[x]]) )
     
     # this is the solution for stationary pop struct; we need to use it as %s to 1975 age structure
-    # print(length(stat_pop_1975))
+    # print(length(stat_pop_init))
     alg_sol <- round(nleqslv(x=init_guess, fn=solve_algebr_CoB_static_pop,jac=NULL, l_alg_sol)$x) # +1
     # print(matrix(alg_sol,ncol=5))
     
@@ -1269,7 +1283,7 @@ run_joint_alg_dde_model <- function(l_pop_params) {
       }
       
       if (CoB_model_type %in% "ode") {
-        CoB_dyn_sol <- ode(y=sum(pop_struct_uk_sim_start)*alg_sol/sum(alg_sol),
+        CoB_dyn_sol <- ode(y=sum(pop_struct_CoB_sim_start)*alg_sol/sum(alg_sol),
               times=1:length(imm_flow_sim_start_yr:sim_end_yr), 
               func=deriv_seir_CoB_ODE, 
          parms=list(n_age=n_age, 
@@ -1289,7 +1303,7 @@ run_joint_alg_dde_model <- function(l_pop_params) {
     } else {
       
       dde_sol <- matrix(0,nrow = (1/t_step_CoB)*length(imm_flow_sim_start_yr:sim_end_yr), ncol=n_age*5)
-      dde_sol[1,] = sum(pop_struct_uk_sim_start)*alg_sol/sum(alg_sol)
+      dde_sol[1,] = sum(pop_struct_CoB_sim_start)*alg_sol/sum(alg_sol)
       for (t_k in 2:nrow(dde_sol) ) {
         deriv_dde <- t_step_CoB*dde_seir_CoB_ODE(
               t_round = ceiling(t_k*t_step_CoB),
@@ -1352,9 +1366,8 @@ run_joint_alg_dde_model <- function(l_pop_params) {
     }
     
     # OUTPUT
-    # list("init_guess"=init_guess,"stat_pop_1975"=stat_pop_1975,"alg_sol"=alg_sol,
-    #      "CoB_dyn_sol"=CoB_dyn_sol, "Ls_preval"=Ls_preval,"Lf_preval"=Lf_preval,"df_dom"=df_dom)
-    list("CoB_dyn_sol"=CoB_dyn_sol,"df_dom"=df_dom[seq.default(1,nrow(df_dom),1/t_step_uk),])
+    list("CoB_dyn_sol"=CoB_dyn_sol,
+         "df_dom"=df_dom[seq.default(1,nrow(df_dom),1/t_step_uk),])
     } else {
       list("CoB_dyn_sol"=NA, "df_dom"=NA )
       # matrix(NA,nrow = (1/t_step_CoB)*length(imm_flow_sim_start_yr:sim_end_yr), ncol=n_age*5)
@@ -1921,7 +1934,7 @@ p
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # PLOT JOINT FIT by n_t_since/age, showing type of LATENT INF -------------------
 
-fcn_plot_tsince_Ltype <- function(
+fcn_plot_tsince_age_Ltype <- function(
   list_singlerun_params,  
     l_ets_data,
     sel_var="n_t_5yr",
@@ -1979,7 +1992,7 @@ p_plot
 # PLOT MULTIPLE JOINT FITS by selected variable
 
 fcn_plot_multiple_joint_fits <- function(
-    list_post_sample_results,
+    list_post_sample_results=NULL,
     joint_params,
     list_mcmc_loop,  
     list_cntr_spec_params,
@@ -1988,8 +2001,11 @@ fcn_plot_multiple_joint_fits <- function(
     flag_aggreg_age=F,k_age=NA,
     llh_label_y=0.75,hjust_val=(-0.002),geomtext_size=4,
     flag_xlab="",
-    flag_ets_line=F,
+    flag_ets_line=T,
     flag_log_y=F) {
+  
+  if (is.null(list_post_sample_results)) {
+    list_post_sample_results <- list_mcmc_loop$l_post_sample_results }
   
   plot_theme <- joint_params$plot_theme
   # list_post_sample_results=list_mcmc_loop$l_post_sample_results
@@ -2315,7 +2331,8 @@ calc_prior_prob <- function(prop_par,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### RUN MCMC LOOP -------------------------
 
-fcn_run_mcmc <- function(list_mcmc_params,
+fcn_run_mcmc <- function(niter=NA,
+                         list_mcmc_params,
                          joint_params,
                          list_ets_data,
                          list_cntr_spec,
@@ -2323,7 +2340,7 @@ fcn_run_mcmc <- function(list_mcmc_params,
                          print_freq_every_nth,
                          print_flags_acc_rej) {
   
-  niter=list_mcmc_params$niter
+  if (is.na(niter)) { niter=list_mcmc_params$niter }
   # print every nth rejected proposal
   # print_freq=niter/print_freq_every_nth
   
@@ -2362,18 +2379,20 @@ fcn_run_mcmc <- function(list_mcmc_params,
       # print(k_iter)
       l_int_mcmc$currentx = mcmc_dataframe[k_iter-1,list_mcmc_params$fit_col_names] 
       # with covariance matr
-      if (list_mcmc_params$covar_use_flag) {
+      if (list_mcmc_params$l_covar$covar_use_flag) {
         
-        if (l_int_mcmc$k_acc > with(list_mcmc_params,covar_start+covar_range)) {
+        if (l_int_mcmc$k_acc > with(list_mcmc_params,l_covar$covar_start+l_covar$covar_range)) {
           # print("covar matr use started")
           # use covar matrix
-          l_int_mcmc$covar_rows <- c(list_mcmc_params$covar_start:k_iter)
+          l_int_mcmc$covar_rows <- c(list_mcmc_params$l_covar$covar_start:k_iter)
 
-          cov_df <- cov( mcmc_dataframe[list_mcmc_params$covar_start:k_iter,] %>% 
-                        filter(ACCEPT) %>%  select(list_mcmc_params$fit_col_names) ) # 
+          cov_df <- cov( mcmc_dataframe[list_mcmc_params$l_covar$covar_start:k_iter,] %>% 
+                        filter(ACCEPT) %>% select(list_mcmc_params$fit_col_names) ) # 
+          
           
           # set covars for indep params to 0
-          if (any(grepl("foi", colnames(cov_df)))) {
+          if (any(grepl("block",names((list_mcmc_params$l_covar))))) {
+          if (any(grepl("foi", colnames(cov_df))) & list_mcmc_params$l_covar$block_covar ) {
           foi_params <- grep("foi", colnames(cov_df), value = TRUE)
           colnames(cov_df) <- names(unlist(l_mcmc_loop$priors$means))
           rownames(cov_df) <- names(unlist(l_mcmc_loop$priors$means))
@@ -2383,12 +2402,13 @@ fcn_run_mcmc <- function(list_mcmc_params,
           cov_df[foi_params,foi_params] <- 0
           diag(cov_df) <- diag_cov_df
           }
+          }
+          
           l_int_mcmc$covar_matr_mcmc <- cov_df
-          
-          
+          # print(signif(cov_df,3))
         } else {
           # use default cov matrix (first n iters)
-          l_int_mcmc$covar_matr_mcmc <- list_mcmc_params$covar_matr_def
+          l_int_mcmc$covar_matr_mcmc <- list_mcmc_params$l_covar$covar_matr_def
           if (is.matrix(l_int_mcmc$covar_matr_mcmc)) {
           diag(l_int_mcmc$covar_matr_mcmc) <- 0 }
         }
@@ -2434,7 +2454,7 @@ fcn_run_mcmc <- function(list_mcmc_params,
     ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
     # CAP some params to avoid nonsensical values
     # (this only needed if not using truncated distributions)
-    if (!list_mcmc_params$use_trunc_distrib) {
+    if (!list_mcmc_params$l_covar$use_trunc_distrib) {
       l_int_mcmc <- fcn_cap_fit_pars(joint_params = joint_params,
                                      list_mcmc_loop = list_mcmc_params,
                                      list_int_mcmc = l_int_mcmc,
