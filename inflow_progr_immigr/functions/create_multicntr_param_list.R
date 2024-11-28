@@ -47,7 +47,8 @@ names_cntr_spec_params <- c("cont_matr",
   # before 2004 we have no data on how long ppl stayed, shld we assume the same as after
   # OR set a uniform value (across ages) manually
   joint_CoB_UK_params$fast_emigr_pre2004_manual <- T
-  joint_CoB_UK_params$fast_emigr_pre2004_val <- 0
+  joint_CoB_UK_params$fast_emigr_pre2004_scalefact <- 1/10
+  joint_CoB_UK_params$migr_journ_data_start_yr <- 2004
     
   joint_CoB_UK_params$LT_emigr <- 2 # if set to 2 -> no LT emigration
   # DDE (discrete model) parameters
@@ -283,8 +284,13 @@ vars_to_rm <- setdiff( names(joint_CoB_UK_params),
                         "scaling_fact_initguess", 
                         "max_t",
                         "last_yr",
+                        # fast emigr params
                         "fast_emigr_dur",
                         "t_emigr_data_start",
+                        "fast_emigr_pre2004_manual",
+                        "fast_emigr_pre2004_scalefact",
+                        "migr_journ_data_start_yr",
+                        # 
                         "n_switch_yr",
                         "immigr_scaling",
                         "immigr_scaling_reps",

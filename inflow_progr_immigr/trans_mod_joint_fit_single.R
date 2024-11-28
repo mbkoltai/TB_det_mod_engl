@@ -64,9 +64,11 @@ l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type = "age",n_age = 20,
 }
 
 # age-dependent infectiousness
+if (!hasName(joint_CoB_UK_params,"vect_infness")) {
 joint_CoB_UK_params$vect_infness <- with(list(
   xval=0:(joint_CoB_UK_params$n_age-1), ymin=1/20,x_half=8,k=4), 
   ymin + (1-ymin)*((max(xval)^k+x_half^k)/max(xval)^k)*(xval^k)/(xval^k+x_half^k))
+}
 
 # !!!!!!!!!! RUN SIMUL !!!!!!!!!!!!!!!
 # (progression matrices re-generated from progression parameters)
@@ -91,7 +93,8 @@ unlist(lapply(l_singlerun_params$l_incid_age_tfrom_imm, `[[`, "LLH")) %>% sum()
 ########################## ########################## ##########################
 # time since entry, fill by latent type
 
-local({k_var=1
+local({
+k_var=1
 fcn_plot_tsince_age_Ltype(
   list_singlerun_params = l_singlerun_params,
   sel_var = c("age","n_t_5yr")[k_var],
