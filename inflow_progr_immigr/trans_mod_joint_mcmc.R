@@ -14,10 +14,11 @@ all_adj_params <- c("p_F",               # 1
                     "slow_progr_expdep", # 4
                     "k_recov",           # 5
                     "k_TB_death",        # 6
-                    "foi_init")          # 7 (7-10)         
-fit_param_names <- all_adj_params[c(1:4)]
+                    "foi_init")          # 7 (7-10)
+fit_param_names <- grep("p_F|sigma|slow|foi",all_adj_params,value=T) # [c(1:4)]
 # shld params be re-created or loaded from file?
 create_params_from_scratch=F
+# create params
 source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 
 # with k_recov
@@ -39,16 +40,17 @@ l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type="age",
 # LAST accepted iter from mcmc
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     niter=1e3,
-    type=c("manual","last_mcmc")[2],
+    type=c("manual","last_mcmc")[1],
     df_mcmc = df_mcmc_params,
-    prior_means=c( setNames( signif(colMeans(tail(df_mcmc_params,100)),3)[1:8],
-      # c(0.5,2.12,0.0118,0.05, c(0.15, 0.09,0.08, 0.14)), 
-                      unlist(lapply(joint_CoB_UK_params$fit_param_names, 
-                        function(x) if (grepl("foi",x)) {rep(x,4)} else {x}) ) )),
+    prior_means=c(0.1539,0.1234,0.001479,0.03204, c(2.946,0.3211,0.2593,0.439)),
+      # 0.1539,0.1234,0.001479,0.03204,2.946,0.3211,0.2593,0.439
+      # c( setNames( signif(colMeans(tail(df_mcmc_params,100)),3)[1:8],
+      #                 unlist(lapply(joint_CoB_UK_params$fit_param_names, 
+      #                   function(x) if (grepl("foi",x)) {rep(x,4)} else {x}) ) )),
     joint_params = joint_CoB_UK_params, # $fit_param_names,
     folder_path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/",
     cntr_names = names(l_cntr_spec_params),
-    upper_lim_pars = c("p_F"=1,"slow_progr_expdep"=1/3,"foi_init"=3), # , 
+    upper_lim_pars = c("p_F"=1,"slow_progr_expdep"=1/3,"foi_init"=10), # , 
     lower_lim_pars = c("k_recov"=1/3),
     l_step_size=list(sd_scale=1,rel_step_size_scalar=1/200),
     # COVAR matrix
@@ -110,7 +112,7 @@ if (F){
 # trace LLH of accepted parsets
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3) # 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 150; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 100; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)

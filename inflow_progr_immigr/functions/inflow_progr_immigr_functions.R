@@ -936,17 +936,17 @@ if (grepl("man",step_opt)) {
 fcn_set_l_mcmc_all_param <- function(niter,
                                 type,
                                 df_mcmc=NA,
-                                     prior_means=NA, 
-                                     joint_params,
-                                     folder_path,
-                                     foi_sel_opt="const",
-                                     CoB_model_type="dde",
-                                     cntr_names=NA,
-                                     l_step_size, 
-                                     l_covar, # use_trunc_distrib,
-                                     upper_lim_pars,
-                                     lower_lim_pars,
-                                     l_adapt) {
+                                prior_means=NA, 
+                                joint_params,
+                                folder_path,
+                                foi_sel_opt="const",
+                                CoB_model_type="dde",
+                                cntr_names=NA,
+                                l_step_size, 
+                                l_covar,
+                                l_adapt, # use_trunc_distrib,
+                                upper_lim_pars,
+                                lower_lim_pars) {
   
   if (grepl("last|mcmc",type)) { # 
     l_prior_means <- fcn_lmcmc_from_last_acc_param_df_mcmc(
@@ -954,8 +954,11 @@ fcn_set_l_mcmc_all_param <- function(niter,
       cntr_names=cntr_names,
       df_mcmc=df_mcmc)$priors$means
   } else {
+    
     if (is.null(names(prior_means))) {
-      prior_means <- c(setNames(prior_means, joint_params$fit_param_names))
+      prior_means <- c(setNames(prior_means, 
+                          unlist(lapply(joint_params$fit_param_names, 
+                                  function(x) if (grepl("foi",x)) {rep(x,4)} else {x}) )))
     }
     
     l_prior_means <- create_named_fit_param_list(par_vals = prior_means )
