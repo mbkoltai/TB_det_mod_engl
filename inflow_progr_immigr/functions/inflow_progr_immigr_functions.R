@@ -1041,12 +1041,14 @@ fcn_prop_distrib_covar <- function(list_mcmc_loop,
     }
     
     # check if covar matrix posit definite
-    if (min(eigen(list_int_mcmc$covar_matr_mcmc)$values) <= list_mcmc_loop$l_covar$min_eig_val) {
+    if ( min(eigen(list_int_mcmc$covar_matr_mcmc)$values) <= 
+         list_mcmc_loop$l_covar$min_eig_val ) {
           list_int_mcmc$covar_matr_mcmc <- nearPD(list_int_mcmc$covar_matr_mcmc)$mat
     }
     
     prop_distr <- with(list_mcmc_loop,
-                       cov_baseline*rtmvnorm(n=1,mean=as.numeric(list_int_mcmc$currentx),
+                       cov_baseline*rtmvnorm(n=1,
+                                             mean=as.numeric(list_int_mcmc$currentx),
                                              sigma=l_adapt$scaling_fact*l_covar$covar_matr_def,
                                              lower=priors$param_lower_lims,
                                              upper=priors$param_upper_lims) +
