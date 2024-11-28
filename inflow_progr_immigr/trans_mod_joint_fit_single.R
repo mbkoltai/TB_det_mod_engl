@@ -40,11 +40,11 @@ if (F) {
   l_singlerun_params <- fcn_add_caption_l_fit_param(
     joint_pars = joint_CoB_UK_params,
     list_fit_param = create_named_fit_param_list(
-      par_vals = c(0.5017,1.003,0.005119,0.02294,0.4694, 0,  
-                    0.3511,0.09929,0.08048,0.1404),
+      par_vals = c(0.246,0.1811,0.0007137,0.07281,
+                    0.5, 0,  # k_recov, k_TB_death
+                    2.136,0.2204,0.1881,0.294), 
       par_names = joint_CoB_UK_params$all_adj_params,
-      cntr_names=names(l_cntr_spec_params))
-    )
+      cntr_names=names(l_cntr_spec_params))    )
 }
 
 # assign fitting params from MCMC sampling (mean of last n / range of rows)...
@@ -86,26 +86,29 @@ toc()
 
 # all likelihoods
 if (F) {
-unlist(lapply(names(l_cntr_spec_params), 
-              function(x) l_singlerun_params$l_incid_age_tfrom_imm[[x]]$LLH)) %>% sum() 
+unlist(lapply(l_singlerun_params$l_incid_age_tfrom_imm, `[[`, "LLH")) %>% sum() 
+# map_dbl(l_singlerun_params$l_incid_age_tfrom_imm, pluck, "LLH")  
 }
 
 ########################## ########################## ##########################
 # time since entry, fill by latent type
 
+local({k_var=1
 fcn_plot_tsince_age_Ltype(
   list_singlerun_params = l_singlerun_params,
-  sel_var = "age",
+  sel_var = c("age","n_t_5yr")[k_var],
   l_ets_data = l_data$l_ets_plot_multi_cntr,
   cntr_names = names(l_cntr_spec_params), 
-  standard_theme = joint_CoB_UK_params$standard_theme)
+  plot_opts = list(standard_theme=joint_CoB_UK_params$standard_theme,
+    point_alpha_val=1/2,point_size=1))
 
-if (F) {
+if (T) {
   paste0( l_singlerun_params$full_path,
-           c("t_since_entr_","age_")[2],"L_type.png",collapse="") %>% 
+           c("age","n_t_5yr")[k_var],"_L_type.png",collapse="") %>% 
     ggsave(width=44,height=22,units="cm")
 }
-  
+})
+
 ########################## ########################## ##########################
 
 # PLOT case numbers for ALL ETHNs by years-since-entry
@@ -148,7 +151,7 @@ if (F) {
 l_singlerun_params$l_joint_fit_captions$x_sel=c("India",
                                                 "Pakistan",
                                                 "Bangladesh",
-                                                "Sub_Saharan_Africa")[1]
+                                                "Sub_Saharan_Africa")[2]
 tic()
 l_singlerun_params$l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
   sel_eth = l_singlerun_params$l_joint_fit_captions$x_sel,
@@ -173,7 +176,7 @@ fcn_CoB_prevalence_plot(
   plot_params=l_singlerun_params$l_plot_preval,
   joint_params=joint_CoB_UK_params)
 
-if (F) {  
+if (F) {
   with(l_singlerun_params, paste0(full_path, 
                            l_joint_fit_captions$x_sel,"_",
                            l_plot_preval$var_name,"_preval_", 

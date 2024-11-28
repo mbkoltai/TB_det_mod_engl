@@ -44,6 +44,11 @@ names_cntr_spec_params <- c("cont_matr",
   joint_CoB_UK_params$age_rep_struct <- c(6,rep(4,6),6)
   # years after immigration during which there is fast emigration
   joint_CoB_UK_params$fast_emigr_dur <- 7.5
+  # before 2004 we have no data on how long ppl stayed, shld we assume the same as after
+  # OR set a uniform value (across ages) manually
+  joint_CoB_UK_params$fast_emigr_pre2004_manual <- T
+  joint_CoB_UK_params$fast_emigr_pre2004_val <- 0
+    
   joint_CoB_UK_params$LT_emigr <- 2 # if set to 2 -> no LT emigration
   # DDE (discrete model) parameters
   joint_CoB_UK_params$t_step_CoB=1/4

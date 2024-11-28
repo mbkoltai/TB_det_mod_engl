@@ -1941,7 +1941,7 @@ fcn_plot_tsince_age_Ltype <- function(
     sel_yrs=NA,
     n_show_age=3,
     cntr_names,
-    standard_theme=NA) {
+    plot_opts=NA) {
   
   if (is.na(sel_yrs)) {sel_yrs <- unique(l_ets_data$year)}
   
@@ -1949,6 +1949,17 @@ fcn_plot_tsince_age_Ltype <- function(
   par_names <- list_singlerun_params$l_joint_fit_captions$par_names
   age_levels <- levels(l_incid_age_tfrom_imm$India$result$age)
   
+  df_ets <- lapply(cntr_names, function(x) 
+  l_ets_data[[x]]$df_ets_plot %>% 
+    group_by(!!sym(sel_var),year) %>%
+    summarise(value=sum(value,na.rm=T)) %>%
+    rename(data_val=value) %>% 
+    mutate(eth=x)) %>% 
+    bind_rows()
+  if (sel_var %in% "age") {
+    df_ets <- df_ets %>%
+        mutate(age=factor(age,levels=age_levels))
+  }
   
 p_plot <- left_join(
   lapply(cntr_names, function(x) 
@@ -1958,29 +1969,24 @@ p_plot <- left_join(
   summarise(value=sum(value)) %>%
   filter(year %in% 2006:2018)) %>% 
     bind_rows(),
-  lapply(cntr_names, function(x) 
-  l_ets_data[[x]]$df_ets_plot %>% 
-    group_by(!!sym(sel_var),year) %>%
-    summarise(value=sum(value,na.rm=T)) %>%
-      mutate(age=factor(age,levels=age_levels)) %>%
-    rename(data_val=value) %>% 
-    mutate(eth=x)) %>% 
-    bind_rows() ) %>%
+  df_ets ) %>%
 ggplot(aes(x=get(sel_var))) + facet_grid(eth~year,scales = "free_y") + 
   geom_bar(aes(y=value,fill=L_type),color="black",linewidth=1/5,stat="identity",alpha=2/3) +
-  geom_point(aes(y=data_val),color="black",alpha=1/2) +
+  geom_point(aes(y=data_val),color="black",
+            alpha=ifelse(hasName(plot_opts,"point_alpha_val"),plot_opts$point_alpha_val,1/2),
+            size=ifelse(hasName(plot_opts,"point_size"),plot_opts$point_size,2)) +
   theme_bw() + theme(legend.position="top") +
   scale_y_continuous(expand = expansion(mult=c(0.02,0.03))) +
   xlab("") + ylab("") +
-  labs(caption=gsub("_",", ",gsub("([a-zA-Z]+)([0-9.]+)","\\1=\\2",
-    par_names))) + standard_theme
+  labs(caption=gsub("_",", ",gsub("([a-zA-Z]+)([0-9.]+)","\\1=\\2",par_names))) +
+  ggtitle(paste0("LLH=",round(sum(map_dbl(l_incid_age_tfrom_imm, pluck, "LLH")))))
 
 if (grepl("age",sel_var)) {
   p_plot <- p_plot + scale_x_discrete(breaks=show_every_nth(n=n_show_age))
 }
 
-if (!any(is.na(standard_theme))) {
-  p_plot <- p_plot + standard_theme
+if (!any(is.na(plot_opts$standard_theme))) {
+  p_plot <- p_plot + plot_opts$standard_theme
 }
 
 p_plot

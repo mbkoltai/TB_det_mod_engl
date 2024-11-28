@@ -100,7 +100,7 @@ if (F){
   df_mcmc_params <- read_csv(
     paste0("output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/",
       "df_mcmc_priors_",
-      "pF0.25_sigmaF1.1_slowprogr0.0043_expdep1e-04_IND1.8_PAK0.21_BGD0.16_SSAfr0.3_noscaleinflow",
+      "pF0.12_sigmaF0.29_slowprogr0.003_expdep0.005_IND1.5_PAK0.33_BGD0.27_SSAfr0.47_noscaleinflow",
       ".csv") )
 }
 
@@ -110,7 +110,7 @@ if (F){
 # trace LLH of accepted parsets
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3) # 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 100; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 150; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
@@ -213,7 +213,7 @@ if (F) {
                 method="pearson", # correlation method
                 hist.col="lightgrey",cex.labels=1.5, # 
                 density=TRUE,  # show density plots
-                ellipses=TRUE,cex.cor=1,cex=1/2,alpha=1/3) # cex.cor adjust?
+                ellipses=TRUE,cex.cor=8,cex=1/2,alpha=1/3) # cex.cor adjust?
   dev.off()
 }
 
