@@ -43,9 +43,8 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     type=c("manual","last_mcmc")[1],
     df_mcmc = df_mcmc_params,
     prior_means=c(0.1539,0.1234,0.001479,0.03204, c(2.946,0.3211,0.2593,0.439)),
-      # 0.1539,0.1234,0.001479,0.03204,2.946,0.3211,0.2593,0.439
-      # c( setNames( signif(colMeans(tail(df_mcmc_params,100)),3)[1:8],
-      #                 unlist(lapply(joint_CoB_UK_params$fit_param_names, 
+      # colMeans(tail(df_mcmc_params %>% select(contains(joint_CoB_UK_params$all_adj_params)),100))
+      # c( setNames( values, unlist(lapply(joint_CoB_UK_params$fit_param_names, 
       #                   function(x) if (grepl("foi",x)) {rep(x,4)} else {x}) ) )),
     joint_params = joint_CoB_UK_params, # $fit_param_names,
     folder_path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/",

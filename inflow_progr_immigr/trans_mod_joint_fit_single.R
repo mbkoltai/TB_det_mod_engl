@@ -13,8 +13,6 @@ if (!exists("joint_CoB_UK_params")) {
                     "foi_init")          # 7 (7-10)         
   fit_param_names <- all_adj_params[c(1:4)]
 
-# load country-specific params into the list `l_cntr_spec_params`
-# generic params into `joint_CoB_UK_params`
 # load all params and data (from scratch or save values)
 create_params_from_scratch=F
 source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
@@ -24,14 +22,14 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 
 # plot ETS data (grouped into 5-yr brackets)
-lapply(names(l_data$l_ets_plot_multi_cntr), function(x)
-  l_data$l_ets_plot_multi_cntr[[x]]$df_ets_plot %>% 
+with(l_data, lapply(names(l_ets_plot_multi_cntr), function(x)
+  l_ets_plot_multi_cntr[[x]]$df_ets_plot %>% 
     mutate(eth=x)) %>% bind_rows() %>%
   group_by(eth,year,n_t_5yr) %>%
   summarise(value=sum(value,na.rm=T)) %>%
 ggplot(aes(x=n_t_5yr,y=value)) + facet_grid(eth~year,scales = "free_y") +
   geom_point(alpha=1/5) + geom_line() +
-  theme_bw() + joint_CoB_UK_params$standard_theme
+  theme_bw() + joint_CoB_UK_params$standard_theme)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 

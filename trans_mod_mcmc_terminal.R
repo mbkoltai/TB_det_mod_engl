@@ -5,45 +5,19 @@ source("inflow_progr_immigr/functions/main_fcns.R")
 options(dplyr.summarise.inform=FALSE)
 
 # # CMD LINE ARGS
-# nohup Rscript --vanilla trans_mod_mcmc_terminal.R \
-# create_params_flag=0 \
-# p_F_FIT_ON=1 \
-# sigma_F_FIT_ON=1 \
-# slowprogr_baseval_FIT_ON=1 \
-# slow_progr_expdep_FIT_ON=1 \
-# foi_init_FIT_ON=1 \
-# p_F=0.51 \
-# sigma_F=0.99 \
-# slowprogr_baseval=0.005 \
-# slow_progr_expdep=0.02 \
-# k_recov=0.5 \
-# k_TB_death=0 \
-# foi_init_India=0.35 \
-# foi_init_Pak=0.1 \
-# foi_init_Bangl=0.08 \
-# foi_init_SSAfr=0.14 \
-# foi_sel_opt=1 \
-# p_F_uplim=1 \
+# nohup Rscript --vanilla trans_mod_mcmc_terminal.R create_params_flag=0 niter=50000 mcmc_type=1 \
+# p_F_FIT_ON=1 sigma_F_FIT_ON=1 slowprogr_baseval_FIT_ON=1 slow_progr_expdep_FIT_ON=1 foi_init_FIT_ON=1 \
+# p_F=0.15 sigma_F=0.13 slowprogr_baseval=0.0015 slow_progr_expdep=0.03 k_recov=0.5 k_TB_death=0 \
+# foi_sel_opt=1 foi_IND=0.35 foi_PAK=0.1 foi_BGD=0.08 foi_SSA=0.14 \
 # krecov_lowlim=0.1 \
-# rel_step_size=0.0001 \
-# covar_use_flag=1 \
-# covar_start=2 \
-# covar_range=2 \
-# covar_def_weight=0.05 \
-# use_trunc_distrib=1 \
-# niter=50 \
-# print_freq_every_nth_acc=1 \
-# print_freq_every_nth_all_iter=1 \
-# flag_init_cond=0 \
-# flag_init_cond_corr=0 \
-# print_flags_acc=1 \
-# print_flags_rej=1 \
-# truncate_ETS_data=0 \
-# adapt_start=3 \
-# adapt_epsilon=1e-4 \
-# exp_acc_rate=0.23 \
-# adapt_max_scaling=10 \
-# > output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/logs/output_nocovarFOI.log 2>&1 &
+# FOI_uplim=10 slowprogrexpdep_uplim=1 p_F_uplim=1 \
+# rel_step_size=0.01 exp_acc_rate=0.23 \
+# covar_use_flag=1 covar_start=2 covar_range=2 covar_def_weight=0.05 use_trunc_distrib=1 \
+# adapt_start=3 adapt_epsilon=1e-4 adapt_max_scaling=10 \
+# print_freq_every_nth_acc=1 print_freq_every_nth_all_iter=10 \
+# flag_init_cond=0 flag_init_cond_corr=0 \
+# print_flags_acc=1 print_flags_rej=1 > \ 
+# output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/logs/output_high_FOI.log 2>&1 &
 
 # print arguments
 command_arg_vals <- parse_args(commandArgs(trailingOnly=TRUE))
@@ -120,12 +94,17 @@ print(init_guess[grep(paste0(c(joint_CoB_UK_params$fit_param_names),collapse="|"
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # TRUNCATE the data? 
-if (command_arg_vals[["truncate_ETS_data"]]>0){
+if (hasName(name="truncate_ETS_data",command_arg_vals)){
+  if (command_arg_vals[["truncate_ETS_data"]]>0) {
   l_ets_data <- fcn_trunc_ets_by_tsince_age(
-        type = c("age","n_t_since")[command_arg_vals[["truncate_by_age_ntsince"]]], 
-        n_age = c(command_arg_vals[["truncate_index"]],NA)[command_arg_vals[["truncate_by_age_ntsince"]]], 
-        n_t_since=c(NA,command_arg_vals[["truncate_index"]])[command_arg_vals[["truncate_by_age_ntsince"]]],
-                            list_ets=l_data$l_ets_plot_multi_cntr)
+        type = c("age","n_t_since")[
+                      command_arg_vals[["truncate_by_age_ntsince"]]], 
+        n_age = c(command_arg_vals[["truncate_index"]],NA)[
+                      command_arg_vals[["truncate_by_age_ntsince"]]], 
+        n_t_since=c(NA,command_arg_vals[["truncate_index"]])[
+                      command_arg_vals[["truncate_by_age_ntsince"]]],
+                list_ets=l_data$l_ets_plot_multi_cntr)
+  }
 } else {
   l_ets_data <- l_data$l_ets_plot_multi_cntr
 }
@@ -151,10 +130,9 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     folder_path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/",
     cntr_names = names(l_cntr_spec_params),
     lower_lim_pars=c("k_recov"=command_arg_vals[["krecov_lowlim"]]),
-    # "slow_progr_expdep"=[["slowprogrexpdep_uplim"]]  
     upper_lim_pars=c("p_F"=command_arg_vals[["p_F_uplim"]],
                      "foi_init"=command_arg_vals[["FOI_uplim"]],
-                      "slow_progr_expdep"=command_arg_vals[["FOI_uplim"]] ), 
+                      "slow_progr_expdep"=command_arg_vals[["slowprogrexpdep_uplim"]] ), 
     l_step_size=list(sd_scale=1,rel_step_size_scalar=command_arg_vals[["rel_step_size"]]),
     # COVAR matrix settings
     l_covar=list(covar_use_flag=c(T,F)[command_arg_vals[["covar_use_flag"]] ],
