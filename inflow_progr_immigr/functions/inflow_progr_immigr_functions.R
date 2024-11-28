@@ -1203,6 +1203,10 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     cont_matr=list_cntr_spec_pars[[sel_eth]]$cont_matr, 
     m_CoB_deaths_by_age=list_cntr_spec_pars[[sel_eth]]$m_CoB_deaths_by_age,
     ann_births_from1950=list_cntr_spec_pars[[sel_eth]]$ann_births_from_1950,
+    diag_K_emigr=diag(list_cntr_spec_pars[[sel_eth]]$K_emigr),
+    diag_K_death=diag(list_cntr_spec_pars[[sel_eth]]$K_death),
+    diag_K_progr_fast=diag(fit_params$K_progr_fast),
+    diag_K_progr_slow=diag(fit_params$K_progr_slow),
     # parameters for domestic (UK) pop
     m_inflow_total_volumes=list_cntr_spec_pars[[sel_eth]]$m_inflow_total_volumes,
     # use an initial value for 1975 in the UK?
@@ -1210,17 +1214,19 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     init_cond=list_cntr_spec_pars[[sel_eth]]$init_cond_1975
     )
   # sparse matrices
-  ll_pop_params$K_sum_fast <- Matrix(fit_params$K_progr_fast + 
-                                       joint_pars$K_age + 
+  ll_pop_params$K_age_sparse <- Matrix(joint_pars$K_age,sparse=T) # fit_params$K_progr_fast + 
+                                      #  joint_pars$K_age, # + 
                           #            list_cntr_spec_pars[[sel_eth]]$K_emigr + 
-                                       list_cntr_spec_pars[[sel_eth]]$K_death, sparse=T)
+                                       # list_cntr_spec_pars[[sel_eth]]$K_death, 
+                                      # sparse=T)
   
-  ll_pop_params$K_sum_slow <- Matrix(fit_params$K_progr_slow + 
-                                       joint_pars$K_age + 
-                            #          list_cntr_spec_pars[[sel_eth]]$K_emigr + 
-                                       list_cntr_spec_pars[[sel_eth]]$K_death, sparse=T)
+  # ll_pop_params$K_sum_slow <- Matrix(  fit_params$K_progr_slow + 
+  #                                      joint_pars$K_age, # + 
+  #                           #          list_cntr_spec_pars[[sel_eth]]$K_emigr + 
+  #                                      # list_cntr_spec_pars[[sel_eth]]$K_death, 
+  #                           sparse=T)
   
-  ll_pop_params$K_emigr <- Matrix(list_cntr_spec_pars[[sel_eth]]$K_emigr,sparse=T)
+  # ll_pop_params$K_emigr <- Matrix(list_cntr_spec_pars[[sel_eth]]$K_emigr,sparse=T)
   
   # RUN
   run_joint_alg_dde_model(l_pop_params=ll_pop_params)
@@ -1335,6 +1341,8 @@ run_joint_alg_dde_model <- function(l_pop_params) {
       df_dom[1,1:n_age] <- Ls_preval[1,]*init_cond
     }
     
+    # diag_K_emigr=diag(K_emigr)
+    
     # RUN
     for (t_k in 2:nrow(df_dom) ) {
       # message(t_k)
@@ -1353,8 +1361,10 @@ run_joint_alg_dde_model <- function(l_pop_params) {
       } else { K_emigr_scalefact <-1 }
       
       # use sparse matrices!
-      dLsdom_dt <- inflow_Ls_volume + as.numeric( (K_sum_slow + K_emigr_scalefact*K_emigr) %*% Lsdom_vect)
-      dLfdom_dt <- inflow_Lf_volume + as.numeric( (K_sum_fast + K_emigr_scalefact*K_emigr) %*% Lfdom_vect)
+      dLsdom_dt <- inflow_Ls_volume + as.numeric( K_age_sparse %*% Lsdom_vect + 
+                          (K_emigr_scalefact*diag_K_emigr + diag_K_death + diag_K_progr_slow)*Lsdom_vect )
+      dLfdom_dt <- inflow_Lf_volume + as.numeric( K_age_sparse %*% Lfdom_vect + 
+                          (K_emigr_scalefact*diag_K_emigr + diag_K_death + diag_K_progr_fast)*Lfdom_vect )
       # increment
       df_dom[t_k,] <- df_dom[t_k-1,] + t_step_uk*c(dLsdom_dt,dLfdom_dt)
     }
@@ -1991,6 +2001,9 @@ ggplot(aes(x=get(sel_var))) + facet_grid(eth~year,scales = "free_y") +
   geom_point(aes(y=data_val),color="black",
             alpha=ifelse(hasName(plot_opts,"point_alpha_val"),plot_opts$point_alpha_val,1/2),
             size=ifelse(hasName(plot_opts,"point_size"),plot_opts$point_size,2)) +
+  geom_line(aes(y=data_val,group=1),color="black",
+            alpha=ifelse(hasName(plot_opts,"point_alpha_val"),plot_opts$point_alpha_val,1/2),
+            linewidth=1/2,linetype="dashed") +
   theme_bw() + theme(legend.position="top") +
   scale_y_continuous(expand = expansion(mult=c(0.02,0.03))) +
   xlab("") + ylab("") +

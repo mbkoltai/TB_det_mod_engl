@@ -40,7 +40,7 @@ l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type="age",
 # LAST accepted iter from mcmc
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     niter=1e3,
-    type=c("manual","last_mcmc")[1],
+    type=c("manual","last_mcmc")[2],
     df_mcmc = df_mcmc_params,
     prior_means=c(0.1539,0.1234,0.001479,0.03204, c(2.946,0.3211,0.2593,0.439)),
       # colMeans(tail(df_mcmc_params %>% select(contains(joint_CoB_UK_params$all_adj_params)),100))
@@ -51,7 +51,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     cntr_names = names(l_cntr_spec_params),
     upper_lim_pars = c("p_F"=1,"slow_progr_expdep"=1/3,"foi_init"=10), # , 
     lower_lim_pars = c("k_recov"=1/3),
-    l_step_size=list(sd_scale=1,rel_step_size_scalar=1/200),
+    l_step_size=list(sd_scale=1,rel_step_size_scalar=1/100),
     # COVAR matrix
     l_covar=list(covar_use_flag=T,block_covar=F,
                  covar_start=2, covar_range=2, covar_def_weight=0.05,
@@ -79,7 +79,7 @@ df_mcmc_params <- fcn_run_mcmc(
                    # !!!! FULL DATASET OR TRUNCATED?
                    list_ets_data=l_data$l_ets_plot_multi_cntr, # l_ets_truncated 
                    list_cntr_spec=l_cntr_spec_params,
-                   print_freq_every_nth = c(1,10), # show every nth acc / rejected parsets
+                   print_freq_every_nth = c(1,1), # show every nth acc / rejected parsets
                    print_flags_acc_rej=c(T,T) )
 toc()
 

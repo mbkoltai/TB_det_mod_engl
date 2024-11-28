@@ -38,9 +38,9 @@ if (F) {
   l_singlerun_params <- fcn_add_caption_l_fit_param(
     joint_pars = joint_CoB_UK_params,
     list_fit_param = create_named_fit_param_list(
-      par_vals = c(0.246,0.1811,0.0007137,0.07281,
+      par_vals = c(0.1546,0.1378,0.001433,0.02806,
                     0.5, 0,  # k_recov, k_TB_death
-                    2.136,0.2204,0.1881,0.294), 
+                   2.876,0.3229,0.2609,0.4493), 
       par_names = joint_CoB_UK_params$all_adj_params,
       cntr_names=names(l_cntr_spec_params))    )
 }
@@ -99,7 +99,7 @@ fcn_plot_tsince_age_Ltype(
   list_singlerun_params = l_singlerun_params,
   sel_var = c("age","n_t_5yr")[k_var],
   l_ets_data = l_data$l_ets_plot_multi_cntr,
-  cntr_names = names(l_cntr_spec_params), 
+  cntr_names = names(l_cntr_spec_params),
   plot_opts = list(standard_theme=joint_CoB_UK_params$standard_theme,
     point_alpha_val=1/2,point_size=1))
 
