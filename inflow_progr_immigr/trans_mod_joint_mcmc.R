@@ -101,7 +101,7 @@ if (F){
   df_mcmc_params <- read_csv(
     paste0("output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/",
       "df_mcmc_priors_",
-      "pF0.12_sigmaF0.29_slowprogr0.003_expdep0.005_IND1.5_PAK0.33_BGD0.27_SSAfr0.47_noscaleinflow",
+      "pF0.15_sigmaF0.13_slowprogr0.0015_expdep0.03_IND0.35_PAK0.1_BGD0.08_SSAfr0.14_noscaleinflow",
       ".csv") )
 }
 
@@ -111,7 +111,7 @@ if (F){
 # trace LLH of accepted parsets
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3) # 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 100; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 10e3; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
