@@ -233,6 +233,9 @@ joint_CoB_UK_params$vect_infness <- list(
         ymin + (1-ymin)*((max(xval)^k+x_half^k)/max(xval)^k)*(xval^k)/(xval^k+x_half^k))
   )[[1]]
 
+# variable types in CoB model
+joint_CoB_UK_params$var_types <- c("S", "Ls", "Lf","I","R")
+
 # REORDER joint param list
 # params that will be fitted
   joint_CoB_UK_params$all_adj_params <- all_adj_params
@@ -262,6 +265,7 @@ vars_to_rm <- setdiff( names(joint_CoB_UK_params),
                         "flag_init_cond",
                         "flag_init_cond_corr",
                         "vect_infness",
+                        "var_types",
                         "t_step_CoB",
                         "CoB_model_type",
                         "n_dim",

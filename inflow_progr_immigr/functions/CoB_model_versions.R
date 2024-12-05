@@ -105,43 +105,11 @@ l_dde_simplif_CoB <- with(list(l_singlerun_params=create_named_fit_param_list(
 # l_dde_simplif_CoB$foi_init=0.01
 l_dde_simplif_CoB$init_guess_exp <- fcn_init_guess_from_FoI(
   joint_pars = joint_CoB_UK_params,foi_init_val = l_dde_simplif_CoB$foi_init)
-# # PLOT init cond
+# # PLOT init guess
 par(mfrow=c(2,3)); sapply(1:5, function(k)
   plot(100*l_dde_simplif_CoB$init_guess_exp[[k]],ylab="% pop",type="b",
        main=names(l_dde_simplif_CoB$init_guess_exp)[[k]]) )
 
-# create empty matrix
-dde_sol_lin <- with(joint_CoB_UK_params,matrix(0,
-  nrow=1+(sim_end_yr-imm_flow_sim_start_yr)/t_step_CoB,
-  ncol=length(l_dde_simplif_CoB$init_guess_exp)*n_age))
-# 1st row: init cond
-dde_sol_lin[1,] <- with(l_dde_simplif_CoB,unlist(init_guess_exp)*
-                  rep(l_cntr_spec_params$India$CoB_pop_dyn[
-                    with(joint_CoB_UK_params,imm_flow_sim_start_yr-CoB_pop_start_year),],
-                    length(init_guess_exp)))
-
-# RUN linear model
-# for (t_k in 2:nrow(dde_sol_lin)) { # }
-tic()
-walk(2:nrow(dde_sol_lin), ~ {
-  dde_sol_lin[.x,] <<- dde_sol_lin[.x-1,] + 
-    joint_CoB_UK_params$t_step_CoB*dde_seir_CoB_linear(
-              t_round=ceiling(.x*joint_CoB_UK_params$t_step_CoB),
-              state_vars=dde_sol_lin[.x-1,],
-              parms = l_dde_simplif_CoB ) }   )
-toc()
-
-# run nonlin model
-dde_sol_nonlin <- dde_sol_lin
-tic()
-walk(2:nrow(dde_sol_lin), ~ {
-  dde_sol_nonlin[.x,] <<- dde_sol_nonlin[.x-1,] + 
-    joint_CoB_UK_params$t_step_CoB*dde_seir_CoB(
-      t_round=ceiling(.x*joint_CoB_UK_params$t_step_CoB),
-      state_vars=dde_sol_nonlin[.x-1,],
-      parms = c(l_dde_simplif_CoB[!grepl("foi",names(l_dde_simplif_CoB))],
-                foi_init=5) ) }   )
-toc()
 
 ### ### ### ### ### ### ### 
 # solve for stationary sol algebrly
@@ -162,13 +130,17 @@ l_dde_simplif_CoB$nonlin_stat_sol <- nleqslv(
 l_dde_simplif_CoB$lin_stat_sol <- nleqslv(
   x=with(l_dde_simplif_CoB,unlist(init_guess_exp)*rep(stat_pop_init,length(init_guess_exp))), 
   fn=solve_algebr_CoB_lin, jac=NULL, 
-  c(l_dde_simplif_CoB[!grepl("C_M|foi_init|birth_rate|m_death_rates|CoB_pop_dyn",names(l_dde_simplif_CoB))],
+  c(l_dde_simplif_CoB[!grepl("C_M|foi_init|birth_rate|m_death_rates",names(l_dde_simplif_CoB))],
     list(foi_init=l_dde_simplif_CoB$foi_init,
          death_rate=l_dde_simplif_CoB$m_death_rates[1,],
          birth_rate=l_dde_simplif_CoB$birth_rate[1],
          cont_matr=l_dde_simplif_CoB$C_M)) )$x # %>% round(.,1)
+# as % of each age group' (tota)'s total popul
+l_dde_simplif_CoB$lin_stat_sol_prop_pop <- with(l_dde_simplif_CoB,unlist(lapply(1:5, function(k) 
+  lin_stat_sol[(k-1)*36+(1:36)]/colSums( matrix(lin_stat_sol,ncol=36,byrow=T)))) )
 
-# PLOT stationary sol
+
+# PLOT stationary sol (% of each age group pop)
 par(mfrow=c(2,3)); sapply(1:5, function(k)
   plot(100*l_dde_simplif_CoB$lin_stat_sol[(k-1)*36+(1:36)]/colSums(
               matrix(l_dde_simplif_CoB$lin_stat_sol,ncol=36,byrow=T)),
@@ -191,7 +163,42 @@ with(joint_CoB_UK_params,
      })   )
 
 
-### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# dynamic simulation
+
+# create empty matrix
+dde_sol_lin <- with(joint_CoB_UK_params,matrix(0,
+                        nrow=1+(sim_end_yr-imm_flow_sim_start_yr)/t_step_CoB,
+                        ncol=length(l_dde_simplif_CoB$init_guess_exp)*n_age))
+# 1st row: init cond
+dde_sol_lin[1,] <- with(joint_CoB_UK_params,l_dde_simplif_CoB$lin_stat_sol_prop_pop*
+            rep(l_cntr_spec_params$India$CoB_pop_dyn[imm_flow_sim_start_yr-CoB_pop_start_year,],
+                            length(var_types)))
+
+# RUN linear model
+# for (t_k in 2:nrow(dde_sol_lin)) { # }
+tic()
+walk(2:nrow(dde_sol_lin), ~ {
+  dde_sol_lin[.x,] <<- dde_sol_lin[.x-1,] + 
+    joint_CoB_UK_params$t_step_CoB*dde_seir_CoB_linear(
+      t_round=ceiling(.x*joint_CoB_UK_params$t_step_CoB),
+      state_vars=dde_sol_lin[.x-1,],
+      parms = l_dde_simplif_CoB ) }   )
+toc()
+
+# run nonlin model
+dde_sol_nonlin <- dde_sol_lin
+tic()
+walk(2:nrow(dde_sol_lin), ~ {
+  dde_sol_nonlin[.x,] <<- dde_sol_nonlin[.x-1,] + 
+    joint_CoB_UK_params$t_step_CoB*dde_seir_CoB(
+      t_round=ceiling(.x*joint_CoB_UK_params$t_step_CoB),
+      state_vars=dde_sol_nonlin[.x-1,],
+      parms = c(l_dde_simplif_CoB[!grepl("foi",names(l_dde_simplif_CoB))],
+                foi_init=5) ) }   )
+toc()
+
 # plot 1st/last time point of dynamic sol
 if (F) {
 par(mfrow=c(2,3)) # Arrange plots in a 2x3 grid
