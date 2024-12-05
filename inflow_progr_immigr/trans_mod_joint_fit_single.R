@@ -42,7 +42,7 @@ if (F) {
                     0.5, 0,  # k_recov, k_TB_death
                    0.5763,0.2215,0.179,0.2939), 
       par_names = joint_CoB_UK_params$all_adj_params,
-      cntr_names=names(l_cntr_spec_params))    )
+      cntr_names=names(l_cntr_spec_params)) )
 }
 
 # assign fitting params from MCMC sampling (mean of last n / range of rows)...
@@ -59,7 +59,8 @@ if (F) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # remove cases with t_since_entr > n_t_since*5 yrs
 if (F) {
-l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type = "age",n_age = 20,
+l_ets_truncated <- fcn_trunc_ets_by_tsince_age(
+                      type="age",n_age=20,
                       list_ets=l_data$l_ets_plot_multi_cntr)
 }
 

@@ -680,11 +680,16 @@ deriv_seir_CoB_static_pop <- function(time, state_vars, parms) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# solve for steady state algebraically ------------------
-solve_algebr_CoB_static_pop <- function(state_vars, parms) {
+# solve for steady state algebraically (nonlin SEIR model) ------------------
+# this function needs to have the *stationary* population as an input,
+# ie. the population you *would* get with birth and death rates at (eg) t=150, IF
+# it was allowed to converge with those birth and death rates
+# (ie. NOT simply the empirical population at t)
+
+solve_algebr_CoB_nonlin <- function(state_vars, parms) {
   
   with(parms,{
-    # state variable indices stacked: [S;Ls;Lf;I]
+    # state variable indices stacked: [S;Ls;Lf;I;R]
     first_n_inds <- 1:n_age
     S_vect <- state_vars[first_n_inds]
     Ls_vect <- state_vars[first_n_inds+n_age]
@@ -1233,29 +1238,62 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
   
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# create an initial guess (for stationary solution) from a given force of infection
+
+fcn_init_guess_from_FoI <- function(joint_pars,foi_init_val=NA) {
+  
+  if (is.null(joint_pars$foi_init)) {
+    joint_pars_with <- c(joint_pars,foi_init=foi_init_val)
+  }
+  
+  init_guess_exp <- with(joint_pars_with,
+                         list(S=exp(-(0:(n_age-1))*foi_init*scaling_fact_initguess[1]),    # S
+                              Ls=1-exp(-(0:(n_age-1))*foi_init*scaling_fact_initguess[2]), # Ls
+                              Lf=rep(foi_init*scaling_fact_initguess[3],n_age),            # Lf
+                              I=rep(foi_init*scaling_fact_initguess[4],n_age),             # I
+                              R=1-exp(-(0:(n_age-1))*foi_init*scaling_fact_initguess[5]))) # R
+  # proportions should sum to 1 for all age groups
+  k_pop_norm <- unlist(lapply(1:joint_pars$n_age, 
+                              function(k) sum(unlist(lapply(init_guess_exp, 
+                                                            function(x) x[k])) )))
+  # print(unlist(lapply(1:n_age, function(k) sum(unlist(lapply(init_guess_exp, function(x) x[k]))))))
+  init_guess_exp <- lapply(init_guess_exp, function(x) x/k_pop_norm)
+  
+  init_guess_exp
+  
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# calculate age-specific prevalence for each compartment for age-struct multi-comp model --------
+
+
+fcn_calc_agespec_prev_comp_model <- function(df_input,row_inds=NULL,n_comp,n_age) {
+  
+  if (is.null(row_inds)) {
+    row_inds <- 1:nrow(df_input) # seq(1, nrow(df_input), by=4)
+  }
+  
+  df_input[row_inds, ] / 
+    do.call(cbind, replicate(n_comp, sapply(1:n_age, function(x) 
+      rowSums(df_input[row_inds, x+(0:(n_comp-1))*n_age])), simplify=F))
+  
+}
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN JOINT ALGEBR+DDE MODEL for ONE ETHN GROUP ---------------------
 # CoB solved algebraically in 1975, then as DDE. Domestic (England) dynamics as DDE
 
 run_joint_alg_dde_model <- function(l_pop_params) {
   
+  # initial guess
+  init_guess_exp <- fcn_init_guess_from_FoI( joint_pars = l_pop_params)
+  
   # CoB dynamics
   with(l_pop_params,{
     # order of variables: S_vect, Ls_vect, Lf_vect, I_vect, R_vect
-    # solve for steady state in 1975
-    init_guess_exp <- list(
-      exp(-(0:(n_age-1))*foi_init*scaling_fact_initguess[1]),     # S
-      1 - exp(-(0:(n_age-1))*foi_init*scaling_fact_initguess[2]), # Ls
-      rep(foi_init*scaling_fact_initguess[3],n_age),              # Lf
-      rep(foi_init*scaling_fact_initguess[4],n_age),              # I
-      1 - exp(-(0:(n_age-1))*foi_init*scaling_fact_initguess[5])) # R
-    # proportions should sum to 1 for all age groups
-    k_pop_norm <- unlist(lapply(1:n_age, 
-            function(k) sum(unlist(lapply(init_guess_exp, function(x) x[k])) )))
-    # print(unlist(lapply(1:n_age, function(k) sum(unlist(lapply(init_guess_exp, function(x) x[k]))))))
-    init_guess_exp <- lapply(init_guess_exp, function(x) x/k_pop_norm)
-    
     
     # solve for steady state algebraically
     # list for algebr solver
@@ -1266,12 +1304,13 @@ run_joint_alg_dde_model <- function(l_pop_params) {
     
     stat_pop_init <- c( -solve(l_alg_sol$K_age_CoB + diag(-l_alg_sol$death_rate)) %*% c(
       l_alg_sol$birth_rate, rep(0,n_age-1)) )
-    init_guess <- unlist( lapply(1:length(init_guess_exp), function(x) stat_pop_init*init_guess_exp[[x]]) )
+    init_guess <- unlist( lapply(1:length(init_guess_exp), 
+                                 function(x) stat_pop_init*init_guess_exp[[x]]) )
     
     # this is the solution for stationary pop struct; we need to use it as %s to 1975 age structure
-    # print(length(stat_pop_init))
-    alg_sol <- round(nleqslv(x=init_guess, fn=solve_algebr_CoB_static_pop,
-                       jac=NULL, l_alg_sol)$x)
+    # need to round bc some solutions can contain v small negative values 
+    # (-10e-10 etc, so these are effectively 0s)
+    alg_sol <- round( nleqslv(x=init_guess, fn=solve_algebr_CoB_nonlin, jac=NULL, l_alg_sol)$x ) 
     # print(matrix(alg_sol,ncol=5))
     
     # if there are negative values in algebr sol we need to solve as an ODE
@@ -1330,8 +1369,8 @@ run_joint_alg_dde_model <- function(l_pop_params) {
     # message(paste0(dim(m_cob_pop_age_struct),collapse = ","))
     
     # prevalence matrices
-    Ls_preval = CoB_dyn_sol[,n_age+(1:n_age)]/m_cob_pop_age_struct # 
-    Lf_preval = CoB_dyn_sol[,2*n_age+(1:n_age)]/m_cob_pop_age_struct # 1+
+    Ls_preval = CoB_dyn_sol[,n_age+(1:n_age)]/m_cob_pop_age_struct
+    Lf_preval = CoB_dyn_sol[,2*n_age+(1:n_age)]/m_cob_pop_age_struct
     
     # discrete time-step model for England (Cntr of immigration/arrival)
     df_dom = matrix(0,nrow=length(seq.default(imm_flow_sim_start_yr,sim_end_yr,by=t_step_uk)),
@@ -1363,9 +1402,11 @@ run_joint_alg_dde_model <- function(l_pop_params) {
       
       # use sparse matrices!
       dLsdom_dt <- inflow_Ls_volume + as.numeric( K_age_sparse %*% Lsdom_vect + 
-                          (K_emigr_scalefact*diag_K_emigr + diag_K_death + diag_K_progr_slow)*Lsdom_vect )
+                          (K_emigr_scalefact*diag_K_emigr + 
+                             diag_K_death + diag_K_progr_slow)*Lsdom_vect )
       dLfdom_dt <- inflow_Lf_volume + as.numeric( K_age_sparse %*% Lfdom_vect + 
-                          (K_emigr_scalefact*diag_K_emigr + diag_K_death + diag_K_progr_fast)*Lfdom_vect )
+                          (K_emigr_scalefact*diag_K_emigr + 
+                             diag_K_death + diag_K_progr_fast)*Lfdom_vect )
       # increment
       df_dom[t_k,] <- df_dom[t_k-1,] + t_step_uk*c(dLsdom_dt,dLfdom_dt)
     }
@@ -1377,12 +1418,27 @@ run_joint_alg_dde_model <- function(l_pop_params) {
       list("CoB_dyn_sol"=NA, "df_dom"=NA )
       # matrix(NA,nrow = (1/t_step_CoB)*length(imm_flow_sim_start_yr:sim_end_yr), ncol=n_age*5)
       # matrix(NA,ncol=2*n_dim,nrow=length(seq.default(imm_flow_sim_start_yr,sim_end_yr,by=t_step_uk)))
-      #
+      
       # message(paste0("R0<1 (initial state) for ",eth_name))
     } # R0>1
     
   })
 }
+
+
+
+
+# init_guess_exp <- list(
+#   exp(-(0:(n_age-1))*foi_init*scaling_fact_initguess[1]),     # S
+#   1 - exp(-(0:(n_age-1))*foi_init*scaling_fact_initguess[2]), # Ls
+#   rep(foi_init*scaling_fact_initguess[3],n_age),              # Lf
+#   rep(foi_init*scaling_fact_initguess[4],n_age),              # I
+#   1 - exp(-(0:(n_age-1))*foi_init*scaling_fact_initguess[5])) # R
+# # proportions should sum to 1 for all age groups
+# k_pop_norm <- unlist(lapply(1:n_age, 
+#         function(k) sum(unlist(lapply(init_guess_exp, function(x) x[k])) )))
+# # print(unlist(lapply(1:n_age, function(k) sum(unlist(lapply(init_guess_exp, function(x) x[k]))))))
+# init_guess_exp <- lapply(init_guess_exp, function(x) x/k_pop_norm)
 
 
 #   if (CoB_model_type %in% "ode") {

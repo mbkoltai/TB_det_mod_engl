@@ -15,7 +15,7 @@ all_adj_params <- c("p_F",               # 1
                     "k_recov",           # 5
                     "k_TB_death",        # 6
                     "foi_init")          # 7 (7-10)
-fit_param_names <- grep("p_F|sigma|slow|foi",all_adj_params,value=T) # [c(1:4)]
+fit_param_names <- grep("p_F|sigma|slow",all_adj_params,value=T) # |foi
 # shld params be re-created or loaded from file?
 create_params_from_scratch=F
 # create params
