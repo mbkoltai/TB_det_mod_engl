@@ -1,8 +1,9 @@
-# linearising the model
+# linearising the CoB model
 
 
-# dynamic susceptibles but no feedback by I
-dde_seir_CoB_no_FB <- function(t_round, state_vars, parms) {
+# dynamic susceptibles but no feedback by [I], 
+# so rate of new infections is proportional to S_i*(number of contacts of age group i)
+dde_seir_CoB_linear <- function(t_round, state_vars, parms) {
   with(parms,{
     # state variable indices stacked: [S;Ls;Lf;I]
     first_n_inds <- 1:n_age
@@ -68,12 +69,22 @@ solve_algebr_CoB_lin <- function(state_vars, parms) {
 
 # param list
 # shld infectiousness be uniform or age-dep?
+if (F) {
 joint_CoB_UK_params$vect_infness <- list(
   rep(1,36),
   with(list( xval=0:(joint_CoB_UK_params$n_age-1), ymin=1/20,x_half=8,k=4),
       ymin + (1-ymin)*((max(xval)^k+x_half^k)/max(xval)^k)*(xval^k)/(xval^k+x_half^k)) )[[1]]
+}
+
+
 # concat parameters into a list
-l_dde_simplif_CoB <- c(joint_CoB_UK_params[c("d_age","n_age","vect_infness")],
+l_dde_simplif_CoB <- with(list(l_singlerun_params=create_named_fit_param_list(
+  par_vals = c(0.21,0.25,0.002,0.04,
+               0.5, 0,  # k_recov, k_TB_death
+               0.5,0.2,0.18,0.3), 
+  par_names = joint_CoB_UK_params$all_adj_params,
+  cntr_names=names(l_cntr_spec_params))), 
+  c(joint_CoB_UK_params[c("d_age","n_age","vect_infness")],
                        joint_CoB_UK_params$fixed_param_vals[c("k_TB_death","k_recov")],
                           l_singlerun_params[setdiff(joint_CoB_UK_params$fit_param_names,
                             c("sigma_S","foi_init"))],
@@ -88,7 +99,7 @@ l_dde_simplif_CoB <- c(joint_CoB_UK_params[c("d_age","n_age","vect_infness")],
                             C_M=l_cntr_spec_params$India$cont_matr,
                             imm_flow_sim_start_yr=joint_CoB_UK_params$imm_flow_sim_start_yr,
                             CoB_pop_start_year=joint_CoB_UK_params$CoB_pop_start_year) )
-
+)
 
 # initial guess
 # l_dde_simplif_CoB$foi_init=0.01
@@ -114,7 +125,7 @@ dde_sol_lin[1,] <- with(l_dde_simplif_CoB,unlist(init_guess_exp)*
 tic()
 walk(2:nrow(dde_sol_lin), ~ {
   dde_sol_lin[.x,] <<- dde_sol_lin[.x-1,] + 
-    joint_CoB_UK_params$t_step_CoB*dde_seir_CoB_no_FB(
+    joint_CoB_UK_params$t_step_CoB*dde_seir_CoB_linear(
               t_round=ceiling(.x*joint_CoB_UK_params$t_step_CoB),
               state_vars=dde_sol_lin[.x-1,],
               parms = l_dde_simplif_CoB ) }   )
@@ -152,20 +163,36 @@ l_dde_simplif_CoB$lin_stat_sol <- nleqslv(
   x=with(l_dde_simplif_CoB,unlist(init_guess_exp)*rep(stat_pop_init,length(init_guess_exp))), 
   fn=solve_algebr_CoB_lin, jac=NULL, 
   c(l_dde_simplif_CoB[!grepl("C_M|foi_init|birth_rate|m_death_rates|CoB_pop_dyn",names(l_dde_simplif_CoB))],
-    list(foi_init=5,
+    list(foi_init=l_dde_simplif_CoB$foi_init,
          death_rate=l_dde_simplif_CoB$m_death_rates[1,],
          birth_rate=l_dde_simplif_CoB$birth_rate[1],
          cont_matr=l_dde_simplif_CoB$C_M)) )$x # %>% round(.,1)
 
-# PLOT
+# PLOT stationary sol
 par(mfrow=c(2,3)); sapply(1:5, function(k)
   plot(100*l_dde_simplif_CoB$lin_stat_sol[(k-1)*36+(1:36)]/colSums(
               matrix(l_dde_simplif_CoB$lin_stat_sol,ncol=36,byrow=T)),
        ylab="% pop",type="b",
        main=names(l_dde_simplif_CoB$init_guess_exp)[[k]]) )
 
+par(mfrow=c(2,3)) # Arrange plots in a 2x3 grid
+with(joint_CoB_UK_params,
+     sapply(1:5, function(x) {
+       # Plot the first row of data
+       plot(100*unlist(l_dde_simplif_CoB$init_guess_exp)[(1:n_age)+(x-1)*n_age],
+            xlab="Age Groups", ylab="% pop", # 
+            main=names(l_dde_simplif_CoB$init_guess_exp)[x],
+            ylim=range(100*c(l_dde_simplif_CoB$lin_stat_sol[(1:n_age)+(x-1)*n_age]/colSums(
+              matrix(l_dde_simplif_CoB$lin_stat_sol,ncol=36,byrow=T)),
+                         unlist(l_dde_simplif_CoB$init_guess_exp)[(1:n_age)+(x-1)*n_age])))
+       # Add the last row of data as red lines
+       lines(100*l_dde_simplif_CoB$lin_stat_sol[(1:n_age)+(x-1)*n_age]/colSums(
+         matrix(l_dde_simplif_CoB$lin_stat_sol,ncol=36,byrow=T)),col="blue")
+     })   )
 
-# plot 1st/last time point
+
+### ### ### ### ### 
+# plot 1st/last time point of dynamic sol
 if (F) {
 par(mfrow=c(2,3)) # Arrange plots in a 2x3 grid
 with(joint_CoB_UK_params,
