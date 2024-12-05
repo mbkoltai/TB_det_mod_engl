@@ -80,6 +80,7 @@ if (any( grepl("foi", names(joint_CoB_UK_params$fixed_param_vals) ) )) {
 # others
 non_foi_pars <- grep("foi",names(joint_CoB_UK_params$fixed_param_vals),value=T,invert = T)
 joint_CoB_UK_params$fixed_param_vals[non_foi_pars] = as.list(init_guess[non_foi_pars])
+rm(non_foi_pars)
 
 joint_CoB_UK_params$fast_emigr_pre2004_manual=F
 

@@ -42,7 +42,8 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     niter=1e3,
     type=c("manual","last_mcmc")[2],
     df_mcmc = df_mcmc_params,
-    prior_means=c(0.1539,0.1234,0.001479,0.03204, c(2.946,0.3211,0.2593,0.439)),
+    prior_means=c(0.1539,0.1234,0.001479,0.03204, 
+                    c(2.946,0.3211,0.2593,0.439)),
       # colMeans(tail(df_mcmc_params %>% select(contains(joint_CoB_UK_params$all_adj_params)),100))
       # c( setNames( values, unlist(lapply(joint_CoB_UK_params$fit_param_names, 
       #                   function(x) if (grepl("foi",x)) {rep(x,4)} else {x}) ) )),
@@ -101,7 +102,7 @@ if (F){
   df_mcmc_params <- read_csv(
     paste0("output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/",
       "df_mcmc_priors_",
-      "pF0.15_sigmaF0.13_slowprogr0.0015_expdep0.03_IND0.35_PAK0.1_BGD0.08_SSAfr0.14_noscaleinflow",
+      "pF0.18_sigmaF0.14_slowprogr0.00027_expdep0.098_noscaleinflow",
       ".csv") )
 }
 
@@ -111,7 +112,7 @@ if (F){
 # trace LLH of accepted parsets
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3) # 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 10e3; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 4e3; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
@@ -126,7 +127,7 @@ l_mcmc_loop <- fcn_appendto_l_mcmc_loop(
 # save mcmc evolution ---------------
 if (F) {
   dir.create(path = l_mcmc_loop$full_path)
-  png(paste0(l_mcmc_loop$full_path,"/mcmc_thread_llh.png"),
+  png(paste0(l_mcmc_loop$full_path,"mcmc_thread_llh.png"),
       width=33,height=23,units="cm",res = 100)
   plot( c(NA,(l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params)),
     c(NA,df_mcmc_params$post_LLH[-(1:l_mcmc_loop$n_burn_in)]),
@@ -162,8 +163,11 @@ if (F) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # LLHs separately
+if (F) {
+local({
+  sel_var <- c("LLH","foi")[1]
 df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),] %>%
-  select(contains("LLH")) %>% 
+  select(contains(!!get(sel_var))) %>% 
   rownames_to_column(var="n_it") %>% 
   mutate(n_it=as.numeric(n_it)) %>%
   pivot_longer(!n_it) %>%
@@ -172,25 +176,10 @@ ggplot(aes(x=n_it,y=value,group=1)) +
   facet_wrap(~name,scales="free_y") +
   geom_line(alpha=2/3,linewidth=1/4) + # geom_point(shape=21,alpha=1/3) +
   theme_bw() + joint_CoB_UK_params$standard_theme
-if (F) {
-  paste0(l_mcmc_loop$full_path,"/LLH_trace.png") %>%
+# SAVE
+  paste0(l_mcmc_loop$full_path,sel_var,"_trace.png") %>%
     ggsave(width=33,height=16,units="cm")
-  }
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# FOI separately
-df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),] %>%
-  select(contains("foi")) %>% 
-  rownames_to_column(var="n_it") %>% 
-  mutate(n_it=as.numeric(n_it)) %>%
-  pivot_longer(!n_it) %>%
-ggplot(aes(x=n_it,y=value,group=1)) + 
-  facet_wrap(~name,scales="free_y") +
-  geom_line(linewidth=1/5) + theme_bw() + 
-  joint_CoB_UK_params$standard_theme
-if (F) {
-  paste0(l_mcmc_loop$full_path,"FoI_evolution.png") %>%
-    ggsave(width=33,height=16,units="cm")
+})
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -213,9 +202,24 @@ if (F) {
   pairs.panels( df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),l_mcmc_loop$fit_col_names], 
                 method="pearson", # correlation method
                 hist.col="lightgrey",cex.labels=1.5, # 
-                density=TRUE,  # show density plots
-                ellipses=TRUE,cex.cor=8,cex=1/2,alpha=1/3) # cex.cor adjust?
+                density=T,  # show density plots
+                ellipses=T,cex.cor=1/2,cex=1/2,alpha=1/3) # cex.cor adjust?
   dev.off()
+}
+
+# contour plot
+fcn_create_all_variable_pairs(df = df_mcmc_params %>% 
+    select(c(joint_CoB_UK_params$fit_param_names,"LLH_sum")),
+  index_cols="LLH_sum") %>%
+  mutate(LLH_scaled=scale(LLH_sum)) %>%
+ggplot(aes(x=var1, y=var2, color=LLH_sum)) +
+  facet_wrap(~var_pair,scales = "free") + 
+  geom_point(alpha=1/10) +
+  # labs(x = "Variable 1", y = "Variable 2", fill = "LLH Sum") +
+  theme_bw()
+if (F) {
+  paste0(l_mcmc_loop$full_path,"LLH_corner_plots.png") %>%
+    ggsave(width=33,height=16,units="cm")
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 

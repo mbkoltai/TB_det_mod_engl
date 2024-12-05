@@ -38,9 +38,9 @@ if (F) {
   l_singlerun_params <- fcn_add_caption_l_fit_param(
     joint_pars = joint_CoB_UK_params,
     list_fit_param = create_named_fit_param_list(
-      par_vals = c(0.1546,0.1378,0.001433,0.02806,
+      par_vals = c(0.2162,0.2549,0.001729,0.04349,
                     0.5, 0,  # k_recov, k_TB_death
-                   2.876,0.3229,0.2609,0.4493), 
+                   0.5763,0.2215,0.179,0.2939), 
       par_names = joint_CoB_UK_params$all_adj_params,
       cntr_names=names(l_cntr_spec_params))    )
 }
@@ -72,6 +72,7 @@ joint_CoB_UK_params$vect_infness <- with(list(
 
 # !!!!!!!!!! RUN SIMUL !!!!!!!!!!!!!!!
 # (progression matrices re-generated from progression parameters)
+l_singlerun_params$p_F=0.14938776
 tic()
 l_singlerun_params$l_incid_age_tfrom_imm <- fcn_calc_joint_params_all_groups(
   joint_params=joint_CoB_UK_params,

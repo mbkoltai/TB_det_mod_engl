@@ -714,7 +714,7 @@ solve_algebr_CoB_static_pop <- function(state_vars, parms) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # SEIR discrete model for CoB ------------------
 
-dde_seir_CoB_ODE <- function(t_round, state_vars, parms) {
+dde_seir_CoB <- function(t_round, state_vars, parms) {
   with(parms,{
     # state variable indices stacked: [S;Ls;Lf;I]
     first_n_inds <- 1:n_age
@@ -1255,7 +1255,7 @@ run_joint_alg_dde_model <- function(l_pop_params) {
             function(k) sum(unlist(lapply(init_guess_exp, function(x) x[k])) )))
     # print(unlist(lapply(1:n_age, function(k) sum(unlist(lapply(init_guess_exp, function(x) x[k]))))))
     init_guess_exp <- lapply(init_guess_exp, function(x) x/k_pop_norm)
-    # print(unlist(lapply(1:n_age, function(k) sum(unlist(lapply(init_guess_exp, function(x) x[k]))))))
+    
     
     # solve for steady state algebraically
     # list for algebr solver
@@ -1270,7 +1270,8 @@ run_joint_alg_dde_model <- function(l_pop_params) {
     
     # this is the solution for stationary pop struct; we need to use it as %s to 1975 age structure
     # print(length(stat_pop_init))
-    alg_sol <- round(nleqslv(x=init_guess, fn=solve_algebr_CoB_static_pop,jac=NULL, l_alg_sol)$x) # +1
+    alg_sol <- round(nleqslv(x=init_guess, fn=solve_algebr_CoB_static_pop,
+                       jac=NULL, l_alg_sol)$x)
     # print(matrix(alg_sol,ncol=5))
     
     # if there are negative values in algebr sol we need to solve as an ODE
@@ -1299,7 +1300,7 @@ run_joint_alg_dde_model <- function(l_pop_params) {
       dde_sol <- matrix(0,nrow = (1/t_step_CoB)*length(imm_flow_sim_start_yr:sim_end_yr), ncol=n_age*5)
       dde_sol[1,] = sum(pop_struct_CoB_sim_start)*alg_sol/sum(alg_sol)
       for (t_k in 2:nrow(dde_sol) ) {
-        deriv_dde <- t_step_CoB*dde_seir_CoB_ODE(
+        deriv_dde <- t_step_CoB*dde_seir_CoB(
               t_round = ceiling(t_k*t_step_CoB),
               state_vars = dde_sol[t_k-1,],
               parms = list(
