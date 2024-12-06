@@ -717,7 +717,7 @@ solve_algebr_CoB_nonlin <- function(state_vars, parms) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# SEIR discrete model for CoB ------------------
+# nonlinear SEIR discrete model for CoB ------------------
 
 dde_seir_CoB <- function(t_round, state_vars, parms) {
   with(parms,{
@@ -758,6 +758,81 @@ dde_seir_CoB <- function(t_round, state_vars, parms) {
     c(dS_dt,dLs_dt,dLf_dt,dI_dt,dR_dt)
   })
 }
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# Linear SEIR discrete model for CoB ------------------
+
+# dynamic susceptibles but no feedback by [I], 
+# so rate of new infections is proportional to S_i*(number of contacts of age group i)
+
+dde_seir_CoB_linear <- function(t_round, state_vars, parms) {
+  with(parms,{
+    # state variable indices stacked: [S;Ls;Lf;I]
+    first_n_inds <- 1:n_age
+    S_vect <- state_vars[first_n_inds]
+    Ls_vect <- state_vars[first_n_inds+n_age]
+    Lf_vect <- state_vars[first_n_inds+2*n_age]
+    I_vect <- state_vars[first_n_inds+3*n_age]
+    R_vect <- state_vars[first_n_inds+4*n_age]
+    # Force of infection: FoI_vect <- C_M %*% (I_vect/pop_vect)
+    pop_vect <- S_vect + Ls_vect + Lf_vect + I_vect + R_vect
+
+    # vector of new infections
+    new_infects <- foi_init*S_vect*(C_M %*% (rep(1,n_age)*vect_infness) ) # (vect_infness*I_vect/pop_vect)
+    # vector of ages-spec death rates
+    death_rate=m_death_rates[t_round,]
+    
+    # derivatives
+    dS_dt <- c(birth_rate[t_round],rep(0,n_age-1)) - new_infects + 
+      (1/d_age)*c(0,S_vect[1:(n_age-1)]) - (1/d_age + death_rate)*S_vect
+    dLs_dt <- (1-p_F)*new_infects + (1/d_age)*c(0,Ls_vect[1:(n_age-1)]) -
+      (sigma_S + (1/d_age) + death_rate)*Ls_vect
+    dLf_dt <- p_F*new_infects + (1/d_age)*c(0,Lf_vect[1:(n_age-1)]) - 
+      (sigma_F + (1/d_age) + death_rate)*Lf_vect
+    dI_dt <- sigma_S*Ls_vect +  sigma_F*Lf_vect + (1/d_age)*c(0,I_vect[1:(n_age-1)]) - 
+      (k_recov + (1/d_age) + death_rate + k_TB_death)*I_vect
+    dR_dt <- k_recov*I_vect + (1/d_age)*c(0,R_vect[1:(n_age-1)]) - 
+                (1/d_age + death_rate)*R_vect
+
+    # output
+    c(dS_dt,dLs_dt,dLf_dt,dI_dt,dR_dt)
+  })
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### algebr solver for linear version of SEIR model (for CoB) -------------------
+
+solve_algebr_CoB_lin <- function(state_vars, parms) {
+  
+  with(parms,{
+    # state variable indices stacked: [S;Ls;Lf;I;R]
+    first_n_inds <- 1:n_age
+    S_vect <- state_vars[first_n_inds]
+    Ls_vect <- state_vars[first_n_inds+n_age]
+    Lf_vect <- state_vars[first_n_inds+2*n_age]
+    I_vect <- state_vars[first_n_inds+3*n_age]
+    R_vect <- state_vars[first_n_inds+4*n_age]
+    # Force of infection: FoI_vect <- C_M %*% (I_vect/pop_vect)
+    pop_vect <- S_vect + Ls_vect + Lf_vect + I_vect + R_vect
+    # vector of new infections
+    new_infects <- foi_init*S_vect*(cont_matr %*% (vect_infness*rep(1,n_age)))
+    # derivatives
+    dS_dt <- c(birth_rate,rep(0,n_age-1)) - new_infects + (1/d_age)*c(0,S_vect[1:(n_age-1)]) - 
+      (1/d_age + death_rate)*S_vect
+    dLs_dt <- (1-p_F)*new_infects + (1/d_age)*c(0,Ls_vect[1:(n_age-1)]) -
+      (sigma_S + (1/d_age) + death_rate)*Ls_vect
+    dLf_dt <- p_F*new_infects + (1/d_age)*c(0,Lf_vect[1:(n_age-1)]) - 
+      (sigma_F + (1/d_age) + death_rate)*Lf_vect
+    dI_dt <- sigma_S*Ls_vect +  sigma_F*Lf_vect + (1/d_age)*c(0,I_vect[1:(n_age-1)]) - 
+      (k_recov + (1/d_age) + death_rate)*I_vect
+    dR_dt <- k_recov*I_vect + (1/d_age)*c(0,R_vect[1:(n_age-1)]) - (1/d_age + death_rate)*R_vect
+    # output
+    c(dS_dt,dLs_dt,dLf_dt,dI_dt,dR_dt)
+  })
+}
+
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 

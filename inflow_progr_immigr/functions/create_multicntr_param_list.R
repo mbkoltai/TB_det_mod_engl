@@ -392,6 +392,15 @@ rm(create_params_from_scratch,all_adj_params,fit_param_names)
   
   rm(create_params_from_scratch)
   
+  # variable infectiousness by age
+joint_CoB_UK_params$vect_infness <- list(
+  rep(1,joint_CoB_UK_params$n_age),
+  with(list( xval=0:(joint_CoB_UK_params$n_age-1), ymin=1/20,x_half=8,k=4), 
+        ymin + (1-ymin)*((max(xval)^k+x_half^k)/max(xval)^k)*(xval^k)/(xval^k+x_half^k))
+  )[[1]]
+# variable types in CoB model
+joint_CoB_UK_params$var_types <- c("S", "Ls", "Lf","I","R")  
+
   # IF LOADED LISTS not identical (bc other params to fit)
   if (!identical(joint_CoB_UK_params$fit_param_names,fit_param_names)) {
     joint_CoB_UK_params$fit_param_names <- fit_param_names

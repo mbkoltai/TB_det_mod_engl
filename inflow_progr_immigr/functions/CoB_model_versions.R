@@ -1,71 +1,4 @@
-# linearising the CoB model
-
-
-# dynamic susceptibles but no feedback by [I], 
-# so rate of new infections is proportional to S_i*(number of contacts of age group i)
-dde_seir_CoB_linear <- function(t_round, state_vars, parms) {
-  with(parms,{
-    # state variable indices stacked: [S;Ls;Lf;I]
-    first_n_inds <- 1:n_age
-    S_vect <- state_vars[first_n_inds]
-    Ls_vect <- state_vars[first_n_inds+n_age]
-    Lf_vect <- state_vars[first_n_inds+2*n_age]
-    I_vect <- state_vars[first_n_inds+3*n_age]
-    R_vect <- state_vars[first_n_inds+4*n_age]
-    # Force of infection: FoI_vect <- C_M %*% (I_vect/pop_vect)
-    pop_vect <- S_vect + Ls_vect + Lf_vect + I_vect + R_vect
-
-    # vector of new infections
-    new_infects <- foi_init*S_vect*(C_M %*% (rep(1,n_age)*vect_infness) ) # (vect_infness*I_vect/pop_vect)
-    # vector of ages-spec death rates
-    death_rate=m_death_rates[t_round,]
-    
-    # derivatives
-    dS_dt <- c(birth_rate[t_round],rep(0,n_age-1)) - new_infects + 
-      (1/d_age)*c(0,S_vect[1:(n_age-1)]) - (1/d_age + death_rate)*S_vect
-    dLs_dt <- (1-p_F)*new_infects + (1/d_age)*c(0,Ls_vect[1:(n_age-1)]) -
-      (sigma_S + (1/d_age) + death_rate)*Ls_vect
-    dLf_dt <- p_F*new_infects + (1/d_age)*c(0,Lf_vect[1:(n_age-1)]) - 
-      (sigma_F + (1/d_age) + death_rate)*Lf_vect
-    dI_dt <- sigma_S*Ls_vect +  sigma_F*Lf_vect + (1/d_age)*c(0,I_vect[1:(n_age-1)]) - 
-      (k_recov + (1/d_age) + death_rate + k_TB_death)*I_vect
-    dR_dt <- k_recov*I_vect + (1/d_age)*c(0,R_vect[1:(n_age-1)]) - 
-                (1/d_age + death_rate)*R_vect
-
-    # output
-    c(dS_dt,dLs_dt,dLf_dt,dI_dt,dR_dt)
-  })
-}
-
-# algebr solver
-solve_algebr_CoB_lin <- function(state_vars, parms) {
-  
-  with(parms,{
-    # state variable indices stacked: [S;Ls;Lf;I;R]
-    first_n_inds <- 1:n_age
-    S_vect <- state_vars[first_n_inds]
-    Ls_vect <- state_vars[first_n_inds+n_age]
-    Lf_vect <- state_vars[first_n_inds+2*n_age]
-    I_vect <- state_vars[first_n_inds+3*n_age]
-    R_vect <- state_vars[first_n_inds+4*n_age]
-    # Force of infection: FoI_vect <- C_M %*% (I_vect/pop_vect)
-    pop_vect <- S_vect + Ls_vect + Lf_vect + I_vect + R_vect
-    # vector of new infections
-    new_infects <- foi_init*S_vect*(cont_matr %*% (vect_infness*rep(1,n_age)))
-    # derivatives
-    dS_dt <- c(birth_rate,rep(0,n_age-1)) - new_infects + (1/d_age)*c(0,S_vect[1:(n_age-1)]) - 
-      (1/d_age + death_rate)*S_vect
-    dLs_dt <- (1-p_F)*new_infects + (1/d_age)*c(0,Ls_vect[1:(n_age-1)]) -
-      (sigma_S + (1/d_age) + death_rate)*Ls_vect
-    dLf_dt <- p_F*new_infects + (1/d_age)*c(0,Lf_vect[1:(n_age-1)]) - 
-      (sigma_F + (1/d_age) + death_rate)*Lf_vect
-    dI_dt <- sigma_S*Ls_vect +  sigma_F*Lf_vect + (1/d_age)*c(0,I_vect[1:(n_age-1)]) - 
-      (k_recov + (1/d_age) + death_rate)*I_vect
-    dR_dt <- k_recov*I_vect + (1/d_age)*c(0,R_vect[1:(n_age-1)]) - (1/d_age + death_rate)*R_vect
-    # output
-    c(dS_dt,dLs_dt,dLf_dt,dI_dt,dR_dt)
-  })
-}
+# Linearising the CoB model
 
 # param list
 # shld infectiousness be uniform or age-dep?
@@ -147,7 +80,8 @@ par(mfrow=c(2,3)); sapply(1:5, function(k)
        ylab="% pop",type="b",
        main=names(l_dde_simplif_CoB$init_guess_exp)[[k]]) )
 
-par(mfrow=c(2,3)) # Arrange plots in a 2x3 grid
+# stationary sols (as % of popul) compared to init guess
+par(mfrow=c(2,3)) 
 with(joint_CoB_UK_params,
      sapply(1:5, function(x) {
        # Plot the first row of data
@@ -199,20 +133,25 @@ walk(2:nrow(dde_sol_lin), ~ {
                 foi_init=5) ) }   )
 toc()
 
-# plot 1st/last time point of dynamic sol
+l_dde_simplif_CoB$folder_path <- "output/inflow_progr_immigr/seir_model_testing/"
+
+# plot 1st/last time point of dynamic sols (linear vs nonlin; abs numbers)
 if (F) {
+png(paste0(l_dde_simplif_CoB$folder_path,"dyn_sol_lin_nonlin_comp_absnum.png"),
+      width=33,height=23,units="cm",res = 100)
 par(mfrow=c(2,3)) # Arrange plots in a 2x3 grid
 with(joint_CoB_UK_params,
     sapply(1:5, function(x) {
     # Plot the first row of data
     plot(head(dde_sol_lin, 1)[(1:n_age)+(x-1)*n_age]/1e6,
-           xlab="Age Groups", ylab="Population", # 
+           xlab="Age Groups", ylab="Population (1e6)", # 
         main=names(l_dde_simplif_CoB$init_guess_exp)[x],
         ylim=range(dde_sol_lin[c(1,nrow(dde_sol_lin)),(1:n_age)+(x-1)*n_age]/1e6) )
     # Add the last row of data as red lines
     lines(tail(dde_sol_lin, 1)[(1:n_age)+(x-1)*n_age]/1e6,col="blue")
     lines(tail(dde_sol_nonlin, 1)[(1:n_age)+(x-1)*n_age]/1e6,col="red")
     })   )
+dev.off()
 }
 
 # PLOT prevalence of each compartm by ageg groups
@@ -221,7 +160,7 @@ df_age_prev_lin <- fcn_calc_agespec_prev_comp_model(
               df_input = dde_sol_lin,n_comp=5,n_age=36,
               row_inds = seq(1,nrow(dde_sol_lin),by=4))
 
-# plot dyn
+# plot as % of popul
 if (F) {
 do.call(rbind,
   with(joint_CoB_UK_params, lapply(1:5, 
@@ -237,11 +176,14 @@ ggplot(aes(x=time,y=value,group=agegr,colour = agegr)) +
   theme_bw() + joint_CoB_UK_params$standard_theme
 }
 
+png(paste0(l_dde_simplif_CoB$folder_path,"dyn_sol_lin_nonlin_comp_perc_pop.png"),
+      width=33,height=23,units="cm",res = 100)
 par(mfrow=c(2,3))
 with(joint_CoB_UK_params, sapply(1:5, function(x)
   plot(100*tail(df_age_prev_lin,1)[(1:n_age)+(x-1)*n_age],
       main=names(l_dde_simplif_CoB$init_guess_exp)[x],
     ylab="% pop",type="b")))
+dev.off()
 })
 
 # do they sum to 1? (at last timepoint)
@@ -264,6 +206,22 @@ matrix(unlist(lapply(lapply(1:36, function(x) x+(0:4)*36),
   mutate(year=as.numeric(year),age=as.numeric(gsub("V","",age))) %>%
 ggplot(aes(x=year,y=value,group=age,color=age)) + 
   geom_line() + theme_minimal()
+
+########################## ########################## ##########################
+# embedded in run_joint_alg_dde_model solver
+
+# run_joint_alg_dde_model()
+tic(); ll <- fcn_calc_joint_params_all_groups(
+  joint_params=joint_CoB_UK_params,
+  fit_params=l_singlerun_params,
+  list_cntr_spec_params=l_cntr_spec_params,
+  list_ets_all_cntrs=l_data$l_ets_plot_multi_cntr, # l_ets_truncated, 
+  flag_reshape=F); toc()
+
+
+
+########################## ########################## ##########################
+########################## ########################## ##########################
 
 # sum by age groups
 # do.call(cbind, replicate(5,
