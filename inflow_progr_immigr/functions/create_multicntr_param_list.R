@@ -400,6 +400,11 @@ joint_CoB_UK_params$vect_infness <- list(
   )[[1]]
 # variable types in CoB model
 joint_CoB_UK_params$var_types <- c("S", "Ls", "Lf","I","R")  
+joint_CoB_UK_params$fast_emigr_pre2004_manual=F
+if (joint_CoB_UK_params$fast_emigr_pre2004_manual) {
+  joint_CoB_UK_params$fast_emigr_pre2004_scalefact <- 1/5
+  joint_CoB_UK_params$migr_journ_data_start_yr <- 2004
+}
 
   # IF LOADED LISTS not identical (bc other params to fit)
   if (!identical(joint_CoB_UK_params$fit_param_names,fit_param_names)) {

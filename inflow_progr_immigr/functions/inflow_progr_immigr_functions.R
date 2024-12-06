@@ -645,7 +645,7 @@ deriv_seir_CoB_ODE <- function(time, state_vars, parms) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# SEIR ODE model for CoB ------------------
+# nonlinear SEIR ODE model for CoB ------------------
 # CONSTANT birth/death rate
 
 # ODE with constant birth/death rate
@@ -677,6 +677,41 @@ deriv_seir_CoB_static_pop <- function(time, state_vars, parms) {
     # output
     list(c(dS_dt,dLs_dt,dLf_dt,dI_dt,dR_dt))   })
 }
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# Linear SEIR ODE model for CoB ------------------
+# CONSTANT birth/death rate
+
+# ODE with constant birth/death rate
+deriv_seir_linear_CoB_static_pop <- function(time, state_vars, parms) {
+  with(parms,{
+    
+    if (!exists("vect_infness")) {vect_infness <- rep(1,n_age)}
+    # state variable indices stacked: [S;Ls;Lf;I]
+    first_n_inds <- 1:n_age
+    S_vect <- state_vars[first_n_inds]
+    Ls_vect <- state_vars[first_n_inds+n_age]
+    Lf_vect <- state_vars[first_n_inds+2*n_age]
+    I_vect <- state_vars[first_n_inds+3*n_age]
+    R_vect <- state_vars[first_n_inds+4*n_age]
+    # Force of infection: FoI_vect <- C_M %*% (I_vect/pop_vect)
+    pop_vect <- S_vect + Ls_vect + Lf_vect + I_vect + R_vect
+    # vector of new infections
+    new_infects <- foi_init*S_vect*(cont_matr %*% (vect_infness*rep(1,n_age)))
+    # derivatives
+    dS_dt <- c(birth_rate,rep(0,n_age-1)) - new_infects + (1/d_age)*c(0,S_vect[1:(n_age-1)]) -
+      (1/d_age + death_rate)*S_vect
+    dLs_dt <- (1-p_F)*new_infects + (1/d_age)*c(0,Ls_vect[1:(n_age-1)]) -
+      (sigma_S + (1/d_age) + death_rate)*Ls_vect
+    dLf_dt <- p_F*new_infects + (1/d_age)*c(0,Lf_vect[1:(n_age-1)]) -
+      (sigma_F + (1/d_age) + death_rate)*Lf_vect
+    dI_dt <- sigma_S*Ls_vect +  sigma_F*Lf_vect + (1/d_age)*c(0,I_vect[1:(n_age-1)]) -
+      (k_recov + (1/d_age) + death_rate)*I_vect
+    dR_dt <- k_recov*I_vect + (1/d_age)*c(0,R_vect[1:(n_age-1)]) - (1/d_age + death_rate)*R_vect
+    # output
+    list(c(dS_dt,dLs_dt,dLf_dt,dI_dt,dR_dt))   })
+}
+
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -1028,12 +1063,16 @@ fcn_set_l_mcmc_all_param <- function(niter,
                                 upper_lim_pars,
                                 lower_lim_pars) {
   
-  if (grepl("last|mcmc",type)) { # 
-    l_prior_means <- fcn_lmcmc_from_last_acc_param_df_mcmc(
+  if (grepl("last|mcmc",type) & is.data.frame(df_mcmc)) {
+      l_prior_means <- fcn_lmcmc_from_last_acc_param_df_mcmc(
       fit_param_names = joint_params$fit_param_names, 
       cntr_names=cntr_names,
       df_mcmc=df_mcmc)$priors$means
   } else {
+    
+    if (grepl("last|mcmc",type)) { 
+      type <- "manual"
+      print("last mcmc option selected, but no output dataframe exists; switching to manual assignment") }
     
     if (is.null(names(prior_means))) {
       prior_means <- c(setNames(prior_means, 
@@ -1058,11 +1097,15 @@ fcn_set_l_mcmc_all_param <- function(niter,
                                      upper_lim_pars = upper_lim_pars,
                                      lower_lim_pars = lower_lim_pars )
   
+  df_mcmc_input_for_stepsize <- if (grepl("man",type) | !is.data.frame(df_mcmc)) {
+                                    NA } else { df_mcmc %>% 
+                                                  select(contains(joint_params$fit_param_names)) 
+                                              }
+  
   step_size_val <- fcn_calc_mcmc_sd(step_opt=type, 
                       sd_scale=l_step_size$sd_scale,
                       step_size=l_step_size$rel_step_size_scalar,
-                      df_mcmc=df_mcmc_params %>% 
-                          select(contains(joint_params$fit_param_names)))
+                      df_mcmc=df_mcmc_input_for_stepsize )
   
   list_mcmc_loop <- fcn_set_l_mcmc_covar_params(list_mcmc = list_mcmc_loop,
                                                 rel_step_size=step_size_val,
@@ -1320,10 +1363,10 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
 fcn_init_guess_from_FoI <- function(joint_pars,foi_init_val=NA) {
   
   if (is.null(joint_pars$foi_init)) {
-    joint_pars_with <- c(joint_pars,foi_init=foi_init_val)
-  }
+    joint_pars$foi_init <- c(joint_pars,foi_init=foi_init_val)
+  } 
   
-  init_guess_exp <- with(joint_pars_with,
+  init_guess_exp <- with(joint_pars,
                          list(S=exp(-(0:(n_age-1))*foi_init*scaling_fact_initguess[1]),    # S
                               Ls=1-exp(-(0:(n_age-1))*foi_init*scaling_fact_initguess[2]), # Ls
                               Lf=rep(foi_init*scaling_fact_initguess[3],n_age),            # Lf
@@ -1359,7 +1402,8 @@ fcn_calc_agespec_prev_comp_model <- function(df_input,row_inds=NULL,n_comp,n_age
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN JOINT ALGEBR+DDE MODEL for ONE ETHN GROUP ---------------------
-# CoB solved algebraically in 1975, then as DDE. Domestic (England) dynamics as DDE
+# CoB solved algebraically at t=0 (which can be 1950 or 1975), then as DDE
+# Domestic (England) dynamics as DDE
 
 run_joint_alg_dde_model <- function(l_pop_params) {
   
@@ -1385,14 +1429,18 @@ run_joint_alg_dde_model <- function(l_pop_params) {
     # this is the solution for stationary pop struct; we need to use it as %s to 1975 age structure
     # need to round bc some solutions can contain v small negative values 
     # (-10e-10 etc, so these are effectively 0s)
-    alg_sol <- round( nleqslv(x=init_guess, fn=solve_algebr_CoB_nonlin, jac=NULL, l_alg_sol)$x ) 
+    alg_sol <- round( nleqslv(x=init_guess, 
+      fn=solve_algebr_CoB_lin, # solve_algebr_CoB_nonlin, 
+      jac=NULL, l_alg_sol)$x ) 
     # print(matrix(alg_sol,ncol=5))
     
     # if there are negative values in algebr sol we need to solve as an ODE
     if (any(alg_sol<0) | all(alg_sol[(n_age+1):length(alg_sol)]==0) ) {
       # print("solve as ODE instead")
-      alg_sol <- runsteady(y=init_guess, func=deriv_seir_CoB_static_pop,
-                          time=c(0,t_max_ODE),l_alg_sol)$y
+      alg_sol <- runsteady(
+                      y=init_guess, 
+                      func=deriv_seir_linear_CoB_static_pop, # deriv_seir_CoB_static_pop
+                      time=c(0,t_max_ODE),l_alg_sol)$y
       # if (F) {
       # message("solve as ODE bc algebr solver failed")
       # print(round(alg_sol)) }
@@ -1414,7 +1462,7 @@ run_joint_alg_dde_model <- function(l_pop_params) {
       dde_sol <- matrix(0,nrow = (1/t_step_CoB)*length(imm_flow_sim_start_yr:sim_end_yr), ncol=n_age*5)
       dde_sol[1,] = sum(pop_struct_CoB_sim_start)*alg_sol/sum(alg_sol)
       for (t_k in 2:nrow(dde_sol) ) {
-        deriv_dde <- t_step_CoB*dde_seir_CoB(
+        deriv_dde <- dde_seir_CoB_linear( # dde_seir_CoB
               t_round = ceiling(t_k*t_step_CoB),
               state_vars = dde_sol[t_k-1,],
               parms = list(
@@ -1432,7 +1480,7 @@ run_joint_alg_dde_model <- function(l_pop_params) {
               m_death_rates=m_cob_death_subset,
               birth_rate=ann_births_subset,
               C_M=cont_matr) )
-        dde_sol[t_k,] = dde_sol[t_k-1,] + deriv_dde
+        dde_sol[t_k,] = dde_sol[t_k-1,] + t_step_CoB*deriv_dde
       }
       
       CoB_dyn_sol = dde_sol[seq.default(1,nrow(dde_sol),1/t_step_CoB),] # t_step_uk/
@@ -1499,9 +1547,6 @@ run_joint_alg_dde_model <- function(l_pop_params) {
     
   })
 }
-
-
-
 
 # init_guess_exp <- list(
 #   exp(-(0:(n_age-1))*foi_init*scaling_fact_initguess[1]),     # S

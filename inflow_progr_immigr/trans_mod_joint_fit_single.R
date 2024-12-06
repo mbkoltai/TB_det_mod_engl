@@ -40,7 +40,7 @@ if (F) {
     list_fit_param = create_named_fit_param_list(
       par_vals = c(0.2162,0.2549,0.001729,0.04349,
                     0.5, 0,  # k_recov, k_TB_death
-                   0.5763,0.2215,0.179,0.2939), 
+                   1/100, 5/1e4, 1/1e4, 8/1e4), # 0.5763,0.2215,0.179,0.2939
       par_names = joint_CoB_UK_params$all_adj_params,
       cntr_names=names(l_cntr_spec_params)) )
 }
@@ -72,8 +72,6 @@ joint_CoB_UK_params$vect_infness <- with(list(
 }
 
 # !!!!!!!!!! RUN SIMUL !!!!!!!!!!!!!!!
-# (progression matrices re-generated from progression parameters)
-l_singlerun_params$p_F=0.14938776
 tic()
 l_singlerun_params$l_incid_age_tfrom_imm <- fcn_calc_joint_params_all_groups(
   joint_params=joint_CoB_UK_params,
@@ -95,22 +93,21 @@ unlist(lapply(l_singlerun_params$l_incid_age_tfrom_imm, `[[`, "LLH")) %>% sum()
 ########################## ########################## ##########################
 # time since entry, fill by latent type
 
-local({
-k_var=1
+# local({
+with(list(k_var=1),
 fcn_plot_tsince_age_Ltype(
   list_singlerun_params = l_singlerun_params,
   sel_var = c("age","n_t_5yr")[k_var],
   l_ets_data = l_data$l_ets_plot_multi_cntr,
   cntr_names = names(l_cntr_spec_params),
   plot_opts = list(standard_theme=joint_CoB_UK_params$standard_theme,
-    point_alpha_val=1/2,point_size=1))
+    point_alpha_val=1/2,point_size=1)) )
 
-if (T) {
+if (F) {
   paste0( l_singlerun_params$full_path,
            c("age","n_t_5yr")[k_var],"_L_type.png",collapse="") %>% 
-    ggsave(width=44,height=22,units="cm")
-}
-})
+    ggsave(width=44,height=22,units="cm") }
+# })
 
 ########################## ########################## ##########################
 
