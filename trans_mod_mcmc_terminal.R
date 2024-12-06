@@ -115,9 +115,9 @@ if (hasName(name="truncate_ETS_data",command_arg_vals)){
 
 ### ### ### ### ### ### ### ### ### ### ### ### 
 # variable infectiousness by age
-joint_CoB_UK_params$vect_infness <- with(list(
-  xval=0:(joint_CoB_UK_params$n_age-1), ymin=1/20,x_half=8,k=4), 
-  ymin + (1-ymin)*((max(xval)^k+x_half^k)/max(xval)^k)*(xval^k)/(xval^k+x_half^k))
+# joint_CoB_UK_params$vect_infness <- with(list(
+#   xval=0:(joint_CoB_UK_params$n_age-1), ymin=1/20,x_half=8,k=4), 
+#   ymin + (1-ymin)*((max(xval)^k+x_half^k)/max(xval)^k)*(xval^k)/(xval^k+x_half^k))
 
 
 # START MCMC
