@@ -38,9 +38,9 @@ if (F) {
   l_singlerun_params <- fcn_add_caption_l_fit_param(
     joint_pars = joint_CoB_UK_params,
     list_fit_param = create_named_fit_param_list(
-      par_vals = c(0.2162,0.2549,0.001729,0.04349,
+      par_vals = c(0.219,0.12,2e-04,0.12,
                     0.5, 0,  # k_recov, k_TB_death
-                   1/100, 5/1e4, 1/1e4, 8/1e4), # 0.5763,0.2215,0.179,0.2939
+                   0.013,0.00043,9.7e-05,0.00082), # 0.5763,0.2215,0.179,0.2939
       par_names = joint_CoB_UK_params$all_adj_params,
       cntr_names=names(l_cntr_spec_params)) )
 }
@@ -93,7 +93,6 @@ unlist(lapply(l_singlerun_params$l_incid_age_tfrom_imm, `[[`, "LLH")) %>% sum()
 ########################## ########################## ##########################
 # time since entry, fill by latent type
 
-# local({
 with(list(k_var=1),
 fcn_plot_tsince_age_Ltype(
   list_singlerun_params = l_singlerun_params,
@@ -101,13 +100,14 @@ fcn_plot_tsince_age_Ltype(
   l_ets_data = l_data$l_ets_plot_multi_cntr,
   cntr_names = names(l_cntr_spec_params),
   plot_opts = list(standard_theme=joint_CoB_UK_params$standard_theme,
-    point_alpha_val=1/2,point_size=1)) )
+    point_alpha_val=1/3,point_size=1)) )
 
 if (F) {
+  with(list(k_var=1),
   paste0( l_singlerun_params$full_path,
            c("age","n_t_5yr")[k_var],"_L_type.png",collapse="") %>% 
-    ggsave(width=44,height=22,units="cm") }
-# })
+    ggsave(width=44,height=22,units="cm") ) 
+  }
 
 ########################## ########################## ##########################
 
@@ -151,7 +151,7 @@ if (F) {
 l_singlerun_params$l_joint_fit_captions$x_sel=c("India",
                                                 "Pakistan",
                                                 "Bangladesh",
-                                                "Sub_Saharan_Africa")[2]
+                                                "Sub_Saharan_Africa")[1]
 tic()
 l_singlerun_params$l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
   sel_eth = l_singlerun_params$l_joint_fit_captions$x_sel,

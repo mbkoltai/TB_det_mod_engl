@@ -42,8 +42,8 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     niter=1e3,
     type=c("manual","last_mcmc")[2],
     df_mcmc = if (exists("df_mcmc_params")) {df_mcmc_params} else {NA},
-    prior_means=c(0.21,0.25,0.0017,0.04, 
-                    c(1e-2,5e-4,1e-4,8e-4)),
+    prior_means=c(0.21, 0.23,0.0015,0.039, 
+                    c(0.01,0.00045,9.7e-05,0.00088)),
       # unlist(l_singlerun_params[joint_CoB_UK_params$fit_param_names])
       # colMeans(tail(df_mcmc_params %>% select(contains(joint_CoB_UK_params$all_adj_params)),100))
       # c( setNames( values, unlist(lapply(joint_CoB_UK_params$fit_param_names, 
@@ -51,11 +51,12 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     joint_params = joint_CoB_UK_params, # $fit_param_names,
     folder_path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/",
     cntr_names = names(l_cntr_spec_params),
-    upper_lim_pars = c("p_F"=1,"slow_progr_expdep"=1/3,"foi_init"=10), # , 
+    upper_lim_pars = c("p_F"=1,"slow_progr_expdep"=1/3,"foi_init"=10),
     lower_lim_pars = c("k_recov"=1/3),
     l_step_size=list(sd_scale=1,rel_step_size_scalar=1/100),
     # COVAR matrix
-    l_covar=list(covar_use_flag=T,block_covar=F,
+    l_covar=list(covar_use_flag=T,
+                 block_covar=F,
                  covar_start=2, covar_range=2, covar_def_weight=0.05,
                  min_eig_val=1e-8, use_trunc_distrib=T),
   # ADAPTIVE step size
@@ -103,7 +104,7 @@ if (F){
   df_mcmc_params <- read_csv(
     paste0("output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/",
       "df_mcmc_priors_",
-      "pF0.18_sigmaF0.14_slowprogr0.00027_expdep0.098_noscaleinflow",
+      "pF0.23_sigmaF0.12_slowprogr0.00022_expdep0.11_IND0.014_PAK0.00042_BGD8.9e-05_SSAfr8e-04_noscaleinflow",
       ".csv") )
 }
 
@@ -113,7 +114,7 @@ if (F){
 # trace LLH of accepted parsets
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3) # 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 100; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 5e3; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
@@ -163,8 +164,8 @@ if (F) {
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# LLHs separately
-with(list(sel_var=c("LLH","foi")[1]),
+# FoIs/LLHs separately
+with(list(sel_var=c("LLH","foi")[2]),
 df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),] %>%
   select(contains(sel_var)) %>% 
   rownames_to_column(var="n_it") %>% 
@@ -174,12 +175,12 @@ df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),] %>%
 ggplot(aes(x=n_it,y=value,group=1)) + 
   facet_wrap(~name,scales="free_y") +
   geom_line(alpha=2/3,linewidth=1/4) + # geom_point(shape=21,alpha=1/3) +
-  theme_bw() + joint_CoB_UK_params$standard_theme
-)
+  theme_bw() + joint_CoB_UK_params$standard_theme )
 # SAVE
   if (F) {
+    with(list(sel_var=c("LLH","foi")[1]),
   paste0(l_mcmc_loop$full_path,sel_var,"_trace.png") %>%
-    ggsave(width=33,height=16,units="cm")
+    ggsave(width=33,height=16,units="cm") )
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -188,7 +189,7 @@ if (F) {
 png(paste0(l_mcmc_loop$full_path,"/accept_rate.png"),
     width=33,height=23,units="cm",res = 100)
 plot(100*(1:nrow(df_mcmc_params))/df_mcmc_params$n_it,
-    ylab="accept %",cex=1/4,type="l",ylim=c(0,100))
+    ylab="cumul accept %",cex=1/4,type="l",ylim=c(0,100))
 abline(h=c(0,23),col="red") #,ylim=c(0,1)  ,log="y"
 dev.off()
 }
@@ -208,7 +209,8 @@ if (F) {
 }
 
 # heatmap plot
-fcn_create_all_variable_pairs(df = df_mcmc_params %>% 
+fcn_create_all_variable_pairs(
+  df = df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),] %>% 
     select(contains(c(joint_CoB_UK_params$fit_param_names,"LLH_sum"))),
   index_cols="LLH_sum") %>%
   mutate(LLH_scaled=scale(LLH_sum)) %>%
@@ -216,9 +218,9 @@ ggplot(aes(x=var1, y=var2, color=LLH_sum)) +
   facet_wrap(~var_pair,scales = "free") + 
   geom_point(alpha=1/10) +
   # labs(x = "Variable 1", y = "Variable 2", fill = "LLH Sum") +
-  theme_bw()
+  theme_bw() # + joint_CoB_UK_params$standard_theme
 if (F) {
-  paste0(l_mcmc_loop$full_path,"LLH_corner_plots.png") %>%
+  paste0(l_mcmc_loop$full_path,"LLH_heatmap_parampairs.png") %>%
     ggsave(width=33,height=16,units="cm")
 }
 
@@ -251,7 +253,7 @@ if (F) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by AGE (facets by years, x-axis age)
-fcn_plot_multiple_joint_fits(sel_var="age",                            
+fcn_plot_multiple_joint_fits(sel_var="age",
                              list_mcmc_loop=l_mcmc_loop,
                              list_cntr_spec_params=l_cntr_spec_params,
                              joint_params=joint_CoB_UK_params,
