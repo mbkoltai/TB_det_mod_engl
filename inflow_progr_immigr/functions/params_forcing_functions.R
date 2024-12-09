@@ -144,7 +144,7 @@ if (joint_CoB_UK_params$flag_imm_scaling) {
   message(paste0("scaling up immigration flows from ",joint_CoB_UK_params$scale_start_yr))
 }
 
-# aggreate forcing functions into as few as poss
+# aggregate forcing functions into as few as poss
 
 # volume inflows: total immigrants
 joint_CoB_UK_params$fcn_inflow_total_volumes <- lapply(

@@ -15,9 +15,9 @@ all_adj_params <- c("p_F",               # 1
                     "k_recov",           # 5
                     "k_TB_death",        # 6
                     "foi_init")          # 7 (7-10)
-fit_param_names <- grep("p_F|sigma|slow",all_adj_params,value=T) # |foi
+fit_param_names <- grep("p_F|sigma|slow|foi",all_adj_params,value=T) # |foi
 # shld params be re-created or loaded from file?
-create_params_from_scratch=F
+create_params_from_scratch=T
 # create params
 source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 
@@ -42,8 +42,8 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     niter=1e3,
     type=c("manual","last_mcmc")[2],
     df_mcmc = if (exists("df_mcmc_params")) {df_mcmc_params} else {NA},
-    prior_means=c(0.21, 0.23,0.0015,0.039, 
-                    c(0.01,0.00045,9.7e-05,0.00088)),
+    prior_means=c(0.2, 0.2,1/1e3,0.1, 
+                    c(1/300,1/300,1/300,1/300)),
       # unlist(l_singlerun_params[joint_CoB_UK_params$fit_param_names])
       # colMeans(tail(df_mcmc_params %>% select(contains(joint_CoB_UK_params$all_adj_params)),100))
       # c( setNames( values, unlist(lapply(joint_CoB_UK_params$fit_param_names, 
@@ -104,7 +104,7 @@ if (F){
   df_mcmc_params <- read_csv(
     paste0("output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/",
       "df_mcmc_priors_",
-      "pF0.23_sigmaF0.12_slowprogr0.00022_expdep0.11_IND0.014_PAK0.00042_BGD8.9e-05_SSAfr8e-04_noscaleinflow",
+      "pF0.23_sigmaF0.12_slowprogr0.00022_expdep0.11_noscaleinflow",
       ".csv") )
 }
 
@@ -165,7 +165,8 @@ if (F) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # FoIs/LLHs separately
-with(list(sel_var=c("LLH","foi")[2]),
+local({
+  sel_var=c("LLH","foi")[1]
 df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),] %>%
   select(contains(sel_var)) %>% 
   rownames_to_column(var="n_it") %>% 
@@ -175,13 +176,11 @@ df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),] %>%
 ggplot(aes(x=n_it,y=value,group=1)) + 
   facet_wrap(~name,scales="free_y") +
   geom_line(alpha=2/3,linewidth=1/4) + # geom_point(shape=21,alpha=1/3) +
-  theme_bw() + joint_CoB_UK_params$standard_theme )
-# SAVE
-  if (F) {
-    with(list(sel_var=c("LLH","foi")[1]),
+  theme_bw() + joint_CoB_UK_params$standard_theme
+if (T) {
   paste0(l_mcmc_loop$full_path,sel_var,"_trace.png") %>%
-    ggsave(width=33,height=16,units="cm") )
-}
+    ggsave(width=33,height=16,units="cm") }
+})
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # cumul accept rate
@@ -189,7 +188,7 @@ if (F) {
 png(paste0(l_mcmc_loop$full_path,"/accept_rate.png"),
     width=33,height=23,units="cm",res = 100)
 plot(100*(1:nrow(df_mcmc_params))/df_mcmc_params$n_it,
-    ylab="cumul accept %",cex=1/4,type="l",ylim=c(0,100))
+    ylab="cumul accept %",cex=1/4,type="l",ylim=c(0,50))
 abline(h=c(0,23),col="red") #,ylim=c(0,1)  ,log="y"
 dev.off()
 }
@@ -216,9 +215,8 @@ fcn_create_all_variable_pairs(
   mutate(LLH_scaled=scale(LLH_sum)) %>%
 ggplot(aes(x=var1, y=var2, color=LLH_sum)) +
   facet_wrap(~var_pair,scales = "free") + 
-  geom_point(alpha=1/10) +
-  # labs(x = "Variable 1", y = "Variable 2", fill = "LLH Sum") +
-  theme_bw() # + joint_CoB_UK_params$standard_theme
+  geom_point(alpha=1/10) +  
+  theme_bw() # labs(x = "Variable 1", y = "Variable 2", fill = "LLH Sum") +
 if (F) {
   paste0(l_mcmc_loop$full_path,"LLH_heatmap_parampairs.png") %>%
     ggsave(width=33,height=16,units="cm")

@@ -38,9 +38,9 @@ if (F) {
   l_singlerun_params <- fcn_add_caption_l_fit_param(
     joint_pars = joint_CoB_UK_params,
     list_fit_param = create_named_fit_param_list(
-      par_vals = c(0.219,0.12,2e-04,0.12,
+      par_vals = c(0.22,0.2,1/5e3,0.12,
                     0.5, 0,  # k_recov, k_TB_death
-                   0.013,0.00043,9.7e-05,0.00082), # 0.5763,0.2215,0.179,0.2939
+                   1/300,1/300,1/1e3,1/1e3), # 0.5763,0.2215,0.179,0.2939
       par_names = joint_CoB_UK_params$all_adj_params,
       cntr_names=names(l_cntr_spec_params)) )
 }
@@ -93,26 +93,27 @@ unlist(lapply(l_singlerun_params$l_incid_age_tfrom_imm, `[[`, "LLH")) %>% sum()
 ########################## ########################## ##########################
 # time since entry, fill by latent type
 
-with(list(k_var=1),
+local({
+k_var=2
 fcn_plot_tsince_age_Ltype(
   list_singlerun_params = l_singlerun_params,
   sel_var = c("age","n_t_5yr")[k_var],
   l_ets_data = l_data$l_ets_plot_multi_cntr,
   cntr_names = names(l_cntr_spec_params),
   plot_opts = list(standard_theme=joint_CoB_UK_params$standard_theme,
-    point_alpha_val=1/3,point_size=1)) )
+    point_alpha_val=1/3,point_size=1) )
 
 if (F) {
-  with(list(k_var=1),
   paste0( l_singlerun_params$full_path,
            c("age","n_t_5yr")[k_var],"_L_type.png",collapse="") %>% 
-    ggsave(width=44,height=22,units="cm") ) 
+    ggsave(width=44,height=22,units="cm")
   }
+})
 
 ########################## ########################## ##########################
 
 # PLOT case numbers for ALL ETHNs by years-since-entry
-fcn_plot_joint_fit(sel_var="n_t_5yr",
+fcn_plot_joint_fit(sel_var=c("n_t_5yr","age")[2],
                    list_incid_age_tfrom_imm=l_singlerun_params$l_incid_age_tfrom_imm,
                    joint_params=joint_CoB_UK_params,  
                    fit_params=l_singlerun_params,
@@ -140,7 +141,7 @@ fcn_plot_joint_fit(sel_var="age",
 # SAVE
 if (F) {
   with(l_singlerun_params,
-       paste0(l_singlerun_params$full_path,"/joint_fit_AGE.png")) %>% # _LOG
+       paste0(l_singlerun_params$full_path,"joint_fit_AGE.png")) %>% # _LOG
     ggsave(width=44,height=22,units="cm")
 }
 
@@ -151,12 +152,11 @@ if (F) {
 l_singlerun_params$l_joint_fit_captions$x_sel=c("India",
                                                 "Pakistan",
                                                 "Bangladesh",
-                                                "Sub_Saharan_Africa")[1]
+                                                "Sub_Saharan_Africa")[2]
 tic()
 l_singlerun_params$l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
   sel_eth = l_singlerun_params$l_joint_fit_captions$x_sel,
-  fit_params = c(l_singlerun_params[joint_CoB_UK_params$fit_param_names], 
-                  joint_CoB_UK_params$fixed_param_vals),
+  fit_params = l_singlerun_params[joint_CoB_UK_params$all_adj_params],
   joint_pars = joint_CoB_UK_params,
   list_cntr_spec_pars = l_cntr_spec_params)
 toc()
@@ -181,6 +181,31 @@ if (F) {
                            l_joint_fit_captions$x_sel,"_",
                            l_plot_preval$var_name,"_preval_", 
                            l_plot_preval$plot_type, ".png",collapse="")) %>%
+    ggsave(width=44,height=22,units="cm")
+}
+
+# dynamic prevalences in each age group
+with(list(df_age_prev_lin=fcn_calc_agespec_prev_comp_model(
+  df_input=l_singlerun_params$l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol,
+  n_comp=5,n_age=36)), 
+do.call(rbind,
+  with(joint_CoB_UK_params, lapply(1:5, 
+    function(x) df_age_prev_lin[,(x-1)*n_age+(1:n_age)] %>%
+      as.data.frame() %>% 
+      mutate(time=1950:2020,
+             var=joint_CoB_UK_params$var_types[x]) ))) %>%
+  pivot_longer(!c(time,var),names_to = "agegr") %>% 
+  mutate(agegr=as.numeric(gsub("V","",agegr))) %>%
+    filter(agegr %% 3==0) %>%
+ggplot(aes(x=time,y=100*value,group=var,colour=var)) + 
+  facet_wrap(~agegr) + # ,scales = "free_y"
+  geom_line(linewidth=3/4) + ylab("% popul") +
+  ggtitle(l_singlerun_params$l_joint_fit_captions$x_sel) +
+  theme_bw() + joint_CoB_UK_params$standard_theme )
+if (F) {
+  with(l_singlerun_params, paste0(full_path, 
+                           l_joint_fit_captions$x_sel,"_",
+                           "dyn_preval.png",collapse="")) %>%
     ggsave(width=44,height=22,units="cm")
 }
 

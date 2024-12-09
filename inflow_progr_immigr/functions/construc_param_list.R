@@ -31,9 +31,7 @@ joint_CoB_UK_params <- c(
         max_age=joint_CoB_UK_params$max_agelim,
         max_t_fromimmigr=joint_CoB_UK_params$max_t_fromimmigr,
         age_bracket_size=joint_CoB_UK_params$age_resol,
-        tot_imm=sum(
-              unique( (read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>% 
-                      filter(grepl(joint_CoB_UK_params$sel_eth_group,Country) & EntryYear==2019))$I0) ),
+        tot_imm=NA,
         sigma_S_vect=joint_CoB_UK_params$sigma_S,
         sigma_F=joint_CoB_UK_params$sigma_F,
     # emigr/yr/person (fast emigr rate forces % of immigrants leave in first 5 OR 10 yrs, 
@@ -67,6 +65,8 @@ joint_CoB_UK_params <- c(
   imm_data_start_year=joint_CoB_UK_params$imm_data_start_year)
 )
 
+joint_CoB_UK_params$tot_imm <- sum(unique( (read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>% 
+                      filter(grepl(joint_CoB_UK_params$sel_eth_group,Country) & EntryYear==2019))$I0) )
 joint_CoB_UK_params$death_rate_per_yr=NULL
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 

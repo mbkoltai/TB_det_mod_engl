@@ -477,7 +477,8 @@ data.frame(ode_sol) %>%
 
 # create matrices for ageing and disease progression
 fcn_params_list_create <- function(max_age,max_t_fromimmigr,age_bracket_size,
-  tot_imm,emigr_rate,
+  tot_imm,
+  emigr_rate,
   fast_rate_dur,
   death_rates,
   sigma_S_vect,sigma_F,
@@ -1689,6 +1690,11 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
   if (is.na(model_type)) { model_type=joint_params$CoB_model_type }
   ethn_names <- names(list_ets_all_cntrs)
   
+  if (any(names(joint_params$fixed_param_vals) %in% names(fit_params))) {
+    common_pars <- intersect(names(fit_params),names(joint_params$fixed_param_vals))
+    joint_params$fixed_param_vals[common_pars] <- fit_params[common_pars]
+  }
+    
   fit_params <- c(fit_params[joint_params$fit_param_names],
                   joint_params$fixed_param_vals) 
   
@@ -2075,7 +2081,7 @@ fcn_plot_joint_fit <- function(sel_var,
   
   l_caption <- fcn_joint_fit_caption_df_llh(
     x_axis_var=sel_var, 
-    list_fit_params = fit_params[joint_params$fit_param_names],
+    list_fit_params = fit_params, # [joint_params$fit_param_names]
     list_incid_age_tfrom_imm = list_incid_age_tfrom_imm,
     list_cntr_spec_params = list_cntr_spec_params,
     joint_params = joint_params,
@@ -2108,6 +2114,11 @@ fcn_plot_joint_fit <- function(sel_var,
                             joint_pars=joint_params)
   # print(unique(df_ETS_plot$n_t_5yr))
   
+  if (any(names(joint_params$fixed_param_vals) %in% names(fit_params))) {
+    common_pars <- intersect(names(joint_params$fixed_param_vals),names(fit_params))
+    joint_params$fixed_param_vals[common_pars] <- fit_params[common_pars]
+  }
+  
 # if (T) {
 p <- df_plot %>%
 ggplot(aes(x=get(sel_var),y=value,group=1)) + 
@@ -2122,7 +2133,8 @@ ggplot(aes(x=get(sel_var),y=value,group=1)) +
                round(sum(unlist(lapply(names(list_cntr_spec_params),
                       function(xx) list_incid_age_tfrom_imm[[xx]]$LLH))))) ) +
     labs(caption = paste0("fitted: ",l_caption$caption_str,",FOI:",fit_params$foi_opt, "\n", 
-                        "default: ",fcn_print_name_vals(x = joint_params$fixed_param_vals) ) ) + 
+          "default: ",
+          fcn_print_name_vals(x = joint_params$fixed_param_vals[] ) ) ) + 
     theme_bw() + plot_theme + 
     theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=10),
           strip.text=element_text(size=13))
@@ -2148,7 +2160,7 @@ fcn_plot_tsince_age_Ltype <- function(
   
   if (is.na(sel_yrs)) {sel_yrs <- unique(l_ets_data$year)}
   
-  l_incid_age_tfrom_imm <- list_singlerun_params$l_incid_age_tfrom_imm
+  l_incid_age_tfrom_imm <- list_singlerun_params$l_incid_age_tfrom_imm[cntr_names]
   par_names <- list_singlerun_params$l_joint_fit_captions$par_names
   age_levels <- levels(l_incid_age_tfrom_imm$India$result$age)
   
@@ -2174,7 +2186,8 @@ p_plot <- left_join(
     bind_rows(),
   df_ets ) %>%
 ggplot(aes(x=get(sel_var))) + facet_grid(eth~year,scales = "free_y") + 
-  geom_bar(aes(y=value,fill=L_type),color="black",linewidth=1/5,stat="identity",alpha=2/3) +
+  geom_bar(aes(y=value,fill=L_type),
+    color="black",linewidth=1/5,stat="identity",alpha=2/3) +
   geom_point(aes(y=data_val),color="black",
             alpha=ifelse(hasName(plot_opts,"point_alpha_val"),plot_opts$point_alpha_val,1/2),
             size=ifelse(hasName(plot_opts,"point_size"),plot_opts$point_size,2)) +
@@ -2195,7 +2208,7 @@ if (!any(is.na(plot_opts$standard_theme))) {
   p_plot <- p_plot + plot_opts$standard_theme
 }
 
-p_plot
+print(p_plot)
 
 }
 
@@ -2603,13 +2616,14 @@ fcn_run_mcmc <- function(niter=NA,
           
           
           # set covars for indep params to 0
-          if (any(grepl("block",names((list_mcmc_params$l_covar))))) {
-          if (any(grepl("foi", colnames(cov_df))) & list_mcmc_params$l_covar$block_covar ) {
+          if ( any(grepl("block",names(list_mcmc_params$l_covar))) ) {
+          if (any(grepl("foi", colnames(cov_df))) & 
+              list_mcmc_params$l_covar$block_covar ) {
           foi_params <- grep("foi", colnames(cov_df), value = TRUE)
           colnames(cov_df) <- names(unlist(l_mcmc_loop$priors$means))
           rownames(cov_df) <- names(unlist(l_mcmc_loop$priors$means))
           # Find column names containing 'foi'
-          foi_params <- grep("foi", colnames(cov_df), value = TRUE)
+          foi_params <- grep("foi", colnames(cov_df), value=TRUE)
           diag_cov_df <- diag(cov_df)
           cov_df[foi_params,foi_params] <- 0
           diag(cov_df) <- diag_cov_df
@@ -2831,17 +2845,21 @@ fcn_assign_single_paramvect_from_mcmc <- function(datafr_mcmc,
   # 
   # l_mcmc_sel$df <- tail(df_mcmc_params,1) 
   if (grepl("last",sel_opt$type)) {
-    l_mcmc_sel$df <- colMeans(tail(df_mcmc_params,sel_opt$n_sel))
+    l_mcmc_sel$df <- colMeans(tail(datafr_mcmc,sel_opt$n_sel))
   } else {
-    l_mcmc_sel$df <- colMeans(df_mcmc_params[with(sel_opt,min_max[1]:min_max[2]),])
+    l_mcmc_sel$df <- colMeans(datafr_mcmc[with(sel_opt,min_max[1]:min_max[2]),])
     }
 
   l_mcmc_sel$parnam <- setdiff(joint_param$fit_param_names,"foi_init")
-  list_fit_param$foi_init <- as.list(l_mcmc_sel$df[paste0("foi_init.",cntr_names)])
+  if (any(grepl("foi",colnames(datafr_mcmc)))) {
+    list_fit_param$foi_init <- as.list(l_mcmc_sel$df[paste0("foi_init.",cntr_names)]) 
+  } else {
+    list_fit_param$foi_init <- joint_param$fixed_param_vals$foi_init
+  }
   # print(list_fit_param$foi_init)
   names(list_fit_param$foi_init) <- cntr_names
   list_fit_param[l_mcmc_sel$parnam] <- l_mcmc_sel$df[l_mcmc_sel$parnam]
-  print( signif(unlist(list_fit_param[joint_param$fit_param_names]),3))
+  print( signif(unlist(list_fit_param),3)) # [joint_param$fit_param_names]
   
   # add fixed params too (this is not for mcmc)
   list_fit_param <- c(list_fit_param,joint_param$fixed_param_vals)
@@ -3172,6 +3190,7 @@ fcn_joint_fit_caption_df_llh <- function(
   l_joint_fit <- list()
   list_fit_params_caption <- list_fit_params[grep(
                   pattern="foi",x=joint_params$fit_param_names,value=T,invert=T)]
+  
   l_joint_fit$caption_str=paste0( paste0(names(list_fit_params_caption),"=",
               signif(unlist(list_fit_params_caption),digits=2),
               collapse=","),

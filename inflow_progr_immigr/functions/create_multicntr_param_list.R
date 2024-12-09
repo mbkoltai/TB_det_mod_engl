@@ -7,7 +7,6 @@ conflicted::conflict_prefer("lag", "dplyr")
 
 source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 
-
 if (create_params_from_scratch) {
 l_cntr_spec_params <- list()
 names_cntr_spec_params <- c("cont_matr",
@@ -60,9 +59,9 @@ names_cntr_spec_params <- c("cont_matr",
   source("inflow_progr_immigr/functions/load_foi_estims.R")
   
 # loop through ethnic groups
-for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
+for (sel_eth_group in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
 
-  joint_CoB_UK_params$sel_eth_group=x
+  joint_CoB_UK_params$sel_eth_group=sel_eth_group
   message(joint_CoB_UK_params$sel_eth_group)
   # source ETS/ONS data
   source("inflow_progr_immigr/functions/ets_data_ons_denoms.R") 
@@ -119,7 +118,7 @@ for (x in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
   }
   
 } # end of loop through ethnic groups
-rm(names_cntr_spec_params)
+rm(list = c("names_cntr_spec_params","sel_eth_group"))
 
 ### ### ### ### ### ### 
 
