@@ -88,7 +88,7 @@ for (k_t in (joint_CoB_UK_params$t_emigr_data_start):(joint_CoB_UK_params$max_t+
 # either assuming it was the same before 1975, or rising 
 if (with(joint_CoB_UK_params,imm_data_start_year>imm_flow_sim_start_yr)) {
 
-  if (joint_CoB_UK_params$assumed_imm_flow %in% "same") {
+  if (joint_CoB_UK_params$assumed_imm_flow[joint_CoB_UK_params$sel_eth_group] %in% "same") {
   prepend_imm <- with(joint_CoB_UK_params,
         rep(as.numeric(norm_total_immigr_array[1]),length(imm_flow_sim_start_yr:
                         (as.numeric(names(norm_total_immigr_array))[1]-1)))) 
@@ -97,7 +97,13 @@ if (with(joint_CoB_UK_params,imm_data_start_year>imm_flow_sim_start_yr)) {
                     seq.default(0,as.numeric(norm_total_immigr_array[1]),
                       length.out=length(imm_flow_sim_start_yr:
                         as.numeric(names(norm_total_immigr_array))[1]) )),-1)
+    
+  if (joint_CoB_UK_params$assumed_imm_flow[joint_CoB_UK_params$sel_eth_group] %in% "zero") {
+    prepend_imm <- rep(0,length(prepend_imm))
   }
+    
+  }
+  
   names(prepend_imm) <- with(joint_CoB_UK_params,imm_flow_sim_start_yr:
                             (as.numeric(names(norm_total_immigr_array)[1])-1))
   

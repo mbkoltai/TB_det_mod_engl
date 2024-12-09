@@ -31,7 +31,11 @@ names_cntr_spec_params <- c("cont_matr",
   joint_CoB_UK_params$sim_end_yr <- 2020
   joint_CoB_UK_params$imm_data_start_year <- 1975
   joint_CoB_UK_params$imm_flow_sim_start_yr <- 1950
-  joint_CoB_UK_params$assumed_imm_flow <- c("same","grad_buildup")[1]
+  joint_CoB_UK_params$assumed_imm_flow <- list(
+    India="same",
+    Pakistan="same",
+    Bangladesh="zero", # "grad_buildup"
+    Sub_Saharan_Africa="zero")
   
   joint_CoB_UK_params$max_t_fromimmigr <- with(joint_CoB_UK_params,sim_end_yr-imm_flow_sim_start_yr)
   joint_CoB_UK_params$age_resol <- 2.5
@@ -90,7 +94,7 @@ for (sel_eth_group in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
       slowprogr_baseval=11/1e4, 
       slow_progr_expdep=0.12,
       foi_init=7/100,
-      k_recov=1/3, # recovery from TB
+      k_recov=1/2, # recovery from TB
       k_TB_death=0,  # TB deaths
       foi_exp_last_yrs=1,
       vect_foi=l_foi_estimates[[joint_CoB_UK_params$sel_eth_group
@@ -116,6 +120,9 @@ for (sel_eth_group in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
     l_cntr_spec_params[[joint_CoB_UK_params$sel_eth_group]] = 
       joint_CoB_UK_params[names_cntr_spec_params]
   }
+  
+  l_cntr_spec_params[[joint_CoB_UK_params$sel_eth_group]]$assumed_imm_flow <- 
+                      joint_CoB_UK_params$assumed_imm_flow[[joint_CoB_UK_params$sel_eth_group]]
   
 } # end of loop through ethnic groups
 rm(list = c("names_cntr_spec_params","sel_eth_group"))
@@ -275,6 +282,7 @@ vars_to_rm <- setdiff( names(joint_CoB_UK_params),
                         "agestr_data_start_yr",
                         "imm_flow_sim_start_yr",
                         "imm_data_start_year",
+                        # "assumed_imm_flow",
                         "fitting_age_res",
                         "K_age_CoB",                        
                         "K_age",

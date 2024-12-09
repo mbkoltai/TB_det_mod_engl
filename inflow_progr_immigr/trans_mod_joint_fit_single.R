@@ -52,7 +52,7 @@ if (F) {
     joint_param = joint_CoB_UK_params,
     cntr_names = names(l_cntr_spec_params),
     sel_opt=list("type"=c("last_n","range")[1],
-                  "n_sel"=200)) # ,"min_max"=c(700,1000)
+                  "n_sel"=10)) # ,"min_max"=c(700,1000)
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -94,7 +94,7 @@ unlist(lapply(l_singlerun_params$l_incid_age_tfrom_imm, `[[`, "LLH")) %>% sum()
 # time since entry, fill by latent type
 
 local({
-k_var=2
+k_var=1
 fcn_plot_tsince_age_Ltype(
   list_singlerun_params = l_singlerun_params,
   sel_var = c("age","n_t_5yr")[k_var],
@@ -103,7 +103,7 @@ fcn_plot_tsince_age_Ltype(
   plot_opts = list(standard_theme=joint_CoB_UK_params$standard_theme,
     point_alpha_val=1/3,point_size=1) )
 
-if (F) {
+if (T) {
   paste0( l_singlerun_params$full_path,
            c("age","n_t_5yr")[k_var],"_L_type.png",collapse="") %>% 
     ggsave(width=44,height=22,units="cm")
@@ -112,8 +112,10 @@ if (F) {
 
 ########################## ########################## ##########################
 
+local({
+  sel_plot_var<-c("n_t_5yr","age")[1]
 # PLOT case numbers for ALL ETHNs by years-since-entry
-fcn_plot_joint_fit(sel_var=c("n_t_5yr","age")[2],
+fcn_plot_joint_fit(sel_var=sel_plot_var,
                    list_incid_age_tfrom_imm=l_singlerun_params$l_incid_age_tfrom_imm,
                    joint_params=joint_CoB_UK_params,  
                    fit_params=l_singlerun_params,
@@ -122,28 +124,12 @@ fcn_plot_joint_fit(sel_var=c("n_t_5yr","age")[2],
                    list_cntr_spec_params=l_cntr_spec_params,
                    log_flag=F)
 # SAVE
-if (F) {
+if (T) {
   with(l_singlerun_params, paste0(l_singlerun_params$full_path, 
-              "joint_fit_TSINCE.png")) %>% # _LOG
+              "joint_fit_",sel_plot_var,".png")) %>% # _LOG
     ggsave(width=44,height=22,units="cm")
 }
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# PLOT case numbers for ALL ETHNs by AGE
-
-fcn_plot_joint_fit(sel_var="age",
-                   hjust_val=-0.4, geomtext_yval=4/5,
-                   list_incid_age_tfrom_imm=l_singlerun_params$l_incid_age_tfrom_imm,
-                   joint_params=joint_CoB_UK_params, 
-                   fit_params=l_singlerun_params,
-                   list_ets_data=l_data$l_ets_plot_multi_cntr,
-                   list_cntr_spec_params=l_cntr_spec_params)
-# SAVE
-if (F) {
-  with(l_singlerun_params,
-       paste0(l_singlerun_params$full_path,"joint_fit_AGE.png")) %>% # _LOG
-    ggsave(width=44,height=22,units="cm")
-}
+})
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
