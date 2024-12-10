@@ -1,7 +1,9 @@
 ### libraries --------------
 l_packs <- list()
-l_packs$packages <- c("tidyverse", "zoo", "deSolve", "nleqslv", "rootSolve", "matlib", "Matrix", "limSolve",
-              "lhs", "socialmixr", "httr", "tictoc", "wpp2019", "tmvtnorm", "MASS")
+l_packs$packages <- c("tidyverse", "zoo", "tools",
+                      "deSolve", "nleqslv", "rootSolve",
+                      "matlib", "Matrix", "limSolve",
+                      "lhs", "socialmixr", "httr", "tictoc", "wpp2019", "tmvtnorm", "MASS")
 
 # Check and install missing packages
 l_packs$installed <- l_packs$packages %in% installed.packages()[, "Package"]

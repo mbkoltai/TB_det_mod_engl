@@ -178,8 +178,16 @@ if (T) {
                        foldername=l_mcmc_loop$folder_path,
                        list_mcmc_loop=l_mcmc_loop,
                        joint_pars=joint_CoB_UK_params)
+  
+# Check if the file exists and modify the filename if necessary
+if (file.exists(mcmc_filename)) {
+  base <- tools::file_path_sans_ext(mcmc_filename) # Remove extension
+  ext <- tools::file_ext(mcmc_filename)           # Get extension
+  timestamp <- format(Sys.time(), "%Y%m%d_%H%M%S")
+  mcmc_filename <- paste0(base, "_", timestamp, ".", ext)
+}
   message(mcmc_filename)
-    write_csv(file = mcmc_filename, df_mcmc_params )
+  write_csv(file = mcmc_filename, df_mcmc_params)
 }
 
 } # IF gate
