@@ -11,7 +11,7 @@ if (!exists("joint_CoB_UK_params")) {
                     "k_recov",           # 5
                     "k_TB_death",        # 6
                     "foi_init")          # 7 (7-10)         
-  fit_param_names <- all_adj_params[c(1:4)]
+  fit_param_names <- grep("p_F|sigma|slow|foi",all_adj_params,value=T) # |foi
 
 # load all params and data (from scratch or save values)
 create_params_from_scratch=F
@@ -94,7 +94,7 @@ unlist(lapply(l_singlerun_params$l_incid_age_tfrom_imm, `[[`, "LLH")) %>% sum()
 # time since entry, fill by latent type
 
 local({
-k_var=1
+k_var=2
 fcn_plot_tsince_age_Ltype(
   list_singlerun_params = l_singlerun_params,
   sel_var = c("age","n_t_5yr")[k_var],
@@ -113,7 +113,7 @@ if (T) {
 ########################## ########################## ##########################
 
 local({
-  sel_plot_var<-c("n_t_5yr","age")[1]
+  sel_plot_var<-c("n_t_5yr","age")[2]
 # PLOT case numbers for ALL ETHNs by years-since-entry
 fcn_plot_joint_fit(sel_var=sel_plot_var,
                    list_incid_age_tfrom_imm=l_singlerun_params$l_incid_age_tfrom_imm,
@@ -138,7 +138,7 @@ if (T) {
 l_singlerun_params$l_joint_fit_captions$x_sel=c("India",
                                                 "Pakistan",
                                                 "Bangladesh",
-                                                "Sub_Saharan_Africa")[2]
+                                                "Sub_Saharan_Africa")[3]
 tic()
 l_singlerun_params$l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
   sel_eth = l_singlerun_params$l_joint_fit_captions$x_sel,

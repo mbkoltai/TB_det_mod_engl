@@ -2141,7 +2141,8 @@ ggplot(aes(x=get(sel_var),y=value,group=1)) +
 
 if (log_flag) {p <- p + scale_y_log10()} 
 if (grepl("age",sel_var)) { p <- p + scale_x_discrete(breaks=show_every_nth(n=2)) } # 
-p
+
+print(p)
 
 }
 
@@ -2619,13 +2620,13 @@ fcn_run_mcmc <- function(niter=NA,
           if ( any(grepl("block",names(list_mcmc_params$l_covar))) ) {
           if (any(grepl("foi", colnames(cov_df))) & 
               list_mcmc_params$l_covar$block_covar ) {
-          foi_params <- grep("foi", colnames(cov_df), value = TRUE)
+          # foi_params <- grep("foi", colnames(cov_df), value = TRUE)
           colnames(cov_df) <- names(unlist(l_mcmc_loop$priors$means))
           rownames(cov_df) <- names(unlist(l_mcmc_loop$priors$means))
           # Find column names containing 'foi'
           foi_params <- grep("foi", colnames(cov_df), value=TRUE)
           diag_cov_df <- diag(cov_df)
-          cov_df[foi_params,foi_params] <- 0
+          cov_df[foi_params,] <- 0; cov_df[,foi_params] <- 0
           diag(cov_df) <- diag_cov_df
           }
           }

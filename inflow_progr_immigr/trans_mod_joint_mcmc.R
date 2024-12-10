@@ -17,7 +17,7 @@ all_adj_params <- c("p_F",               # 1
                     "foi_init")          # 7 (7-10)
 fit_param_names <- grep("p_F|sigma|slow|foi",all_adj_params,value=T) # |foi
 # shld params be re-created or loaded from file?
-create_params_from_scratch=T
+create_params_from_scratch=F
 # create params
 source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 
@@ -40,10 +40,10 @@ l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type="age",
 # LAST accepted iter from mcmc
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     niter=1e3,
-    type=c("manual","last_mcmc")[2],
+    type=c("manual","last_mcmc")[1],
     df_mcmc = if (exists("df_mcmc_params")) {df_mcmc_params} else {NA},
-    prior_means=c(0.2, 0.2,1/1e3,0.1, 
-                    c(1/300,1/300,1/300,1/300)),
+    prior_means=c(0.2412,0.08721,0.0001359,0.1377,
+      c(0.02707,0.01736,0.218,0.01853) ),
       # unlist(l_singlerun_params[joint_CoB_UK_params$fit_param_names])
       # colMeans(tail(df_mcmc_params %>% select(contains(joint_CoB_UK_params$all_adj_params)),100))
       # c( setNames( values, unlist(lapply(joint_CoB_UK_params$fit_param_names, 
@@ -56,7 +56,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     l_step_size=list(sd_scale=1,rel_step_size_scalar=1/100),
     # COVAR matrix
     l_covar=list(covar_use_flag=T,
-                 block_covar=F,
+                 block_covar=T,
                  covar_start=2, covar_range=2, covar_def_weight=0.05,
                  min_eig_val=1e-8, use_trunc_distrib=T),
   # ADAPTIVE step size
@@ -70,7 +70,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
 ### ### ### ### ### ### ### ### ### ### ### ### 
 # # variable infectiousness by age
 # joint_CoB_UK_params$vect_infness <- with(list(
-#   xval=0:(joint_CoB_UK_params$n_age-1), ymin=1/20,x_half=8,k=4), 
+#   xval=0:(joint_CoB_UK_params$n_age-1), ymin=1/20,x_half=8,k=4),
 #   ymin + (1-ymin)*((max(xval)^k+x_half^k)/max(xval)^k)*(xval^k)/(xval^k+x_half^k))
 
 ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -104,7 +104,8 @@ if (F){
   df_mcmc_params <- read_csv(
     paste0("output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/",
       "df_mcmc_priors_",
-      "pF0.23_sigmaF0.12_slowprogr0.00022_expdep0.11_noscaleinflow",
+      "pF0.25_sigmaF0.13_slowprogr6e-04_expdep0.06_",
+      "IND0.012_PAK0.019_BGD0.014_SSAfr0.023_noscaleinflow_20241210_115140_CovarFOI",
       ".csv") )
 }
 
@@ -114,7 +115,7 @@ if (F){
 # trace LLH of accepted parsets
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3) # 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 70; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 100; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
@@ -176,8 +177,8 @@ df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),] %>%
 ggplot(aes(x=n_it,y=value,group=1)) + 
   facet_wrap(~name,scales="free_y") +
   geom_line(alpha=2/3,linewidth=1/4) + # geom_point(shape=21,alpha=1/3) +
-  theme_bw() + joint_CoB_UK_params$standard_theme
-if (F) {
+  theme_bw() + joint_CoB_UK_params$standard_theme # })
+if (T) {
   paste0(l_mcmc_loop$full_path,sel_var,"_trace.png") %>%
     ggsave(width=33,height=16,units="cm") }
 })
