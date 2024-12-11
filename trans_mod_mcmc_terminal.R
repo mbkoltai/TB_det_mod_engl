@@ -97,8 +97,9 @@ joint_CoB_UK_params$fast_emigr_pre2004_scalefact = command_arg_vals[["fast_emigr
 # from starting point of (England simul) 
 for (k_inflow in paste0("inflow_", c("IND","PAK", "BGD", "SSA") ) ) {
   if (k_inflow %in% names(command_arg_vals)) {
-   print(paste0(k_inflow,": ", command_arg_vals[[k_inflow]]))
-    inflow_types <- c("same","zero","grad")
+   inflow_types <- c("same","zero","grad")
+    print(paste0(k_inflow,": ", inflow_types[command_arg_vals[[k_inflow]]]))
+    
     cntr_name <- c("IND"="India","PAK"="Pakistan","BGD"="Bangladesh","SSA"="Sub_Saharan_Africa")[[
                       gsub("inflow_","",k_inflow)]]
     l_cntr_spec_params[[cntr_name]]$m_inflow_total_volumes <- fcn_linear_interp_matrix(
