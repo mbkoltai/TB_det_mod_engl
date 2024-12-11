@@ -82,7 +82,38 @@ non_foi_pars <- grep("foi",names(joint_CoB_UK_params$fixed_param_vals),value=T,i
 joint_CoB_UK_params$fixed_param_vals[non_foi_pars] = as.list(init_guess[non_foi_pars])
 rm(non_foi_pars)
 
-joint_CoB_UK_params$fast_emigr_pre2004_manual=F
+# emigration rates before 2004 same?
+if ("fast_emigr_pre2004_manual" %in% names(command_arg_vals)) {
+joint_CoB_UK_params$fast_emigr_pre2004_manual=command_arg_vals[["fast_emigr_pre2004_manual"]]
+if ("fast_emigr_pre2004_scalefact" %in% names(command_arg_vals)) {
+joint_CoB_UK_params$fast_emigr_pre2004_scalefact = command_arg_vals[["fast_emigr_pre2004_scalefact"]]
+  }
+} else {
+  joint_CoB_UK_params$fast_emigr_pre2004_manual=F
+  
+  }
+
+# total inflows before 1975: *same* as in 1975, *zero*, or *gradually increasing*
+# from starting point of (England simul) 
+for (k_inflow in paste0("inflow_", c("IND","PAK", "BGD", "SSA") ) ) {
+  if (k_inflow %in% names(command_arg_vals)) {
+   print(paste0(k_inflow,": ", command_arg_vals[[k_inflow]]))
+    inflow_types <- c("same","zero","grad")
+    cntr_name <- c("IND"="India","PAK"="Pakistan","BGD"="Bangladesh","SSA"="Sub_Saharan_Africa")[[
+                      gsub("inflow_","",k_inflow)]]
+    l_cntr_spec_params[[cntr_name]]$m_inflow_total_volumes <- fcn_linear_interp_matrix(
+      mat=l_cntr_spec_params[[cntr_name]]$m_inflow_total_volumes,
+      n=with(joint_CoB_UK_params,imm_data_start_year-imm_flow_sim_start_yr)+1, 
+      type=inflow_types[command_arg_vals[[k_inflow]]])
+   # name
+    l_cntr_spec_params[[cntr_name]]$assumed_imm_flow <- inflow_types[command_arg_vals[[k_inflow]]]
+    
+  }
+  
+}
+
+joint_CoB_UK_params$assumed_imm_flow <- lapply(l_cntr_spec_params, `[[`, "assumed_imm_flow")
+
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 
@@ -186,6 +217,10 @@ if (file.exists(mcmc_filename)) {
   timestamp <- format(Sys.time(), "%Y%m%d_%H%M%S")
   mcmc_filename <- paste0(base, "_", timestamp, ".", ext)
 }
+  
+  # print settings into log file
+  print( Filter(function(x) { (is.numeric(x) | is.character(x)) && 
+      (is.null(dim(x)) || length(dim(x)) == 1) }, joint_CoB_UK_params) )
   message(mcmc_filename)
   write_csv(file = mcmc_filename, df_mcmc_params)
 }

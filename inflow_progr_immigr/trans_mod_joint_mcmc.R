@@ -40,7 +40,7 @@ l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type="age",
 # LAST accepted iter from mcmc
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     niter=1e3,
-    type=c("manual","last_mcmc")[1],
+    type=c("manual","last_mcmc")[2],
     df_mcmc = if (exists("df_mcmc_params")) {df_mcmc_params} else {NA},
     prior_means=c(0.2412,0.08721,0.0001359,0.1377,
       c(0.02707,0.01736,0.218,0.01853) ),
@@ -104,10 +104,15 @@ if (F){
   df_mcmc_params <- read_csv(
     paste0("output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/",
       "df_mcmc_priors_",
-      "pF0.25_sigmaF0.13_slowprogr6e-04_expdep0.06_",
-      "IND0.012_PAK0.019_BGD0.014_SSAfr0.023_noscaleinflow_20241210_115140_CovarFOI",
+      "pF0.24_sigmaF0.086_slowprogr0.00014_expdep0.14_IND0.026_PAK0.018_BGD0.22_SSAfr0.019_noscaleinflow",
       ".csv") )
 }
+
+# autocorrelation
+autocorr.plot(as.mcmc(df_mcmc_params[-(1:1e4),1:8] %>% filter(row_number() %% 10 == 1) ))
+
+# effective sample size
+effectiveSize(as.mcmc(df_mcmc_params[-(1:10e3),1:8]))
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # EVALUATE MCMC results ---------------
@@ -115,7 +120,7 @@ if (F){
 # trace LLH of accepted parsets
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3) # 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 100; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 5e3; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
@@ -167,7 +172,7 @@ if (F) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # FoIs/LLHs separately
 local({
-  sel_var=c("LLH","foi")[1]
+  sel_var=c("LLH","foi")[2]
 df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),] %>%
   select(contains(sel_var)) %>% 
   rownames_to_column(var="n_it") %>% 

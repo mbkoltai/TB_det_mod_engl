@@ -93,6 +93,7 @@ if (with(joint_CoB_UK_params,imm_data_start_year>imm_flow_sim_start_yr)) {
         rep(as.numeric(norm_total_immigr_array[1]),length(imm_flow_sim_start_yr:
                         (as.numeric(names(norm_total_immigr_array))[1]-1)))) 
   } else {
+    # gradual increase
     prepend_imm <- head(with(joint_CoB_UK_params,
                     seq.default(0,as.numeric(norm_total_immigr_array[1]),
                       length.out=length(imm_flow_sim_start_yr:

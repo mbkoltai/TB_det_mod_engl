@@ -33,6 +33,30 @@ fcn_matrix_to_df <- function(mat) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### take matrix, make first n rows increase linearly from 0 to value in (n+1)th row -------
+
+fcn_linear_interp_matrix <- function(mat, n, type="zero") {
+  
+  result <- mat
+  target_values <- mat[n + 1, ]
+  # Get the nth+1 row (target values)
+  if (grepl("grad",type)) {
+  # Create a matrix to hold the interpolated rows
+  result[1:n, ] <- sapply(seq_along(target_values), function(col) {
+    seq(0, target_values[col], length.out = n) # Linearly spaced values for each column
+  }) }
+  
+  # set to zero
+  if (grepl("zero",type)) {   result[1:(n-1),] <- 0  }
+  # set to same as first available value
+  if (grepl("same",type)) { 
+    result[1:(n-1),] <- mat[n,]
+    }
+    
+  return(result)
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # add extra columns and rows to contact matrix  -----------
 
 fcn_add_extra_cols_cont_matr <- function(cont_matr,n_res) {
@@ -1939,13 +1963,18 @@ if (plot_opts$mean_norm) {
     df_caterpillar <- df_caterpillar %>%
   group_by(name) %>%
   mutate(mean_val=mean(value),
-        value=value/ifelse(grepl("LLH",type),1,mean_val))
+         value=value/ifelse(grepl("LLH",type),1,mean_val) )
     
     df_caterpillar_means <- df_caterpillar %>%
-                group_by(type) %>%
-                summarise(mean_vals=unique(mean_val),
-                  y_min=(1+min(value))/2)
-    # print(df_caterpillar_means)
+                group_by(name) %>%
+                summarise(
+                  type=unique(type),
+                  mean_vals=unique(mean_val),
+                  y_min=1) %>%
+      rowwise() %>%
+      mutate(y_min=y_min+ifelse(grepl("foi",name),
+        (grep(gsub("foi_init\\.","",name),cntr_names )-2)/10,0) )
+      # print(df_caterpillar_means)
   }
 
 # print(df_caterpillar[1:13,])
@@ -1953,7 +1982,7 @@ if (plot_opts$mean_norm) {
 p <- df_caterpillar %>%
 ggplot(aes(x=n_it,y=value,group=name,color=ethn)) + 
     facet_wrap(~type,scales="free_y") +
-    geom_line(linewidth=1/3) + 
+    geom_line(linewidth=1/3,alpha=1/2) + 
     xlab("") + 
     labs(caption=gsub("foi_init.India","\nfoi_init.India",
             gsub("foi_exp_last_yrs.India","\nfoi_exp_last_yrs.India",
@@ -1975,9 +2004,9 @@ if (plot_opts$geom_point) {
 if (plot_opts$mean_norm) {
 p <- p + 
   geom_text(data=df_caterpillar_means,
-              aes(x=10,y=y_min,group=1,
-                label=paste0("μ=",signif(mean_vals,3))),
-    color="blue",size=5)
+      aes(x=nrow(df_caterpillar)/50,
+          y=y_min,group=1,
+         label=paste0("μ=",signif(mean_vals,3))), color="black",size=5) # 
 }
 
 p

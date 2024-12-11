@@ -356,16 +356,14 @@ fcn_neg_logLLH <- function(fit_params, other_params) {
   names(l_params) <- unlist(lapply(other_params$joint_pars$all_adj_params, 
                                    function(x) if (grepl("foi",x)) {rep(x,4)} else {x}) )
   names(l_params)[grepl("foi",names(l_params))] <- paste0("foi_init.",
-                                                          names(other_params$l_cntr_spec_params))
+                                    names(other_params$l_cntr_spec_params))
   
   l_params[names(fit_params)] <- fit_params
   names_fixed_par <- names(unlist(other_params$joint_pars$fixed_param_vals))
   l_params[names_fixed_par] <- unlist(other_params$joint_pars$fixed_param_vals)
   
-  print(signif(fit_params,3))
-  
   l_params <- create_named_fit_param_list(
-    par_vals = l_params, cntr_names=names(other_params$l_cntr_spec_params))
+  par_vals = l_params, cntr_names=names(other_params$l_cntr_spec_params))
   
   # Calculate joint parameters
   ll <- fcn_calc_joint_params_all_groups(
@@ -376,7 +374,7 @@ fcn_neg_logLLH <- function(fit_params, other_params) {
     flag_reshape=F)
   # Sum and negate log-likelihoods (for minimization)
   LLH_val <- (-sum(unlist(lapply(ll, `[[`, "LLH"))))
-  print(round(LLH_val))
+  print(paste0(c(signif(fit_params,3), "LLH", round(LLH_val)),collapse=", "))
   return(LLH_val)
 }
 
@@ -390,21 +388,22 @@ toc()
 
 # Perform optimization
 optim_result <- optim(
-  par = unlist(l_singlerun_params[joint_CoB_UK_params$fit_param_names])[1:2],
+  par = unlist(l_singlerun_params[joint_CoB_UK_params$fit_param_names])[1:3]*rnorm(3,mean=1,sd=0.1),
   # unlist(l_singlerun_params[joint_CoB_UK_params$fit_param_names])
   fn = fcn_neg_logLLH,
   other_params = list("joint_pars"=c(joint_CoB_UK_params[names(joint_CoB_UK_params) != "fixed_param_vals"],
-                                     list("fixed_param_vals"=c(
-                                       joint_CoB_UK_params$fixed_param_vals,
-                                       as.list(unlist(l_singlerun_params[joint_CoB_UK_params$fit_param_names])[3:4]),
-                                       list("foi_init"=l_singlerun_params$foi_init)) ) ), 
+                    list("fixed_param_vals"=c(
+                    joint_CoB_UK_params$fixed_param_vals,
+                    as.list(unlist(l_singlerun_params[joint_CoB_UK_params$fit_param_names])[4]),
+                    list("foi_init"=l_singlerun_params$foi_init)) ) ), 
                       "l_cntr_spec_params"=l_cntr_spec_params,
                       "ets_data"=l_data$l_ets_plot_multi_cntr),
   method = c("BFGS","L-BFGS-B")[2],
-  lower = c(p_F=1e-3,sigma_F=1e-3), # ,slowprogr_baseval=1e-5,slow_progr_expdep=1e-5),
-  upper = c(p_F=0.99,sigma_F=3), # ,slowprogr_baseval=1,slow_progr_expdep=1),
+  lower = c("p_F"=1e-3,"sigma_F"=1e-3,"slowprogr_baseval"=0), # slow_progr_expdep=1e-5),
+  upper = c("p_F"=0.99,"sigma_F"=3,"slowprogr_baseval"=Inf), # slow_progr_expdep=1),
   control = list(
-    maxit = 1000,  # increase max iterations
+    # parscale=c(p_F=1/1e3,sigma_F=1/100,slowprogr_baseval=1),
+    # maxit = 1000,  # increase max iterations
     trace = 1 # ,     # print optimization progress
     # abstol = 1e-8  # absolute convergence tolerance
   )

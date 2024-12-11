@@ -393,6 +393,8 @@ rm(list=ls()[(nchar(ls())<6 & !grepl("=",ls())) | grepl("flag",ls()) | grepl(
 
 rm(create_params_from_scratch,all_adj_params,fit_param_names)
 
+joint_CoB_UK_params <- joint_CoB_UK_params[!duplicated(names(joint_CoB_UK_params))]
+
 } else {
   
   load("inflow_progr_immigr/inputs.Rdata")
