@@ -104,15 +104,9 @@ if (F){
   df_mcmc_params <- read_csv(
     paste0("output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/",
       "df_mcmc_priors_",
-      "pF0.24_sigmaF0.086_slowprogr0.00014_expdep0.14_IND0.026_PAK0.018_BGD0.22_SSAfr0.019_noscaleinflow",
-      ".csv") )
+      "pF0.24_sigmaF0.086_slowprogr0.00014_expdep0.14_IND0.026_PAK0.018_BGD0.22_SSAfr0.019",
+      "_noscaleinflow_noCovarFOI.csv") )
 }
-
-# autocorrelation
-autocorr.plot(as.mcmc(df_mcmc_params[-(1:1e4),1:8] %>% filter(row_number() %% 10 == 1) ))
-
-# effective sample size
-effectiveSize(as.mcmc(df_mcmc_params[-(1:10e3),1:8]))
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # EVALUATE MCMC results ---------------
@@ -131,10 +125,30 @@ l_mcmc_loop <- fcn_appendto_l_mcmc_loop(
                     df_mcmc_results = df_mcmc_params,
                     joint_par=joint_CoB_UK_params)
 
+# autocorrelation
+dir.create(path = l_mcmc_loop$full_path,)
+png(paste0(l_mcmc_loop$full_path,"autocorr.png"),
+      width=33,height=23,units="cm",res=100)
+autocorr.plot(as.mcmc(df_mcmc_params[-(1:1e4),1:8] %>% filter(row_number() %% 10 == 1) ))
+dev.off()
+
+# effective sample size
+lapply(1:200, function(x)
+effectiveSize(as.mcmc(df_mcmc_params[-(1:(x*50)),1:8])) ) %>%
+  bind_rows() %>% mutate(n_it=row_number()*50) %>%
+  pivot_longer(!n_it) %>%
+ggplot(aes(x=n_it,y=value)) + facet_wrap(~name,scales = "free_y") +
+  geom_line() + ylab("ESS") +
+  theme_bw() + joint_CoB_UK_params$standard_theme
+if (F) {
+  paste0(l_mcmc_loop$full_path,"ESS_plot.png") %>%
+    ggsave(width=33,height=16,units="cm")
+}
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # save mcmc evolution ---------------
 if (F) {
-  dir.create(path = l_mcmc_loop$full_path)
+  # dir.create(path = l_mcmc_loop$full_path)
   png(paste0(l_mcmc_loop$full_path,"mcmc_thread_llh.png"),
       width=33,height=23,units="cm",res = 100)
   plot( c(NA,(l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params)),

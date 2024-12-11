@@ -7,10 +7,7 @@ nohup Rscript --vanilla trans_mod_mcmc_terminal.R \
 create_params_flag=0 niter=100000 mcmc_type=1 \
 fast_emigr_pre2004_manual=1 \
 fast_emigr_pre2004_scalefact=0.5 \
-inflow_IND=3 \
-inflow_PAK=3 \
-inflow_BGD=3 \
-inflow_SSA=3 \
+inflow_IND=3 inflow_PAK=3 inflow_BGD=3 inflow_SSA=3 \
 p_F_FIT_ON=1 \
 sigma_F_FIT_ON=1 \
 slowprogr_baseval_FIT_ON=1 \
@@ -20,10 +17,7 @@ p_F=0.237 \
 sigma_F=0.086 \
 slowprogr_baseval=0.00014 \
 slow_progr_expdep=0.14 \
-foi_IND=0.026 \
-foi_PAK=0.0175 \
-foi_BGD=0.22 \
-foi_SSA=0.019 \
+foi_IND=0.026 foi_PAK=0.0175 foi_BGD=0.22 foi_SSA=0.019 \
 k_recov=0.5 \
 k_TB_death=0 \
 foi_sel_opt=1 \
@@ -48,5 +42,5 @@ flag_init_cond=0 \
 flag_init_cond_corr=0 \
 print_flags_acc=1 \
 print_flags_rej=1 > \
-output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/logs/output_linear_cob_model_uniform_infness_NoCovarFOI.log 2>&1 &
+output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/logs/output_unif_inf_NoCovarFOI_pre1975inflowgrad_pre2004emigr0.5.log 2>&1 &
 

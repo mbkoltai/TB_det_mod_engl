@@ -407,13 +407,31 @@ joint_CoB_UK_params$vect_infness <- list(
   with(list( xval=0:(joint_CoB_UK_params$n_age-1), ymin=1/20,x_half=8,k=4), 
         ymin + (1-ymin)*((max(xval)^k+x_half^k)/max(xval)^k)*(xval^k)/(xval^k+x_half^k))
   )[[1]]
-# variable types in CoB model
-joint_CoB_UK_params$var_types <- c("S", "Ls", "Lf","I","R")  
-joint_CoB_UK_params$fast_emigr_pre2004_manual=F
-if (joint_CoB_UK_params$fast_emigr_pre2004_manual) {
-  joint_CoB_UK_params$fast_emigr_pre2004_scalefact <- 1/5
-  joint_CoB_UK_params$migr_journ_data_start_yr <- 2004
+
+# pre-1975 inflow types
+if (!identical(lapply(l_cntr_spec_params, `[[`, "assumed_imm_flow"),
+      joint_CoB_UK_params$assumed_imm_flow)) {
+  
+for (cntr_name in names(l_cntr_spec_params) ) {
+  
+   l_cntr_spec_params[[cntr_name]]$m_inflow_total_volumes <- fcn_linear_interp_matrix(
+      mat=l_cntr_spec_params[[cntr_name]]$m_inflow_total_volumes,
+      n=with(joint_CoB_UK_params,imm_data_start_year-imm_flow_sim_start_yr)+1, 
+      type=joint_CoB_UK_params$assumed_imm_flow[[cntr_name]] )
+   # name
+    l_cntr_spec_params[[cntr_name]]$assumed_imm_flow <- joint_CoB_UK_params$assumed_imm_flow[[cntr_name]]
+
 }
+  
+}
+# variable types in CoB model
+# joint_CoB_UK_params$var_types <- c("S", "Ls", "Lf","I","R")  
+
+# joint_CoB_UK_params$fast_emigr_pre2004_manual=F
+# if (joint_CoB_UK_params$fast_emigr_pre2004_manual) {
+#   joint_CoB_UK_params$fast_emigr_pre2004_scalefact <- 1/5
+#   joint_CoB_UK_params$migr_journ_data_start_yr <- 2004
+# }
 
   # IF LOADED LISTS not identical (bc other params to fit)
   if (!identical(joint_CoB_UK_params$fit_param_names,fit_param_names)) {
@@ -434,8 +452,7 @@ if (joint_CoB_UK_params$fast_emigr_pre2004_manual) {
   }
     
   }
-  
-  
+
   rm(list = c("all_adj_params","fit_param_names",
     "flag_init_cond","flag_init_cond_corr","url_list","standard_theme"))
   

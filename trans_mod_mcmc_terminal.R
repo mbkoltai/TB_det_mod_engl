@@ -100,8 +100,8 @@ for (k_inflow in paste0("inflow_", c("IND","PAK", "BGD", "SSA") ) ) {
    inflow_types <- c("same","zero","grad")
     print(paste0(k_inflow,": ", inflow_types[command_arg_vals[[k_inflow]]]))
     
-    cntr_name <- c("IND"="India","PAK"="Pakistan","BGD"="Bangladesh","SSA"="Sub_Saharan_Africa")[[
-                      gsub("inflow_","",k_inflow)]]
+    cntr_name <- c("IND"="India","PAK"="Pakistan",
+                   "BGD"="Bangladesh","SSA"="Sub_Saharan_Africa")[[gsub("inflow_","",k_inflow)]]
     l_cntr_spec_params[[cntr_name]]$m_inflow_total_volumes <- fcn_linear_interp_matrix(
       mat=l_cntr_spec_params[[cntr_name]]$m_inflow_total_volumes,
       n=with(joint_CoB_UK_params,imm_data_start_year-imm_flow_sim_start_yr)+1, 
