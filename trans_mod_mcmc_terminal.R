@@ -84,9 +84,9 @@ rm(non_foi_pars)
 
 # emigration rates before 2004 same?
 if ("fast_emigr_pre2004_manual" %in% names(command_arg_vals)) {
-joint_CoB_UK_params$fast_emigr_pre2004_manual=command_arg_vals[["fast_emigr_pre2004_manual"]]
+  joint_CoB_UK_params$fast_emigr_pre2004_manual <- (command_arg_vals[["fast_emigr_pre2004_manual"]]==1)
 if ("fast_emigr_pre2004_scalefact" %in% names(command_arg_vals)) {
-joint_CoB_UK_params$fast_emigr_pre2004_scalefact = command_arg_vals[["fast_emigr_pre2004_scalefact"]]
+  joint_CoB_UK_params$fast_emigr_pre2004_scalefact <- command_arg_vals[["fast_emigr_pre2004_scalefact"]]
   }
 } else {
   joint_CoB_UK_params$fast_emigr_pre2004_manual=F
