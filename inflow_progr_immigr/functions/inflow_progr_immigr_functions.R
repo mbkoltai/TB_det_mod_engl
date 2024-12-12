@@ -1911,9 +1911,9 @@ fcn_df_mcmc_filename <- function(foldername,
                    "Bangladesh"="BGD",
                    "Sub_Saharan_Africa"="SSAfr")
   
-  with(list_mcmc_loop,paste0(foldername,"foi_",foi_sel_opt,
+  full_filename <- with(list_mcmc_loop,paste0(foldername,"foi_",foi_sel_opt,
          "/df_mcmc_", paste0(c("priors", 
-      paste0(gsub("_|baseval|slow_progr","", unlist(lapply(
+      paste0(gsub("_|_progr|progr|val|dep","", unlist(lapply(
           c(names(priors$means)[!grepl("foi",names(priors$means))],
             names(priors$means$foi_init)), 
             function(x) ifelse(grepl("India|Pakis|Bangl|Afric",x),
@@ -1921,7 +1921,10 @@ fcn_df_mcmc_filename <- function(foldername,
                         signif(unlist(priors$means),digits=2))), collapse="_" ), 
          ifelse(joint_pars$flag_imm_scaling,
                 paste0("inflowscale",joint_pars$scale_start_yr),
-                "_noscaleinflow"), ".csv"))
+                ""), ".csv"))
+  # full_filename <- paste0(full_filename, )
+  
+  return(full_filename)
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
