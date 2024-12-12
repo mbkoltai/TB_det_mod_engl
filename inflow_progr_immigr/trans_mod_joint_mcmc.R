@@ -108,7 +108,7 @@ if (F){
     paste0("output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/",
       "df_mcmc_priors_",
       "pF0.24_sigmaF0.086_slowprogr0.00014_expdep0.14_IND0.026_PAK0.018_BGD0.22_SSAfr0.019_noscaleinflow",
-      "_20241212_081031.csv") ) # _noscaleinflow_noCovarFOI
+      "_20241212_074017.csv") ) # _noscaleinflow_noCovarFOI
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -137,8 +137,8 @@ dev.off()
 
 # effective sample size
 lapply(0:70, function(x)
-effectiveSize(as.mcmc(df_mcmc_params[-(1:((x+1)*100)),1:8])) ) %>%
-  bind_rows() %>% mutate(n_it=row_number()*100) %>%
+effectiveSize(as.mcmc(df_mcmc_params[-(1:((x+1)*150)),1:8])) ) %>%
+  bind_rows() %>% mutate(n_it=row_number()*150) %>%
   pivot_longer(!n_it) %>%
 ggplot(aes(x=n_it,y=value)) + facet_wrap(~name,scales="free_y") +
   geom_line() + ylab("ESS") +
@@ -231,6 +231,7 @@ if (F) {
 }
 
 # heatmap plot
+if (F) {
 fcn_create_all_variable_pairs(
   df = df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),] %>% 
     select(contains(c(joint_CoB_UK_params$fit_param_names,"LLH_sum"))),
@@ -242,7 +243,7 @@ ggplot(aes(x=var1, y=var2, color=LLH_sum)) +
   theme_bw() # labs(x = "Variable 1", y = "Variable 2", fill = "LLH Sum") +
 if (F) {
   paste0(l_mcmc_loop$full_path,"LLH_heatmap_parampairs.png") %>%
-    ggsave(width=33,height=16,units="cm")
+    ggsave(width=33,height=16,units="cm") }
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 

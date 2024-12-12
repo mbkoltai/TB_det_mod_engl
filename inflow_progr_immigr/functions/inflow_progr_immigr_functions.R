@@ -1290,7 +1290,7 @@ fcn_create_df_mcmc <- function(list_mcmc_loop,niter,cntr_names) {
   class(df_mcmc_out$ACCEPT) <- "logical"
   
   df_mcmc_out
-  
+
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
