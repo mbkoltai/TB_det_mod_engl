@@ -104,8 +104,8 @@ if (F){
   df_mcmc_params <- read_csv(
     paste0("output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/",
       "df_mcmc_priors_",
-      "pF0.24_sigmaF0.086_slowprogr0.00014_expdep0.14_IND0.026_PAK0.018_BGD0.22_SSAfr0.019",
-      "_noscaleinflow_noCovarFOI.csv") )
+      "pF0.24_sigmaF0.086_slowprogr0.00014_expdep0.14_IND0.026_PAK0.018_BGD0.22_SSAfr0.019_noscaleinflow",
+      "_20241212_081031.csv") ) # _noscaleinflow_noCovarFOI
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -137,7 +137,7 @@ lapply(1:200, function(x)
 effectiveSize(as.mcmc(df_mcmc_params[-(1:(x*50)),1:8])) ) %>%
   bind_rows() %>% mutate(n_it=row_number()*50) %>%
   pivot_longer(!n_it) %>%
-ggplot(aes(x=n_it,y=value)) + facet_wrap(~name,scales = "free_y") +
+ggplot(aes(x=n_it,y=value)) + facet_wrap(~name,scales="free_y") +
   geom_line() + ylab("ESS") +
   theme_bw() + joint_CoB_UK_params$standard_theme
 if (F) {
