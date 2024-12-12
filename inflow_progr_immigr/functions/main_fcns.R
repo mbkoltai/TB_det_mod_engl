@@ -3,6 +3,7 @@ l_packs <- list()
 l_packs$packages <- c("tidyverse", "zoo", "tools",
                       "deSolve", "nleqslv", "rootSolve",
                       "matlib", "Matrix", "limSolve",
+                      "coda",
                       "lhs", "socialmixr", "httr", "tictoc", "wpp2019", "tmvtnorm", "MASS")
 
 # Check and install missing packages

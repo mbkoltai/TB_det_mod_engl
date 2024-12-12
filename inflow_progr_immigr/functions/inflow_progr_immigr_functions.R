@@ -2486,46 +2486,47 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
                                    joint_par,
                                    k_fit_pars_name=NA) {
   # mean of accepted params
-  # if (is.null(list_mcmc_loop$acc_params_signif)) {
   list_mcmc_loop$acc_params_signif = signif(colMeans(
     df_mcmc_results[-(1:list_mcmc_loop$n_burn_in),list_mcmc_loop$fit_col_names]),
     digits=2)
-  # } else {message("`acc_params_signif` already created")}
   
   # subfolder name
-  # if (is.null(list_mcmc_loop$param_subfolder)) {
-    subfold_name_pars = gsub("foi_init.|_|baseval","",list_mcmc_loop$fit_col_names)
-    subfold_name_pars = # paste0("foi_",list_foi_estimates$sel_opt,"/",
-           gsub("SubSaharanAfrica","SSAfr",gsub("Bangladesh","BGD",
-            gsub("Bangladesh","BGD",gsub("Pakistan","PAK",(gsub("India","IND",subfold_name_pars))) ) )) # )
+    subfold_name_pars <- gsub("foi_init.|_|slow_progr_|slowprogr_","",
+                             list_mcmc_loop$fit_col_names)
+    subfold_name_pars <- gsub("SubSaharanAfrica","SSAfr",
+                              gsub("Bangladesh","BGD",
+                                gsub("Pakistan","PAK",
+                                  gsub("India","IND",subfold_name_pars)) ))
     
-  list_mcmc_loop$param_subfolder = with(joint_par,
+  list_mcmc_loop$param_subfolder <- with(joint_par,
        paste0( c("foi_",list_mcmc_loop$foi_sel_opt,"/",
-                 paste(c(subfold_name_pars,
-                         ifelse(flag_imm_scaling,"inflowscale","noinflowscale")),
-                       c(list_mcmc_loop$acc_params_signif, # [1:k_fit_pars_name]
-                         ifelse(flag_imm_scaling,scale_start_yr,"")),
-                       sep="",collapse=",")),collapse="") )
-  # } else {message("`param_subfolder` already created") }
-  
+                 paste( c(subfold_name_pars,
+                          ifelse(flag_imm_scaling,"inflowscale","")),
+                        c(list_mcmc_loop$acc_params_signif, # [1:k_fit_pars_name]
+                          ifelse(flag_imm_scaling,scale_start_yr,"")),
+                       sep="",collapse=","),
+                 ifelse(l_mcmc_loop$l_covar$block_covar,"_noFOIcovar","_FOIcovar"),
+                 paste0("_pre1975inflow",unique(unlist(joint_par$assumed_imm_flow))),
+                 with(joint_par,ifelse(fast_emigr_pre2004_manual,
+                        paste0("_pre2004emigr",fast_emigr_pre2004_scalefact),"")) ),
+               collapse="") )
+
   # parameter caption
-  # if (is.null(list_mcmc_loop$param_caption)) {
-  # } else { message("`param_caption` already created") }
   fixed_par_names_string <- fcn_print_name_vals(signif(unlist(list_mcmc_loop$fixed_param_vals),3))
   
-  
-  list_mcmc_loop$param_caption = with(
+  list_mcmc_loop$param_caption <- with(
     joint_par, 
-    paste0("fitted: ",paste( 
-           c(fcn_shorten_geogr_names(list_mcmc_loop$fit_col_names),
-             "inflowscale"),"=",
-           c(list_mcmc_loop$acc_params_signif,scale_start_yr),
-                            sep="",collapse=","), 
-      "\n", "default: ", fcn_shorten_geogr_names(fixed_par_names_string) )
+    paste0("fitted: ",paste(
+           c(fcn_shorten_geogr_names(list_mcmc_loop$fit_col_names)),"=",
+           list_mcmc_loop$acc_params_signif, sep="",collapse=","), 
+      "\n", "default: ", 
+      fcn_shorten_geogr_names(fixed_par_names_string),",",
+      paste(c("inflowscale","FOIcovar"),"=",
+      c(scale_start_yr,
+      !list_mcmc_loop$l_covar$block_covar), sep="",collapse=",")  )
     )
-  
-  
-  
+
+
   list_mcmc_loop$full_path <- with(list_mcmc_loop,paste0(folder_path,param_subfolder,"/"))
   
   return(list_mcmc_loop)

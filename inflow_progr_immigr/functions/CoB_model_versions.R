@@ -331,7 +331,7 @@ tic(); ll <- fcn_calc_joint_params_all_groups(
 #   mutate(agegr=as.numeric(gsub("V","",agegr))) %>%
 # ggplot(aes(x=time,y=value,group=agegr,colour = agegr)) + 
 #   facet_wrap(~var,scales = "free_y") +
-#   geom_line() + 
+#   geom_line() +
 #   theme_bw() + joint_CoB_UK_params$standard_theme
 # })
 

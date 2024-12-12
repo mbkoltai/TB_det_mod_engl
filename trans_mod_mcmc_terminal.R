@@ -220,7 +220,7 @@ if (file.exists(mcmc_filename)) {
 }
   
   # print settings into log file
-  print( Filter(function(x) { (is.numeric(x) | is.character(x)) && 
+  print( Filter(function(x) { (is.numeric(x) | is.character(x) | is.logical(x)) && 
       (is.null(dim(x)) || length(dim(x)) == 1) }, joint_CoB_UK_params) )
   message(mcmc_filename)
   write_csv(file = mcmc_filename, df_mcmc_params)

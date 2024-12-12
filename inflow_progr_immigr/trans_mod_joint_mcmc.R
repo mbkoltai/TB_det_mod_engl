@@ -25,6 +25,9 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 # LLH: -23672.4 (params: 0.135,0.115,0.000166,0.123,0.162,0.158,0.39,0.238,0.29)
 # LLH: -23270.8 (params: 0.154,0.12,9.42e-05,0.148,0.193,0.145,0.177,0.32,0.426)
 
+# check inflow type
+map_chr(l_cntr_spec_params$India, pluck, "assumed_imm_flow")
+
 # TRUNCATE DATA?
 # remove cases with t_since_entr > n_t_since*5 yrs
 if (F){
@@ -126,16 +129,16 @@ l_mcmc_loop <- fcn_appendto_l_mcmc_loop(
                     joint_par=joint_CoB_UK_params)
 
 # autocorrelation
-dir.create(path = l_mcmc_loop$full_path,)
+dir.create(path = l_mcmc_loop$full_path)
 png(paste0(l_mcmc_loop$full_path,"autocorr.png"),
       width=33,height=23,units="cm",res=100)
 autocorr.plot(as.mcmc(df_mcmc_params[-(1:1e4),1:8] %>% filter(row_number() %% 10 == 1) ))
 dev.off()
 
 # effective sample size
-lapply(1:200, function(x)
-effectiveSize(as.mcmc(df_mcmc_params[-(1:(x*50)),1:8])) ) %>%
-  bind_rows() %>% mutate(n_it=row_number()*50) %>%
+lapply(0:70, function(x)
+effectiveSize(as.mcmc(df_mcmc_params[-(1:((x+1)*100)),1:8])) ) %>%
+  bind_rows() %>% mutate(n_it=row_number()*100) %>%
   pivot_longer(!n_it) %>%
 ggplot(aes(x=n_it,y=value)) + facet_wrap(~name,scales="free_y") +
   geom_line() + ylab("ESS") +
@@ -167,7 +170,7 @@ fcn_caterpillar_plot(datafr_mcmc = df_mcmc_params,
                      cntr_names = names(l_cntr_spec_params),
                      plot_opts=list( show_LLH=F,
                                      geom_point=F,
-                                     mean_norm=F))
+                                     mean_norm=T))
 if (F) {
   paste0(l_mcmc_loop$full_path,"param_traces_caterpillar.png") %>%
     ggsave(width=33,height=16,units="cm")
