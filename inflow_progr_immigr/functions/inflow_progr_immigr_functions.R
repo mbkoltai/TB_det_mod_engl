@@ -2508,10 +2508,10 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
                         c(list_mcmc_loop$acc_params_signif, # [1:k_fit_pars_name]
                           ifelse(flag_imm_scaling,scale_start_yr,"")),
                        sep="",collapse=","),
-                 ifelse(l_mcmc_loop$l_covar$block_covar,"_noFOIcovar","_FOIcovar"),
-                 paste0("_pre1975inflow",unique(unlist(joint_par$assumed_imm_flow))),
+                 ifelse(list_mcmc_loop$l_covar$block_covar,"noFOIcovar","FOIcovar"),",",
+                 paste0("pre1975inflow",unique(unlist(joint_par$assumed_imm_flow))),",",
                  with(joint_par,ifelse(fast_emigr_pre2004_manual,
-                        paste0("_pre2004emigr",fast_emigr_pre2004_scalefact),"")) ),
+                        paste0("pre2004emigr",fast_emigr_pre2004_scalefact),"")) ),
                collapse="") )
 
   # parameter caption
@@ -2519,16 +2519,20 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
   
   list_mcmc_loop$param_caption <- with(
     joint_par, 
-    paste0("fitted: ",paste(
+    paste0("fitted: ",
+      paste(
            c(fcn_shorten_geogr_names(list_mcmc_loop$fit_col_names)),"=",
            list_mcmc_loop$acc_params_signif, sep="",collapse=","), 
       "\n", "default: ", 
-      fcn_shorten_geogr_names(fixed_par_names_string),",",
+        fcn_shorten_geogr_names(fixed_par_names_string),",",
       paste(c("inflowscale","FOIcovar"),"=",
-      c(scale_start_yr,
-      !list_mcmc_loop$l_covar$block_covar), sep="",collapse=",")  )
-    )
-
+          c(scale_start_yr, !list_mcmc_loop$l_covar$block_covar), 
+          sep="",collapse=","),", ",
+      paste0("pre1975inflow",unique(unlist(assumed_imm_flow))),", ",
+        ifelse(fast_emigr_pre2004_manual,
+                paste0("pre2004emigr",fast_emigr_pre2004_scalefact),"")
+      )  )
+  list_mcmc_loop$param_caption <- gsub("foi.init","FOI",list_mcmc_loop$param_caption)
 
   list_mcmc_loop$full_path <- with(list_mcmc_loop,paste0(folder_path,param_subfolder,"/"))
   
@@ -2654,8 +2658,8 @@ fcn_run_mcmc <- function(niter=NA,
           if (any(grepl("foi", colnames(cov_df))) & 
               list_mcmc_params$l_covar$block_covar ) {
           # foi_params <- grep("foi", colnames(cov_df), value = TRUE)
-          colnames(cov_df) <- names(unlist(l_mcmc_loop$priors$means))
-          rownames(cov_df) <- names(unlist(l_mcmc_loop$priors$means))
+          colnames(cov_df) <- names(unlist(list_mcmc_params$priors$means))
+          rownames(cov_df) <- names(unlist(list_mcmc_params$priors$means))
           # Find column names containing 'foi'
           foi_params <- grep("foi", colnames(cov_df), value=TRUE)
           diag_cov_df <- diag(cov_df)

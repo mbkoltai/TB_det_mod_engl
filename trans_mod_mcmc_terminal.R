@@ -223,8 +223,7 @@ if (file.exists(mcmc_filename)) {
   print( Filter(function(x) { (is.numeric(x) | is.character(x) | is.logical(x)) && 
       (is.null(dim(x)) || length(dim(x)) == 1) }, joint_CoB_UK_params) )
   message(mcmc_filename)
-  # write csv
-  # write_csv(file = mcmc_filename, df_mcmc_params)
+  # write csv: # write_csv(file = mcmc_filename, df_mcmc_params)
   # save all objects
   save(list = c("l_cntr_spec_params","joint_CoB_UK_params","l_mcmc_loop","df_mcmc_params"),
        file = gsub("df_mcmc_priors_","",
