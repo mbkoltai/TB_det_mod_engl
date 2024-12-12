@@ -1276,20 +1276,20 @@ fcn_set_par_lims <- function(list_mcmc,
 # create dataframe for mcmc results
 
 fcn_create_df_mcmc <- function(list_mcmc_loop,niter,cntr_names) {
-  df_mcmc_params=data.frame(matrix(NA,nrow=niter,
+  
+  df_mcmc_out <- data.frame(matrix(NA,nrow=niter,
                                    ncol=length(c(names(unlist(list_mcmc_loop$priors$means)),
                                      paste0("LLH.",cntr_names), 
                                            "prior_LLH","LLH_sum", "post_LLH","ACCEPT")) ) )
 
-  colnames(df_mcmc_params) <- c(names(unlist(list_mcmc_loop$priors$means)),
+  colnames(df_mcmc_out) <- c(names(unlist(list_mcmc_loop$priors$means)),
                                 paste0("LLH.",cntr_names), 
                                 "prior_LLH","LLH_sum", "post_LLH","ACCEPT")
   # initial condition for parameters
-  df_mcmc_params[1,names(unlist(list_mcmc_loop$priors$means))] <- c(unlist(list_mcmc_loop$priors$means))
-  # df_mcmc_params$ACCEPT[1]=T
-  class(df_mcmc_params$ACCEPT)="logical"
+  df_mcmc_out[1,names(unlist(list_mcmc_loop$priors$means))] <- c(unlist(list_mcmc_loop$priors$means))
+  class(df_mcmc_out$ACCEPT) <- "logical"
   
-  df_mcmc_params
+  df_mcmc_out
   
 }
 
