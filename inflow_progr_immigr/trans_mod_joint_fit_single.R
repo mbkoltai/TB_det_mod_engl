@@ -52,7 +52,7 @@ if (F) {
     joint_param = joint_CoB_UK_params,
     cntr_names = names(l_cntr_spec_params),
     sel_opt=list("type"=c("last_n","range")[1],
-                  "n_sel"=10)) # ,"min_max"=c(700,1000)
+                  "n_sel"=100)) # ,"min_max"=c(700,1000)
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -86,7 +86,7 @@ toc()
 
 # all likelihoods
 if (F) {
-unlist(lapply(l_singlerun_params$l_incid_age_tfrom_imm, `[[`, "LLH")) %>% sum() 
+unlist(lapply(l_singlerun_params$l_incid_age_tfrom_imm, `[[`, "LLH")) %>% sum()
 # map_dbl(l_singlerun_params$l_incid_age_tfrom_imm, pluck, "LLH")  
 }
 
@@ -103,7 +103,7 @@ fcn_plot_tsince_age_Ltype(
   plot_opts = list(standard_theme=joint_CoB_UK_params$standard_theme,
     point_alpha_val=1/3,point_size=1) )
 
-if (T) {
+if (F) {
   paste0( l_singlerun_params$full_path,
            c("age","n_t_5yr")[k_var],"_L_type.png",collapse="") %>% 
     ggsave(width=44,height=22,units="cm")
@@ -163,9 +163,9 @@ fcn_CoB_prevalence_plot(
   joint_params=joint_CoB_UK_params)
 
 if (F) {
-  with(l_singlerun_params, paste0(full_path, 
+  with(l_singlerun_params, paste0(full_path,
                            l_joint_fit_captions$x_sel,"_",
-                           l_plot_preval$var_name,"_preval_", 
+                           l_plot_preval$var_name,"_preval_",
                            l_plot_preval$plot_type, ".png",collapse="")) %>%
     ggsave(width=44,height=22,units="cm")
 }
