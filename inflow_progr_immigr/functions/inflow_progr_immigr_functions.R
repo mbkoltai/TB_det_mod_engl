@@ -568,9 +568,9 @@ fcn_create_progr_vect_matr <- function(l_params,
   l_params$K_progr_slow <- matrix(0,nrow=default_params$n_dim,
                                   ncol=default_params$n_dim)
   l_params$K_progr_fast <- l_params$K_progr_slow
-  diag(l_params$K_progr_slow) = with(l_params,-rep(sigma_S_vals,
+  diag(l_params$K_progr_slow) <- with(l_params,-rep(sigma_S_vals,
                                       default_params$max_t/default_params$d_age))
-  diag(l_params$K_progr_fast) = with(l_params,
+  diag(l_params$K_progr_fast) <- with(l_params,
                                      -rep(sigma_F,default_params$n_dim))
   
   l_params
@@ -1304,17 +1304,10 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
                                                list_cntr_spec_pars,
                                                l_vect_foi) {
   
-  if (is.null(fit_params$K_progr_slow)) {
-    fit_params$K_progr_slow <- fcn_create_progr_vect_matr(
-                                  l_params = fit_params,
-                                  default_params=joint_pars)$K_progr_slow
-  }
+  fit_params$sigma_S_vals <- fit_params$slowprogr_baseval*exp(
+                  fit_params$slow_progr_expdep*(0:(joint_pars$n_age-1)))
   
-  if (is.null(fit_params$K_progr_fast)) {
-    fit_params$K_progr_fast <- fcn_create_progr_vect_matr(l_params = fit_params,
-                                     default_params=joint_pars)$K_progr_fast
-  }
-  
+  # create param list
   ll_pop_params = list(
     eth_name=sel_eth,
     # universal params
@@ -1337,9 +1330,10 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     fast_emigr_pre2004_scalefact=joint_pars$fast_emigr_pre2004_scalefact,
     # country-INDEPENDENT fitting params
     p_F=fit_params$p_F,
-    sigma_S=fcn_create_progr_vect_matr(l_params=fit_params,
-                    default_params=joint_pars)$sigma_S_vals,
+    sigma_S=fit_params$sigma_S_vals,
     sigma_F=fit_params$sigma_F,
+    diag_K_progr_fast=rep(-fit_params$sigma_S_vals,with(joint_pars,n_dim/n_age) ),
+    diag_K_progr_slow=rep(-fit_params$sigma_F,joint_pars$n_dim),
     k_recov=fit_params$k_recov,
     k_TB_death=fit_params$k_TB_death,
     # country-SPECIFIC fitting (FOI) params
@@ -1353,8 +1347,6 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     ann_births_from1950=list_cntr_spec_pars[[sel_eth]]$ann_births_from_1950,
     diag_K_emigr=diag(list_cntr_spec_pars[[sel_eth]]$K_emigr),
     diag_K_death=diag(list_cntr_spec_pars[[sel_eth]]$K_death),
-    diag_K_progr_fast=diag(fit_params$K_progr_fast),
-    diag_K_progr_slow=diag(fit_params$K_progr_slow),
     # parameters for domestic (UK) pop
     m_inflow_total_volumes=list_cntr_spec_pars[[sel_eth]]$m_inflow_total_volumes,
     # use an initial value for 1975 in the UK?
@@ -1362,11 +1354,20 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     init_cond=list_cntr_spec_pars[[sel_eth]]$init_cond_1975
     )
   # sparse matrices
-  ll_pop_params$K_age_sparse <- Matrix(joint_pars$K_age,sparse=T) # fit_params$K_progr_fast + 
-                                      #  joint_pars$K_age, # + 
-                          #            list_cntr_spec_pars[[sel_eth]]$K_emigr + 
-                                       # list_cntr_spec_pars[[sel_eth]]$K_death, 
-                                      # sparse=T)
+  ll_pop_params$K_age_sparse <- Matrix(joint_pars$K_age,sparse=T) 
+  
+  # print(lapply(ll_pop_params, class))
+  
+  # RUN
+  run_joint_alg_dde_model(l_pop_params=ll_pop_params)
+  
+}
+
+# fit_params$K_progr_fast + 
+  #  joint_pars$K_age, # + 
+  #            list_cntr_spec_pars[[sel_eth]]$K_emigr + 
+  # list_cntr_spec_pars[[sel_eth]]$K_death, 
+  # sparse=T)
   
   # ll_pop_params$K_sum_slow <- Matrix(  fit_params$K_progr_slow + 
   #                                      joint_pars$K_age, # + 
@@ -1376,10 +1377,18 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
   
   # ll_pop_params$K_emigr <- Matrix(list_cntr_spec_pars[[sel_eth]]$K_emigr,sparse=T)
   
-  # RUN
-  run_joint_alg_dde_model(l_pop_params=ll_pop_params)
-  
-}
+ 
+  # if (is.null(fit_params$K_progr_slow)) {
+  #   fit_params$K_progr_slow <- fcn_create_progr_vect_matr(
+  #                                 l_params = fit_params,
+  #                                 default_params=joint_pars)$K_progr_slow
+  # }
+  # 
+  # if (is.null(fit_params$K_progr_fast)) {
+  #   fit_params$K_progr_fast <- fcn_create_progr_vect_matr(
+  #                                    l_params = fit_params,
+  #                                    default_params=joint_pars)$K_progr_fast
+  # }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -1450,14 +1459,13 @@ run_joint_alg_dde_model <- function(l_pop_params) {
       l_alg_sol$birth_rate, rep(0,n_age-1)) )
     init_guess <- unlist( lapply(1:length(init_guess_exp), 
                                  function(x) stat_pop_init*init_guess_exp[[x]]) )
-    
     # this is the solution for stationary pop struct; we need to use it as %s to 1975 age structure
     # need to round bc some solutions can contain v small negative values 
     # (-10e-10 etc, so these are effectively 0s)
     alg_sol <- round( nleqslv(x=init_guess, 
       fn=solve_algebr_CoB_lin, # solve_algebr_CoB_nonlin, 
       jac=NULL, l_alg_sol)$x ) 
-    # print(matrix(alg_sol,ncol=5))
+    
     
     # if there are negative values in algebr sol we need to solve as an ODE
     if (any(alg_sol<0) | all(alg_sol[(n_age+1):length(alg_sol)]==0) ) {
@@ -1470,6 +1478,7 @@ run_joint_alg_dde_model <- function(l_pop_params) {
       # message("solve as ODE bc algebr solver failed")
       # print(round(alg_sol)) }
     }
+    # print(matrix(alg_sol,ncol=5))
     
     if (any(alg_sol[(n_age+1):length(alg_sol)]>0)) {
 
@@ -1482,10 +1491,12 @@ run_joint_alg_dde_model <- function(l_pop_params) {
         ann_births_subset <- ann_births_from1950
       }
       
-      
       # RUN DDE
       dde_sol <- matrix(0,nrow = (1/t_step_CoB)*length(imm_flow_sim_start_yr:sim_end_yr), ncol=n_age*5)
       dde_sol[1,] = sum(pop_struct_CoB_sim_start)*alg_sol/sum(alg_sol)
+      
+      # print(sigma_S)
+      
       for (t_k in 2:nrow(dde_sol) ) {
         deriv_dde <- dde_seir_CoB_linear( # dde_seir_CoB
               t_round = ceiling(t_k*t_step_CoB),
@@ -1512,7 +1523,7 @@ run_joint_alg_dde_model <- function(l_pop_params) {
       
       # order of variables: 1) S_vect, 2) Ls_vect, 3) Lf_vect, I_vect, R_vect
       m_cob_pop_age_struct <- matrix(unlist(lapply(1:n_age, function(x) 
-                    rowSums(CoB_dyn_sol[,x+(0:4)*n_age]))),nrow=nrow(CoB_dyn_sol)) # 1+
+                    rowSums(CoB_dyn_sol[,x+(0:4)*n_age]))),nrow=nrow(CoB_dyn_sol))
     
     # message(paste0(dim(m_cob_pop_age_struct),collapse = ","))
     
@@ -1521,7 +1532,7 @@ run_joint_alg_dde_model <- function(l_pop_params) {
     Lf_preval = CoB_dyn_sol[,2*n_age+(1:n_age)]/m_cob_pop_age_struct
     
     # discrete time-step model for England (Cntr of immigration/arrival)
-    df_dom = matrix(0,nrow=length(seq.default(imm_flow_sim_start_yr,sim_end_yr,by=t_step_uk)),
+    df_dom <- matrix(0,nrow=length(seq.default(imm_flow_sim_start_yr,sim_end_yr,by=t_step_uk)),
                     ncol=2*n_dim )
     
     if (flag_init_cond) {
@@ -1529,11 +1540,10 @@ run_joint_alg_dde_model <- function(l_pop_params) {
       df_dom[1,1:n_age] <- Ls_preval[1,]*init_cond
     }
     
-    # diag_K_emigr=diag(K_emigr)
-    
     # RUN
     for (t_k in 2:nrow(df_dom) ) {
       # message(t_k)
+      
       Lsdom_vect <- df_dom[t_k-1,(1:n_dim)]
       Lfdom_vect <- df_dom[t_k-1,(1:n_dim)+n_dim]
       # volume inflows: L_s, L_f
@@ -1555,19 +1565,18 @@ run_joint_alg_dde_model <- function(l_pop_params) {
       dLfdom_dt <- inflow_Lf_volume + as.numeric( K_age_sparse %*% Lfdom_vect + 
                           (K_emigr_scalefact*diag_K_emigr + 
                              diag_K_death + diag_K_progr_fast)*Lfdom_vect )
+      # print(round(dLfdom_dt))
       # increment
       df_dom[t_k,] <- df_dom[t_k-1,] + t_step_uk*c(dLsdom_dt,dLfdom_dt)
     }
     
+    # print(colSums(df_dom[seq.default(1,nrow(df_dom),1/t_step_uk),]))
+    
     # OUTPUT
     list("CoB_dyn_sol"=CoB_dyn_sol,
-         "df_dom"=df_dom[seq.default(1,nrow(df_dom),1/t_step_uk),])
+         "df_dom"=df_dom[seq.default(1,nrow(df_dom),1/t_step_uk),] )
     } else {
       list("CoB_dyn_sol"=NA, "df_dom"=NA )
-      # matrix(NA,nrow = (1/t_step_CoB)*length(imm_flow_sim_start_yr:sim_end_yr), ncol=n_age*5)
-      # matrix(NA,ncol=2*n_dim,nrow=length(seq.default(imm_flow_sim_start_yr,sim_end_yr,by=t_step_uk)))
-      
-      # message(paste0("R0<1 (initial state) for ",eth_name))
     } # R0>1
     
   })
@@ -1584,7 +1593,11 @@ run_joint_alg_dde_model <- function(l_pop_params) {
 #         function(k) sum(unlist(lapply(init_guess_exp, function(x) x[k])) )))
 # # print(unlist(lapply(1:n_age, function(k) sum(unlist(lapply(init_guess_exp, function(x) x[k]))))))
 # init_guess_exp <- lapply(init_guess_exp, function(x) x/k_pop_norm)
-
+#
+#
+# matrix(NA,nrow = (1/t_step_CoB)*length(imm_flow_sim_start_yr:sim_end_yr), ncol=n_age*5)
+      # matrix(NA,ncol=2*n_dim,nrow=length(seq.default(imm_flow_sim_start_yr,sim_end_yr,by=t_step_uk)))
+      # message(paste0("R0<1 (initial state) for ",eth_name))
 
 #   if (CoB_model_type %in% "ode") {
 #     CoB_dyn_sol <- ode(y=sum(pop_struct_CoB_sim_start)*alg_sol/sum(alg_sol),
@@ -1723,8 +1736,8 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
                   joint_params$fixed_param_vals) 
   
   # reassign progr matrices
-  fit_params <- fcn_create_progr_vect_matr(l_params = fit_params,
-                                           default_params = joint_params)
+  # fit_params <- fcn_create_progr_vect_matr(l_params = fit_params,
+  #                                          default_params = joint_params)
   
   # RUN
   list_incid_age_tfrom_imm <- list()
@@ -1776,7 +1789,8 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
     list_incid_age_tfrom_imm[[sel_eth_group]][["result"]]=fcn_matrix_to_df_incid_age_tfrom_imm(
       model_output=list_sols$df_dom,
       default_params = joint_params,
-      new_params = list(sigma_S=fit_params$sigma_S_vals,
+      new_params = list(sigma_S=fit_params$slowprogr_baseval*exp(fit_params$slow_progr_expdep*(
+                                  0:(joint_params$n_age-1))),
                           sigma_F=fit_params$sigma_F) )
     } else {
       list_incid_age_tfrom_imm[[sel_eth_group]][["result"]]=list_sols$df_dom
@@ -1790,8 +1804,9 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
       list_sol = list_sols,
       list_ets = list_ets_all_cntrs[[sel_eth_group]],
       default_params=joint_params,
-      new_params = list(sigma_S=fit_params$sigma_S_vals,
-                           sigma_F=fit_params$sigma_F) )
+      new_params = list(sigma_S=fit_params$slowprogr_baseval*exp(fit_params$slow_progr_expdep*(
+                                  0:(joint_params$n_age-1))),
+                        sigma_F=fit_params$sigma_F) )
     
     } else {
       # if initial state was 0 infections

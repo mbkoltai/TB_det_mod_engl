@@ -55,7 +55,7 @@ names_cntr_spec_params <- c("cont_matr",
     
   joint_CoB_UK_params$LT_emigr <- 2 # if set to 2 -> no LT emigration
   # DDE (discrete model) parameters
-  joint_CoB_UK_params$t_step_CoB=1/4
+  joint_CoB_UK_params$t_step_CoB=1/2
   joint_CoB_UK_params$CoB_model_type=c("ode","dde")[2]
   joint_CoB_UK_params$scaling_fact_initguess=c(1,1/2,1/5,1/4,1/3)
   joint_CoB_UK_params$foi_type <- c("const","exp")[1]
@@ -114,7 +114,7 @@ for (sel_eth_group in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
   joint_CoB_UK_params[["CoB_init_cond"]]=with(joint_CoB_UK_params,
                             CoB_pop_dyn[nrow(CoB_pop_dyn)-(sim_end_yr-CoB_pop_start_year),])
   # time_step for UK model
-  joint_CoB_UK_params$t_step_uk=1/4
+  joint_CoB_UK_params$t_step_uk <- joint_CoB_UK_params$t_step_CoB
   
   for (k_multicntr_par in names_cntr_spec_params) {
     l_cntr_spec_params[[joint_CoB_UK_params$sel_eth_group]] = 
