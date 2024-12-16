@@ -221,6 +221,8 @@ if (T) {
                        list_mcmc_loop=l_mcmc_loop,
                        joint_pars=joint_CoB_UK_params)
   
+  mcmc_filename <- gsub("df_mcmc_priors_","",gsub(".csv",".Rdata",mcmc_filename) )
+  
 # Check if the file exists and modify the filename if necessary
 if (file.exists(mcmc_filename)) {
   base <- tools::file_path_sans_ext(mcmc_filename) # Remove extension
@@ -235,9 +237,10 @@ if (file.exists(mcmc_filename)) {
   message(mcmc_filename)
   # write csv: # write_csv(file = mcmc_filename, df_mcmc_params)
   # save all objects
-  save(list = c("l_cntr_spec_params","joint_CoB_UK_params","l_mcmc_loop","df_mcmc_params"),
-       file = gsub("df_mcmc_priors_","",
-                        gsub(".csv",".Rdata",mcmc_filename) ) )
+  save(list = c("l_cntr_spec_params",
+                "joint_CoB_UK_params",
+                "l_mcmc_loop","df_mcmc_params"),
+       file = mcmc_filename )
 }
 
 } # IF gate

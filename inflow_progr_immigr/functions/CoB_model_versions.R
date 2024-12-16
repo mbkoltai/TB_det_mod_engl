@@ -348,7 +348,7 @@ tic(); ll <- fcn_calc_joint_params_all_groups(
   flag_reshape=F); toc()
 
 # Negative log-likelihood function
-fcn_neg_logLLH <- function(fit_params, other_params) {
+fcn_neg_logLLH <- function(fit_params) { # , other_params
   # Update parameters in l_params with input params
   
   l_params <- unlist(lapply(other_params$joint_pars$all_adj_params, 
@@ -358,7 +358,7 @@ fcn_neg_logLLH <- function(fit_params, other_params) {
   names(l_params)[grepl("foi",names(l_params))] <- paste0("foi_init.",
                                     names(other_params$l_cntr_spec_params))
   
-  l_params[names(fit_params)] <- fit_params
+  l_params[other_params$names_fit_params] <- fit_params
   names_fixed_par <- names(unlist(other_params$joint_pars$fixed_param_vals))
   l_params[names_fixed_par] <- unlist(other_params$joint_pars$fixed_param_vals)
   
@@ -373,17 +373,18 @@ fcn_neg_logLLH <- function(fit_params, other_params) {
     list_ets_all_cntrs=other_params$ets_data, # l_ets_truncated, 
     flag_reshape=F)
   # Sum and negate log-likelihoods (for minimization)
-  LLH_val <- (-sum(unlist(lapply(ll, `[[`, "LLH"))))
-  print(paste0(c(signif(fit_params,3), "LLH", round(LLH_val)),collapse=", "))
+  LLH_val <- sum(unlist(lapply(ll, `[[`, "LLH")))
+  # print(paste0(c(signif(fit_params,3), "LLH", round(LLH_val)),collapse=", "))
   return(LLH_val)
 }
 
 # calc LLH
 tic()
 fcn_neg_logLLH(fit_params = unlist(l_singlerun_params[joint_CoB_UK_params$fit_param_names]),
-               other_params = list("joint_pars"=joint_CoB_UK_params, 
-                                   "l_cntr_spec_params"=l_cntr_spec_params,
-                                   "ets_data"=l_data$l_ets_plot_multi_cntr) )
+               # other_params = list("joint_pars"=joint_CoB_UK_params, 
+               #                     "l_cntr_spec_params"=l_cntr_spec_params,
+               #                     "ets_data"=l_data$l_ets_plot_multi_cntr) 
+            )
 toc()
 
 # Perform optimization
@@ -435,3 +436,54 @@ llh_vals %>% bind_rows() %>% ggplot(aes(x=p_F,y=llh)) +
 #   } else { foi_t=1 }
 # } else { foi_t=1 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# Bayesian tools
+
+other_params = list(
+      "joint_pars"=joint_CoB_UK_params, 
+      "l_cntr_spec_params"=l_cntr_spec_params,
+      "ets_data"=l_data$l_ets_plot_multi_cntr,
+      "names_fit_params"=names(unlist(l_singlerun_params[joint_CoB_UK_params$fit_param_names])) )
+# 
+fcn_neg_logLLH(fit_params = c(0.708,0.996,0.00921,0.00706,0.0199,0.01790,0.0177,0.0186))
+    # c(0.23,0.075,4.7e-05,0.14,  0.02,0.02,0.02,0.02) )
+    # unlist(l_singlerun_params[joint_CoB_UK_params$fit_param_names])
+  # )
+
+# RUN mcmc
+
+# prior= createPriorDensity(out_bt_mcmc, method = "multivariate", 
+#   eps = 1e-10, lower = rep(-10, 3), upper =  rep(10, 3), best = NULL)
+# best= c(0.23,0.075,0.0005,0.14,  0.021,0.022,0.023,0.04)
+tic()
+out_bt_mcmc <- runMCMC(bayesianSetup = createBayesianSetup(
+                    likelihood = fcn_neg_logLLH, 
+                    lower = rep(0,8),
+                    upper = c(1, 2, 0.1, 0.15, rep(0.05,4) ) ), 
+              sampler = "DEzs",
+              settings = list(
+                iterations=100e3,
+                # optimize=T, # adapt = T, adaptationNotBefore=50,
+                # startValue=matrix(rep(c(0.23,0.075,1/1e3,1/50, 0.01,0.01,0.01,0.01),3),nrow=3,byrow=T),
+                consoleUpdates=1,
+                eps=1e-4, eps.add=1, # f=1,
+                blockUpdate = list("user", groups=c(rep(1,4),5:8) ),
+                # gibbsProbabilities = NULL,  # DRlevels = 1, # temperingFunction = NULL,
+                message=T) )
+toc()
+# adapt=T, DRlevels=1, gibbsProbabilities=NULL, 
+# temperingFunction=NULL, optimize=T, 
+
+
+lapply(1:length(out_bt_mcmc$chain), function(x) 
+  out_bt_mcmc$chain[[x]] %>% as.data.frame() %>%
+  setNames(nm = c(other_params$names_fit_params,"LP","LL","LPr")) %>%
+  rownames_to_column(var="n_it") %>%
+  mutate(n_it=as.numeric(n_it),n_ch=x) %>%
+  pivot_longer(!c(n_it,n_ch)))  %>%
+  bind_rows() %>% # filter(n_it>10e3) %>%
+  filter(!name %in% c("LL","LP","LPr")) %>%
+ggplot(aes(x=n_it,y=value,group=n_ch)) + facet_wrap(~name,scales="free_y") + 
+  geom_line() + theme_bw() +
+  joint_CoB_UK_params$standard_theme

@@ -26,7 +26,7 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 # LLH: -23270.8 (params: 0.154,0.12,9.42e-05,0.148,0.193,0.145,0.177,0.32,0.426)
 
 # check inflow type
-map_chr(l_cntr_spec_params$India, pluck, "assumed_imm_flow")
+map_chr(l_cntr_spec_params, pluck, "assumed_imm_flow")
 
 # TRUNCATE DATA?
 # remove cases with t_since_entr > n_t_since*5 yrs
@@ -102,14 +102,20 @@ if (T) {
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# read in results from CSV
+# read in results from existing run
+
 if (F){
-  df_mcmc_params <- read_csv(
-    paste0("output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/",
-      "df_mcmc_priors_",
-      "pF0.24_sigmaF0.086_slowprogr0.00014_expdep0.14_IND0.026_PAK0.018_BGD0.22_SSAfr0.019_noscaleinflow_",
-      "20241212_081031.csv") ) # _noscaleinflow_noCovarFOI
+  
+  load(paste0("output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/",
+    "pF0.24_sigmaF0.086_slowbase0.00014_slowexp0.14_IND0.026_PAK0.018_BGD0.02_SSAfr0.019.Rdata"))
 }
+
+# df_mcmc_params <- read_csv(
+  #   paste0("output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/",
+  #     "df_mcmc_priors_",
+  #     "pF0.24_sigmaF0.086_slowprogr0.00014_expdep0.14_IND0.026_PAK0.018_BGD0.22_SSAfr0.019_",
+  #     "20241212_081031.csv") ) # _noscaleinflow_noCovarFOI
+  
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # EVALUATE MCMC results ---------------
@@ -117,7 +123,7 @@ if (F){
 # trace LLH of accepted parsets
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3) # 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 5e3; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 1e4; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
@@ -132,7 +138,8 @@ l_mcmc_loop <- fcn_appendto_l_mcmc_loop(
 dir.create(path = l_mcmc_loop$full_path)
 png(paste0(l_mcmc_loop$full_path,"autocorr.png"),
       width=33,height=23,units="cm",res=100)
-autocorr.plot(as.mcmc(df_mcmc_params[-(1:1e4),1:8] %>% filter(row_number() %% 10 == 1) ))
+autocorr.plot(as.mcmc(df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),1:8] %>% 
+    filter(row_number() %% 10 == 1) ))
 dev.off()
 
 # effective sample size
@@ -170,7 +177,7 @@ fcn_caterpillar_plot(datafr_mcmc = df_mcmc_params,
                      cntr_names = names(l_cntr_spec_params),
                      plot_opts=list( show_LLH=F,
                                      geom_point=F,
-                                     mean_norm=T))
+                                     mean_norm=F))
 if (F) {
   paste0(l_mcmc_loop$full_path,"param_traces_caterpillar.png") %>%
     ggsave(width=33,height=16,units="cm")
@@ -182,7 +189,7 @@ fcn_plot_mcmc_posterior_histogr(datafr_mcmc=df_mcmc_params,
                                 list_mcmc=l_mcmc_loop,
                                 joint_params=joint_CoB_UK_params)
 if (F) {
-  paste0(l_mcmc_loop$full_path,"/param_histograms.png") %>%
+  paste0(l_mcmc_loop$full_path,"param_histograms.png") %>%
     ggsave(width=33,height=16,units="cm")
 }
 

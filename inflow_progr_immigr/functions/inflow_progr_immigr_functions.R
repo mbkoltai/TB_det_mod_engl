@@ -2041,7 +2041,7 @@ fcn_plot_mcmc_posterior_histogr <- function(datafr_mcmc,
 
 # df for PLOT
 df_plot <- datafr_mcmc[-(1:list_mcmc$n_burn_in),] %>% 
-    select(!c(LLH_sum,post_LLH)) %>%
+    # select(!c(LLH_sum,post_LLH)) %>%
     select(!contains("LLH")) %>%
     pivot_longer(!n_it) %>%
     mutate(value=ifelse(grepl("slowprogr_baseval|sigma_F",name),1/value,value), 
@@ -2511,7 +2511,7 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
                  ifelse(list_mcmc_loop$l_covar$block_covar,"noFOIcovar","FOIcovar"),",",
                  paste0("pre1975inflow",unique(unlist(joint_par$assumed_imm_flow))),",",
                  with(joint_par,ifelse(fast_emigr_pre2004_manual,
-                        paste0("pre2004emigr",fast_emigr_pre2004_scalefact),"")) ),
+                        paste0("pre2004emigrscale",fast_emigr_pre2004_scalefact),"")) ),
                collapse="") )
 
   # parameter caption
@@ -2528,9 +2528,9 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
       paste(c("inflowscale","FOIcovar"),"=",
           c(scale_start_yr, !list_mcmc_loop$l_covar$block_covar), 
           sep="",collapse=","),", ",
-      paste0("pre1975inflow",unique(unlist(assumed_imm_flow))),", ",
+      paste0("pre1975inflow:",unique(unlist(assumed_imm_flow))),", ",
         ifelse(fast_emigr_pre2004_manual,
-                paste0("pre2004emigr",fast_emigr_pre2004_scalefact),"")
+                paste0("pre2004emigrscale=",fast_emigr_pre2004_scalefact),"")
       )  )
   list_mcmc_loop$param_caption <- gsub("foi.init","FOI",list_mcmc_loop$param_caption)
 
