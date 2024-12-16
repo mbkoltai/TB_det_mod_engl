@@ -46,7 +46,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     type=c("manual","last_mcmc")[2],
     df_mcmc = if (exists("df_mcmc_params")) {df_mcmc_params} else {NA},
     prior_means=c(0.2412,0.08721,0.0001359,0.1377,
-      c(0.02707,0.01736,0.218,0.01853) ),
+      c(0.02707,0.01736,0.02,0.01853) ),
       # unlist(l_singlerun_params[joint_CoB_UK_params$fit_param_names])
       # colMeans(tail(df_mcmc_params %>% select(contains(joint_CoB_UK_params$all_adj_params)),100))
       # c( setNames( values, unlist(lapply(joint_CoB_UK_params$fit_param_names, 
@@ -54,7 +54,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     joint_params = joint_CoB_UK_params, # $fit_param_names,
     folder_path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/",
     cntr_names = names(l_cntr_spec_params),
-    upper_lim_pars = c("p_F"=1,"slow_progr_expdep"=1/3,"foi_init"=10),
+    upper_lim_pars = c("p_F"=1,"slow_progr_expdep"=0.3,"foi_init"=10),
     lower_lim_pars = c("k_recov"=1/3),
     l_step_size=list(sd_scale=1,rel_step_size_scalar=1/100),
     # COVAR matrix
@@ -85,7 +85,7 @@ df_mcmc_params <- fcn_run_mcmc(
                    # !!!! FULL DATASET OR TRUNCATED?
                    list_ets_data=l_data$l_ets_plot_multi_cntr, # l_ets_truncated 
                    list_cntr_spec=l_cntr_spec_params,
-                   print_freq_every_nth = c(1,1), # show every nth acc / rejected parsets
+                   print_freq_every_nth = c(1,10), # show every nth acc / rejected parsets
                    print_flags_acc_rej=c(T,T) )
 toc()
 
@@ -123,7 +123,7 @@ if (F){
 # trace LLH of accepted parsets
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3) # 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 1e4; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 200 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
@@ -207,7 +207,7 @@ ggplot(aes(x=n_it,y=value,group=1)) +
   facet_wrap(~name,scales="free_y") +
   geom_line(alpha=2/3,linewidth=1/4) + # geom_point(shape=21,alpha=1/3) +
   theme_bw() + joint_CoB_UK_params$standard_theme # })
-if (T) {
+if (F) {
   paste0(l_mcmc_loop$full_path,sel_var,"_trace.png") %>%
     ggsave(width=33,height=16,units="cm") }
 })

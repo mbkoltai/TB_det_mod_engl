@@ -52,7 +52,7 @@ if (F) {
     joint_param = joint_CoB_UK_params,
     cntr_names = names(l_cntr_spec_params),
     sel_opt=list("type"=c("last_n","range")[1],
-                  "n_sel"=100)) # ,"min_max"=c(700,1000)
+                  "n_sel"=20)) # ,"min_max"=c(700,1000)
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -140,7 +140,7 @@ if (F) {
 l_singlerun_params$l_joint_fit_captions$x_sel=c("India",
                                                 "Pakistan",
                                                 "Bangladesh",
-                                                "Sub_Saharan_Africa")[3]
+                                                "Sub_Saharan_Africa")[4]
 tic()
 l_singlerun_params$l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
   sel_eth = l_singlerun_params$l_joint_fit_captions$x_sel,
