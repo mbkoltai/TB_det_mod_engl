@@ -1549,8 +1549,8 @@ run_joint_alg_dde_model <- function(l_pop_params) {
       # volume inflows: L_s, L_f
       # annual inflow
       t_round <- ceiling(t_k*t_step_uk)
-      inflow_Ls_volume <- c( c(m_inflow_total_volumes[t_round,])*Ls_preval[t_round,],rep(0,n_dim-n_age))
-      inflow_Lf_volume <- c( c(m_inflow_total_volumes[t_round,])*Lf_preval[t_round,],rep(0,n_dim-n_age))
+      inflow_Ls_volume <- c( m_inflow_total_volumes[t_round,]*Ls_preval[t_round,], rep(0,n_dim-n_age)) # c( )
+      inflow_Lf_volume <- c( m_inflow_total_volumes[t_round,]*Lf_preval[t_round,],rep(0,n_dim-n_age)) # c()
       
       # scale K_emigr for inflows before 2004 (we have no data there)
       if (fast_emigr_pre2004_manual) {
@@ -1804,8 +1804,8 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
       list_sol = list_sols,
       list_ets = list_ets_all_cntrs[[sel_eth_group]],
       default_params=joint_params,
-      new_params = list(sigma_S=fit_params$slowprogr_baseval*exp(fit_params$slow_progr_expdep*(
-                                  0:(joint_params$n_age-1))),
+      new_params = list(sigma_S=fit_params$slowprogr_baseval*exp(
+                            fit_params$slow_progr_expdep*(0:(joint_params$n_age-1))),
                         sigma_F=fit_params$sigma_F) )
     
     } else {
@@ -2448,31 +2448,42 @@ fcn_sample_poster_run_sims <- function(sample_size,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # reshape matrix of output into dataframe -----------------
 
-fnc_reshape_modeloutput_matrix <- function(model_output,param_list,row_inds) {
+fcn_reshape_modeloutput_matrix <- function(model_output,
+                                              param_list,
+                                              row_inds) {
   
   # message(paste0(dim(model_output),collapse = ","))
   
   if (!is.null(dim(model_output))) {
-  mm = as.matrix(t(as.data.frame(
-    lapply( row_inds, function(r_i) model_output[r_i,]) ) ) ) 
+  mm <-  model_output[row_inds,]
+    # as.matrix(t(as.data.frame(
+    # lapply( row_inds, function(r_i) model_output[r_i,]) ) ) )
   
-  # first 720 cols is Ls, 2nd is Lf
+  # first n_age*t_max cols = Ls, 2nd block = Lf
   # columns are: 1->36 age groups of given time since entry
-  mm_incid = # L_s -> convert to incidence
-    sweep(matrix(t(mm[,1:(param_list$n_dim)]),
+   # L_s -> convert to incidence
+  mm_incid <- sweep(matrix(t(mm[,1:(param_list$n_dim)]),
                  ncol=param_list$n_age,byrow=T),2,
           param_list$sigma_S,"*") +
-    # L_f
-    matrix(t(mm[,(1:(param_list$n_dim))+param_list$n_dim]),
+    matrix(t(mm[,(1:(param_list$n_dim))+param_list$n_dim]), # L_f
            ncol=param_list$n_age,byrow=T)*param_list$sigma_F
+  
   # add up in 5-yr age brackets
-  zz = as.matrix((as.data.frame(
-    lapply(1:(ncol(mm_incid)/2), function(c_i)
-      rowSums(mm_incid[,c_i*2+c(-1,0)]) )) )) # ; colnames(mm_incid)=c()
+  zz <- mm_incid[, seq(1, ncol(mm_incid), by = 2)] +
+          mm_incid[, seq(2, ncol(mm_incid), by = 2)]
+    
+    # as.matrix(as.data.frame(
+    # lapply(1:(ncol(mm_incid)/2), function(c_i)
+    #   rowSums(mm_incid[,c_i*2+c(-1,0)]) ) ) ) # ; colnames(mm_incid)=c()
+  
   # add up in 5-year t-since-immigr brackets
-  yy = as.matrix(t(as.data.frame(
-    lapply(1:(nrow(zz)/2), function(r_i)
-      colSums(zz[r_i*2+c(-1,0),]) )) )); colnames(yy)=rownames(yy)=c()
+  yy <- zz[seq(1, nrow(zz), by = 2), ] + zz[seq(2, nrow(zz), by = 2), ]
+    # as.matrix(t(as.data.frame(
+    # lapply(1:(nrow(zz)/2), function(r_i)
+    #   colSums(zz[r_i*2+c(-1,0),]) )) ))
+  
+  colnames(yy)=rownames(yy)=c()
+  
   } else { yy = NA}
   return(yy)
 }
@@ -2962,8 +2973,8 @@ fcn_calc_log_llh <- function(list_sol,
                              new_params) {
   # print(new_params$sigma_S)
   
-  matrix_model <- fnc_reshape_modeloutput_matrix(
-    model_output=list_sol[["df_dom"]], 
+  matrix_model <- fcn_reshape_modeloutput_matrix(
+    model_output=list_sol$df_dom, 
     param_list=list( n_dim=default_params$n_dim, 
                      n_age=default_params$n_age,
                      sigma_S=new_params$sigma_S,

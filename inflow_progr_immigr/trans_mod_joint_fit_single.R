@@ -38,9 +38,9 @@ if (F) {
   l_singlerun_params <- fcn_add_caption_l_fit_param(
     joint_pars = joint_CoB_UK_params,
     list_fit_param = create_named_fit_param_list(
-      par_vals = c(0.879072,0.6924779,0.007166145,0.08470257, 
+      par_vals = c(0.24,0.084,1.2e-4,0.14, 
                     0.5, 0,  # k_recov, k_TB_death
-                   0.02374748,0.02383279,0.02921594,0.02410766 ), # 0.5763,0.2215,0.179,0.2939
+                   0.026,0.019,0.03,0.019 ), # 0.5763,0.2215,0.179,0.2939
       par_names = joint_CoB_UK_params$all_adj_params,
       cntr_names=names(l_cntr_spec_params)) )
 }
