@@ -216,12 +216,13 @@ df_mcmc_params <- fcn_run_mcmc(
 # SAVE results
 
 if (T) {
-  mcmc_filename <- fcn_df_mcmc_filename(
+  mcmc_filename <- fcn_mcmc_filename(
                        foldername=l_mcmc_loop$folder_path,
                        list_mcmc_loop=l_mcmc_loop,
-                       joint_pars=joint_CoB_UK_params)
+                       joint_pars=joint_CoB_UK_params,
+                       filetype="Rdata")
   
-  mcmc_filename <- gsub("df_mcmc_priors_","",gsub(".csv",".Rdata",mcmc_filename) )
+  # mcmc_filename <- gsub("df_mcmc_priors_","",gsub(".csv",".Rdata",mcmc_filename) )
   
 # Check if the file exists and modify the filename if necessary
 if (file.exists(mcmc_filename)) {

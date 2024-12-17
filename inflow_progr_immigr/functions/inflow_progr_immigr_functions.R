@@ -1993,10 +1993,11 @@ fcn_cap_fit_pars <- function(joint_params,list_mcmc_loop,list_int_mcmc,slowprogr
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # name for file to store mcmc results --------------------------
 
-fcn_df_mcmc_filename <- function(foldername,
+fcn_mcmc_filename <- function(foldername,
                                  list_mcmc_loop,
                                  joint_pars,
-                                 list_foi_estimates=NA) {
+                                 list_foi_estimates=NA,
+                                 filetype) {
   
   geogr_name_map <- c("India"="IND",
                    "Pakistan"="PAK",
@@ -2004,17 +2005,24 @@ fcn_df_mcmc_filename <- function(foldername,
                    "Sub_Saharan_Africa"="SSAfr")
   
   full_filename <- with(list_mcmc_loop,paste0(foldername,"foi_",foi_sel_opt,
-         "/df_mcmc_", paste0(c("priors", 
-      paste0(gsub("_|_progr|progr|val|dep","", unlist(lapply(
-          c(names(priors$means)[!grepl("foi",names(priors$means))],
-            names(priors$means$foi_init)), 
-            function(x) ifelse(grepl("India|Pakis|Bangl|Afric",x),
+         paste0(c("/priors", 
+            paste0(gsub("_|_progr|progr|val|dep","", unlist(lapply(
+            c(names(priors$means)[!grepl("foi",names(priors$means))],
+                names(priors$means$foi_init)), 
+                function(x) ifelse(grepl("India|Pakis|Bangl|Afric",x),
                  geogr_name_map[x],x) )) ),
                         signif(unlist(priors$means),digits=2))), collapse="_" ), 
          ifelse(joint_pars$flag_imm_scaling,
                 paste0("inflowscale",joint_pars$scale_start_yr),
-                ""), ".csv"))
-  # full_filename <- paste0(full_filename, )
+                ""), "_",
+    ifelse(list_mcmc_loop$l_covar$block_covar,"noFOIcovar","FOIcovar"),"_",
+                 paste0("pre1975imm",unique(unlist(joint_pars$assumed_imm_flow))),
+                 with(joint_pars,ifelse(fast_emigr_pre2004_manual,
+                        paste0(",pre2004em",fast_emigr_pre2004_scalefact),"")),"_",
+                ifelse(length(unique(joint_pars$vect_infness))==1,
+                  "infUnif",",infAgedep"),"_",
+                paste0("tSTem",joint_pars$fast_emigr_dur),
+    ".",filetype))
   
   return(full_filename)
 }

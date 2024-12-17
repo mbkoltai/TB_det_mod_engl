@@ -38,9 +38,9 @@ if (F) {
   l_singlerun_params <- fcn_add_caption_l_fit_param(
     joint_pars = joint_CoB_UK_params,
     list_fit_param = create_named_fit_param_list(
-      par_vals = c(0.24,1,1/1e3,0.14, 
+      par_vals = c(0.15,0.1045,4.651e-06,0.3183,
                     0.5, 0,  # k_recov, k_TB_death
-                   1/200,1/200,1/200,1/200 ), # 0.5763,0.2215,0.179,0.2939
+                   0.01092,0.006781,0.01802,0.01276 ), # 0.5763,0.2215,0.179,0.2939
       par_names = joint_CoB_UK_params$all_adj_params,
       cntr_names=names(l_cntr_spec_params)) )
 }
@@ -94,7 +94,7 @@ unlist(lapply(l_singlerun_params$l_incid_age_tfrom_imm, `[[`, "LLH")) %>% sum()
 # BARPLOT of TSE/AGE, fill by latent type
 
 local({
-k_var=1
+k_var=2
 fcn_plot_tsince_age_Ltype(
   list_singlerun_params = l_singlerun_params,
   sel_var = c("age","n_t_5yr")[k_var],
@@ -103,7 +103,7 @@ fcn_plot_tsince_age_Ltype(
   plot_opts = list(standard_theme=joint_CoB_UK_params$standard_theme,
     point_alpha_val=1/3,point_size=1) )
 
-if (F) {
+if (T) {
   paste0( l_singlerun_params$full_path,
            c("age","n_t_5yr")[k_var],"_L_type.png",collapse="") %>% 
     ggsave(width=44,height=22,units="cm")
@@ -114,7 +114,7 @@ if (F) {
 # LINE PLOT
 
 local({
-  sel_plot_var<-c("n_t_5yr","age")[2]
+  sel_plot_var<-c("n_t_5yr","age")[1]
 # PLOT case numbers for ALL ETHNs by years-since-entry
 fcn_plot_joint_fit(sel_var=sel_plot_var,
                    list_incid_age_tfrom_imm=l_singlerun_params$l_incid_age_tfrom_imm,
