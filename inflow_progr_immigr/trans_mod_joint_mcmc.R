@@ -96,7 +96,6 @@ toc()
 if (T) {
   fcn_df_mcmc_filename(foldername = l_mcmc_loop$folder_path,
                        list_mcmc_loop=l_mcmc_loop,
-                       # list_foi_estimates = l_foi_estimates,
                        joint_pars=joint_CoB_UK_params) %>% 
     write_csv(x=df_mcmc_params )
 }
@@ -123,7 +122,7 @@ if (F){
 # trace LLH of accepted parsets
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3) # 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 200 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 22.5e3 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
@@ -207,7 +206,7 @@ ggplot(aes(x=n_it,y=value,group=1)) +
   facet_wrap(~name,scales="free_y") +
   geom_line(alpha=2/3,linewidth=1/4) + # geom_point(shape=21,alpha=1/3) +
   theme_bw() + joint_CoB_UK_params$standard_theme # })
-if (F) {
+if (T) {
   paste0(l_mcmc_loop$full_path,sel_var,"_trace.png") %>%
     ggsave(width=33,height=16,units="cm") }
 })
@@ -266,7 +265,6 @@ l_mcmc_loop$l_post_sample_results <- fcn_sample_poster_run_sims(
   list_ets_data = l_data$l_ets_plot_multi_cntr )
 
 # PLOT by TIME SINCE ENTRY (facets by year, x-axis t since entry)
-# log_flag=F
 fcn_plot_multiple_joint_fits(sel_var="n_t_5yr",
                              list_mcmc_loop=l_mcmc_loop,
                              list_cntr_spec_params=l_cntr_spec_params,
@@ -274,6 +272,7 @@ fcn_plot_multiple_joint_fits(sel_var="n_t_5yr",
                              list_ets_data=l_data$l_ets_plot_multi_cntr, 
                              llh_label_y=0.9,flag_xlab="yrs-since-entry",
                              hjust_val=0.12,geomtext_size=4) # flag_log_y=F,flag_ets_line=T
+
 # SAVE
 if (F) {
   paste0(l_mcmc_loop$full_path,"sampling_from_post_TSINCE.png") %>% 

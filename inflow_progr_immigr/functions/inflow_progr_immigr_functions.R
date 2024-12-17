@@ -2612,9 +2612,12 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
                           ifelse(flag_imm_scaling,scale_start_yr,"")),
                        sep="",collapse=","),
                  ifelse(list_mcmc_loop$l_covar$block_covar,"noFOIcovar","FOIcovar"),",",
-                 paste0("pre1975inflow",unique(unlist(joint_par$assumed_imm_flow))),
+                 paste0("pre1975imm",unique(unlist(joint_par$assumed_imm_flow))),
                  with(joint_par,ifelse(fast_emigr_pre2004_manual,
-                        paste0(",pre2004emigrscale",fast_emigr_pre2004_scalefact),"")) ),
+                        paste0(",pre2004em",fast_emigr_pre2004_scalefact),"")),
+                ifelse(length(unique(joint_par$vect_infness))==1,
+                  ",inf_unif",",inf_agedep"),
+                paste0(",t_STem",joint_par$fast_emigr_dur) ),
                collapse="") )
 
   # parameter caption
@@ -2631,10 +2634,15 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
       paste(c("inflowscale","FOIcovar"),"=",
           c(scale_start_yr, !list_mcmc_loop$l_covar$block_covar), 
           sep="",collapse=","),", ",
-      paste0("pre1975inflow:",unique(unlist(assumed_imm_flow))),", ",
+      paste0("pre1975imm:",unique(unlist(assumed_imm_flow))),", ",
         ifelse(fast_emigr_pre2004_manual,
-                paste0("pre2004emigrscale=",fast_emigr_pre2004_scalefact),"")
-      )  )
+                paste0("pre2004em=",fast_emigr_pre2004_scalefact),""),
+      ifelse(length(unique(joint_par$vect_infness))==1,
+                  ",inf_unif",",inf_agedep"),
+      paste0(",t_STem=",joint_par$fast_emigr_dur)
+      )
+      )
+  
   list_mcmc_loop$param_caption <- gsub("foi.init","FOI",list_mcmc_loop$param_caption)
 
   list_mcmc_loop$full_path <- with(list_mcmc_loop,paste0(folder_path,param_subfolder,"/"))
