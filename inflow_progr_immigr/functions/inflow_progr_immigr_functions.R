@@ -2010,7 +2010,8 @@ fcn_mcmc_filename <- function(foldername,
                    "Sub_Saharan_Africa"="SSAfr")
   
   full_filename <- with(list_mcmc_loop,paste0(foldername,"foi_",foi_sel_opt,
-         paste0(c("/priors", 
+         paste0( 
+           c("/priors", 
             paste0(gsub("_|_progr|progr|val|dep","", unlist(lapply(
             c(names(priors$means)[!grepl("foi",names(priors$means))],
                 names(priors$means$foi_init)), 
@@ -2190,7 +2191,7 @@ ggplot() + facet_wrap(~name,scales="free_x",ncol = 4) +
   geom_vline(data=df_vline_post,aes(xintercept=mean,color="mean of \nposterior")) +
   scale_y_continuous(expand=expansion(mult=c(1/100,1/20))) +
   scale_color_manual(values=c("prior"="blue","mean of \nposterior"="red")) + 
-  labs(color="",caption=strsplit(list_mcmc$param_caption, "\n")[[1]][2] ) +
+  labs(color="",caption=list_mcmc$param_caption ) + # strsplit(, "\n")[[1]][2]
   xlab("") + ylab("n_samples") + 
   theme_bw() + joint_params$standard_theme + theme(legend.position = "top")
   

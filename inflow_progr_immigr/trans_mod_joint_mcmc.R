@@ -45,8 +45,8 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     niter=5e3,
     type=c("manual","last_mcmc")[2],
     df_mcmc = if (exists("df_mcmc_params")) {df_mcmc_params} else {NA},
-    prior_means=c(0.156, 0.112, 0.34, # 0.34, # 
-      c(1.010490e-02,7.778758e-03,2.062566e-02,1.099910e-02) ),
+    prior_means=c(0.1566,0.1321,0.2909,
+      c(0.01019,0.006069,0.006849,0.01113) ),
     joint_params = joint_CoB_UK_params, # $fit_param_names,
     folder_path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/",
     cntr_names = names(l_cntr_spec_params),
@@ -107,17 +107,10 @@ if (T) {
 # read in results from existing run
 
 if (F){
-  
   load(paste0("output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/",
     "pF0.24_sigmaF0.086_slowbase0.00014_slowexp0.14_IND0.026_PAK0.018_BGD0.02_SSAfr0.019.Rdata"))
 }
 
-# df_mcmc_params <- read_csv(
-  #   paste0("output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/",
-  #     "df_mcmc_priors_",
-  #     "pF0.24_sigmaF0.086_slowprogr0.00014_expdep0.14_IND0.026_PAK0.018_BGD0.22_SSAfr0.019_",
-  #     "20241212_081031.csv") ) # _noscaleinflow_noCovarFOI
-  
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # EVALUATE MCMC results ---------------
@@ -125,7 +118,7 @@ if (F){
 # trace LLH of accepted parsets
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3) # 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 50 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 2200 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
@@ -202,14 +195,15 @@ local({
   sel_var=c("LLH","foi")[2]
 df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),] %>%
   select(contains(sel_var)) %>% 
-  rownames_to_column(var="n_it") %>% 
-  mutate(n_it=as.numeric(n_it)) %>%
+  # row_number(var="n_it") %>% 
+  mutate(n_it=as.numeric(row_number())) %>%
   pivot_longer(!n_it) %>%
   filter(!grepl("prior|sum",name)) %>%
 ggplot(aes(x=n_it,y=value,group=1)) + 
   facet_wrap(~name,scales="free_y") +
+  labs(caption=l_mcmc_loop$param_caption) +
   geom_line(alpha=2/3,linewidth=1/4) + # geom_point(shape=21,alpha=1/3) +
-  theme_bw() + joint_CoB_UK_params$standard_theme # })
+  theme_bw() + joint_CoB_UK_params$standard_theme
 if (T) {
   paste0(l_mcmc_loop$full_path,sel_var,"_trace.png") %>%
     ggsave(width=33,height=16,units="cm") }
