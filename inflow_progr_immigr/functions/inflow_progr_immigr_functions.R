@@ -1188,6 +1188,11 @@ fcn_set_l_mcmc_all_param <- function(niter,
                                                 covar_def_weight=l_covar$covar_def_weight,
                                                 use_trunc_distrib=l_covar$use_trunc_distrib)
   
+  if (grepl("last|mcmc",type))  {
+          list_mcmc_loop$covar_matr_def <- cov(df_mcmc %>% 
+            select(contains(joint_params$fit_param_names)))
+    }
+  
   if (!any(grepl("foi",joint_params$fit_param_names))) {
   list_mcmc_loop$fit_col_names <- joint_params$fit_param_names 
   } else {
@@ -2713,7 +2718,8 @@ calc_prior_prob <- function(prop_par,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### RUN MCMC LOOP -------------------------
 
-fcn_run_mcmc <- function(niter=NA,
+fcn_run_mcmc <- function(df_prev=NULL, 
+                         niter=NA,
                          list_mcmc_params,
                          joint_params,
                          list_ets_data,
@@ -2981,6 +2987,9 @@ fcn_run_mcmc <- function(niter=NA,
   
   mcmc_dataframe <- mcmc_dataframe %>% mutate(n_it=row_number()) %>% 
                       filter(ACCEPT) %>% select(!ACCEPT)
+  
+  if (!is.null(df_prev)) { mcmc_dataframe <- rbind(df_prev,mcmc_dataframe)
+    }
     
   return(mcmc_dataframe)
   

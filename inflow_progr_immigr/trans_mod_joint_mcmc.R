@@ -42,25 +42,21 @@ l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type="age",
 # SET MCMC params
 # LAST accepted iter from mcmc
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
-    niter=1e3,
+    niter=5e3,
     type=c("manual","last_mcmc")[2],
     df_mcmc = if (exists("df_mcmc_params")) {df_mcmc_params} else {NA},
-    prior_means=c(0.2412,0.08721,0.0001359,0.1377,
-      c(0.02707,0.01736,0.02,0.01853) ),
-      # unlist(l_singlerun_params[joint_CoB_UK_params$fit_param_names])
-      # colMeans(tail(df_mcmc_params %>% select(contains(joint_CoB_UK_params$all_adj_params)),100))
-      # c( setNames( values, unlist(lapply(joint_CoB_UK_params$fit_param_names, 
-      #                   function(x) if (grepl("foi",x)) {rep(x,4)} else {x}) ) )),
+    prior_means=c(0.156, 0.112, 0.34, # 0.34, # 
+      c(1.010490e-02,7.778758e-03,2.062566e-02,1.099910e-02) ),
     joint_params = joint_CoB_UK_params, # $fit_param_names,
     folder_path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/",
     cntr_names = names(l_cntr_spec_params),
-    upper_lim_pars = c("p_F"=1,"slow_progr_expdep"=0.3,"foi_init"=10),
+    upper_lim_pars = c("p_F"=1,"slow_progr_expdep"=0.5,"foi_init"=10), # 
     lower_lim_pars = c("k_recov"=1/3),
-    l_step_size=list(sd_scale=1,rel_step_size_scalar=1/100),
+    l_step_size=list(sd_scale=1,rel_step_size_scalar=1/30),
     # COVAR matrix
     l_covar=list(covar_use_flag=T,
-                 block_covar=T,
-                 covar_start=2, covar_range=2, covar_def_weight=0.05,
+                 block_covar=F,
+                 covar_start=50, covar_range=2, covar_def_weight=0.05,
                  min_eig_val=1e-8, use_trunc_distrib=T),
   # ADAPTIVE step size
     l_adapt=list("adapt_T_F"=T,
@@ -69,6 +65,12 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
                  "start"=2,
                  "max_scaling"=10)
   )
+
+# unlist(l_singlerun_params[joint_CoB_UK_params$fit_param_names])
+# colMeans(tail(df_mcmc_params %>% select(contains(joint_CoB_UK_params$all_adj_params)),100))
+# c( setNames( values, unlist(lapply(joint_CoB_UK_params$fit_param_names, 
+#                   function(x) if (grepl("foi",x)) {rep(x,4)} else {x}) ) )),
+
 
 ### ### ### ### ### ### ### ### ### ### ### ### 
 # # variable infectiousness by age
@@ -80,6 +82,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
 # RUN THE LOOP
 tic()
 df_mcmc_params <- fcn_run_mcmc(
+                   df_prev=df_mcmc_params,
                    list_mcmc_params = l_mcmc_loop, # contains run length too
                    joint_params = joint_CoB_UK_params,
                    # !!!! FULL DATASET OR TRUNCATED?
@@ -122,7 +125,7 @@ if (F){
 # trace LLH of accepted parsets
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3) # 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 22.5e3 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 50 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
@@ -138,17 +141,18 @@ dir.create(path = l_mcmc_loop$full_path)
 png(paste0(l_mcmc_loop$full_path,"autocorr.png"),
       width=33,height=23,units="cm",res=100)
 autocorr.plot(as.mcmc(df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),1:8] %>% 
-    filter(row_number() %% 10 == 1) ))
+    filter(row_number() %% 5 == 1) ))
 dev.off()
 
 # effective sample size
+with(list(n_step=30),
 lapply(0:70, function(x)
-effectiveSize(as.mcmc(df_mcmc_params[-(1:((x+1)*150)),1:8])) ) %>%
-  bind_rows() %>% mutate(n_it=row_number()*150) %>%
+effectiveSize(as.mcmc(df_mcmc_params[-(1:((x+1)*n_step)),1:7])) ) %>%
+  bind_rows() %>% mutate(n_it=row_number()*n_step) %>%
   pivot_longer(!n_it) %>%
 ggplot(aes(x=n_it,y=value)) + facet_wrap(~name,scales="free_y") +
   geom_line() + ylab("ESS") +
-  theme_bw() + joint_CoB_UK_params$standard_theme
+  theme_bw() + joint_CoB_UK_params$standard_theme )
 if (F) {
   paste0(l_mcmc_loop$full_path,"ESS_plot.png") %>%
     ggsave(width=33,height=16,units="cm")
@@ -217,7 +221,7 @@ if (F) {
 png(paste0(l_mcmc_loop$full_path,"/accept_rate.png"),
     width=33,height=23,units="cm",res = 100)
 plot(100*(1:nrow(df_mcmc_params))/df_mcmc_params$n_it,
-    ylab="cumul accept %",cex=1/4,type="l",ylim=c(0,50))
+    ylab="cumul accept %",cex=1/4,type="l",ylim=c(0,100))
 abline(h=c(0,23),col="red") #,ylim=c(0,1)  ,log="y"
 dev.off()
 }
