@@ -116,9 +116,9 @@ if (F){
 # EVALUATE MCMC results ---------------
 
 # trace LLH of accepted parsets
-plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3) # 
+plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 4400 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 4e3 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
@@ -160,7 +160,6 @@ if (F) {
   plot( c(NA,(l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params)),
     c(NA,df_mcmc_params$post_LLH[-(1:l_mcmc_loop$n_burn_in)]),
     type="b",ylab="logLLH",cex=1/3,xlab="n iter")
-  # abline(v=l_mcmc_loop$n_burn_in,col="red")
   dev.off()
 }
 

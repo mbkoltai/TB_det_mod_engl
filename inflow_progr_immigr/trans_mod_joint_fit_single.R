@@ -103,7 +103,7 @@ fcn_plot_tsince_age_Ltype(
   plot_opts = list(standard_theme=joint_CoB_UK_params$standard_theme,
     point_alpha_val=1/3,point_size=1) )
 
-if (T) {
+if (F) {
   paste0( l_singlerun_params$full_path,
            c("age","n_t_5yr")[k_var],"_L_type.png",collapse="") %>% 
     ggsave(width=44,height=22,units="cm")
