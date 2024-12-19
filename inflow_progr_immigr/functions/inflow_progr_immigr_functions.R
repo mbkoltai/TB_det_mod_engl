@@ -1048,7 +1048,8 @@ fcn_create_l_mcmc <- function(fit_param_names,
                               list_prior_means) {
   
   list_mcmc <- list()
-  list_mcmc$folder_path <- folder_path # "output/inflow_progr_immigr/mcmc/joint_fits/"
+  list_mcmc$folder_path <- paste0(folder_path,"foi_",foi_sel_opt,"/") 
+  # "output/inflow_progr_immigr/mcmc/joint_fits/"
   list_mcmc$foi_sel_opt <- foi_sel_opt # "const"
   list_mcmc$CoB_model_type <- CoB_model_type # joint_params$CoB_model_type
   if (any(grepl("foi",fit_param_names))) {
@@ -2009,15 +2010,20 @@ fcn_mcmc_filename <- function(foldername,
                    "Bangladesh"="BGD",
                    "Sub_Saharan_Africa"="SSAfr")
   
-  full_filename <- with(list_mcmc_loop,paste0(foldername,"foi_",foi_sel_opt,
-         paste0( 
-           c("/priors", 
-            paste0(gsub("_|_progr|progr|val|dep","", unlist(lapply(
+  full_filename <- with(list_mcmc_loop,
+    paste0( foldername, # foldername,"foi_",foi_sel_opt,
+         paste0(
+    # fitting parameters
+           c(paste0(gsub("_|_progr|progr|val|dep","", unlist(lapply(
             c(names(priors$means)[!grepl("foi",names(priors$means))],
                 names(priors$means$foi_init)), 
                 function(x) ifelse(grepl("India|Pakis|Bangl|Afric",x),
                  geogr_name_map[x],x) )) ),
-                        signif(unlist(priors$means),digits=2))), collapse="_" ), 
+                        signif(unlist(priors$means),digits=2))), collapse="_" ), "_",
+    # other parameters
+    paste0(paste0(
+      gsub("_|r_baseval","",names(joint_pars$fixed_param_vals)),
+    unlist(joint_pars$fixed_param_vals)),collapse=","),
          ifelse(joint_pars$flag_imm_scaling,
                 paste0("inflowscale",joint_pars$scale_start_yr),
                 ""), "_",
@@ -2619,12 +2625,14 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
                                   gsub("India","IND",subfold_name_pars)) ))
     
   list_mcmc_loop$param_subfolder <- with(joint_par,
-       paste0( c("foi_",list_mcmc_loop$foi_sel_opt,"/",
-                 paste( c(subfold_name_pars,
+       paste0( c( paste( c(subfold_name_pars,
                           ifelse(flag_imm_scaling,"inflowscale","")),
                         c(list_mcmc_loop$acc_params_signif, # [1:k_fit_pars_name]
                           ifelse(flag_imm_scaling,scale_start_yr,"")),
-                       sep="",collapse=","),
+                       sep="",collapse=","), # "_",
+         with(joint_par,gsub("r_baseval|_","",
+           lapply(grep("recov|death",names(fixed_param_vals),value=T,invert=T),
+             function(x) paste0(x,fixed_param_vals[[x]]) ))),",",
                  ifelse(list_mcmc_loop$l_covar$block_covar,"noFOIcovar","FOIcovar"),",",
                  paste0("pre1975imm",unique(unlist(joint_par$assumed_imm_flow))),
                  with(joint_par,ifelse(fast_emigr_pre2004_manual,
@@ -3044,7 +3052,8 @@ fcn_assign_single_paramvect_from_mcmc <- function(datafr_mcmc,
 
 create_named_fit_param_list <- function(par_vals,
                               par_names=NA,
-                              cntr_names=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
+                              cntr_names=c("India","Pakistan",
+                                "Bangladesh","Sub_Saharan_Africa")) {
   
   if (any(grepl("foi",par_names))) {
     names(par_vals) <- c(par_names[!grepl("foi",par_names)],paste0("foi_",cntr_names))

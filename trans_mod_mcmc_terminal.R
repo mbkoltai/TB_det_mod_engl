@@ -20,7 +20,7 @@ options(dplyr.summarise.inform=FALSE)
 # print_freq_every_nth_acc=1 print_freq_every_nth_all_iter=10 \
 # flag_init_cond=0 flag_init_cond_corr=0 print_flags_acc=1 \
 # print_flags_rej=1 > \
-# output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/logs/unif_infness_withCovarFOI_slowval1e-3fixed.log 2>&1 &
+# output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/logs/****.log 2>&1 &
 
 # print arguments
 command_arg_vals <- parse_args(commandArgs(trailingOnly=TRUE))

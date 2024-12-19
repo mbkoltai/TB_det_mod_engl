@@ -42,7 +42,7 @@ l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type="age",
 # SET MCMC params
 # LAST accepted iter from mcmc
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
-    niter=5e3,
+    niter=1e3,
     type=c("manual","last_mcmc")[2],
     df_mcmc = if (exists("df_mcmc_params")) {df_mcmc_params} else {NA},
     prior_means=c(0.1566,0.1321,0.2909,
@@ -61,7 +61,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
   # ADAPTIVE step size
     l_adapt=list("adapt_T_F"=T,
                  "epsilon"=1e-4,
-                 "exp_acc_rate"=0.234, # /sqrt(length(joint_CoB_UK_params$fit_param_names))
+                 "exp_acc_rate"=0.234,
                  "start"=2,
                  "max_scaling"=10)
   )
@@ -82,7 +82,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
 # RUN THE LOOP
 tic()
 df_mcmc_params <- fcn_run_mcmc(
-                   df_prev=df_mcmc_params,
+                   df_prev=df_mcmc_params, # NULL, # 
                    list_mcmc_params = l_mcmc_loop, # contains run length too
                    joint_params = joint_CoB_UK_params,
                    # !!!! FULL DATASET OR TRUNCATED?
@@ -97,9 +97,11 @@ toc()
 # SAVE results 
 
 if (T) {
-  fcn_df_mcmc_filename(foldername = l_mcmc_loop$folder_path,
-                       list_mcmc_loop=l_mcmc_loop,
-                       joint_pars=joint_CoB_UK_params) %>% 
+  fcn_mcmc_filename(
+      foldername = l_mcmc_loop$folder_path,
+      list_mcmc_loop=l_mcmc_loop,
+      joint_pars=joint_CoB_UK_params,
+      filetype="csv") %>%
     write_csv(x=df_mcmc_params )
 }
 
@@ -107,8 +109,10 @@ if (T) {
 # read in results from existing run
 
 if (F){
-  load(paste0("output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/",
-    "pF0.24_sigmaF0.086_slowbase0.00014_slowexp0.14_IND0.026_PAK0.018_BGD0.02_SSAfr0.019.Rdata"))
+  Rdata_filename <- gsub("\n","","priors_pF0.19_sigmaF0.37_slowexp0.00025_IND0.0014_PAK0.0017_
+BGD0.009_SSAfr0.006_FOIcovar_pre1975immgrad_infUnif_tSTem7.5.Rdata")
+  load(paste0(l_mcmc_loop$folder_path,Rdata_filename))
+  l_mcmc_loop$Rdata_filename <- Rdata_filename; rm(Rdata_filename)
 }
 
 
@@ -118,7 +122,7 @@ if (F){
 # trace LLH of accepted parsets
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 4e3 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 300 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
@@ -128,9 +132,13 @@ l_mcmc_loop <- fcn_appendto_l_mcmc_loop(
                     list_mcmc_loop = l_mcmc_loop,
                     df_mcmc_results = df_mcmc_params,
                     joint_par=joint_CoB_UK_params)
-
-# autocorrelation
+# create folder
 dir.create(path = l_mcmc_loop$full_path)
+# move Rdata file into folder
+file.rename(from = paste0(l_mcmc_loop$folder_path,l_mcmc_loop$Rdata_filename),
+            to = paste0(l_mcmc_loop$full_path,l_mcmc_loop$Rdata_filename))
+
+# autocorrelation plot
 png(paste0(l_mcmc_loop$full_path,"autocorr.png"),
       width=33,height=23,units="cm",res=100)
 autocorr.plot(as.mcmc(df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),1:8] %>% 
@@ -214,7 +222,7 @@ if (F) {
 png(paste0(l_mcmc_loop$full_path,"/accept_rate.png"),
     width=33,height=23,units="cm",res = 100)
 plot(100*(1:nrow(df_mcmc_params))/df_mcmc_params$n_it,
-    ylab="cumul accept %",cex=1/4,type="l",ylim=c(0,100))
+    ylab="cumul accept %",cex=1/4,type="l",ylim=c(0,50))
 abline(h=c(0,23),col="red") #,ylim=c(0,1)  ,log="y"
 dev.off()
 }
