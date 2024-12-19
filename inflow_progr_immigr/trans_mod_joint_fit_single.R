@@ -94,7 +94,7 @@ unlist(lapply(l_singlerun_params$l_incid_age_tfrom_imm, `[[`, "LLH")) %>% sum()
 # BARPLOT of TSE/AGE, fill by latent type
 
 local({
-k_var=1
+k_var=2
 fcn_plot_tsince_age_Ltype(
   list_singlerun_params = l_singlerun_params,
   sel_var = c("age","n_t_5yr")[k_var],
@@ -114,7 +114,7 @@ if (T) {
 # LINE PLOT
 
 local({
-  sel_plot_var<-c("n_t_5yr","age")[1]
+  sel_plot_var<-c("n_t_5yr","age")[2]
 # PLOT case numbers for ALL ETHNs by years-since-entry
 fcn_plot_joint_fit(sel_var=sel_plot_var,
                    list_incid_age_tfrom_imm=l_singlerun_params$l_incid_age_tfrom_imm,
@@ -125,7 +125,7 @@ fcn_plot_joint_fit(sel_var=sel_plot_var,
                    list_cntr_spec_params=l_cntr_spec_params,
                    log_flag=F)
 # SAVE
-if (F) {
+if (T) {
   with(l_singlerun_params, paste0(l_singlerun_params$full_path, 
               "joint_fit_",sel_plot_var,".png")) %>% # _LOG
     ggsave(width=44,height=22,units="cm")

@@ -5,19 +5,22 @@ source("inflow_progr_immigr/functions/main_fcns.R")
 options(dplyr.summarise.inform=FALSE)
 
 # # CMD LINE ARGS
-# nohup Rscript --vanilla trans_mod_mcmc_terminal.R create_params_flag=0 niter=50000 mcmc_type=1 \
-# p_F_FIT_ON=1 sigma_F_FIT_ON=1 slowprogr_baseval_FIT_ON=1 slow_progr_expdep_FIT_ON=1 foi_init_FIT_ON=1 \
-# p_F=0.15 sigma_F=0.13 slowprogr_baseval=0.0015 slow_progr_expdep=0.03 k_recov=0.5 k_TB_death=0 \
-# foi_sel_opt=1 foi_IND=0.35 foi_PAK=0.1 foi_BGD=0.08 foi_SSA=0.14 \
-# krecov_lowlim=0.1 \
-# FOI_uplim=10 slowprogrexpdep_uplim=1 p_F_uplim=1 \
-# rel_step_size=0.01 exp_acc_rate=0.23 \
-# covar_use_flag=1 covar_start=2 covar_range=2 covar_def_weight=0.05 use_trunc_distrib=1 \
-# adapt_start=3 adapt_epsilon=1e-4 adapt_max_scaling=10 \
+# nohup Rscript --vanilla trans_mod_mcmc_terminal.R \
+# create_params_flag=0 niter=20000 mcmc_type=1 \
+# inflow_IND=3 inflow_PAK=3 inflow_BGD=3 inflow_SSA=3 \
+# p_F_FIT_ON=1 sigma_F_FIT_ON=1 slow_progr_expdep_FIT_ON=1 foi_init_FIT_ON=1 \
+# p_F=0.156 sigma_F=0.112 slow_progr_expdep=0.292 \
+# foi_IND=0.011 foi_PAK=0.007 foi_BGD=0.027 foi_SSA=0.012 \
+# slowprogr_baseval=1e-3 k_recov=0.5 k_TB_death=0 \
+# foi_sel_opt=1 \
+# krecov_lowlim=0.1 FOI_uplim=1 slowprogrexpdep_uplim=0.4 p_F_uplim=1 \
+# rel_step_size=0.02 exp_acc_rate=0.23 \
+# covar_use_flag=1 covar_start=2 covar_range=2 covar_def_weight=0.05 \
+# use_trunc_distrib=1 adapt_start=3 adapt_epsilon=1e-4 adapt_max_scaling=10 \
 # print_freq_every_nth_acc=1 print_freq_every_nth_all_iter=10 \
-# flag_init_cond=0 flag_init_cond_corr=0 \
-# print_flags_acc=1 print_flags_rej=1 > \ 
-# output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/logs/output_high_FOI.log 2>&1 &
+# flag_init_cond=0 flag_init_cond_corr=0 print_flags_acc=1 \
+# print_flags_rej=1 > \
+# output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/logs/unif_infness_withCovarFOI_slowval1e-3fixed.log 2>&1 &
 
 # print arguments
 command_arg_vals <- parse_args(commandArgs(trailingOnly=TRUE))
@@ -221,8 +224,6 @@ if (T) {
                        list_mcmc_loop=l_mcmc_loop,
                        joint_pars=joint_CoB_UK_params,
                        filetype="Rdata")
-  
-  # mcmc_filename <- gsub("df_mcmc_priors_","",gsub(".csv",".Rdata",mcmc_filename) )
   
 # Check if the file exists and modify the filename if necessary
 if (file.exists(mcmc_filename)) {

@@ -118,7 +118,7 @@ if (F){
 # trace LLH of accepted parsets
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3) # 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 2200 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 4400 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
@@ -228,26 +228,10 @@ if (F) {
       width=44,height=22,units="cm",res=150) 
   pairs.panels( df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),l_mcmc_loop$fit_col_names], 
                 method="pearson", # correlation method
-                hist.col="lightgrey",cex.labels=1.5, # 
+                hist.col="lightgrey",cex.labels=1.5,
                 density=T,  # show density plots
                 ellipses=T,cex.cor=1/2,cex=1/2,alpha=1/3) # cex.cor adjust?
   dev.off()
-}
-
-# heatmap plot
-if (F) {
-fcn_create_all_variable_pairs(
-  df = df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),] %>% 
-    select(contains(c(joint_CoB_UK_params$fit_param_names,"LLH_sum"))),
-  index_cols="LLH_sum") %>%
-  mutate(LLH_scaled=scale(LLH_sum)) %>%
-ggplot(aes(x=var1, y=var2, color=LLH_sum)) +
-  facet_wrap(~var_pair,scales = "free") + 
-  geom_point(alpha=1/10) +  
-  theme_bw() # labs(x = "Variable 1", y = "Variable 2", fill = "LLH Sum") +
-if (F) {
-  paste0(l_mcmc_loop$full_path,"LLH_heatmap_parampairs.png") %>%
-    ggsave(width=33,height=16,units="cm") }
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -339,3 +323,20 @@ if (F) {
          width=33,height=22,units="cm")
 }
 }
+
+
+# # heatmap plot
+# if (F) {
+# fcn_create_all_variable_pairs(
+#   df = df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),] %>% 
+#     select(contains(c(joint_CoB_UK_params$fit_param_names,"LLH_sum"))),
+#   index_cols="LLH_sum") %>%
+#   mutate(LLH_scaled=scale(LLH_sum)) %>%
+# ggplot(aes(x=var1, y=var2, color=LLH_sum)) +
+#   facet_wrap(~var_pair,scales = "free") + 
+#   geom_point(alpha=1/10) +  
+#   theme_bw() # labs(x = "Variable 1", y = "Variable 2", fill = "LLH Sum") +
+# if (F) {
+#   paste0(l_mcmc_loop$full_path,"LLH_heatmap_parampairs.png") %>%
+#     ggsave(width=33,height=16,units="cm") }
+# }
