@@ -2667,7 +2667,8 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
   
   list_mcmc_loop$param_caption <- gsub("foi.init","FOI",list_mcmc_loop$param_caption)
 
-  list_mcmc_loop$full_path <- with(list_mcmc_loop,paste0(folder_path,param_subfolder,"/"))
+  list_mcmc_loop$full_path <- with(list_mcmc_loop,paste0(folder_path,
+                                          param_subfolder,"/"))
   
   return(list_mcmc_loop)
 }
