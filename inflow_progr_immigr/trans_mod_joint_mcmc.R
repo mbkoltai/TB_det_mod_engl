@@ -110,8 +110,8 @@ if (T) {
 
 if (F){
   Rdata_filename <- gsub("\n","",
-  "priors_pF0.22_sigmaF0.49_slowexp0.011_IND0.0017_PAK0.0015_BGD0.0068_SSAfr0.0027_
-FOIcovar_pre1975immgrad_infUnif_tSTem7.5.Rdata")
+  "pF0.16_sigmaF0.12_slowexp0.34_IND0.01_PAK0.0063_BGD0.026_SSAfr0.011
+_slowprog1e-06,krecov0.5,kTBdeath0_FOIcovar_pre1975immgrad_infUnif_tSTem7.5.Rdata")
   load(paste0(l_mcmc_loop$folder_path,Rdata_filename))
   l_mcmc_loop$Rdata_filename <- Rdata_filename; rm(Rdata_filename)
 }
@@ -123,7 +123,7 @@ FOIcovar_pre1975immgrad_infUnif_tSTem7.5.Rdata")
 # trace LLH of accepted parsets
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 6e3 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 2e3 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
