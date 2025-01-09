@@ -21,10 +21,6 @@ create_params_from_scratch=F
 # create params
 source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 
-# with k_recov
-# LLH: -23672.4 (params: 0.135,0.115,0.000166,0.123,0.162,0.158,0.39,0.238,0.29)
-# LLH: -23270.8 (params: 0.154,0.12,9.42e-05,0.148,0.193,0.145,0.177,0.32,0.426)
-
 # check inflow type
 map_chr(l_cntr_spec_params, pluck, "assumed_imm_flow")
 
@@ -46,7 +42,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     type=c("manual","last_mcmc")[2],
     df_mcmc = if (exists("df_mcmc_params")) {df_mcmc_params} else {NA},
     prior_means=c(0.1566,0.1321,0.2909,
-      c(0.01019,0.006069,0.006849,0.01113) ),
+      c(0.01019,0.006069,0.006849,0.01113), 1/10 ), # "foi_uk"=
     joint_params = joint_CoB_UK_params, # $fit_param_names,
     folder_path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/",
     cntr_names = names(l_cntr_spec_params),
@@ -68,8 +64,8 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
 
 # unlist(l_singlerun_params[joint_CoB_UK_params$fit_param_names])
 # colMeans(tail(df_mcmc_params %>% select(contains(joint_CoB_UK_params$all_adj_params)),100))
-# c( setNames( values, unlist(lapply(joint_CoB_UK_params$fit_param_names, 
-#                   function(x) if (grepl("foi",x)) {rep(x,4)} else {x}) ) )),
+# c( setNames( values, unlist(lapply(joint_CoB_UK_params$fit_param_names,
+#                   function(x) if (grepl("foi",x)) {rep(x,4)} else {x}) ) ))
 
 
 ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -82,7 +78,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
 # RUN THE LOOP
 tic()
 df_mcmc_params <- fcn_run_mcmc(
-                   df_prev=df_mcmc_params, # NULL, # 
+                   df_prev=df_mcmc_params, # NULL, #  
                    list_mcmc_params = l_mcmc_loop, # contains run length too
                    joint_params = joint_CoB_UK_params,
                    # !!!! FULL DATASET OR TRUNCATED?
@@ -123,7 +119,7 @@ _slowprog1e-06,krecov0.5,kTBdeath0_FOIcovar_pre1975immgrad_infUnif_tSTem7.5.Rdat
 # trace LLH of accepted parsets
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 2e3 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 180 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
@@ -136,7 +132,7 @@ l_mcmc_loop <- fcn_appendto_l_mcmc_loop(
 # create folder
 dir.create(path = l_mcmc_loop$full_path)
 # move Rdata file into folder
-file.rename(from = paste0(l_mcmc_loop$folder_path,l_mcmc_loop$Rdata_filename),
+file.rename(from=paste0(l_mcmc_loop$folder_path,l_mcmc_loop$Rdata_filename),
             to = paste0(l_mcmc_loop$full_path,l_mcmc_loop$Rdata_filename))
 
 # autocorrelation plot

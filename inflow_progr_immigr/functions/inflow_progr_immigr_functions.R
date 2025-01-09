@@ -1031,7 +1031,7 @@ fcn_lmcmc_from_last_acc_param_df_mcmc <- function(list_mcmc=NULL,
   l_mcmc_sel$parnam <- setdiff(fit_param_names,"foi_init")
   list_mcmc <- list() # 
   list_mcmc$priors$means[l_mcmc_sel$parnam] <- l_mcmc_sel$df[l_mcmc_sel$parnam]
-  list_mcmc$priors$means$foi_init <- as.list(l_mcmc_sel$df %>% select(contains("foi")))
+  list_mcmc$priors$means$foi_init <- as.list(l_mcmc_sel$df %>% select(contains("foi_init")))
   names(list_mcmc$priors$means$foi_init) <- cntr_names # names(l_cntr_spec_params)
   
   return(list_mcmc)
@@ -1149,9 +1149,10 @@ fcn_set_l_mcmc_all_param <- function(niter,
       print("last mcmc option selected, but no output dataframe exists; switching to manual assignment") }
     
     if (is.null(names(prior_means))) {
-      prior_means <- c(setNames(prior_means, 
+      prior_means <- c( setNames(prior_means,
                           unlist(lapply(joint_params$fit_param_names, 
-                                  function(x) if (grepl("foi",x)) {rep(x,4)} else {x}) )))
+                            function(x) if (grepl("foi_init",x)) { 
+                              rep(x,length(cntr_names)) } else {x}) ) ))
     }
     
     l_prior_means <- create_named_fit_param_list(par_vals = prior_means )
@@ -1194,11 +1195,11 @@ fcn_set_l_mcmc_all_param <- function(niter,
             select(contains(joint_params$fit_param_names)))
     }
   
-  if (!any(grepl("foi",joint_params$fit_param_names))) {
+  if (!any(grepl("foi_init",joint_params$fit_param_names))) {
   list_mcmc_loop$fit_col_names <- joint_params$fit_param_names 
   } else {
-  list_mcmc_loop$fit_col_names <- c(grep("foi",joint_params$fit_param_names,value=T,invert = T),
-                                              paste0(grep("foi",joint_params$fit_param_names,value=T),".",
+  list_mcmc_loop$fit_col_names <- c(grep("foi_init",joint_params$fit_param_names,value=T,invert = T),
+                                              paste0(grep("foi_init",joint_params$fit_param_names,value=T),".",
                                                 cntr_names))
   }
   list_mcmc_loop$fixed_param_vals <- joint_params$fixed_param_vals
@@ -1213,12 +1214,12 @@ fcn_set_l_mcmc_all_param <- function(niter,
   if (any(grepl("block_covar",names(l_covar)))) {
     list_mcmc_loop$l_covar$block_covar <- l_covar$block_covar
   }
-  
+
   list_mcmc_loop$niter <- niter
   list_mcmc_loop$l_adapt <- l_adapt
-  
+
   return(list_mcmc_loop)
-  
+
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -1392,6 +1393,7 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     k_TB_death=fit_params$k_TB_death,
     # country-SPECIFIC fitting (FOI) params
     foi_init=fit_params$foi_init[[sel_eth]], # vect_foi=l_vect_foi,
+    foi_uk=fit_params$foi_uk,
     # country-specific demogr/FOI params
     scaling_fact_initguess=joint_pars$scaling_fact_initguess,
     pop_struct_CoB_sim_start=list_cntr_spec_pars[[sel_eth]]$CoB_pop_dyn[
@@ -1503,7 +1505,9 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
     
     # solve for steady state algebraically
     # list for algebr solver
-    l_alg_sol <- l_pop_params[c("n_age","cont_matr","foi_init", "vect_infness",
+    l_alg_sol <- l_pop_params[c("n_age","cont_matr",
+                                "foi_init", "foi_uk",
+                                "vect_infness",
                                 "k_recov","sigma_F","sigma_S","p_F","d_age","K_age_CoB")]
     l_alg_sol$birth_rate <- ann_births_from1950[imm_flow_sim_start_yr-agestr_data_start_yr+1]
     l_alg_sol$death_rate  <- c(m_CoB_deaths_by_age[imm_flow_sim_start_yr-agestr_data_start_yr+1,])
@@ -1610,13 +1614,20 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
     
     # message(paste0(dim(m_cob_pop_age_struct),collapse = ","))
     
+    # cont matr
+    C_M_inf_vect_rep <-  rep(c(cont_matr %*% (rep(1,n_age)*vect_infness)),n_dim/n_age)
+      
     # prevalence matrices
     Ls_preval = CoB_dyn_sol[,n_age+(1:n_age)]/m_cob_pop_age_struct
     Lf_preval = CoB_dyn_sol[,2*n_age+(1:n_age)]/m_cob_pop_age_struct
+    # % of susceptibles
+    S_preval = CoB_dyn_sol[,1:n_age]/m_cob_pop_age_struct
     
     # discrete time-step model for England (Cntr of immigration/arrival)
     df_dom <- matrix(0,nrow=length(seq.default(imm_flow_sim_start_yr,sim_end_yr,by=t_step_uk)),
                     ncol=2*n_dim )
+    # vector of susceptibles
+    Sdom_vect = rep(0,n_dim )
     
     if (flag_init_cond) {
       # Ls, Lf
@@ -1632,8 +1643,9 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
       # volume inflows: L_s, L_f
       # annual inflow
       t_round <- ceiling(t_k*t_step_uk)
-      inflow_Ls_volume <- c( m_inflow_total_volumes[t_round,]*Ls_preval[t_round,], rep(0,n_dim-n_age)) # c( )
-      inflow_Lf_volume <- c( m_inflow_total_volumes[t_round,]*Lf_preval[t_round,],rep(0,n_dim-n_age)) # c()
+      inflow_Ls_volume <- c( m_inflow_total_volumes[t_round,]*Ls_preval[t_round,], rep(0,n_dim-n_age))
+      inflow_Lf_volume <- c( m_inflow_total_volumes[t_round,]*Lf_preval[t_round,],rep(0,n_dim-n_age))
+      inflow_S_volume <- c( m_inflow_total_volumes[t_round,]*S_preval[t_round,],rep(0,n_dim-n_age))
       
       # scale K_emigr for inflows before 2004 (we have no data there)
       if (fast_emigr_pre2004_manual) {
@@ -1641,16 +1653,25 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
                                   fast_emigr_pre2004_scalefact,1)
       } else { K_emigr_scalefact <-1 }
       
+      
       # use sparse matrices!
       dLsdom_dt <- inflow_Ls_volume + as.numeric( K_age_sparse %*% Lsdom_vect + 
                           (K_emigr_scalefact*diag_K_emigr + 
-                             diag_K_death + diag_K_progr_slow)*Lsdom_vect )
+                             diag_K_death + diag_K_progr_slow)*Lsdom_vect ) + 
+                    (1-p_F)*foi_uk*foi_init*C_M_inf_vect_rep*Sdom_vect
       dLfdom_dt <- inflow_Lf_volume + as.numeric( K_age_sparse %*% Lfdom_vect + 
                           (K_emigr_scalefact*diag_K_emigr + 
-                             diag_K_death + diag_K_progr_fast)*Lfdom_vect )
+                             diag_K_death + diag_K_progr_fast)*Lfdom_vect ) + 
+                    p_F*foi_uk*foi_init*C_M_inf_vect_rep*Sdom_vect
+      # print(dim(Sdom_vect)); print(dim(K_age_sparse))
+      dSdom_dt <- inflow_S_volume + as.numeric( K_age_sparse %*% Sdom_vect + 
+                          (K_emigr_scalefact*diag_K_emigr + 
+                             diag_K_death - foi_uk*foi_init*C_M_inf_vect_rep)*Sdom_vect )
+      
       # print(round(dLfdom_dt))
       # increment
       df_dom[t_k,] <- df_dom[t_k-1,] + t_step_uk*c(dLsdom_dt,dLfdom_dt)
+      Sdom_vect <- Sdom_vect + t_step_uk*c(dSdom_dt)
     }
     
     # print(colSums(df_dom[seq.default(1,nrow(df_dom),1/t_step_uk),]))
@@ -2048,8 +2069,8 @@ fcn_caterpillar_plot <- function(datafr_mcmc,
                           cntr_names,
                           plot_opts) { # =list(show_LLH=F,geom_point=F)
   
-  filter_vars <- c(grep("foi",joint_params$fit_param_names,value=T,invert=T), 
-                  paste0(grep("foi",joint_params$fit_param_names,value=T),".",cntr_names),
+  filter_vars <- c(grep("foi_init",joint_params$fit_param_names,value=T,invert=T), 
+                  paste0(grep("foi_init",joint_params$fit_param_names,value=T),".",cntr_names),
                   paste0("LLH.",cntr_names))
   # print(filter_vars)
   
@@ -2087,7 +2108,7 @@ if (plot_opts$mean_norm) {
                   mean_vals=unique(mean_val),
                   y_min=1) %>%
       rowwise() %>%
-      mutate(y_min=y_min+ifelse(grepl("foi",name),
+      mutate(y_min=y_min+ifelse(grepl("foi_init",name),
         (grep(gsub("foi_init\\.","",name),cntr_names )-2)/10,0) )
       # print(df_caterpillar_means)
   }
@@ -2506,7 +2527,7 @@ fcn_sample_poster_run_sims <- function(sample_size,
     message(paste0(list_post_sample$k_ct,"/",
                    length(list_post_sample$k_it_sel) ))
     
-    sel_colnames <- grep("foi",with(list_mcmc_loop,c(names(fixed_param_vals),fit_col_names)),
+    sel_colnames <- grep("foi_init",with(list_mcmc_loop,c(names(fixed_param_vals),fit_col_names)),
       value=T,invert=T)
     # print("df colnames: "); print(colnames(list_post_sample$df_sel))
     # print("list colnames: "); print(sel_colnames)
@@ -3056,16 +3077,16 @@ create_named_fit_param_list <- function(par_vals,
                               cntr_names=c("India","Pakistan",
                                 "Bangladesh","Sub_Saharan_Africa")) {
   
-  if (any(grepl("foi",par_names))) {
-    names(par_vals) <- c(par_names[!grepl("foi",par_names)],paste0("foi_",cntr_names))
+  if (any(grepl("foi_init",par_names))) {
+    names(par_vals) <- c(par_names[!grepl("foi_init",par_names)],paste0("foi_init_",cntr_names))
   } else {
     if (is.null(names(par_vals))) { names(par_vals) <- par_names }
   }
   
   
-  if (any(grepl("foi",names(par_vals)))) {
-    joint_pars <- (par_vals[!grepl("foi",names(par_vals))])
-    foi_pars <- as.list(par_vals[grepl("foi",names(par_vals))])
+  if (any(grepl("foi_init",names(par_vals)))) {
+    joint_pars <- (par_vals[!grepl("foi_init",names(par_vals))])
+    foi_pars <- as.list(par_vals[grepl("foi_init",names(par_vals))])
     names(foi_pars) <- cntr_names
     out_list <- c(as.list(joint_pars), list("foi_init"=foi_pars) )
   } else {

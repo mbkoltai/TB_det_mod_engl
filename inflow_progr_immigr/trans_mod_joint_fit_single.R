@@ -10,7 +10,8 @@ if (!exists("joint_CoB_UK_params")) {
                     "slow_progr_expdep", # 4
                     "k_recov",           # 5
                     "k_TB_death",        # 6
-                    "foi_init")          # 7 (7-10)         
+                    "foi_init",          # 7 (7-10)         
+                    "foi_uk")            # 11
   fit_param_names <- grep("p_F|sigma|slow|foi",all_adj_params,value=T) # |foi
 
 # load all params and data (from scratch or save values)
@@ -38,9 +39,11 @@ if (F) {
   l_singlerun_params <- fcn_add_caption_l_fit_param(
     joint_pars = joint_CoB_UK_params,
     list_fit_param = create_named_fit_param_list(
-      par_vals = c(0.15,0.1045,4.651e-06,0.3183,
-                    0.5, 0,  # k_recov, k_TB_death
-                   0.01092,0.006781,0.01802,0.01276 ), # 0.5763,0.2215,0.179,0.2939
+      par_vals = c(
+        0.15,0.11,4.6e-06,0.32, # "p_F", "sigma_F", "slowprogr_baseval", "slow_progr_expdep"
+        0.5, 0,  # k_recov, k_TB_death
+        0.1, # FoI_UK
+        c(0.01092,0.006781,0.01802,0.01276) ), # FoI_CoB, 
       par_names = joint_CoB_UK_params$all_adj_params,
       cntr_names=names(l_cntr_spec_params)) )
 }
@@ -94,7 +97,7 @@ unlist(lapply(l_singlerun_params$l_incid_age_tfrom_imm, `[[`, "LLH")) %>% sum()
 # BARPLOT of TSE/AGE, fill by latent type
 
 local({
-k_var=1
+k_var=2
 fcn_plot_tsince_age_Ltype(
   list_singlerun_params = l_singlerun_params,
   sel_var = c("age","n_t_5yr")[k_var],
@@ -103,7 +106,7 @@ fcn_plot_tsince_age_Ltype(
   plot_opts = list(standard_theme=joint_CoB_UK_params$standard_theme,
     point_alpha_val=1/3,point_size=1) )
 
-if (T) {
+if (F) {
   paste0( l_singlerun_params$full_path,
            c("age","n_t_5yr")[k_var],"_L_type.png",collapse="") %>% 
     ggsave(width=44,height=22,units="cm")
@@ -114,7 +117,7 @@ if (T) {
 # LINE PLOT
 
 local({
-  sel_plot_var<-c("n_t_5yr","age")[2]
+  sel_plot_var<-c("n_t_5yr","age")[1]
 # PLOT case numbers for ALL ETHNs by years-since-entry
 fcn_plot_joint_fit(sel_var=sel_plot_var,
                    list_incid_age_tfrom_imm=l_singlerun_params$l_incid_age_tfrom_imm,
@@ -125,7 +128,7 @@ fcn_plot_joint_fit(sel_var=sel_plot_var,
                    list_cntr_spec_params=l_cntr_spec_params,
                    log_flag=F)
 # SAVE
-if (T) {
+if (F) {
   with(l_singlerun_params, paste0(l_singlerun_params$full_path, 
               "joint_fit_",sel_plot_var,".png")) %>% # _LOG
     ggsave(width=44,height=22,units="cm")
@@ -139,7 +142,7 @@ if (T) {
 l_singlerun_params$l_joint_fit_captions$x_sel=c("India",
                                                 "Pakistan",
                                                 "Bangladesh",
-                                                "Sub_Saharan_Africa")[3]
+                                                "Sub_Saharan_Africa")[1]
 tic()
 l_singlerun_params$l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
   sel_eth = l_singlerun_params$l_joint_fit_captions$x_sel,
@@ -183,12 +186,13 @@ do.call(rbind,
              var=joint_CoB_UK_params$var_types[x]) ))) %>%
   pivot_longer(!c(time,var),names_to = "agegr") %>% 
   mutate(agegr=as.numeric(gsub("V","",agegr))) %>%
-    filter(agegr %% 3==0) %>%
+    filter(agegr %% 3==0 & !var %in% "I") %>%
 ggplot(aes(x=time,y=100*value,group=var,colour=var)) + 
   facet_wrap(~agegr) + # ,scales = "free_y"
   geom_line(linewidth=3/4) + ylab("% popul") +
   ggtitle(l_singlerun_params$l_joint_fit_captions$x_sel) +
   theme_bw() + joint_CoB_UK_params$standard_theme )
+# 
 if (F) {
   with(l_singlerun_params, paste0(full_path, 
                            l_joint_fit_captions$x_sel,"_",
