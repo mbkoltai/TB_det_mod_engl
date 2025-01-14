@@ -11,7 +11,7 @@ options(dplyr.summarise.inform=FALSE)
 # p_F_FIT_ON=1 sigma_F_FIT_ON=1 slow_progr_expdep_FIT_ON=1 foi_init_FIT_ON=1 foi_uk_FIT_ON=1 \
 # p_F=0.156 sigma_F=0.112 slow_progr_expdep=0.292 \
 # foi_IND=0.011 foi_PAK=0.007 foi_BGD=0.027 foi_SSA=0.012 \
-# foi_uk=0.1
+# foi_uk_scaling=0.1
 # slowprogr_baseval=1e-5 k_recov=0.5 k_TB_death=0 \
 # foi_sel_opt=1 \
 # krecov_lowlim=0.1 FOI_uplim=1 slowprogrexpdep_uplim=0.4 p_F_uplim=1 \
