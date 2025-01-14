@@ -34,13 +34,14 @@ print("# values:"); print(paste0(command_arg_vals,collapse=" | "))
   flag_init_cond_corr <- command_arg_vals[["flag_init_cond_corr"]]==1
 
 # parameters
-all_adj_params <- c("p_F",               # 1
+all_adj_params <- c("p_F",             # 1
                     "sigma_F",           # 2
                     "slowprogr_baseval", # 3
                     "slow_progr_expdep", # 4
                     "k_recov",           # 5
                     "k_TB_death",        # 6
-                    "foi_init")          # 7 (7-10)         
+                    "foi_init",          # 7-10
+                    "foi_uk")            # 11
 
   print("all_adj_params: "); print(all_adj_params)
   # fit params
@@ -69,7 +70,8 @@ init_guess = c(    "p_F"=command_arg_vals[["p_F"]], # 0.23
                     "foi_init_India"=command_arg_vals[["foi_IND"]], # 0.3
                     "foi_init_Pakistan"=command_arg_vals[["foi_PAK"]], # 0.33
                     "foi_init_Bangladesh"=command_arg_vals[["foi_BGD"]], # 0.08
-                    "foi_init_Sub_Saharan_Africa"=command_arg_vals[["foi_SSA"]] # 0.25
+                    "foi_init_Sub_Saharan_Africa"=command_arg_vals[["foi_SSA"]], # 0.25
+                    "foi_uk"=command_arg_vals[["foi_uk_scaling"]]
                     )
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -206,7 +208,7 @@ df_mcmc_params <- fcn_run_mcmc(
         list_mcmc_params = l_mcmc_loop,
         joint_params = joint_CoB_UK_params,
 		# !!!! FULL DATASET OR TRUNCATED?
-        list_ets_data=l_ets_data,
+        list_data=l_data,
         list_cntr_spec=l_cntr_spec_params,
 		print_freq_every_nth = c(command_arg_vals[["print_freq_every_nth_acc"]],
                            command_arg_vals[["print_freq_every_nth_all_iter"]]),
