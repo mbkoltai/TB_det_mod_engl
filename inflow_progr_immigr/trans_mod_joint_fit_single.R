@@ -4,7 +4,7 @@
 if (!exists("joint_CoB_UK_params")) {
   # should census data of 1981 be adjusted by subtracting 1975-1980 immigration
   flag_init_cond=F; flag_init_cond_corr=F
-  all_adj_params <- c("p_F",               # 1
+  all_adj_params <- c("p_F",             # 1
                     "sigma_F",           # 2
                     "slowprogr_baseval", # 3
                     "slow_progr_expdep", # 4
@@ -40,10 +40,10 @@ if (F) {
     joint_pars = joint_CoB_UK_params,
     list_fit_param = create_named_fit_param_list(
       par_vals = c(
-        0.15,0.11,4.6e-06,0.32, # "p_F", "sigma_F", "slowprogr_baseval", "slow_progr_expdep"
+        0.5,0.2,1e-05,0.29, # "p_F", "sigma_F", "slowprogr_baseval", "slow_progr_expdep" # 
         0.5, 0,  # k_recov, k_TB_death
         0.1, # FoI_UK
-        c(0.01092,0.006781,0.01802,0.01276) ), # FoI_CoB, 
+        c(0.00065,0.000419,0.00038,0.00074) ), # FoI_CoB, 
       par_names = joint_CoB_UK_params$all_adj_params,
       cntr_names=names(l_cntr_spec_params)) )
 }
@@ -56,15 +56,6 @@ if (F) {
     cntr_names = names(l_cntr_spec_params),
     sel_opt=list("type"=c("last_n","range")[1],
                   "n_sel"=200)) # ,"min_max"=c(700,1000)
-}
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# remove cases with t_since_entr > n_t_since*5 yrs
-if (F) {
-l_ets_truncated <- fcn_trunc_ets_by_tsince_age(
-                      type="age",n_age=20,
-                      list_ets=l_data$l_ets_plot_multi_cntr)
 }
 
 # age-dependent infectiousness
@@ -80,7 +71,7 @@ l_singlerun_params$l_incid_age_tfrom_imm <- fcn_calc_joint_params_all_groups(
   joint_params=joint_CoB_UK_params,
   fit_params=l_singlerun_params,
   list_cntr_spec_params=l_cntr_spec_params,
-  list_ets_all_cntrs=l_data$l_ets_plot_multi_cntr, # l_ets_truncated, 
+  list_data=l_data, # l_ets_truncated, 
   flag_reshape=T)
 toc()
 
@@ -88,16 +79,13 @@ toc()
 ########################## ########################## ##########################
 
 # all likelihoods
-if (F) {
 unlist(lapply(l_singlerun_params$l_incid_age_tfrom_imm, `[[`, "LLH")) %>% sum()
-# map_dbl(l_singlerun_params$l_incid_age_tfrom_imm, pluck, "LLH")  
-}
 
 ########################## ########################## ##########################
 # BARPLOT of TSE/AGE, fill by latent type
 
 local({
-k_var=2
+k_var=1
 fcn_plot_tsince_age_Ltype(
   list_singlerun_params = l_singlerun_params,
   sel_var = c("age","n_t_5yr")[k_var],
@@ -109,15 +97,14 @@ fcn_plot_tsince_age_Ltype(
 if (F) {
   paste0( l_singlerun_params$full_path,
            c("age","n_t_5yr")[k_var],"_L_type.png",collapse="") %>% 
-    ggsave(width=44,height=22,units="cm")
-  }
+    ggsave(width=44,height=22,units="cm")   }
 })
 
 ########################## ########################## ##########################
 # LINE PLOT
 
 local({
-  sel_plot_var<-c("n_t_5yr","age")[1]
+  sel_plot_var<-c("n_t_5yr","age")[2]
 # PLOT case numbers for ALL ETHNs by years-since-entry
 fcn_plot_joint_fit(sel_var=sel_plot_var,
                    list_incid_age_tfrom_imm=l_singlerun_params$l_incid_age_tfrom_imm,
@@ -142,7 +129,7 @@ if (F) {
 l_singlerun_params$l_joint_fit_captions$x_sel=c("India",
                                                 "Pakistan",
                                                 "Bangladesh",
-                                                "Sub_Saharan_Africa")[1]
+                                                "Sub_Saharan_Africa")[3]
 tic()
 l_singlerun_params$l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
   sel_eth = l_singlerun_params$l_joint_fit_captions$x_sel,
@@ -426,4 +413,13 @@ ggplot(aes(x=year,y=value,)) + facet_wrap(~name,scales = "free_y") +
 #            "all_eth_totals_fit_Ltypes.png",collapse="") %>% 
 #     ggsave(width=44,height=22,units="cm")
 # }
+# }
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+
+# remove cases with t_since_entr > n_t_since*5 yrs
+# if (F) {
+# l_ets_truncated <- fcn_trunc_ets_by_tsince_age(
+#                       type="age",n_age=20,
+#                       list_ets=l_data$l_ets_plot_multi_cntr)
 # }

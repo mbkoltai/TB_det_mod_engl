@@ -1513,7 +1513,7 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
     l_alg_sol$death_rate  <- c(m_CoB_deaths_by_age[imm_flow_sim_start_yr-agestr_data_start_yr+1,])
     
     stat_pop_init <- c( -solve(l_alg_sol$K_age_CoB + diag(-l_alg_sol$death_rate)) %*% c(
-      l_alg_sol$birth_rate, rep(0,n_age-1)) )
+                        l_alg_sol$birth_rate, rep(0,n_age-1)) )
     init_guess <- unlist( lapply(1:length(init_guess_exp), 
                                  function(x) stat_pop_init*init_guess_exp[[x]]) )
     # this is the solution for stationary pop struct; we need to use it as %s to 1975 age structure
@@ -1574,10 +1574,11 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
               m_death_rates=m_cob_death_subset,
               birth_rate=ann_births_subset,
               C_M=cont_matr) )
+        
         dde_sol[t_k,] = dde_sol[t_k-1,] + t_step_CoB*deriv_dde
       }
       
-      CoB_dyn_sol = dde_sol[seq.default(1,nrow(dde_sol),1/t_step_CoB),] # t_step_uk/
+      CoB_dyn_sol = dde_sol[seq.default(1,nrow(dde_sol),1/t_step_CoB),]
       
       } else {
         
@@ -1825,10 +1826,11 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
                                              model_type=NA,
                                              list_foi_estimates=NA,
                                              list_cntr_spec_params,
-                                             list_ets_all_cntrs,
+                                             list_data,
                                              flag_reshape) {
   
   if (is.na(model_type)) { model_type=joint_params$CoB_model_type }
+  list_ets_all_cntrs <- list_data$l_ets_plot_multi_cntr
   ethn_names <- names(list_ets_all_cntrs)
   
   if (any(names(joint_params$fixed_param_vals) %in% names(fit_params))) {
@@ -1907,10 +1909,12 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
     list_incid_age_tfrom_imm[[sel_eth_group]][["LLH"]] = fcn_calc_log_llh(
       list_sol = list_sols,
       list_ets = list_ets_all_cntrs[[sel_eth_group]],
+      l_prev_data = list_data$TB_predict,
       default_params=joint_params,
       new_params = list(sigma_S=fit_params$slowprogr_baseval*exp(
                             fit_params$slow_progr_expdep*(0:(joint_params$n_age-1))),
-                        sigma_F=fit_params$sigma_F) )
+                        sigma_F=fit_params$sigma_F,
+                        sel_eth_group=sel_eth_group ) )
     
     } else {
       # if initial state was 0 infections
@@ -1921,11 +1925,76 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
     
     }   # END of LOOP
   
-  
   list_incid_age_tfrom_imm
   
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# calculate log-likelihood vs ETS data --------------------------
+
+fcn_calc_log_llh <- function(list_sol,
+                             list_ets,
+                             l_prev_data,
+                             default_params,
+                             new_params) {
+  # print(new_params$sigma_S)
+  n_age <- default_params$n_age
+  
+  ets_data_yrs <- unique(list_ets$df_ets_plot$year)
+  tb_predict_data_yrs <- l_data$TB_predict$test_years
+  sim_sel_yrs <- ets_data_yrs - default_params$agestr_data_start_yr
+  
+  # prevalence data
+  prev_data <- l_prev_data$df_eth_age_2.5yr %>% filter(ethnicity %in% new_params$sel_eth_group)
+  # simulated preval
+  m_cob_pop_age_struct <- matrix(unlist(lapply(1:n_age, function(x) 
+                    		rowSums(list_sol$CoB_dyn_sol[,x+(0:4)*n_age]))),
+								          nrow=nrow(list_sol$CoB_dyn_sol))
+  Ls_preval <- (list_sol$CoB_dyn_sol[,n_age+(1:n_age)]/m_cob_pop_age_struct)[sim_sel_yrs,prev_data$age_bracket+1]
+  Lf_preval <- (list_sol$CoB_dyn_sol[,2*n_age+(1:n_age)]/m_cob_pop_age_struct)[sim_sel_yrs,prev_data$age_bracket+1]
+  sim_preval <- Ls_preval + Lf_preval
+  
+  # LLHs
+  LLH_preval_dbinom = sum(unlist(lapply(1:nrow(sim_preval), function(x)
+      sum(dbinom(x = round(prev_data$n_pos),size=round(prev_data$n_test), 
+        prob=sim_preval[x,],log=T)) )))
+  
+  matrix_model <- fcn_reshape_modeloutput_matrix(
+    model_output=list_sol$df_dom, 
+    param_list=list( n_dim=default_params$n_dim, 
+                     n_age=default_params$n_age,
+                     sigma_S=new_params$sigma_S,
+                     sigma_F=new_params$sigma_F),
+    row_inds=list_ets$ets_row_inds)
+  
+  # print(dim(matrix_model))
+  if (!is.null(dim(matrix_model))) {
+  # LIKELIHOOD CALCULATION
+  ets_array <- c(as.matrix(
+    (list_ets$matr_ets %>% filter(n_t_since_imm<=default_params$max_t/5))[,-(1:2)] ) )
+  # some cells in the data are NA, these shld be removed
+  valid_inds <- !is.na(ets_array) & c(matrix_model)!=0
+  if (sum(valid_inds,na.rm = T)>0) {
+  LOG_LLH_VAL = dpois(x=ets_array[valid_inds], lambda=c(matrix_model)[valid_inds], log=T)
+  } else {LOG_LLH_VAL = NA}
+  } else {
+    LOG_LLH_VAL = NA 
+  }
+  
+  # print(sum(LOG_LLH_VAL)) #  print(LLH_preval_dbinom)
+  return(sum(LOG_LLH_VAL) + LLH_preval_dbinom)
+
+}
+
+# sum(LOG_LLH_VAL[!is.infinite(LOG_LLH_VAL)],na.rm=T)
+# print( which(!valid_inds) )
+#
+# return(list("ets_array"=ets_array[!is.na(ets_array)],
+#             "model_array"=c(matrix_model)[!is.na(ets_array)],
+#             "LOG_LLH_VAL"=LOG_LLH_VAL))
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # function to use metrop algorithm to get posterior probabilities
 
@@ -2246,7 +2315,7 @@ fcn_plot_joint_fit <- function(sel_var,
   
   l_caption <- fcn_joint_fit_caption_df_llh(
     x_axis_var=sel_var, 
-    list_fit_params = fit_params, # [joint_params$fit_param_names]
+    list_fit_params = fit_params[joint_params$fit_param_names],
     list_incid_age_tfrom_imm = list_incid_age_tfrom_imm,
     list_cntr_spec_params = list_cntr_spec_params,
     joint_params = joint_params,
@@ -2274,9 +2343,10 @@ fcn_plot_joint_fit <- function(sel_var,
   
   # print(df_plot)
   
-  df_ETS_plot <- fcn_ets_reshape_plot(sel_plot_var=sel_var, 
+  df_ETS_plot <- fcn_ets_reshape_plot(
+                          sel_plot_var=sel_var,
                           list_ets_plot=list_ets_data,
-                            joint_pars=joint_params)
+                          joint_pars=joint_params)
   # print(unique(df_ETS_plot$n_t_5yr))
   
   if (any(names(joint_params$fixed_param_vals) %in% names(fit_params))) {
@@ -2753,11 +2823,13 @@ fcn_run_mcmc <- function(df_prev=NULL,
                          niter=NA,
                          list_mcmc_params,
                          joint_params,
-                         list_ets_data,
+                         list_data,
                          list_cntr_spec,
                          # niter, l_adapt,
                          print_freq_every_nth,
                          print_flags_acc_rej) {
+  
+  list_ets_data <- list_data$l_ets_plot_multi_cntr
   
   if (is.na(niter)) { niter=list_mcmc_params$niter }
   # print every nth rejected proposal
@@ -2899,7 +2971,7 @@ fcn_run_mcmc <- function(df_prev=NULL,
       fit_params=c(l_int_mcmc$l_prop_distr,joint_params$fixed_param_vals),
       model_type=joint_params$CoB_model_type,
       list_cntr_spec_params=list_cntr_spec,
-      list_ets_all_cntrs=list_ets_data,
+      list_data=list_data,
       flag_reshape=F)
     
     # print(l_int_mcmc$l_incid_age_tfrom_imm$India$result[1:3,1:33])
@@ -2988,8 +3060,6 @@ fcn_run_mcmc <- function(df_prev=NULL,
       l_int_mcmc$acc_rate = l_int_mcmc$k_acc/k_iter
       mcmc_dataframe[k_iter,list_mcmc_params$fit_col_names]=l_int_mcmc$proposedx
       # record as accepted param
-      # l_int_mcmc$last_accepted_pars <- l_int_mcmc$proposedx
-      # l_int_mcmc$last_accepted_post_LLH = mcmc_dataframe[k_iter,"post_LLH"]
       mcmc_dataframe$ACCEPT[k_iter] = T
       # print accepted param values
       if (print_flags_acc_rej[1]) {
@@ -3095,48 +3165,6 @@ create_named_fit_param_list <- function(par_vals,
   # return
   return( out_list )
 }
-
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# calculate log-likelihood vs ETS data --------------------------
-
-fcn_calc_log_llh <- function(list_sol,
-                             list_ets,
-                             default_params,
-                             new_params) {
-  # print(new_params$sigma_S)
-  
-  matrix_model <- fcn_reshape_modeloutput_matrix(
-    model_output=list_sol$df_dom, 
-    param_list=list( n_dim=default_params$n_dim, 
-                     n_age=default_params$n_age,
-                     sigma_S=new_params$sigma_S,
-                     sigma_F=new_params$sigma_F),
-    row_inds=list_ets$ets_row_inds)
-  # print(dim(matrix_model))
-  if (!is.null(dim(matrix_model))) {
-  # LIKELIHOOD CALCULATION
-  ets_array <- c(as.matrix(
-    (list_ets$matr_ets %>% filter(n_t_since_imm<=default_params$max_t/5))[,-(1:2)] ) )
-  # some cells in the data are NA, these shld be removed
-  valid_inds <- !is.na(ets_array) & c(matrix_model)!=0
-  if (sum(valid_inds,na.rm = T)>0) {
-  LOG_LLH_VAL = dpois(x=ets_array[valid_inds], lambda=c(matrix_model)[valid_inds], log=T)
-  } else {LOG_LLH_VAL = NA}
-  } else {
-    LOG_LLH_VAL = NA 
-    }
-  return(sum(LOG_LLH_VAL))
-
-}
-
-# sum(LOG_LLH_VAL[!is.infinite(LOG_LLH_VAL)],na.rm=T)
-# print( which(!valid_inds) )
-#
-# return(list("ets_array"=ets_array[!is.na(ets_array)],
-#             "model_array"=c(matrix_model)[!is.na(ets_array)],
-#             "LOG_LLH_VAL"=LOG_LLH_VAL))
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -3386,16 +3414,21 @@ fcn_joint_fit_caption_df_llh <- function(
     k_sel_fit_pars=NA) {
 
   l_joint_fit <- list()
-  list_fit_params_caption <- list_fit_params[grep(
-                  pattern="foi",x=joint_params$fit_param_names,value=T,invert=T)]
+  list_fit_params_caption <- list_fit_params[
+    grep(pattern="foi_init",x=joint_params$fit_param_names,value=T,invert=T)]
+  # 
   
-  l_joint_fit$caption_str=paste0( paste0(names(list_fit_params_caption),"=",
+  l_joint_fit$caption_str <- paste0( 
+    paste0(names(list_fit_params_caption),"=",
               signif(unlist(list_fit_params_caption),digits=2),
+              collapse=","),     ",",
+    ifelse(joint_params$flag_imm_scaling,"scalefrom","noinflowscale"),
+    ifelse(joint_params$flag_imm_scaling,joint_params$scale_start_yr,""), 
+    "\n",
+    "FOI:", paste0(  fcn_shorten_geogr_names(names(list_fit_params$foi_init)),"=",
+              signif(unlist(list_fit_params$foi_init),digits=2),
               collapse=","),
-              ",",ifelse(joint_params$flag_imm_scaling,
-              "scalefrom","noinflowscale"),
-              ifelse(joint_params$flag_imm_scaling,
-              joint_params$scale_start_yr,""), collapse=",")
+    collapse=",")
 
   l_joint_fit$df_llh_plot = data.frame(year=2006,
               ethn=gsub("-Afr","\nAfr",

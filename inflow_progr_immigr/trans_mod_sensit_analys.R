@@ -375,53 +375,130 @@ if (F) {
  
 # extract positivity data 
 l_PREDICT_data$positivity <- l_PREDICT_data$raw %>%
-  mutate(yearsinuk=round(yearsinuk)) %>%
-  filter(ukborn %in% "No" & yearsinuk>=0) %>%
-  group_by(ethnicity,age,yearsinuk) %>%
+  # mutate(yearsinuk=round(yearsinuk)) %>%
+  filter(ukborn %in% "No" & yearsinuk>=0 & reasonforscreening %in% "Migrant") %>%
+  mutate(dateofentry=dmy(dateofentry),
+          dateofentry=if_else( as.numeric(format(dateofentry, "%Y")) > 2015, 
+      as.Date(format(dateofentry, "19%y-%m-%d")), 
+      dateofentry ),
+    yearoftest=year(dateofentry + days(round(yearsinuk*365))),
+    yearsinuk=round(yearsinuk)) %>%
+  group_by(ethnicity,age,yearsinuk,yearoftest) %>%
   summarise(tspot_pos_prop=sum(tspot_result %in% "Positive")/
               sum(tspot_result %in% c("Positive","Negative")),
             n_tspot_def=sum(tspot_result %in% c("Positive","Negative")),
             qfn_pos_prop=sum(qfngit_result %in% "positive")/
               sum(qfngit_result %in% c("positive","negative")),
             n_qfn_def=sum(qfngit_result %in% c("positive","negative")) ) %>%
-  pivot_longer(!c(ethnicity,age,yearsinuk)) %>%
+  pivot_longer(!c(ethnicity,age,yearsinuk,yearoftest)) %>%
   mutate(test_type=ifelse(grepl("qfn",name),"qfn","tspot"),
-         data_type=ifelse(grepl("pos_prop",name),"positivity","n_test")) %>%
-  select(!name) %>% pivot_wider(names_from = data_type)
+         data_type=ifelse(grepl("pos_prop",name),"prop_pos","n_test")) %>%
+  select(!name) %>% 
+  pivot_wider(names_from=data_type) %>%
+  mutate(n_pos=prop_pos*n_test)
 
-# PLOT
-l_PREDICT_data$yrs_in_uk_cutoff <- 2
+l_PREDICT_data$yrs_in_uk_cutoff <- 5
 l_PREDICT_data$ntest_cutoff <- 2
-l_PREDICT_data$positivity %>%
+l_PREDICT_data$average_lag <- mean(l_PREDICT_data$positivity$yearsinuk[
+                grepl("India|Bangl|Pakis|Afric",l_PREDICT_data$positivity$ethnicity) & 
+                l_PREDICT_data$positivity$yearsinuk<=5])
+l_PREDICT_data$average_testyear <- round(mean(l_PREDICT_data$positivity$yearoftest[
+                              grepl("India|Bangl|Pakis|Afric",l_PREDICT_data$positivity$ethnicity)]))
+
+# aggregated
+l_PREDICT_data$df_aggreg <- l_PREDICT_data$positivity %>%
   filter(grepl("India|Bangl|Pakis|Afric",ethnicity) & 
-           yearsinuk<=l_PREDICT_data$yrs_in_uk_cutoff & yearsinuk>=0) %>%
-  # group_by(age,ethnicity,test_type) %>%
-  # summarise(positivity=mean(positivity,na.rm=T),
-  #           n_test=sum(n_test)) %>%
-  mutate(positivity=ifelse(is.nan(positivity),NA,positivity)) %>% #  | n_test<2
-  group_by(ethnicity,test_type,yearsinuk) %>% # ,yearsinuk
-  arrange(age) %>% # Use fill to propagate last non-NA value
-  mutate(trail_NA=rev(cumsum( rev(n_test) >= l_PREDICT_data$ntest_cutoff )) !=0,
-         roll_mean=rollmean(positivity,fill=NA,k=3)) %>%
+          yearsinuk<=l_PREDICT_data$yrs_in_uk_cutoff) %>%
+  mutate(n_pos=ifelse(is.nan(n_pos),NA,n_pos)) %>%
+  group_by(ethnicity,test_type,age) %>%
+  summarise(n_pos=sum(n_pos,na.rm=T),
+            n_test=sum(n_test),
+            prop_pos=n_pos/n_test) %>%
+  mutate( # trail_NA=rev(cumsum( rev(n_test) >= l_PREDICT_data$ntest_cutoff )) !=0,
+         roll_mean=rollmean(prop_pos,fill=NA,k=3))
+# PLOT
+l_PREDICT_data$df_aggreg %>%
   # Keep rows where after_non_na is TRUE (removes rows after the last non-NA)
-  filter(trail_NA) %>% # arrange(ethnicity,test_type,age) %>%
-ggplot(aes(x=age,y=positivity,group=yearsinuk,
-           color=factor(yearsinuk))) + # factor
+  # filter(trail_NA) %>% 
+ggplot(aes(x=age,y=prop_pos)) +
   facet_grid(ethnicity~test_type) + 
   geom_point(alpha=1/3,aes(size=n_test)) + 
   geom_line(aes(y=roll_mean),linewidth=1) + # geom_smooth(method="loess", se=FALSE) +
-  ggtitle(paste0("positivity (≥",
+  ggtitle(paste0("prop_pos (≥",
                  l_PREDICT_data$ntest_cutoff," tests) for t-since-entry ≤",
                  l_PREDICT_data$yrs_in_uk_cutoff,"yrs immigr.s") ) +
-  # scale_x_continuous(limits=c(10,NA)) +
-  ylab("positivity (1=100%)") +
-  theme_bw() + joint_CoB_UK_params$standard_theme
+  ylab("positivity (1=100%)") + theme_bw() + joint_CoB_UK_params$standard_theme
+
+# aggregate over test types too
+l_PREDICT_data$df_aggreg_eth_age <- l_PREDICT_data$df_aggreg %>%
+  group_by(ethnicity,age) %>%
+  summarise(n_pos=sum(n_pos),
+            n_test=sum(n_test),
+            prop_pos=n_pos/n_test)
+
+l_PREDICT_data$df_aggreg_eth_age %>%
+  mutate(roll_mean=rollmean(prop_pos,fill=NA,k=3)) %>%
+ggplot(aes(x=age,y=prop_pos)) +
+  facet_wrap(~ethnicity) + 
+  geom_point(alpha=1/3,aes(size=n_test)) + 
+  geom_segment(aes(x=age-1/2,xend=age+1/2,y=roll_mean,yend=roll_mean),linewidth=1,color="blue") +
+  ggtitle(paste0("prop_pos (≥",
+                 l_PREDICT_data$ntest_cutoff," tests) for t-since-entry ≤",
+                 l_PREDICT_data$yrs_in_uk_cutoff,"yrs immigr.s") ) +
+  ylab("positivity (1=100%)") + theme_bw() + joint_CoB_UK_params$standard_theme
 if (F) {
-  paste0("output/TB_predict/posit_tsincentr_",
-         l_PREDICT_data$yrs_in_uk_cutoff,"yr_QFN_Tspot.png") %>% 
+  paste0("output/TB_predict/aggreg_posit.png") %>% 
     ggsave(width=32,height=20,units="cm")
-  }
-  
+}
+
+# aggregate into 2.5 yr brackets
+l_PREDICT_data$df_eth_age_2.5yr <- l_PREDICT_data$df_aggreg_eth_age %>%
+  mutate(
+    lower_bracket = floor(age / 2.5), # Lower bracket (e.g., for age 16 → 6 for 15–17.5)
+    upper_bracket = ifelse(age+1<=(lower_bracket+1)*2.5,lower_bracket,lower_bracket+1),
+    lower_weight = ifelse(lower_bracket == upper_bracket, 1, 0.5), # Assign full weight or half
+    upper_weight = 1-lower_weight) %>% # Complementary weight
+  # Expand rows for splitting into two brackets
+  pivot_longer(cols=c("lower_bracket", "upper_bracket"),
+                      names_to="type",values_to="bracket") %>%
+  # Assign weights based on the type of bracket
+  mutate(weight = ifelse(type == "lower_bracket", lower_weight, upper_weight)) %>%
+  # Scale `n_pos` by weight
+  mutate(weighted_n_test = n_test*weight,
+         weighted_n_pos = n_pos*weight) %>%
+  # Aggregate counts by 2.5-year bracket
+  group_by(ethnicity,bracket) %>%
+  summarise(n_pos=sum(weighted_n_pos,na.rm=TRUE),
+            n_test=sum(weighted_n_test,na.rm=TRUE) ) %>%
+  ungroup() %>% rename(age_bracket=bracket) %>%
+  group_by(ethnicity) %>%
+  complete(age_bracket = full_seq(age_bracket, 1),
+           fill = list(n_pos=NA,n_test=NA)) %>%
+  mutate(age=age_bracket*2.5,
+         prop_pos=n_pos/n_test)
+
+# PLOT
+l_PREDICT_data$ntest_cutoff=5
+l_PREDICT_data$df_eth_age_2.5yr %>%
+  mutate(prop_pos_filt=ifelse(n_test<l_PREDICT_data$ntest_cutoff,NA,prop_pos),
+         roll_mean=rollmean(prop_pos_filt,fill=NA,k=3)) %>%
+ggplot(aes(x=age,y=prop_pos_filt)) +
+  facet_wrap(~ethnicity) + 
+  geom_point(alpha=1/3,aes(size=n_test)) + 
+  geom_line(linewidth=1/3,linetype="dashed") +
+  geom_line(aes(y=roll_mean),linewidth=1,color="blue") +
+  ggtitle(paste0("prop_pos (≥",
+                 l_PREDICT_data$ntest_cutoff," tests) for t-since-entry ≤",
+                 l_PREDICT_data$yrs_in_uk_cutoff,"yrs immigr.s") ) +
+  ylab("positivity (1=100%)") + theme_bw() + joint_CoB_UK_params$standard_theme
+if (F) {
+  paste0("output/TB_predict/aggreg_2.5yr_brackets_posit.png") %>% 
+    ggsave(width=32,height=20,units="cm")
+}
+
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # # for n_data=2, take inverse
   # with(list(l=as.matrix(xx %>% filter(grepl("India",eth) & preval_id==2820) %>%
   #                         ungroup() %>% select(incid_const_Lf,incid_const_Ls,n_case))), 

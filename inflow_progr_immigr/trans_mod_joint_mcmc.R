@@ -8,13 +8,14 @@
 # should we use an initial condition for 1975?
 # should census data of 1981 be adjusted by subtracting 1975-1980 immigration
 flag_init_cond=F; flag_init_cond_corr=F
-all_adj_params <- c("p_F",               # 1
+all_adj_params <- c("p_F",             # 1
                     "sigma_F",           # 2
                     "slowprogr_baseval", # 3
                     "slow_progr_expdep", # 4
                     "k_recov",           # 5
                     "k_TB_death",        # 6
-                    "foi_init")          # 7 (7-10)
+                    "foi_init",          # 7 (7-10)         
+                    "foi_uk")            # 11
 fit_param_names <- grep("p_F|sigma|slow|foi",all_adj_params,value=T) # |foi
 # shld params be re-created or loaded from file?
 create_params_from_scratch=F
@@ -38,11 +39,12 @@ l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type="age",
 # SET MCMC params
 # LAST accepted iter from mcmc
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
-    niter=1e3,
+    niter=100,
     type=c("manual","last_mcmc")[2],
     df_mcmc = if (exists("df_mcmc_params")) {df_mcmc_params} else {NA},
-    prior_means=c(0.1566,0.1321,0.2909,
-      c(0.01019,0.006069,0.006849,0.01113), 1/10 ), # "foi_uk"=
+    prior_means=as.numeric(unlist(l_singlerun_params[joint_CoB_UK_params$fit_param_names])),
+    # c(0.1566,0.1321,0.2909,
+    #  c(0.01019,0.006069,0.006849,0.01113), 1/10 ), # "foi_uk"=
     joint_params = joint_CoB_UK_params, # $fit_param_names,
     folder_path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/",
     cntr_names = names(l_cntr_spec_params),
@@ -78,11 +80,11 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
 # RUN THE LOOP
 tic()
 df_mcmc_params <- fcn_run_mcmc(
-                   df_prev=df_mcmc_params, # NULL, #  
+                   df_prev=df_mcmc_params, # NULL, # 
                    list_mcmc_params = l_mcmc_loop, # contains run length too
                    joint_params = joint_CoB_UK_params,
                    # !!!! FULL DATASET OR TRUNCATED?
-                   list_ets_data=l_data$l_ets_plot_multi_cntr, # l_ets_truncated 
+                   list_data=l_data,
                    list_cntr_spec=l_cntr_spec_params,
                    print_freq_every_nth = c(1,10), # show every nth acc / rejected parsets
                    print_flags_acc_rej=c(T,T) )
@@ -119,7 +121,7 @@ _slowprog1e-06,krecov0.5,kTBdeath0_FOIcovar_pre1975immgrad_infUnif_tSTem7.5.Rdat
 # trace LLH of accepted parsets
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 180 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 3100 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
@@ -130,11 +132,12 @@ l_mcmc_loop <- fcn_appendto_l_mcmc_loop(
                     df_mcmc_results = df_mcmc_params,
                     joint_par=joint_CoB_UK_params)
 # create folder
+if (!is.null(l_mcmc_loop$Rdata_filename)) {
 dir.create(path = l_mcmc_loop$full_path)
 # move Rdata file into folder
 file.rename(from=paste0(l_mcmc_loop$folder_path,l_mcmc_loop$Rdata_filename),
             to = paste0(l_mcmc_loop$full_path,l_mcmc_loop$Rdata_filename))
-
+}
 # autocorrelation plot
 png(paste0(l_mcmc_loop$full_path,"autocorr.png"),
       width=33,height=23,units="cm",res=100)
@@ -143,9 +146,10 @@ autocorr.plot(as.mcmc(df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),1:8] %>%
 dev.off()
 
 # effective sample size
-with(list(n_step=30),
-lapply(0:70, function(x)
-effectiveSize(as.mcmc(df_mcmc_params[-(1:((x+1)*n_step)),1:7])) ) %>%
+with(list(n_step=50),
+lapply(0:50, function(x)
+effectiveSize(as.mcmc(
+  df_mcmc_params[-(1:((x+1)*n_step)),1:length(unlist(l_mcmc_loop$priors$means))])) ) %>%
   bind_rows() %>% mutate(n_it=row_number()*n_step) %>%
   pivot_longer(!n_it) %>%
 ggplot(aes(x=n_it,y=value)) + facet_wrap(~name,scales="free_y") +
@@ -284,7 +288,7 @@ if (F) {
 fcn_plot_multiple_joint_fits(list_post_sample_results = l_mcmc_loop$l_post_sample_results,
                              list_ets_data=l_data$l_ets_plot_multi_cntr,
                              joint_params=joint_CoB_UK_params,
-                             llh_label_y=0.9,hjust_val = 0.05,
+                             llh_label_y=0.9,hjust_val=0.05,
                              sel_var="age", x_var="year",
                              facet_2nd_var="age",k_age=13,
                              flag_ets_line=T,flag_aggreg_age=T,

@@ -395,6 +395,11 @@ rm(create_params_from_scratch,all_adj_params,fit_param_names)
 
 joint_CoB_UK_params <- joint_CoB_UK_params[!duplicated(names(joint_CoB_UK_params))]
 
+# load TB predict
+load("output/TB_predict/l_PREDICT_data.Rdata")
+l_data$TB_predict$df_eth_age_2.5yr <- l_PREDICT_data$df_eth_age_2.5yr
+l_data$TB_predict$df_eth_age_yrly <- l_PREDICT_data$df_aggreg_eth_age
+
 } else {
   
   load("inflow_progr_immigr/inputs.Rdata")
@@ -438,6 +443,7 @@ for (cntr_name in names(l_cntr_spec_params) ) {
     joint_CoB_UK_params$fit_param_names <- fit_param_names
     
     # fixed params
+    joint_CoB_UK_params$all_adj_params <- all_adj_params
     joint_CoB_UK_params$fixed_param_vals <- as.list(rep(1,length(setdiff(all_adj_params,fit_param_names))))
     names(joint_CoB_UK_params$fixed_param_vals) <- setdiff(all_adj_params,fit_param_names)
       
