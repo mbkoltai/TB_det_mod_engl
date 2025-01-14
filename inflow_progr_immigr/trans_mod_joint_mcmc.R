@@ -39,7 +39,7 @@ l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type="age",
 # SET MCMC params
 # LAST accepted iter from mcmc
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
-    niter=100,
+    niter=1e3,
     type=c("manual","last_mcmc")[2],
     df_mcmc = if (exists("df_mcmc_params")) {df_mcmc_params} else {NA},
     prior_means=as.numeric(unlist(l_singlerun_params[joint_CoB_UK_params$fit_param_names])),
