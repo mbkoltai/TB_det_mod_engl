@@ -16,7 +16,7 @@ all_adj_params <- c("p_F",             # 1
                     "k_TB_death",        # 6
                     "foi_init",          # 7 (7-10)         
                     "foi_uk")            # 11
-fit_param_names <- grep("p_F|sigma|slow|foi",all_adj_params,value=T) # |foi
+fit_param_names <- grep("p_F|sigma|slow_progr_expdep|foi",all_adj_params,value=T) # |foi
 # shld params be re-created or loaded from file?
 create_params_from_scratch=F
 # create params
@@ -39,7 +39,7 @@ l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type="age",
 # SET MCMC params
 # LAST accepted iter from mcmc
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
-    niter=1e3,
+    niter=5e3,
     type=c("manual","last_mcmc")[2],
     df_mcmc = if (exists("df_mcmc_params")) {df_mcmc_params} else {NA},
     prior_means=as.numeric(unlist(l_singlerun_params[joint_CoB_UK_params$fit_param_names])),
@@ -121,7 +121,7 @@ _slowprog1e-06,krecov0.5,kTBdeath0_FOIcovar_pre1975immgrad_infUnif_tSTem7.5.Rdat
 # trace LLH of accepted parsets
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 3100 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 600 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
@@ -146,7 +146,7 @@ autocorr.plot(as.mcmc(df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),1:8] %>%
 dev.off()
 
 # effective sample size
-with(list(n_step=50),
+with(list(n_step=30),
 lapply(0:50, function(x)
 effectiveSize(as.mcmc(
   df_mcmc_params[-(1:((x+1)*n_step)),1:length(unlist(l_mcmc_loop$priors$means))])) ) %>%
@@ -252,7 +252,7 @@ l_mcmc_loop$l_post_sample_results <- fcn_sample_poster_run_sims(
   joint_pars=joint_CoB_UK_params,
   list_mcmc_loop = l_mcmc_loop,
   list_cntr_spec_params = l_cntr_spec_params,
-  list_ets_data = l_data$l_ets_plot_multi_cntr )
+  list_data = l_data )
 
 # PLOT by TIME SINCE ENTRY (facets by year, x-axis t since entry)
 fcn_plot_multiple_joint_fits(sel_var="n_t_5yr",

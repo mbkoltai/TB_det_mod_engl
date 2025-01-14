@@ -51,11 +51,11 @@ if (F) {
 # assign fitting params from MCMC sampling (mean of last n / range of rows)...
 if (F) {
   l_singlerun_params <- fcn_assign_single_paramvect_from_mcmc(
-    datafr_mcmc = df_mcmc_params,
+    datafr_mcmc = df_mcmc_params, # dim(df_mcmc_params)
     joint_param = joint_CoB_UK_params,
     cntr_names = names(l_cntr_spec_params),
     sel_opt=list("type"=c("last_n","range")[1],
-                  "n_sel"=200)) # ,"min_max"=c(700,1000)
+                  "n_sel"=200))
 }
 
 # age-dependent infectiousness
@@ -94,10 +94,11 @@ fcn_plot_tsince_age_Ltype(
   plot_opts = list(standard_theme=joint_CoB_UK_params$standard_theme,
     point_alpha_val=1/3,point_size=1) )
 
-if (F) {
+if (T) {
   paste0( l_singlerun_params$full_path,
            c("age","n_t_5yr")[k_var],"_L_type.png",collapse="") %>% 
-    ggsave(width=44,height=22,units="cm")   }
+    ggsave(width=44,height=22,units="cm")   
+  }
 })
 
 ########################## ########################## ##########################
@@ -115,7 +116,7 @@ fcn_plot_joint_fit(sel_var=sel_plot_var,
                    list_cntr_spec_params=l_cntr_spec_params,
                    log_flag=F)
 # SAVE
-if (F) {
+if (T) {
   with(l_singlerun_params, paste0(l_singlerun_params$full_path, 
               "joint_fit_",sel_plot_var,".png")) %>% # _LOG
     ggsave(width=44,height=22,units="cm")
@@ -126,10 +127,11 @@ if (F) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # simulate/plot ONE ETHNIC GROUP group -------------------
 
+for (k_x in 1:4) {
 l_singlerun_params$l_joint_fit_captions$x_sel=c("India",
                                                 "Pakistan",
                                                 "Bangladesh",
-                                                "Sub_Saharan_Africa")[3]
+                                                "Sub_Saharan_Africa")[1]
 tic()
 l_singlerun_params$l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
   sel_eth = l_singlerun_params$l_joint_fit_captions$x_sel,
@@ -153,12 +155,14 @@ fcn_CoB_prevalence_plot(
   plot_params=l_singlerun_params$l_plot_preval,
   joint_params=joint_CoB_UK_params)
 
-if (F) {
+if (T) {
   with(l_singlerun_params, paste0(full_path,
                            l_joint_fit_captions$x_sel,"_",
                            l_plot_preval$var_name,"_preval_",
                            l_plot_preval$plot_type, ".png",collapse="")) %>%
     ggsave(width=44,height=22,units="cm")
+}
+
 }
 
 # dynamic prevalences in each age group
@@ -173,7 +177,8 @@ do.call(rbind,
              var=joint_CoB_UK_params$var_types[x]) ))) %>%
   pivot_longer(!c(time,var),names_to = "agegr") %>% 
   mutate(agegr=as.numeric(gsub("V","",agegr))) %>%
-    filter(agegr %% 3==0 & !var %in% "I") %>%
+  filter(agegr %% 3==0 & !var %in% "I") %>%
+  mutate(agegr=agegr*2.5) %>%
 ggplot(aes(x=time,y=100*value,group=var,colour=var)) + 
   facet_wrap(~agegr) + # ,scales = "free_y"
   geom_line(linewidth=3/4) + ylab("% popul") +
@@ -182,8 +187,8 @@ ggplot(aes(x=time,y=100*value,group=var,colour=var)) +
 # 
 if (F) {
   with(l_singlerun_params, paste0(full_path, 
-                           l_joint_fit_captions$x_sel,"_",
-                           "dyn_preval.png",collapse="")) %>%
+                           "dyn_preval_",l_joint_fit_captions$x_sel,
+                           ".png",collapse="")) %>%
     ggsave(width=44,height=22,units="cm")
 }
 

@@ -91,7 +91,7 @@ for (sel_eth_group in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
       d_age=joint_CoB_UK_params$age_resol,
       p_F=0.37,
       sigma_F=2/5, 
-      slowprogr_baseval=11/1e4, 
+      slowprogr_baseval=1e-4, 
       slow_progr_expdep=0.12,
       foi_init=7/100,
       k_recov=1/2, # recovery from TB
@@ -447,9 +447,12 @@ for (cntr_name in names(l_cntr_spec_params) ) {
     joint_CoB_UK_params$fixed_param_vals <- as.list(rep(1,length(setdiff(all_adj_params,fit_param_names))))
     names(joint_CoB_UK_params$fixed_param_vals) <- setdiff(all_adj_params,fit_param_names)
       
-    # joint_CoB_UK_params[
-    # grep(pattern = "foi",with(joint_CoB_UK_params,
-    # setdiff(all_adj_params,fit_param_names)),value=T,invert=T)]
+    for (k_par in c("k_recov","slowprogr_baseval","k_TB_death")) {
+    if (any(grepl(k_par,names(joint_CoB_UK_params$fixed_param_vals)))) {
+      joint_CoB_UK_params$fixed_param_vals[[k_par]]=c("k_recov"=1/2,"slowprogr_baseval"=1e-5,"k_TB_death"=0)[k_par]
+    }
+    }
+  rm(k_par)
   
   # SET FOI by CoBs
   if (any( grepl("foi", names(joint_CoB_UK_params$fixed_param_vals) ) )) {

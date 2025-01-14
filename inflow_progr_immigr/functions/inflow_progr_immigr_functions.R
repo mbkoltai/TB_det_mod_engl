@@ -2576,7 +2576,7 @@ fcn_sample_poster_run_sims <- function(sample_size,
          joint_pars,
          list_mcmc_loop,
          list_cntr_spec_params,
-         list_ets_data,
+         list_data,
          list_foi_estimates=NA) {
   
   list_post_sample <- list()
@@ -2619,7 +2619,8 @@ fcn_sample_poster_run_sims <- function(sample_size,
       fit_params=ll_post,
       model_type=list_mcmc_loop$CoB_model_type,
       list_cntr_spec_params=list_cntr_spec_params,
-      list_ets_all_cntrs=list_ets_data,
+      # list_ets_all_cntrs=list_ets_data,
+      list_data = list_data,  
       flag_reshape = T)
     
     list_post_sample$sols[[list_post_sample$k_ct]] = bind_rows(
