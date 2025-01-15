@@ -85,7 +85,7 @@ unlist(lapply(l_singlerun_params$l_incid_age_tfrom_imm, `[[`, "LLH")) %>% sum()
 # BARPLOT of TSE/AGE, fill by latent type
 
 local({
-k_var=1
+k_var=2
 fcn_plot_tsince_age_Ltype(
   list_singlerun_params = l_singlerun_params,
   sel_var = c("age","n_t_5yr")[k_var],
@@ -105,7 +105,7 @@ if (T) {
 # LINE PLOT
 
 local({
-  sel_plot_var<-c("n_t_5yr","age")[2]
+  sel_plot_var<-c("n_t_5yr","age")[1]
 # PLOT case numbers for ALL ETHNs by years-since-entry
 fcn_plot_joint_fit(sel_var=sel_plot_var,
                    list_incid_age_tfrom_imm=l_singlerun_params$l_incid_age_tfrom_imm,
@@ -127,11 +127,12 @@ if (T) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # simulate/plot ONE ETHNIC GROUP group -------------------
 
+local({
 for (k_x in 1:4) {
 l_singlerun_params$l_joint_fit_captions$x_sel=c("India",
                                                 "Pakistan",
                                                 "Bangladesh",
-                                                "Sub_Saharan_Africa")[1]
+                                                "Sub_Saharan_Africa")[k_x]
 tic()
 l_singlerun_params$l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_model(
   sel_eth = l_singlerun_params$l_joint_fit_captions$x_sel,
@@ -157,12 +158,11 @@ fcn_CoB_prevalence_plot(
 
 if (T) {
   with(l_singlerun_params, paste0(full_path,
-                           l_joint_fit_captions$x_sel,"_",
                            l_plot_preval$var_name,"_preval_",
-                           l_plot_preval$plot_type, ".png",collapse="")) %>%
+                           l_plot_preval$plot_type, "_",
+                           l_joint_fit_captions$x_sel,
+                            ".png",collapse="")) %>%
     ggsave(width=44,height=22,units="cm")
-}
-
 }
 
 # dynamic prevalences in each age group
@@ -185,14 +185,19 @@ ggplot(aes(x=time,y=100*value,group=var,colour=var)) +
   ggtitle(l_singlerun_params$l_joint_fit_captions$x_sel) +
   theme_bw() + joint_CoB_UK_params$standard_theme )
 # 
-if (F) {
+if (T) {
   with(l_singlerun_params, paste0(full_path, 
                            "dyn_preval_",l_joint_fit_captions$x_sel,
                            ".png",collapse="")) %>%
     ggsave(width=44,height=22,units="cm")
 }
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+
+} # end of forloop
+}) # end of local
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # plot fit for ONE ETHNIC group (in UK)
 fcn_plot_single_ethn_fit_tsince_age(
   df_incid=l_singlerun_params$l_incid_age_tfrom_imm$l_sol,

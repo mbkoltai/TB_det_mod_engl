@@ -39,7 +39,7 @@ l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type="age",
 # SET MCMC params
 # LAST accepted iter from mcmc
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
-    niter=5e3,
+    niter=500,
     type=c("manual","last_mcmc")[2],
     df_mcmc = if (exists("df_mcmc_params")) {df_mcmc_params} else {NA},
     prior_means=as.numeric(unlist(l_singlerun_params[joint_CoB_UK_params$fit_param_names])),
@@ -108,7 +108,7 @@ if (T) {
 
 if (F){
   Rdata_filename <- gsub("\n","",
-  "pF0.16_sigmaF0.12_slowexp0.34_IND0.01_PAK0.0063_BGD0.026_SSAfr0.011
+  "pF0.26_sigmaF0.23_slowexp0.32_IND0.087_PAK0.00087_BGD0.00092_SSAfr0.00061_pF0.0011
 _slowprog1e-06,krecov0.5,kTBdeath0_FOIcovar_pre1975immgrad_infUnif_tSTem7.5.Rdata")
   load(paste0(l_mcmc_loop$folder_path,Rdata_filename))
   l_mcmc_loop$Rdata_filename <- Rdata_filename; rm(Rdata_filename)
@@ -121,7 +121,7 @@ _slowprog1e-06,krecov0.5,kTBdeath0_FOIcovar_pre1975immgrad_infUnif_tSTem7.5.Rdat
 # trace LLH of accepted parsets
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 600 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 4e3 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
@@ -227,6 +227,7 @@ plot(100*(1:nrow(df_mcmc_params))/df_mcmc_params$n_it,
 abline(h=c(0,23),col="red") #,ylim=c(0,1)  ,log="y"
 dev.off()
 }
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # correlations? scatter plots
 

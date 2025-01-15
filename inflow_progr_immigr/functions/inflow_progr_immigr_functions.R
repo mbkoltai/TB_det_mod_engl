@@ -1659,7 +1659,7 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
       dLsdom_dt <- inflow_Ls_volume + as.numeric( K_age_sparse %*% Lsdom_vect + 
                           (K_emigr_scalefact*diag_K_emigr + 
                              diag_K_death + diag_K_progr_slow)*Lsdom_vect ) + 
-                    (1-p_F)*foi_uk*foi_init*C_M_inf_vect_rep*Sdom_vect
+                    (1-p_F)*foi_uk*C_M_inf_vect_rep*Sdom_vect
       dLfdom_dt <- inflow_Lf_volume + as.numeric( K_age_sparse %*% Lfdom_vect + 
                           (K_emigr_scalefact*diag_K_emigr + 
                              diag_K_death + diag_K_progr_fast)*Lfdom_vect ) + 

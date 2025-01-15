@@ -496,6 +496,25 @@ if (F) {
     ggsave(width=32,height=20,units="cm")
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# contact matrix rescaling for foreign born populs
+# age structure is not like in the whole UK or country of origin
+# take UK cont matr -> divide it by popul sizes to get *per capita* (contactee)
+# multiply it back by popul sizes of given ethnicity
+
+with(l_data$l_ONS_data, 
+  bind_rows(ons_2011_ethn_age_ROB %>% mutate(year=2011), 
+            ons_2021_ethn_age_ROB %>% mutate(year=2021))) %>%
+  filter((grepl("Bangl|India|Sahara|Pakist",Ethnicity) & 
+         grepl("foreign",ROB)) | (grepl("White",Ethnicity) & 
+         grepl("UK",ROB)) ) %>%
+  group_by(Ethnicity,year) %>%
+  mutate(prop=value/sum(value)) %>%
+ggplot(aes(x=agegroup,y=prop*100,group=year,color=factor(year))) + 
+  facet_wrap(~Ethnicity) + geom_line() + 
+  xlab("") + ylab("% pop") +
+  theme_bw() + joint_CoB_UK_params$standard_theme
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
