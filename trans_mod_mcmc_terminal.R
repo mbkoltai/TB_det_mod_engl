@@ -72,7 +72,7 @@ init_guess = c(    "p_F"=command_arg_vals[["p_F"]], # 0.23
                     "foi_init_Pakistan"=command_arg_vals[["foi_PAK"]], # 0.33
                     "foi_init_Bangladesh"=command_arg_vals[["foi_BGD"]], # 0.08
                     "foi_init_Sub_Saharan_Africa"=command_arg_vals[["foi_SSA"]], # 0.25
-                    "foi_uk"=command_arg_vals[["foi_uk_scaling"]]
+                    "foi_uk"=command_arg_vals[["foi_uk"]]
                     )
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -101,9 +101,10 @@ if ("fast_emigr_pre2004_scalefact" %in% names(command_arg_vals)) {
 
 # total inflows before 1975: *same* as in 1975, *zero*, or *gradually increasing*
 # from starting point of (England simul) 
+inflow_types <- c("same","zero","grad")
+
 for (k_inflow in paste0("inflow_", c("IND","PAK", "BGD", "SSA") ) ) {
   if (k_inflow %in% names(command_arg_vals)) {
-   inflow_types <- c("same","zero","grad")
     print(paste0(k_inflow,": ", inflow_types[command_arg_vals[[k_inflow]]]))
     
     cntr_name <- c("IND"="India","PAK"="Pakistan",
@@ -115,6 +116,7 @@ for (k_inflow in paste0("inflow_", c("IND","PAK", "BGD", "SSA") ) ) {
    # name
     l_cntr_spec_params[[cntr_name]]$assumed_imm_flow <- inflow_types[command_arg_vals[[k_inflow]]]
     
+    print(round(rowSums(l_cntr_spec_params[[cntr_name]]$m_inflow_total_volumes)))
   }
   
 }
@@ -170,10 +172,15 @@ joint_CoB_UK_params$vect_infness <- with(list(
 
 # START MCMC
 if (T) {
+  
+  print("prior means:")
+  print(init_guess[grep(paste0(c(joint_CoB_UK_params$fit_param_names),collapse="|"),
+                        names(init_guess),value=T)])
+  
 # set up all MCMC params
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     niter=command_arg_vals[["niter"]],
-    type=c("manual","last_mcmc")[ command_arg_vals[["mcmc_type"]] ],
+    type=c("manual","last_mcmc")[command_arg_vals[["mcmc_type"]] ],
     df_mcmc = NA,
     prior_means=init_guess[grep(paste0(c(joint_CoB_UK_params$fit_param_names),collapse="|"),
                       names(init_guess),value=T)],

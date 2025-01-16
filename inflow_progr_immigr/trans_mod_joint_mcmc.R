@@ -33,6 +33,21 @@ l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type="age",
                             list_ets=l_data$l_ets_plot_multi_cntr)
 }
 
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# unlist(l_singlerun_params[joint_CoB_UK_params$fit_param_names])
+# colMeans(tail(df_mcmc_params %>% select(contains(joint_CoB_UK_params$all_adj_params)),100))
+# c( setNames( values, unlist(lapply(joint_CoB_UK_params$fit_param_names,
+#                   function(x) if (grepl("foi",x)) {rep(x,4)} else {x}) ) ))
+
+
+### ### ### ### ### ### ### ### ### ### ### ### 
+# # variable infectiousness by age
+# joint_CoB_UK_params$vect_infness <- with(list(
+#   xval=0:(joint_CoB_UK_params$n_age-1), ymin=1/20,x_half=8,k=4),
+#   ymin + (1-ymin)*((max(xval)^k+x_half^k)/max(xval)^k)*(xval^k)/(xval^k+x_half^k))
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 #
@@ -63,18 +78,6 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
                  "start"=2,
                  "max_scaling"=10)
   )
-
-# unlist(l_singlerun_params[joint_CoB_UK_params$fit_param_names])
-# colMeans(tail(df_mcmc_params %>% select(contains(joint_CoB_UK_params$all_adj_params)),100))
-# c( setNames( values, unlist(lapply(joint_CoB_UK_params$fit_param_names,
-#                   function(x) if (grepl("foi",x)) {rep(x,4)} else {x}) ) ))
-
-
-### ### ### ### ### ### ### ### ### ### ### ### 
-# # variable infectiousness by age
-# joint_CoB_UK_params$vect_infness <- with(list(
-#   xval=0:(joint_CoB_UK_params$n_age-1), ymin=1/20,x_half=8,k=4),
-#   ymin + (1-ymin)*((max(xval)^k+x_half^k)/max(xval)^k)*(xval^k)/(xval^k+x_half^k))
 
 ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN THE LOOP
@@ -108,9 +111,9 @@ if (T) {
 
 if (F){
   # FILENAME
-  Rdata_filename <- grep(pattern = "slowprog1e-05",
+  Rdata_filename <- grep(pattern = "slowprog1e-06",
        list.files(path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const", 
-             pattern = ".Rdata",full.names = T),value = T)
+             pattern = ".Rdata",full.names = T),value = T)[1]
   # LOAD
   load(paste0(Rdata_filename)) # l_mcmc_loop$folder_path,
   l_mcmc_loop$Rdata_filename <- Rdata_filename; rm(Rdata_filename)
