@@ -39,7 +39,7 @@ l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type="age",
 # SET MCMC params
 # LAST accepted iter from mcmc
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
-    niter=1e4,
+    niter=1e3,
     type=c("manual","last_mcmc")[2],
     df_mcmc = if (exists("df_mcmc_params")) {df_mcmc_params} else {NA},
     prior_means=as.numeric(unlist(l_singlerun_params[joint_CoB_UK_params$fit_param_names])),
@@ -107,10 +107,12 @@ if (T) {
 # read in results from existing run
 
 if (F){
-  Rdata_filename <- gsub("\n","",
-  "pF0.26_sigmaF0.23_slowexp0.32_IND0.087_PAK0.00087_BGD0.00092_SSAfr0.00061_pF0.0011
-_slowprog1e-06,krecov0.5,kTBdeath0_FOIcovar_pre1975immgrad_infUnif_tSTem7.5.Rdata")
-  load(paste0(l_mcmc_loop$folder_path,Rdata_filename))
+  # FILENAME
+  Rdata_filename <- grep(pattern = "slowprog1e-05",
+       list.files(path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const", 
+             pattern = ".Rdata",full.names = T),value = T)
+  # LOAD
+  load(paste0(Rdata_filename)) # l_mcmc_loop$folder_path,
   l_mcmc_loop$Rdata_filename <- Rdata_filename; rm(Rdata_filename)
 }
 
@@ -121,7 +123,7 @@ _slowprog1e-06,krecov0.5,kTBdeath0_FOIcovar_pre1975immgrad_infUnif_tSTem7.5.Rdat
 # trace LLH of accepted parsets
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 800 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 10 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
@@ -135,8 +137,9 @@ l_mcmc_loop <- fcn_appendto_l_mcmc_loop(
 if (!is.null(l_mcmc_loop$Rdata_filename)) {
 dir.create(path = l_mcmc_loop$full_path)
 # move Rdata file into folder
-file.rename(from=paste0(l_mcmc_loop$folder_path,l_mcmc_loop$Rdata_filename),
-            to = paste0(l_mcmc_loop$full_path,l_mcmc_loop$Rdata_filename))
+file.rename(from=paste0(l_mcmc_loop$Rdata_filename), # l_mcmc_loop$folder_path,
+            to = paste0(l_mcmc_loop$full_path,
+                        tail(strsplit(l_mcmc_loop$Rdata_filename,split = "/")[[1]],1)) )
 }
 # autocorrelation plot
 png(paste0(l_mcmc_loop$full_path,"autocorr.png"),
@@ -146,14 +149,14 @@ autocorr.plot(as.mcmc(df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),1:8] %>%
 dev.off()
 
 # effective sample size
-with(list(n_step=30),
-lapply(0:50, function(x)
+with(list(n_step=30,n_r=nrow(df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),])),
+lapply(0:(0.8*n_r/n_step), function(x)
 effectiveSize(as.mcmc(
   df_mcmc_params[-(1:((x+1)*n_step)),1:length(unlist(l_mcmc_loop$priors$means))])) ) %>%
   bind_rows() %>% mutate(n_it=row_number()*n_step) %>%
   pivot_longer(!n_it) %>%
 ggplot(aes(x=n_it,y=value)) + facet_wrap(~name,scales="free_y") +
-  geom_line() + ylab("ESS") +
+  geom_line() + ylab("ESS") + scale_y_continuous(limits = c(0,NA)) +
   theme_bw() + joint_CoB_UK_params$standard_theme )
 if (F) {
   paste0(l_mcmc_loop$full_path,"ESS_plot.png") %>%
@@ -172,7 +175,7 @@ if (F) {
   dev.off()
 }
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # caterpillar plot ---------------
 
 fcn_caterpillar_plot(datafr_mcmc = df_mcmc_params,
