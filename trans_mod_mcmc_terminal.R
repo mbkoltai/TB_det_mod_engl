@@ -193,10 +193,11 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
                       "slow_progr_expdep"=command_arg_vals[["slowprogrexpdep_uplim"]] ), 
     l_step_size=list(sd_scale=1,rel_step_size_scalar=command_arg_vals[["rel_step_size"]]),
     # COVAR matrix settings
-    l_covar=list( covar_use_flag=c(T,F)[command_arg_vals[["covar_use_flag"]] ],
+    l_covar=list( covar_use_flag=command_arg_vals[["covar_use_flag"]]==1,
   	              covar_start=command_arg_vals[["covar_start"]], # 100,200
-                  block_covar=ifelse("block_covar" %in% names(command_arg_vals),
-                      command_arg_vals[["block_covar"]]==1,F), # if T then NO covariance btwn FOIs
+                  block_covar=F, # if T then NO covariance btwn FOIs
+                  # ifelse("block_covar" %in% names(command_arg_vals),
+                  # command_arg_vals[["block_covar"]]==1,F)
   	              covar_range=command_arg_vals[["covar_range"]], # 50,100
   	              covar_def_weight=command_arg_vals[["covar_def_weight"]], # 0.05
                   min_eig_val=1e-8,
@@ -209,6 +210,11 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     		    "max_scaling"=command_arg_vals[["adapt_max_scaling"]]))
 
 # message("l_mcmc_loop created")
+print("l_mcmc_loop$l_covar$block_covar:")
+print(l_mcmc_loop$l_covar$block_covar)
+##
+print("l_mcmc_loop$l_covar$covar_use_flag:")
+print(l_mcmc_loop$l_covar$covar_use_flag)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # RUN
