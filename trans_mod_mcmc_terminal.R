@@ -69,11 +69,11 @@ init_guess = c(    "p_F"=command_arg_vals[["p_F"]], # 0.23
                     "slow_progr_expdep"=command_arg_vals[["slow_progr_expdep"]], # 0.1
                     "k_recov"=command_arg_vals[["k_recov"]],
                     "k_TB_death"=command_arg_vals[["k_TB_death"]],
+                    "foi_uk"=command_arg_vals[["foi_uk"]],
                     "foi_init_India"=command_arg_vals[["foi_IND"]], # 0.3
                     "foi_init_Pakistan"=command_arg_vals[["foi_PAK"]], # 0.33
                     "foi_init_Bangladesh"=command_arg_vals[["foi_BGD"]], # 0.08
-                    "foi_init_Sub_Saharan_Africa"=command_arg_vals[["foi_SSA"]], # 0.25
-                    "foi_uk"=command_arg_vals[["foi_uk"]]
+                    "foi_init_Sub_Saharan_Africa"=command_arg_vals[["foi_SSA"]] # 0.25
                     )
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
