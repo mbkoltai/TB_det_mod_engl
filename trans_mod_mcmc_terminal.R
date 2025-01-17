@@ -188,7 +188,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     joint_params = joint_CoB_UK_params, # $fit_param_names,
     folder_path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/",
     cntr_names = names(l_cntr_spec_params),
-    lower_lim_pars=c("k_recov"=command_arg_vals[["krecov_lowlim"]]),
+    lower_lim_pars=NA,
     upper_lim_pars=c("p_F"=command_arg_vals[["p_F_uplim"]],
                       "slow_progr_expdep"=command_arg_vals[["slowprogrexpdep_uplim"]] ), 
     unif_distr_max=c("foi_init"=1,"foi_uk"=1,"p_F"=1,"slow_progr_expdep"=1,"sigma_F"=1),
