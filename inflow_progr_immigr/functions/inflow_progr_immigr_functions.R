@@ -2234,9 +2234,9 @@ fcn_plot_mcmc_posterior_histogr <- function(datafr_mcmc,
     -(1:list_mcmc$n_burn_in),c(list_mcmc$fit_col_names,"n_it")] %>%
     select(!contains("LLH")) %>% 
     pivot_longer(!n_it) %>% 
-    mutate(value=ifelse(grepl("slowprogr_baseval|sigma_F",name),1/value,value), 
-           name=ifelse(grepl("slowprogr_baseval",name),"1/σ_S",name),
-           name=ifelse(grepl("sigma_F",name),"1/σ_F",name)) %>%
+    mutate(# value=ifelse(grepl("slowprogr_baseval|sigma_F",name),1/value,value), 
+           name=ifelse(grepl("slowprogr_baseval",name),"σ_S",name),
+           name=ifelse(grepl("sigma_F",name),"σ_F",name)) %>%
     # select(!c(slowprogr_baseval,sigma_F)) %>%
     group_by(name) %>% 
     summarise(mean=mean(value),
@@ -2250,10 +2250,10 @@ df_plot <- datafr_mcmc[-(1:list_mcmc$n_burn_in),] %>%
     # select(!c(LLH_sum,post_LLH)) %>%
     select(!contains("LLH")) %>%
     pivot_longer(!n_it) %>%
-    mutate(value=ifelse(grepl("slowprogr_baseval|sigma_F",name),1/value,value), 
-           name=ifelse(grepl("slowprogr_baseval",name),"1/σ_S",name),
-           name=ifelse(grepl("sigma_F",name),"1/σ_F",name)) %>%
-    filter(name %in% c("1/σ_F","1/σ_S",
+    mutate( # value=ifelse(grepl("slowprogr_baseval|sigma_F",name),1/value,value), 
+           name=ifelse(grepl("slowprogr_baseval",name),"σ_S",name),
+           name=ifelse(grepl("sigma_F",name),"σ_F",name)) %>%
+    filter(name %in% c("σ_F","σ_S",
                   setdiff(list_mcmc$fit_col_names,"slowprogr_baseval"))) %>%
     mutate(name=factor(name,levels=unique(name)))
 
@@ -2267,9 +2267,9 @@ df_plot <- datafr_mcmc[-(1:list_mcmc$n_burn_in),] %>%
     # mutate(n=1,`1/σ_S`=1/slowprogr_baseval,`1/σ_F`=1/sigma_F) %>% 
     # select(!c(slowprogr_baseval,sigma_F)) %>% # select(!contains("sigma")) %>% 
     pivot_longer(!n,values_to="prior_val") %>%
-    mutate(prior_val=ifelse(grepl("slowprogr_baseval|sigma_F",name),1/prior_val,prior_val), 
-           name=ifelse(grepl("slowprogr_baseval",name),"1/σ_S",name),
-           name=ifelse(grepl("sigma_F",name),"1/σ_F",name)) %>%
+    mutate(# prior_val=ifelse(grepl("slowprogr_baseval|sigma_F",name),1/prior_val,prior_val), 
+           name=ifelse(grepl("slowprogr_baseval",name),"σ_S",name),
+           name=ifelse(grepl("sigma_F",name),"σ_F",name)) %>%
     mutate(prior_val=signif(prior_val,3),
       name=factor(name,levels=unique(name))),
     df_vline_post), 
