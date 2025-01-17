@@ -64,7 +64,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     folder_path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/",
     cntr_names = names(l_cntr_spec_params),
     upper_lim_pars = c("p_F"=1,"slow_progr_expdep"=0.5,"foi_init"=10), # 
-    lower_lim_pars = c("k_recov"=1/3),
+    lower_lim_pars = NA, # c("k_recov"=1/3)
     l_step_size=list(sd_scale=1,rel_step_size_scalar=1/30),
     # COVAR matrix
     l_covar=list(covar_use_flag=T,
@@ -113,7 +113,7 @@ if (F){
   # FILENAME
   Rdata_filename <- grep(pattern = "slowprog1e-06",
        list.files(path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const", 
-             pattern = ".Rdata",full.names = T),value = T)[1]
+             pattern = ".Rdata",full.names=T),value=T)[1]
   # LOAD
   load(paste0(Rdata_filename)) # l_mcmc_loop$folder_path,
   l_mcmc_loop$Rdata_filename <- Rdata_filename; rm(Rdata_filename)
@@ -126,7 +126,7 @@ if (F){
 # trace LLH of accepted parsets
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 10 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 2100 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)

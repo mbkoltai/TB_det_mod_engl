@@ -215,6 +215,15 @@ print(l_mcmc_loop$l_covar$block_covar)
 ##
 print("l_mcmc_loop$l_covar$covar_use_flag:")
 print(l_mcmc_loop$l_covar$covar_use_flag)
+##
+print("param_upper_lims:")
+print(l_mcmc_loop$priors$param_upper_lims)
+##
+print("param_lower_lims:")
+print(l_mcmc_loop$priors$param_lower_lims)
+##
+print("l_mcmc_loop$priors$SD:")
+print(unlist(l_mcmc_loop$priors$SD))
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # RUN

@@ -1290,15 +1290,19 @@ fcn_set_par_lims <- function(list_mcmc,
   
   # print(foi_upperlim_vals)
   
-  if (length(lower_lim_pars)>1) {  
+  if (length(lower_lim_pars)>0 & !any(is.na(lower_lim_pars)) ) {  
     search_pars_low <- paste0(names(lower_lim_pars),collapse="|") 
+    list_mcmc$priors$param_lower_lims <- c(rep(0,length(unlist(list_mcmc$priors$means))))
+    names(list_mcmc$priors$param_lower_lims) <- names(unlist(list_mcmc$priors$means))
+    list_mcmc$priors$param_lower_lims[
+    grepl(search_pars_low,names(unlist(list_mcmc$priors$means)))] <- lower_lim_pars
   } else {
-    search_pars_low <- names(lower_lim_pars)
+    # search_pars_low <- names(lower_lim_pars)
+    list_mcmc$priors$param_lower_lims <- c(rep(0,length(unlist(list_mcmc$priors$means))))
+    names(list_mcmc$priors$param_lower_lims) <- names(unlist(list_mcmc$priors$means))
   }
   
-  list_mcmc$priors$param_lower_lims <- c(rep(0,length(unlist(list_mcmc$priors$means))))
-  names(list_mcmc$priors$param_lower_lims)=names(unlist(list_mcmc$priors$means))
-  list_mcmc$priors$param_lower_lims[grepl(search_pars_low,names(unlist(list_mcmc$priors$means)))] <- lower_lim_pars
+  
   
   # upper limits for (some) parameters
   list_mcmc$priors$param_upper_lims = c(rep(Inf,length(unlist(list_mcmc$priors$means))))
