@@ -40,10 +40,10 @@ if (F) {
     joint_pars = joint_CoB_UK_params,
     list_fit_param = create_named_fit_param_list(
       par_vals = c(
-        0.2552,0.2552,1e-6,0.4438, # "p_F", "sigma_F", "slowprogr_baseval", "slow_progr_expdep" # 
+        0.2509,0.2396, 1e-6, 0.432, # "p_F", "sigma_F", "slowprogr_baseval", "slow_progr_expdep"
         0.5, 0,  # k_recov, k_TB_death
-        8.192e-05, # FoI_UK
-        c(0.0008308,0.0009069,0.0005185,0.001226) ), # FoI_CoB, 
+        0.000103, # FoI_UK
+        c(0.0008478,0.000928,0.0005684,0.001219) ), # FoI_CoB, 
       par_names = joint_CoB_UK_params$all_adj_params,
       cntr_names=names(l_cntr_spec_params)) )
 }

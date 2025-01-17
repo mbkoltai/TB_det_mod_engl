@@ -14,8 +14,9 @@ all_adj_params <- c("p_F",             # 1
                     "slow_progr_expdep", # 4
                     "k_recov",           # 5
                     "k_TB_death",        # 6
-                    "foi_init",          # 7 (7-10)         
-                    "foi_uk")            # 11
+                    "foi_uk",            # 7
+                    "foi_init"          # 8 (8-11)         
+                    )        
 fit_param_names <- grep("p_F|sigma|slow_progr_expdep|foi",all_adj_params,value=T) # |foi
 # shld params be re-created or loaded from file?
 create_params_from_scratch=F
@@ -54,17 +55,20 @@ l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type="age",
 # SET MCMC params
 # LAST accepted iter from mcmc
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
-    niter=1e3,
+    niter=2e3,
     type=c("manual","last_mcmc")[2],
     df_mcmc = if (exists("df_mcmc_params")) {df_mcmc_params} else {NA},
-    prior_means=as.numeric(unlist(l_singlerun_params[joint_CoB_UK_params$fit_param_names])),
-    # c(0.1566,0.1321,0.2909,
-    #  c(0.01019,0.006069,0.006849,0.01113), 1/10 ), # "foi_uk"=
+    prior_means=c( setNames( c(0.2509123,0.2395762,0.4320184, 0.0001029878,
+                    c(0.0008478327,0.0009279608,0.0005683538,0.001218534)),
+                        unlist(lapply(joint_CoB_UK_params$fit_param_names, 
+                          function(x) if (grepl("foi_init",x)) {rep(x,4)} else {x}) ) )),
+    # as.numeric(unlist(l_singlerun_params[joint_CoB_UK_params$fit_param_names])),
     joint_params = joint_CoB_UK_params, # $fit_param_names,
     folder_path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/",
     cntr_names = names(l_cntr_spec_params),
-    upper_lim_pars = c("p_F"=1,"slow_progr_expdep"=0.5,"foi_init"=10), # 
+    upper_lim_pars = c("p_F"=1,"slow_progr_expdep"=0.5), # 
     lower_lim_pars = NA, # c("k_recov"=1/3)
+    unif_distr_max=c("foi_init"=1,"foi_uk"=1,"p_F"=1,"slow_progr_expdep"=1,"sigma_F"=1),
     l_step_size=list(sd_scale=1,rel_step_size_scalar=1/30),
     # COVAR matrix
     l_covar=list(covar_use_flag=T,
@@ -83,7 +87,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
 # RUN THE LOOP
 tic()
 df_mcmc_params <- fcn_run_mcmc(
-                   df_prev=df_mcmc_params, # NULL, # 
+                   # df_prev=df_mcmc_params, # NULL, # 
                    list_mcmc_params = l_mcmc_loop, # contains run length too
                    joint_params = joint_CoB_UK_params,
                    # !!!! FULL DATASET OR TRUNCATED?
@@ -113,7 +117,7 @@ if (F){
   # FILENAME
   Rdata_filename <- grep(pattern = "slowprog1e-06",
        list.files(path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const", 
-             pattern = ".Rdata",full.names=T),value=T)[2]
+             pattern=".Rdata",full.names=T),value=T)[3]
   # LOAD
   load(paste0(Rdata_filename)) # l_mcmc_loop$folder_path,
   l_mcmc_loop$Rdata_filename <- Rdata_filename; rm(Rdata_filename)
@@ -126,7 +130,7 @@ if (F){
 # trace LLH of accepted parsets
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 200 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 150 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)

@@ -41,8 +41,9 @@ all_adj_params <- c("p_F",             # 1
                     "slow_progr_expdep", # 4
                     "k_recov",           # 5
                     "k_TB_death",        # 6
-                    "foi_init",          # 7-10
-                    "foi_uk")            # 11
+                    "foi_uk",            # 7
+                    "foi_init"          # 8 (8-11)         
+                    )
 
   print("all_adj_params: "); print(all_adj_params)
   # fit params
@@ -189,8 +190,8 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     cntr_names = names(l_cntr_spec_params),
     lower_lim_pars=c("k_recov"=command_arg_vals[["krecov_lowlim"]]),
     upper_lim_pars=c("p_F"=command_arg_vals[["p_F_uplim"]],
-                     "foi_init"=command_arg_vals[["FOI_uplim"]],
                       "slow_progr_expdep"=command_arg_vals[["slowprogrexpdep_uplim"]] ), 
+    unif_distr_max=c("foi_init"=1,"foi_uk"=1,"p_F"=1,"slow_progr_expdep"=1,"sigma_F"=1),
     l_step_size=list(sd_scale=1,rel_step_size_scalar=command_arg_vals[["rel_step_size"]]),
     # COVAR matrix settings
     l_covar=list( covar_use_flag=command_arg_vals[["covar_use_flag"]]==1,

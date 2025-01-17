@@ -1135,7 +1135,8 @@ fcn_set_l_mcmc_all_param <- function(niter,
                                 l_covar,
                                 l_adapt, # use_trunc_distrib,
                                 upper_lim_pars,
-                                lower_lim_pars) {
+                                lower_lim_pars,
+                                unif_distr_max) {
   
   if (grepl("last|mcmc",type) & is.data.frame(df_mcmc)) {
       l_prior_means <- fcn_lmcmc_from_last_acc_param_df_mcmc(
@@ -1217,7 +1218,14 @@ fcn_set_l_mcmc_all_param <- function(niter,
 
   list_mcmc_loop$niter <- niter
   list_mcmc_loop$l_adapt <- l_adapt
-
+  if (sum(grepl("foi_init",names(unif_distr_max)))==1) {
+    unif_distr_max_foi_cob <- rep(unif_distr_max["foi_init"],length(cntr_names))  
+    names(unif_distr_max_foi_cob) <- paste0("foi_init.",cntr_names)
+    unif_distr_max <- c(unif_distr_max_foi_cob, 
+    unif_distr_max[grep("foi_init",names(unif_distr_max),invert = T)])
+    }
+  list_mcmc_loop$unif_distr_max <- unif_distr_max
+  
   return(list_mcmc_loop)
 
 }
@@ -1279,13 +1287,13 @@ fcn_set_par_lims <- function(list_mcmc,
                              lower_lim_pars) {
   # list_mcmc <- list()
   if (any(grepl("foi",names(lower_lim_pars)))) {
-    foi_lowerlim_vals <- lower_lim_pars[grepl("foi",lower_lim_pars)]
-    lower_lim_pars <- lower_lim_pars[!grepl("foi",lower_lim_pars)]
+    foi_lowerlim_vals <- lower_lim_pars[grepl("foi_init",lower_lim_pars)]
+    lower_lim_pars <- lower_lim_pars[!grepl("foi_init",lower_lim_pars)]
   }
   
-  if (any(grepl("foi",names(upper_lim_pars)))) {
-    foi_upperlim_vals <- upper_lim_pars[grepl("foi",names(upper_lim_pars))]
-    upper_lim_pars <- upper_lim_pars[!grepl("foi",names(upper_lim_pars))]
+  if (any(grepl("foi_init",names(upper_lim_pars)))) {
+    foi_upperlim_vals <- upper_lim_pars[grepl("foi_init",names(upper_lim_pars))]
+    upper_lim_pars <- upper_lim_pars[!grepl("foi_init",names(upper_lim_pars))]
   } 
   
   # print(foi_upperlim_vals)
@@ -1317,14 +1325,14 @@ fcn_set_par_lims <- function(list_mcmc,
   # FOI limits
   # if (foi_upperlim_vals)
   if (exists("foi_upperlim_vals")) {
-  list_mcmc$priors$param_upper_lims[grepl("foi",names(unlist(list_mcmc$priors$means)))] <- foi_upperlim_vals
+  list_mcmc$priors$param_upper_lims[grepl("foi_init",names(unlist(list_mcmc$priors$means)))] <- foi_upperlim_vals
   } else {
-  list_mcmc$priors$param_upper_lims[grepl("foi",names(unlist(list_mcmc$priors$means)))] <- Inf  
+  list_mcmc$priors$param_upper_lims[grepl("foi_init",names(unlist(list_mcmc$priors$means)))] <- Inf  
   }
   if (exists("foi_lowerlim_vals")) {
-  list_mcmc$priors$param_lower_lims[grepl("foi",names(unlist(list_mcmc$priors$means)))] <- foi_lowerlim_vals 
+  list_mcmc$priors$param_lower_lims[grepl("foi_init",names(unlist(list_mcmc$priors$means)))] <- foi_lowerlim_vals 
   } else {
-    list_mcmc$priors$param_lower_lims[grepl("foi",names(unlist(list_mcmc$priors$means)))] <- 0
+    list_mcmc$priors$param_lower_lims[grepl("foi_init",names(unlist(list_mcmc$priors$means)))] <- 0
   }
   
   return(list_mcmc)
@@ -2781,44 +2789,22 @@ calc_prior_prob <- function(prop_par,
   probs <- c()
   for (k_name in names(prop_par) ) {
     # FOI and exp_dep uniform
-    if (grepl("foi|slow_progr_expdep",k_name)) {
+    if (grepl("foi|slow_progr_expdep|p_F|sigma_F",k_name)) {
     probs[k_name] <- dunif(prop_par[k_name], min=0,max=param_up_lims[k_name]) 
     } else {
       # p_F beta distrib
-    if (grepl("p_F",k_name)) {
-    probs[k_name] <- dbeta(x=prop_par[k_name],shape1=alpha_par,
-          shape2=alpha_par*(1-prior_means[k_name])/prior_means[k_name]) 
-    } else {
+    # if (grepl("p_F",k_name)) {
+    # probs[k_name] <- dbeta(x=prop_par[k_name],shape1=alpha_par,
+    #       shape2=alpha_par*(1-prior_means[k_name])/prior_means[k_name]) 
+    # } else {# }
       # others log-normal
     probs[k_name] <- dnorm(x=log(prop_par[k_name]),mean=log(prior_means[k_name]),
           sd=1 )
-    }
   }
     }
   return(probs)
 }
 
-  # return probabilities
-  # probs <- c(
-  #   # (1) p_F
-  #   dbeta(x=prop_par["p_F"],shape1=alpha_par,
-  #         shape2=alpha_par*(1-prior_means["p_F"])/prior_means["p_F"]),
-  #   # (2) sigma_F ~ exp(log(1/5) + rnorm(1,mean=0,sd=1/3))
-  #   dnorm(x=log(prop_par["sigma_F"]),mean=log(prior_means["sigma_F"]),
-  #         sd=1 ), # prior_SD["sigma_F"]) # abs(log(prior_means["sigma_F"]))
-  #   # (3) sigma_S (baseline) ~ exp(-log(300)+rnorm(1,mean=0,sd=1/2))
-  #   dnorm(x=log(prop_par["slowprogr_baseval"]),
-  #         mean=log(prior_means["slowprogr_baseval"]),
-  #         sd=1 ), # abs(log(prior_means["slowprogr_baseval"]))
-  #   # (4) age dependence of slow progression over the age of 60
-  #   dunif(prop_par["slow_progr_expdep"],
-  #         min=0,max=param_up_lims["slow_progr_expdep"]) # ,
-  #   # (5) initial foi_init
-  # )
-  # 
-  # for (k_name in grep("foi",names(prop_par),value=T)) {
-  #   probs[k_name] <- dunif(prop_par[k_name], min=0,max=param_up_lims[k_name]) 
-  # }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -2971,6 +2957,11 @@ fcn_run_mcmc <- function(df_prev=NULL,
       l_int_mcmc$l_prop_distr <- l_int_mcmc$proposedx
     }
     
+    # print("prop distr:")
+    # print(unlist(l_int_mcmc$l_prop_distr))
+    # print("all:")
+    # print(unlist(c(l_int_mcmc$l_prop_distr,joint_params$fixed_param_vals)))
+    
     # SOLVE
     l_int_mcmc$l_incid_age_tfrom_imm <- fcn_calc_joint_params_all_groups(
       joint_params=joint_params,
@@ -2981,6 +2972,7 @@ fcn_run_mcmc <- function(df_prev=NULL,
       flag_reshape=F)
     
     # print(l_int_mcmc$l_incid_age_tfrom_imm$India$result[1:3,1:33])
+    # print(unlist(lapply(l_int_mcmc$l_incid_age_tfrom_imm, `[[`, "LLH")))
     
     l_int_mcmc$par_string_round <- paste0(" (params: ",
                  paste0(signif(l_int_mcmc$proposedx,digits=4),collapse=","),
@@ -3032,9 +3024,10 @@ fcn_run_mcmc <- function(df_prev=NULL,
                            prop_par=l_int_mcmc$proposedx, 
                            prior_means=unlist(list_mcmc_params$priors$means), 
                            prior_SD=list_mcmc_params$priors$SD,
-                           param_up_lims=list_mcmc_params$priors$param_upper_lims) )
+                           param_up_lims=list_mcmc_params$unif_distr_max) )
     
     # print(l_int_mcmc$proposedx)
+    # print(sum(all_prior_LLHs))
     
     if (any(is.infinite(all_prior_LLHs))) {
       print("infinite prob from prior")
@@ -3075,9 +3068,10 @@ fcn_run_mcmc <- function(df_prev=NULL,
       # print accepted param values
       if (print_flags_acc_rej[1]) {
         if (l_int_mcmc$k_acc %% print_freq_every_nth[1] == 0) {
-          message(paste0("accept (",l_int_mcmc$k_acc,"/",k_iter,"). LLH: ",
+          message(paste0("accept (",l_int_mcmc$k_acc,"/",k_iter,"). postLLH: ",
                          round(mcmc_dataframe[k_iter,"post_LLH"],1),
-                         l_int_mcmc$par_string_round ) ) 
+                         l_int_mcmc$par_string_round ) )
+          # print("LLH: "); print(round(df_mcmc_params$LLH_sum,2))
         } 
       }
     } else {
@@ -3087,7 +3081,7 @@ fcn_run_mcmc <- function(df_prev=NULL,
         if ( (k_iter-(l_int_mcmc$k_acc+l_int_mcmc$k_nan)) %% print_freq_every_nth[2] == 0) {
           message( paste0("REJECT (",
                           k_iter-(l_int_mcmc$k_acc+l_int_mcmc$k_nan),"/",
-                          k_iter,"). LLH: ",
+                          k_iter,"). postLLH: ",
                           round(mcmc_dataframe[k_iter,"post_LLH"],1), l_int_mcmc$par_string_round ) )
         } # print reject (every nth)
       } # print ANY rejected parset?
