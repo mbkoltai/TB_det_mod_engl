@@ -40,10 +40,10 @@ if (F) {
     joint_pars = joint_CoB_UK_params,
     list_fit_param = create_named_fit_param_list(
       par_vals = c(
-        0.5,0.2,1e-05,0.29, # "p_F", "sigma_F", "slowprogr_baseval", "slow_progr_expdep" # 
+        0.2552,0.2552,1e-6,0.4438, # "p_F", "sigma_F", "slowprogr_baseval", "slow_progr_expdep" # 
         0.5, 0,  # k_recov, k_TB_death
-        0.1, # FoI_UK
-        c(0.00065,0.000419,0.00038,0.00074) ), # FoI_CoB, 
+        8.192e-05, # FoI_UK
+        c(0.0008308,0.0009069,0.0005185,0.001226) ), # FoI_CoB, 
       par_names = joint_CoB_UK_params$all_adj_params,
       cntr_names=names(l_cntr_spec_params)) )
 }
@@ -85,7 +85,7 @@ unlist(lapply(l_singlerun_params$l_incid_age_tfrom_imm, `[[`, "LLH")) %>% sum()
 # BARPLOT of TSE/AGE, fill by latent type
 
 local({
-k_var=2
+k_var=1
 fcn_plot_tsince_age_Ltype(
   list_singlerun_params = l_singlerun_params,
   sel_var = c("age","n_t_5yr")[k_var],
@@ -94,7 +94,7 @@ fcn_plot_tsince_age_Ltype(
   plot_opts = list(standard_theme=joint_CoB_UK_params$standard_theme,
     point_alpha_val=1/3,point_size=1) )
 
-if (T) {
+if (F) {
   paste0( l_singlerun_params$full_path,
            c("age","n_t_5yr")[k_var],"_L_type.png",collapse="") %>% 
     ggsave(width=44,height=22,units="cm")   

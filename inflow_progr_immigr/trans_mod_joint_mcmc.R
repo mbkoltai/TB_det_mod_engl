@@ -54,7 +54,7 @@ l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type="age",
 # SET MCMC params
 # LAST accepted iter from mcmc
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
-    niter=10e3,
+    niter=1e3,
     type=c("manual","last_mcmc")[2],
     df_mcmc = if (exists("df_mcmc_params")) {df_mcmc_params} else {NA},
     prior_means=as.numeric(unlist(l_singlerun_params[joint_CoB_UK_params$fit_param_names])),
@@ -126,7 +126,7 @@ if (F){
 # trace LLH of accepted parsets
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 1500 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 200 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
@@ -152,7 +152,7 @@ autocorr.plot(as.mcmc(df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),1:8] %>%
 dev.off()
 
 # effective sample size
-with(list(n_step=30,n_r=nrow(df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),])),
+with(list(n_step=20,n_r=nrow(df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),])),
 lapply(0:(0.8*n_r/n_step), function(x)
 effectiveSize(as.mcmc(
   df_mcmc_params[-(1:((x+1)*n_step)),1:length(unlist(l_mcmc_loop$priors$means))])) ) %>%
@@ -160,6 +160,7 @@ effectiveSize(as.mcmc(
   pivot_longer(!n_it) %>%
 ggplot(aes(x=n_it,y=value)) + facet_wrap(~name,scales="free_y") +
   geom_line() + ylab("ESS") + scale_y_continuous(limits = c(0,NA)) +
+  ggtitle(paste0(nrow(df_mcmc_params)-l_mcmc_loop$n_burn_in," iters")) +
   theme_bw() + joint_CoB_UK_params$standard_theme )
 if (F) {
   paste0(l_mcmc_loop$full_path,"ESS_plot.png") %>%

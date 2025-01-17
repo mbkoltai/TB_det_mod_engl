@@ -2832,7 +2832,8 @@ fcn_run_mcmc <- function(df_prev=NULL,
                          list_cntr_spec,
                          # niter, l_adapt,
                          print_freq_every_nth,
-                         print_flags_acc_rej) {
+                         print_flags_acc_rej,
+                         neg_val_cutoff=-1e-3) {
   
   list_ets_data <- list_data$l_ets_plot_multi_cntr
   
@@ -2987,13 +2988,18 @@ fcn_run_mcmc <- function(df_prev=NULL,
     
     # Negative values in output
     if ( any( unlist(lapply( l_int_mcmc$l_incid_age_tfrom_imm, 
-                             function(x) any(x$result<0 & is.numeric(x$result) ))) )  ) {
+                             function(x) any(x$result<neg_val_cutoff & 
+                                 is.numeric(x$result) ))) )  ) {
       message("Negative values in output!") 
+      
+      print(l_int_mcmc$par_string_round) 
+      print("LLH:")
+      print( round(unlist( lapply(l_int_mcmc$l_incid_age_tfrom_imm, function(x) x$LLH))) )
+      
       ll <- l_int_mcmc$l_incid_age_tfrom_imm
-      neg_vals <- lapply(names(ll), 
-              function(x) which(apply(ll[[x]]$result, 1, function(x) any(x<0))))
-      # print(names(ll)[sapply(neg_vals,length)>0])
-      # print(neg_vals)
+      neg_vals <- lapply(names(ll), function(x) which(ll[[x]]$result<0, arr.ind = T))
+      print(names(ll)[sapply(neg_vals,length)>0])
+      print(neg_vals)
     }
     
     # NaNs in output
