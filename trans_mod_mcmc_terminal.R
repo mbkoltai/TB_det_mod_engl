@@ -216,7 +216,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     		    "max_scaling"=command_arg_vals[["adapt_max_scaling"]]))
 
 # preload covariance matrix
-if (grepl("cov_matr_preload",command_arg_vals)) {
+if ( any(grepl("cov_matr_preload",command_arg_vals)) ) {
 if (command_arg_vals[["cov_matr_preload"]]==1) {
   load("inflow_progr_immigr/cov_matr_preload.Rdata")
   l_mcmc_loop$l_covar$covar_matr_def <- cov_matr_preload
