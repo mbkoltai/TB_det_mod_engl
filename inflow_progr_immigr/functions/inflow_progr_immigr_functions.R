@@ -2877,8 +2877,8 @@ fcn_run_mcmc <- function(df_prev=NULL,
           # +l_covar$covar_range
           
           cov_df <- cov(mcmc_dataframe[1:k_iter,] %>% 
-                        select(list_mcmc_params$fit_col_names) %>% 
-                        filter(ACCEPT) )
+                        filter(ACCEPT) %>%
+                        select(list_mcmc_params$fit_col_names) )
           
           if (l_int_mcmc$k_acc == list_mcmc_params$l_covar$covar_start) {
               print("covar matr use started") 
