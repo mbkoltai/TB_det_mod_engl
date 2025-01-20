@@ -204,9 +204,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     l_covar=list( covar_use_flag=command_arg_vals[["covar_use_flag"]]==1,
                   block_covar=F, # if T then NO covariance btwn FOIs
                   covar_start=command_arg_vals[["covar_start"]], # 100,200
-                  # ifelse("block_covar" %in% names(command_arg_vals),
-                  # command_arg_vals[["block_covar"]]==1,F)
-  	              covar_range=command_arg_vals[["covar_range"]], # 50,100
+  	              # covar_range=command_arg_vals[["covar_range"]], # 50,100
   	              covar_def_weight=command_arg_vals[["covar_def_weight"]], # 0.05
                   min_eig_val=1e-8,
                   use_trunc_distrib=c(T,F)[command_arg_vals[["use_trunc_distrib"]] ]),

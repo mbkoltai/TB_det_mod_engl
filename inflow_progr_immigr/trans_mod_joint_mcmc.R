@@ -55,8 +55,8 @@ l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type="age",
 # SET MCMC params
 # LAST accepted iter from mcmc
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
-    niter=5e3,
-    type=c("manual","last_mcmc")[2],
+    niter=1e3,
+    type=c("manual","last_mcmc")[1],
     df_mcmc = if (exists("df_mcmc_params")) {df_mcmc_params} else {NA},
     prior_means=c( setNames( c(0.2509123,0.2395762,0.4320184, 0.0001029878,
                     c(0.0008478327,0.0009279608,0.0005683538,0.001218534)),
@@ -73,7 +73,8 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     # COVAR matrix
     l_covar=list(covar_use_flag=T,
                  block_covar=F,
-                 covar_start=50, covar_range=2, covar_def_weight=0.05,
+                 covar_start=50, 
+                 covar_def_weight=0.05, # covar_range=2, 
                  min_eig_val=1e-8, use_trunc_distrib=T),
   # ADAPTIVE step size
     l_adapt=list("adapt_T_F"=T,
@@ -131,7 +132,7 @@ if (F){
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 
 # effective sample size
-with(list(n_step=20,n_r=nrow(df_mcmc_params)), # [-(1:l_mcmc_loop$n_burn_in),]
+with(list(n_step=10,n_r=nrow(df_mcmc_params)), # [-(1:l_mcmc_loop$n_burn_in),]
 lapply(0:(0.8*n_r/n_step), function(x)
 effectiveSize(as.mcmc(
   df_mcmc_params[-(1:((x+1)*n_step)),1:length(unlist(l_mcmc_loop$priors$means))])) ) %>%
@@ -148,7 +149,7 @@ if (F) {
 
 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 1 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 200 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
@@ -169,8 +170,8 @@ file.rename(from=paste0(l_mcmc_loop$Rdata_filename), # l_mcmc_loop$folder_path,
 # autocorrelation plot
 png(paste0(l_mcmc_loop$full_path,"autocorr.png"),
       width=33,height=23,units="cm",res=100)
-autocorr.plot(as.mcmc(df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),1:8] %>% 
-    filter(row_number() %% 5 == 1) ))
+autocorr.plot(as.mcmc(df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),1:8] )) 
+# filter(row_number() %% 5 == 1)
 dev.off()
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
