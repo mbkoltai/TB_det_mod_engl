@@ -181,19 +181,18 @@ joint_CoB_UK_params$vect_infness <- with(list(
 
 # START MCMC
 if (T) {
-  
+  init_guess_means <- init_guess[grep(paste0(c(joint_CoB_UK_params$fit_param_names),collapse="|"),
+                      names(init_guess),value=T)]
   print("prior means:")
-  print(init_guess[grep(paste0(c(joint_CoB_UK_params$fit_param_names),collapse="|"),
-                        names(init_guess),value=T)])
+  print(init_guess_means)
   
 # set up all MCMC params
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     niter=command_arg_vals[["niter"]],
     type=c("manual","last_mcmc")[command_arg_vals[["mcmc_type"]] ],
     df_mcmc = NA,
-    prior_means=init_guess[grep(paste0(c(joint_CoB_UK_params$fit_param_names),collapse="|"),
-                      names(init_guess),value=T)],
-    joint_params = joint_CoB_UK_params, # $fit_param_names,
+    prior_means=init_guess_means,
+    joint_params = joint_CoB_UK_params,
     folder_path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/",
     cntr_names = names(l_cntr_spec_params),
     lower_lim_pars=NA,
@@ -203,8 +202,8 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     l_step_size=list(sd_scale=1,rel_step_size_scalar=command_arg_vals[["rel_step_size"]]),
     # COVAR matrix settings
     l_covar=list( covar_use_flag=command_arg_vals[["covar_use_flag"]]==1,
-  	              covar_start=command_arg_vals[["covar_start"]], # 100,200
                   block_covar=F, # if T then NO covariance btwn FOIs
+                  covar_start=command_arg_vals[["covar_start"]], # 100,200
                   # ifelse("block_covar" %in% names(command_arg_vals),
                   # command_arg_vals[["block_covar"]]==1,F)
   	              covar_range=command_arg_vals[["covar_range"]], # 50,100
