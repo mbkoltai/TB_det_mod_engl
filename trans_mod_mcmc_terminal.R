@@ -231,6 +231,9 @@ print(l_mcmc_loop$priors$param_upper_lims)
 print("param_lower_lims:")
 print(l_mcmc_loop$priors$param_lower_lims)
 ##
+print("l_mcmc_loop$priors$means:")
+print(unlist(l_mcmc_loop$priors$means))
+##
 print("l_mcmc_loop$priors$SD:")
 print(unlist(l_mcmc_loop$priors$SD))
 
