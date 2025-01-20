@@ -69,12 +69,12 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     upper_lim_pars = c("p_F"=1,"slow_progr_expdep"=0.5), # 
     lower_lim_pars = NA, # c("k_recov"=1/3)
     unif_distr_max=c("foi_init"=1,"foi_uk"=1,"p_F"=1,"slow_progr_expdep"=1,"sigma_F"=1),
-    l_step_size=list(sd_scale=1,rel_step_size_scalar=1/30),
+    l_step_size=list(sd_scale=1,rel_step_size_scalar=1e-6),
     # COVAR matrix
     l_covar=list(covar_use_flag=T,
                  block_covar=F,
                  covar_start=50, 
-                 covar_def_weight=0.05, # covar_range=2, 
+                 covar_def_weight=0.02, # covar_range=2, 
                  min_eig_val=1e-8, use_trunc_distrib=T),
   # ADAPTIVE step size
     l_adapt=list("adapt_T_F"=T,
