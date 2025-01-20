@@ -55,7 +55,7 @@ l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type="age",
 # SET MCMC params
 # LAST accepted iter from mcmc
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
-    niter=2e3,
+    niter=5e3,
     type=c("manual","last_mcmc")[2],
     df_mcmc = if (exists("df_mcmc_params")) {df_mcmc_params} else {NA},
     prior_means=c( setNames( c(0.2509123,0.2395762,0.4320184, 0.0001029878,
@@ -139,7 +139,7 @@ effectiveSize(as.mcmc(
   pivot_longer(!n_it) %>%
 ggplot(aes(x=n_it,y=value)) + facet_wrap(~name,scales="free_y") +
   geom_line() + ylab("ESS") + scale_y_continuous(limits = c(0,NA)) +
-  ggtitle(paste0(nrow(df_mcmc_params)-l_mcmc_loop$n_burn_in," iters")) +
+  ggtitle(paste0(nrow(df_mcmc_params)," iters")) +
   theme_bw() + joint_CoB_UK_params$standard_theme )
 if (F) {
   paste0(l_mcmc_loop$full_path,"ESS_plot.png") %>%
@@ -148,7 +148,7 @@ if (F) {
 
 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 40 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 1 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
@@ -172,7 +172,6 @@ png(paste0(l_mcmc_loop$full_path,"autocorr.png"),
 autocorr.plot(as.mcmc(df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),1:8] %>% 
     filter(row_number() %% 5 == 1) ))
 dev.off()
-
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # save mcmc evolution ---------------
