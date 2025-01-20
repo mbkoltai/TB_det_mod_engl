@@ -48,6 +48,7 @@ all_adj_params <- c("p_F",             # 1
   print("all_adj_params: "); print(all_adj_params)
   # fit params
   fit_param_names <- gsub("_FIT_ON","",grep("_FIT_ON",names(command_arg_vals),value = T))
+  # fit_param_names <- grep("p_F|sigma|slow_progr_expdep|foi",all_adj_params,value=T) # |foi
   
   print("fit_param_names: "); print(fit_param_names)
   
@@ -76,6 +77,9 @@ init_guess = c(    "p_F"=command_arg_vals[["p_F"]], # 0.23
                     "foi_init_Sub_Saharan_Africa"=command_arg_vals[["foi_SSA"]] # 0.25
                     )
 
+print("init_guess:")
+print(init_guess)
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # ASSIGN FIXED PARAMS
 # FOIs
@@ -84,10 +88,14 @@ if (any( grepl("foi", names(joint_CoB_UK_params$fixed_param_vals) ) )) {
                                   as.numeric(init_guess[grepl("foi",names(init_guess))]))
     names(joint_CoB_UK_params$fixed_param_vals$foi_init) <- names(l_cntr_spec_params)
 }
+
 # others
 non_foi_pars <- grep("foi",names(joint_CoB_UK_params$fixed_param_vals),value=T,invert = T)
 joint_CoB_UK_params$fixed_param_vals[non_foi_pars] = as.list(init_guess[non_foi_pars])
 rm(non_foi_pars)
+
+print("fixed param:")
+print(unlist(joint_CoB_UK_params$fixed_param_vals))
 
 # emigration rates before 2004 same?
 if ("fast_emigr_pre2004_manual" %in% names(command_arg_vals)) {
