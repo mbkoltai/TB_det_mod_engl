@@ -35,20 +35,19 @@ print("# values:"); print(paste0(command_arg_vals,collapse=" | "))
   flag_init_cond_corr <- command_arg_vals[["flag_init_cond_corr"]]==1
 
 # parameters
-all_adj_params <- c("p_F",             # 1
+all_adj_params <- c("p_F",               # 1
                     "sigma_F",           # 2
                     "slowprogr_baseval", # 3
                     "slow_progr_expdep", # 4
                     "k_recov",           # 5
                     "k_TB_death",        # 6
                     "foi_uk",            # 7
-                    "foi_cob"          # 8 (8-11)         
+                    "foi_cob"            # 8 (8-11)         
                     )
 
   print("all_adj_params: "); print(all_adj_params)
   # fit params
   fit_param_names <- gsub("_FIT_ON","",grep("_FIT_ON",names(command_arg_vals),value = T))
-  # fit_param_names <- grep("p_F|sigma|slow_progr_expdep|foi",all_adj_params,value=T) # |foi
   
   print("fit_param_names: "); print(fit_param_names)
   
@@ -70,7 +69,10 @@ init_guess = c(    "p_F"=command_arg_vals[["p_F"]], # 0.23
                     "slow_progr_expdep"=command_arg_vals[["slow_progr_expdep"]], # 0.1
                     "k_recov"=command_arg_vals[["k_recov"]],
                     "k_TB_death"=command_arg_vals[["k_TB_death"]],
-                    "foi_uk"=command_arg_vals[["foi_uk"]],
+                    "foi_uk_India"=command_arg_vals[["foi_uk_IND"]],
+                    "foi_uk_Pakistan"=command_arg_vals[["foi_uk_PAK"]],
+                    "foi_uk_Bangladesh"=command_arg_vals[["foi_uk_BGD"]],
+                    "foi_uk_Sub_Saharan_Africa"=command_arg_vals[["foi_uk_SSA"]],
                     "foi_cob_India"=command_arg_vals[["foi_IND"]], # 0.3
                     "foi_cob_Pakistan"=command_arg_vals[["foi_PAK"]], # 0.33
                     "foi_cob_Bangladesh"=command_arg_vals[["foi_BGD"]], # 0.08

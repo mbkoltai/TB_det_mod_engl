@@ -10,8 +10,9 @@ if (!exists("joint_CoB_UK_params")) {
                     "slow_progr_expdep", # 4
                     "k_recov",           # 5
                     "k_TB_death",        # 6
-                    "foi_cob",          # 7 (7-10)         
-                    "foi_uk")            # 11
+                    "foi_uk",            # 7-10
+                    "foi_cob"            # 11-14
+                    )
   fit_param_names <- grep("p_F|sigma|slow|foi",all_adj_params,value=T) # |foi
 
 # load all params and data (from scratch or save values)
@@ -40,10 +41,10 @@ if (F) {
     joint_pars = joint_CoB_UK_params,
     list_fit_param = create_named_fit_param_list(
       par_vals = c(
-        0.2509,0.2396, 1e-6, 0.432, # "p_F", "sigma_F", "slowprogr_baseval", "slow_progr_expdep"
+        0.25,0.24, 1e-6, 0.43, # "p_F", "sigma_F", "slowprogr_baseval", "slow_progr_expdep"
         0.5, 0,  # k_recov, k_TB_death
-        0.000103, # FoI_UK
-        c(0.0008478,0.000928,0.0005684,0.001219) ), # FoI_CoB, 
+        rep(1e-4,4), # FoI_UK
+        c(0.00085,0.00093,0.00057,0.0012) ), # FoI_CoB, 
       par_names = joint_CoB_UK_params$all_adj_params,
       cntr_names=names(l_cntr_spec_params)) )
 }
@@ -94,7 +95,7 @@ fcn_plot_tsince_age_Ltype(
   plot_opts = list(standard_theme=joint_CoB_UK_params$standard_theme,
     point_alpha_val=1/3,point_size=1) )
 
-if (T) {
+if (F) {
   paste0( l_singlerun_params$full_path,
            c("age","n_t_5yr")[k_var],"_L_type.png",collapse="") %>% 
     ggsave(width=44,height=22,units="cm")   
@@ -116,7 +117,7 @@ fcn_plot_joint_fit(sel_var=sel_plot_var,
                    list_cntr_spec_params=l_cntr_spec_params,
                    log_flag=F)
 # SAVE
-if (T) {
+if (F) {
   with(l_singlerun_params, paste0(l_singlerun_params$full_path, 
               "joint_fit_",sel_plot_var,".png")) %>% # _LOG
     ggsave(width=44,height=22,units="cm")
