@@ -15,7 +15,7 @@ all_adj_params <- c("p_F",             # 1
                     "k_recov",           # 5
                     "k_TB_death",        # 6
                     "foi_uk",            # 7
-                    "foi_init"          # 8 (8-11)         
+                    "foi_cob"          # 8 (8-11)         
                     )        
 fit_param_names <- grep("p_F|sigma|slow_progr_expdep|foi",all_adj_params,value=T) # |foi
 # shld params be re-created or loaded from file?
@@ -55,25 +55,26 @@ l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type="age",
 # SET MCMC params
 # LAST accepted iter from mcmc
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
-    niter=1e3,
+    niter=2e3,
     type=c("manual","last_mcmc")[1],
     df_mcmc = if (exists("df_mcmc_params")) {df_mcmc_params} else {NA},
-    prior_means=c( setNames( c(0.2509123,0.2395762,0.4320184, 0.0001029878,
-                    c(0.0008478327,0.0009279608,0.0005683538,0.001218534)),
+    prior_means=setNames( 
+    # c(0.25,0.24,0.43, 1e-4, c(8.5e-4,9.3e-4,5.6e-4,12e-4)),
+      c( 0.3126,0.5755,0.09768,  7.7e-06,  0.00087,0.00089,0.00062,0.0012),
                         unlist(lapply(joint_CoB_UK_params$fit_param_names, 
-                          function(x) if (grepl("foi_init",x)) {rep(x,4)} else {x}) ) )),
+                          function(x) if (grepl("foi_cob",x)) {rep(x,4)} else {x}) ) ),
     # as.numeric(unlist(l_singlerun_params[joint_CoB_UK_params$fit_param_names])),
     joint_params = joint_CoB_UK_params, # $fit_param_names,
     folder_path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/",
     cntr_names = names(l_cntr_spec_params),
     upper_lim_pars = c("p_F"=1,"slow_progr_expdep"=0.5), # 
     lower_lim_pars = NA, # c("k_recov"=1/3)
-    unif_distr_max=c("foi_init"=1,"foi_uk"=1,"p_F"=1,"slow_progr_expdep"=1,"sigma_F"=1),
-    l_step_size=list(sd_scale=1,rel_step_size_scalar=1e-6),
+    unif_distr_max=c("foi_cob"=1,"foi_uk"=1,"p_F"=1,"slow_progr_expdep"=1,"sigma_F"=1),
+    l_step_size=list(sd_scale=1,rel_step_size_scalar=1/30),
     # COVAR matrix
     l_covar=list(covar_use_flag=T,
                  block_covar=F,
-                 covar_start=25, 
+                 covar_start=60, 
                  covar_def_weight=0.05, # covar_range=2, 
                  min_eig_val=1e-8, use_trunc_distrib=T),
   # ADAPTIVE step size
@@ -132,7 +133,7 @@ if (F){
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 
 # effective sample size
-p_ess <- with(list(n_step=30,n_r=nrow(df_mcmc_params)), # [-(1:l_mcmc_loop$n_burn_in),]
+p_ess <- with(list(n_step=30,n_r=nrow(df_mcmc_params)), 
 lapply(0:(0.8*n_r/n_step), function(x)
 effectiveSize(as.mcmc(
   df_mcmc_params[-(1:((x+1)*n_step)),1:length(unlist(l_mcmc_loop$priors$means))])) ) %>%

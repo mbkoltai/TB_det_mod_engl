@@ -8,7 +8,7 @@ options(dplyr.summarise.inform=FALSE)
 # nohup Rscript --vanilla trans_mod_mcmc_terminal.R \
 # create_params_flag=0 niter=20000 mcmc_type=1 \
 # inflow_IND=3 inflow_PAK=3 inflow_BGD=3 inflow_SSA=3 \
-# p_F_FIT_ON=1 sigma_F_FIT_ON=1 slow_progr_expdep_FIT_ON=1 foi_init_FIT_ON=1 foi_uk_FIT_ON=1 \
+# p_F_FIT_ON=1 sigma_F_FIT_ON=1 slow_progr_expdep_FIT_ON=1 foi_cob_FIT_ON=1 foi_uk_FIT_ON=1 \
 # p_F=0.156 sigma_F=0.112 slow_progr_expdep=0.292 \
 # foi_IND=0.011 foi_PAK=0.007 foi_BGD=0.027 foi_SSA=0.012 \
 # foi_uk_scaling=0.1
@@ -42,7 +42,7 @@ all_adj_params <- c("p_F",             # 1
                     "k_recov",           # 5
                     "k_TB_death",        # 6
                     "foi_uk",            # 7
-                    "foi_init"          # 8 (8-11)         
+                    "foi_cob"          # 8 (8-11)         
                     )
 
   print("all_adj_params: "); print(all_adj_params)
@@ -71,10 +71,10 @@ init_guess = c(    "p_F"=command_arg_vals[["p_F"]], # 0.23
                     "k_recov"=command_arg_vals[["k_recov"]],
                     "k_TB_death"=command_arg_vals[["k_TB_death"]],
                     "foi_uk"=command_arg_vals[["foi_uk"]],
-                    "foi_init_India"=command_arg_vals[["foi_IND"]], # 0.3
-                    "foi_init_Pakistan"=command_arg_vals[["foi_PAK"]], # 0.33
-                    "foi_init_Bangladesh"=command_arg_vals[["foi_BGD"]], # 0.08
-                    "foi_init_Sub_Saharan_Africa"=command_arg_vals[["foi_SSA"]] # 0.25
+                    "foi_cob_India"=command_arg_vals[["foi_IND"]], # 0.3
+                    "foi_cob_Pakistan"=command_arg_vals[["foi_PAK"]], # 0.33
+                    "foi_cob_Bangladesh"=command_arg_vals[["foi_BGD"]], # 0.08
+                    "foi_cob_Sub_Saharan_Africa"=command_arg_vals[["foi_SSA"]] # 0.25
                     )
 
 print("init_guess:")
@@ -84,9 +84,9 @@ print(init_guess)
 # ASSIGN FIXED PARAMS
 # FOIs
 if (any( grepl("foi", names(joint_CoB_UK_params$fixed_param_vals) ) )) {
-    joint_CoB_UK_params$fixed_param_vals$foi_init <- as.list(
+    joint_CoB_UK_params$fixed_param_vals$foi_cob <- as.list(
                                   as.numeric(init_guess[grepl("foi",names(init_guess))]))
-    names(joint_CoB_UK_params$fixed_param_vals$foi_init) <- names(l_cntr_spec_params)
+    names(joint_CoB_UK_params$fixed_param_vals$foi_cob) <- names(l_cntr_spec_params)
 }
 
 # others
@@ -198,7 +198,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     lower_lim_pars=NA,
     upper_lim_pars=c("p_F"=command_arg_vals[["p_F_uplim"]],
                       "slow_progr_expdep"=command_arg_vals[["slowprogrexpdep_uplim"]] ), 
-    unif_distr_max=c("foi_init"=1,"foi_uk"=1,"p_F"=1,"slow_progr_expdep"=1,"sigma_F"=1),
+    unif_distr_max=c("foi_cob"=1,"foi_uk"=1,"p_F"=1,"slow_progr_expdep"=1,"sigma_F"=1),
     l_step_size=list(sd_scale=1,rel_step_size_scalar=command_arg_vals[["rel_step_size"]]),
     # COVAR matrix settings
     l_covar=list( covar_use_flag=command_arg_vals[["covar_use_flag"]]==1,

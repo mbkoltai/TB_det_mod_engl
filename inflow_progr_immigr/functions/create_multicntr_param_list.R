@@ -93,7 +93,7 @@ for (sel_eth_group in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
       sigma_F=2/5, 
       slowprogr_baseval=1e-4, 
       slow_progr_expdep=0.12,
-      foi_init=7/100,
+      foi_cob=7/100,
       k_recov=1/2, # recovery from TB
       k_TB_death=0,  # TB deaths
       foi_exp_last_yrs=1,
@@ -254,8 +254,8 @@ joint_CoB_UK_params$var_types <- c("S", "Ls", "Lf","I","R")
   
   # SET FOI by CoBs
   if (any( grepl("foi", names(joint_CoB_UK_params$fixed_param_vals) ) )) {
-    joint_CoB_UK_params$fixed_param_vals$foi_init <- as.list( rep(0.1,length(l_cntr_spec_params)) )
-    names(joint_CoB_UK_params$fixed_param_vals$foi_init) <- names(l_cntr_spec_params)
+    joint_CoB_UK_params$fixed_param_vals$foi_cob <- as.list( rep(0.1,length(l_cntr_spec_params)) )
+    names(joint_CoB_UK_params$fixed_param_vals$foi_cob) <- names(l_cntr_spec_params)
   }
   
 # clean param list
@@ -456,8 +456,8 @@ for (cntr_name in names(l_cntr_spec_params) ) {
   
   # SET FOI by CoBs
   if (any( grepl("foi", names(joint_CoB_UK_params$fixed_param_vals) ) )) {
-    joint_CoB_UK_params$fixed_param_vals$foi_init <- as.list( rep(0.1,length(l_cntr_spec_params)) )
-    names(joint_CoB_UK_params$fixed_param_vals$foi_init) <- names(l_cntr_spec_params)
+    joint_CoB_UK_params$fixed_param_vals$foi_cob <- as.list( rep(0.1,length(l_cntr_spec_params)) )
+    names(joint_CoB_UK_params$fixed_param_vals$foi_cob) <- names(l_cntr_spec_params)
   }
     
   }

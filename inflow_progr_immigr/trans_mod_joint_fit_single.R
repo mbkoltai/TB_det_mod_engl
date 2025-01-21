@@ -10,7 +10,7 @@ if (!exists("joint_CoB_UK_params")) {
                     "slow_progr_expdep", # 4
                     "k_recov",           # 5
                     "k_TB_death",        # 6
-                    "foi_init",          # 7 (7-10)         
+                    "foi_cob",          # 7 (7-10)         
                     "foi_uk")            # 11
   fit_param_names <- grep("p_F|sigma|slow|foi",all_adj_params,value=T) # |foi
 
@@ -85,7 +85,7 @@ unlist(lapply(l_singlerun_params$l_incid_age_tfrom_imm, `[[`, "LLH")) %>% sum()
 # BARPLOT of TSE/AGE, fill by latent type
 
 local({
-k_var=1
+k_var=2
 fcn_plot_tsince_age_Ltype(
   list_singlerun_params = l_singlerun_params,
   sel_var = c("age","n_t_5yr")[k_var],
@@ -94,7 +94,7 @@ fcn_plot_tsince_age_Ltype(
   plot_opts = list(standard_theme=joint_CoB_UK_params$standard_theme,
     point_alpha_val=1/3,point_size=1) )
 
-if (F) {
+if (T) {
   paste0( l_singlerun_params$full_path,
            c("age","n_t_5yr")[k_var],"_L_type.png",collapse="") %>% 
     ggsave(width=44,height=22,units="cm")   
@@ -105,7 +105,7 @@ if (F) {
 # LINE PLOT
 
 local({
-  sel_plot_var<-c("n_t_5yr","age")[1]
+  sel_plot_var<-c("n_t_5yr","age")[2]
 # PLOT case numbers for ALL ETHNs by years-since-entry
 fcn_plot_joint_fit(sel_var=sel_plot_var,
                    list_incid_age_tfrom_imm=l_singlerun_params$l_incid_age_tfrom_imm,
@@ -241,7 +241,7 @@ ll_params = list(
                      default_params=joint_CoB_UK_params)$sigma_S_vals,
     sigma_F=l_singlerun_params$sigma_F,
     # country-SPECIFIC fitting (FOI) params
-    foi_init=l_singlerun_params$foi_init[[l_singlerun_params$l_joint_fit_captions$x_sel]],
+    foi_cob=l_singlerun_params$foi_cob[[l_singlerun_params$l_joint_fit_captions$x_sel]],
     # country-specific demogr/FOI params
     scaling_fact_initguess=joint_CoB_UK_params$scaling_fact_initguess,
     pop_struct_1975=l_cntr_spec_params[[l_singlerun_params$l_joint_fit_captions$x_sel]]$CoB_pop_dyn[
@@ -351,7 +351,7 @@ ggplot(aes(x=year,y=value,)) + facet_wrap(~name,scales = "free_y") +
 #                                         sigma_F=1/3,
 #                                         slowprogr_baseval=5/1e4,
 #                                         slow_progr_expdep=0.12,
-#                                         foi_init=0.1, foi_exp_last_yrs=1)
+#                                         foi_cob=0.1, foi_exp_last_yrs=1)
 #
 # plot(1950:2020,l_foi_estimates$estims[[1]],xlab="",ylab="FOI",
 #      col=c("black","red","blue","darkgreen")[1],ylim=c(0,0.033))
@@ -391,10 +391,10 @@ ggplot(aes(x=year,y=value,)) + facet_wrap(~name,scales = "free_y") +
 # if (F) {
 #   input_array <- c(p_F=0.16,sigma_F=0.16,slowprogr_baseval=0.000189,
 #                    slow_progr_expdep=0.121,k_recov=0.1,
-#                    foi_init.IND=0.123,foi_init.PAK=0.144,foi_init.BAN=0.199,foi_init.SSA=0.353)
+#                    foi_cob.IND=0.123,foi_cob.PAK=0.144,foi_cob.BAN=0.199,foi_cob.SSA=0.353)
 #   l_singlerun_params<-list(); names(l_singlerun_params) <- joint_CoB_UK_params$fit_param_names
-#   l_singlerun_params$foi_init <- list()
-#   l_singlerun_params$foi_init[names(l_cntr_spec_params)] <- with(joint_CoB_UK_params, 
+#   l_singlerun_params$foi_cob <- list()
+#   l_singlerun_params$foi_cob[names(l_cntr_spec_params)] <- with(joint_CoB_UK_params, 
 #                     input_array[length(fit_param_names):(length(fit_param_names)+3)])
 #   l_singlerun_params[with(joint_CoB_UK_params,
 #      fit_param_names[1:(length(fit_param_names)-1)])] <- with(joint_CoB_UK_params,
