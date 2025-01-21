@@ -1235,6 +1235,7 @@ fcn_set_l_mcmc_all_param <- function(niter,
 # generate proposal distrib, using multivariate normal distr --------------
 
 fcn_prop_distrib_covar <- function(use_calc_cov,
+                                  def_weight_scale,
                                     list_mcmc_loop,
                                     list_int_mcmc) {
   
@@ -1242,24 +1243,21 @@ fcn_prop_distrib_covar <- function(use_calc_cov,
     # truncated distrib
     # if covariance matrix hasnt been calc yet (bc it's too early in the chain)
     if ( !use_calc_cov ) {
-      # list_int_mcmc$covar_matr_mcmc <- list_mcmc_loop$l_covar$covar_matr_def
-      # cov_baseline <- 1 
       if (any(c(list_int_mcmc$covar_matr_mcmc)<0)) { message("negat values in covar matr") }
       
       prop_distr <- with(list_mcmc_loop,
                        rtmvnorm(n=1,
-                                             mean=as.numeric(list_int_mcmc$currentx),
-                                             sigma=l_adapt$scaling_fact*l_covar$covar_matr_def,
-                                             lower=priors$param_lower_lims,
-                                             upper=priors$param_upper_lims) )
+                                mean=as.numeric(list_int_mcmc$currentx),
+                                sigma=l_adapt$scaling_fact*l_covar$covar_matr_def,
+                                lower=priors$param_lower_lims,
+                                upper=priors$param_upper_lims) )
       
     } else {
       # use calc covar matr
-      cov_baseline <- list_mcmc_loop$l_covar$covar_def_weight 
+      cov_baseline <- list_mcmc_loop$l_covar$covar_def_weight*def_weight_scale
       
       # check if covar matrix posit definite
-        if ( min(eigen(list_int_mcmc$covar_matr_mcmc)$values) <= 
-            list_mcmc_loop$l_covar$min_eig_val ) {
+        if ( min(eigen(list_int_mcmc$covar_matr_mcmc)$values) <= list_mcmc_loop$l_covar$min_eig_val ) {
                 list_int_mcmc$covar_matr_mcmc <- nearPD(list_int_mcmc$covar_matr_mcmc)$mat
             }
       
@@ -2933,9 +2931,14 @@ fcn_run_mcmc <- function(df_prev=NULL,
           list_mcmc_params$l_adapt$scaling_fact <- 1
         }
         
+        # print(exp( (list_mcmc_params$l_covar$covar_start-
+        #           l_int_mcmc$k_acc)/list_mcmc_params$l_covar$covar_start ))
+        
         # generate proposal distribution
         l_int_mcmc$proposedx <- fcn_prop_distrib_covar(
                                     use_calc_cov=l_int_mcmc$k_acc > list_mcmc_params$l_covar$covar_start,
+                                    def_weight_scale=exp( with(list_mcmc_params$l_covar,
+                                      (covar_start-l_int_mcmc$k_acc)/covar_start) ),
                                     list_mcmc_loop=list_mcmc_params,
                                     list_int_mcmc=l_int_mcmc)
       } else {

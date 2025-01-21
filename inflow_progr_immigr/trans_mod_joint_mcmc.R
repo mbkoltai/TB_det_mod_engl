@@ -73,8 +73,8 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     # COVAR matrix
     l_covar=list(covar_use_flag=T,
                  block_covar=F,
-                 covar_start=50, 
-                 covar_def_weight=0.02, # covar_range=2, 
+                 covar_start=25, 
+                 covar_def_weight=0.05, # covar_range=2, 
                  min_eig_val=1e-8, use_trunc_distrib=T),
   # ADAPTIVE step size
     l_adapt=list("adapt_T_F"=T,
@@ -120,8 +120,8 @@ if (F){
        list.files(path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const", 
              pattern=".Rdata",full.names=T),value=T)[3]
   # LOAD
-  load(paste0(Rdata_filename)) # l_mcmc_loop$folder_path,
   l_mcmc_loop$Rdata_filename <- Rdata_filename; rm(Rdata_filename)
+  load(l_mcmc_loop$Rdata_filename) # l_mcmc_loop$folder_path,
 }
 
 
@@ -132,7 +132,7 @@ if (F){
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 
 # effective sample size
-with(list(n_step=10,n_r=nrow(df_mcmc_params)), # [-(1:l_mcmc_loop$n_burn_in),]
+p_ess <- with(list(n_step=30,n_r=nrow(df_mcmc_params)), # [-(1:l_mcmc_loop$n_burn_in),]
 lapply(0:(0.8*n_r/n_step), function(x)
 effectiveSize(as.mcmc(
   df_mcmc_params[-(1:((x+1)*n_step)),1:length(unlist(l_mcmc_loop$priors$means))])) ) %>%
@@ -142,11 +142,6 @@ ggplot(aes(x=n_it,y=value)) + facet_wrap(~name,scales="free_y") +
   geom_line() + ylab("ESS") + scale_y_continuous(limits = c(0,NA)) +
   ggtitle(paste0(nrow(df_mcmc_params)," iters")) +
   theme_bw() + joint_CoB_UK_params$standard_theme )
-if (F) {
-  paste0(l_mcmc_loop$full_path,"ESS_plot.png") %>%
-    ggsave(width=33,height=16,units="cm")
-}
-
 
 # select burn-in threshold
 l_mcmc_loop$n_burn_in <- 200 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
@@ -159,6 +154,12 @@ l_mcmc_loop <- fcn_appendto_l_mcmc_loop(
                     list_mcmc_loop = l_mcmc_loop,
                     df_mcmc_results = df_mcmc_params,
                     joint_par=joint_CoB_UK_params)
+# SAVE ESS plot
+if (F) {
+p_ess; paste0(l_mcmc_loop$full_path,"ESS_plot.png") %>%
+    ggsave(width=33,height=16,units="cm"); rm(p_ess)
+}
+
 # create folder
 if (!is.null(l_mcmc_loop$Rdata_filename)) {
 dir.create(path = l_mcmc_loop$full_path)
