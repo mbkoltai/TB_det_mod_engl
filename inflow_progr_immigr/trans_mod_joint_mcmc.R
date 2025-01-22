@@ -59,7 +59,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     type=c("manual","last_mcmc")[2],
     df_mcmc = if (exists("df_mcmc_params")) {df_mcmc_params} else {NA},
     prior_means=setNames( 
-      c( 0.3126,0.5755,0.09768,  rep(7.7e-06,4),  c(0.00087,0.00089,0.00062,0.0012)),
+      c( 0.31,0.57,0.098,  rep(1e-05,4),  c(8e-4,8e-4,6e-4,12e-4)),
                         unlist(lapply(joint_CoB_UK_params$fit_param_names,
                           function(x) if (grepl("foi_cob|foi_uk",x)) {rep(x,4)} else {x}) ) ),
     # c(0.25,0.24,0.43, 1e-4, c(8.5e-4,9.3e-4,5.6e-4,12e-4)),
@@ -133,7 +133,7 @@ if (F){
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 
 # effective sample size
-p_ess <- with(list(n_step=10,n_r=nrow(df_mcmc_params)), 
+p_ess <- with(list(n_step=30,n_r=nrow(df_mcmc_params)), 
 lapply(0:(0.8*n_r/n_step), function(x)
 effectiveSize(as.mcmc(
   df_mcmc_params[-(1:((x+1)*n_step)),1:length(unlist(l_mcmc_loop$priors$means))])) ) %>%
@@ -145,7 +145,7 @@ ggplot(aes(x=n_it,y=value)) + facet_wrap(~name,scales="free_y") +
   theme_bw() + joint_CoB_UK_params$standard_theme )
 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 200 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 2e3 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
@@ -172,7 +172,8 @@ file.rename(from=paste0(l_mcmc_loop$Rdata_filename), # l_mcmc_loop$folder_path,
 # autocorrelation plot
 png(paste0(l_mcmc_loop$full_path,"autocorr.png"),
       width=33,height=23,units="cm",res=100)
-autocorr.plot(as.mcmc(df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),1:8] )) 
+autocorr.plot(as.mcmc(df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),l_mcmc_loop$fit_col_names]),
+  ask=F)
 # filter(row_number() %% 5 == 1)
 dev.off()
 

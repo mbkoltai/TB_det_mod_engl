@@ -2133,13 +2133,18 @@ fcn_mcmc_filename <- function(foldername,
                    "Bangladesh"="BGD",
                    "Sub_Saharan_Africa"="SSAfr")
   
+  # foi_uk_names <- paste0(names(list_mcmc_loop$priors$means$foi_uk),"_uk")
+  all_par_names <- with(list_mcmc_loop,c(names(priors$means)[!grepl("foi",names(priors$means))],
+                names(priors$means$foi_cob),  
+                names(list_mcmc_loop$priors$means$foi_uk)))
+  # print(all_par_names)
+  
   full_filename <- with(list_mcmc_loop,
     paste0( foldername, # foldername,"foi_",foi_sel_opt,
          paste0(
     # fitting parameters
-           c(paste0(gsub("_|_progr|progr|val|dep","", unlist(lapply(
-            c(names(priors$means)[!grepl("foi",names(priors$means))],
-                names(priors$means$foi_cob)), 
+           c(paste0(gsub("_|_progr|progr|val|dep","", 
+             unlist(lapply(all_par_names, 
                 function(x) ifelse(grepl("India|Pakis|Bangl|Afric",x),
                  geogr_name_map[x],x) )) ),
                         signif(unlist(priors$means),digits=2))), collapse="_" ), "_",
@@ -2169,10 +2174,11 @@ fcn_caterpillar_plot <- function(datafr_mcmc,
                           list_mcmc,
                           joint_params,
                           cntr_names,
-                          plot_opts) { # =list(show_LLH=F,geom_point=F)
+                          plot_opts) {
   
-  filter_vars <- c(grep("foi_cob",joint_params$fit_param_names,value=T,invert=T), 
+  filter_vars <- c(grep("foi_cob|foi_uk",joint_params$fit_param_names,value=T,invert=T), 
                   paste0(grep("foi_cob",joint_params$fit_param_names,value=T),".",cntr_names),
+                  paste0(grep("foi_uk",joint_params$fit_param_names,value=T),".",cntr_names),
                   paste0("LLH.",cntr_names))
   # print(filter_vars)
   
@@ -2182,16 +2188,18 @@ df_caterpillar <- datafr_mcmc[-(1:list_mcmc$n_burn_in),] %>%
     mutate(n_it=row_number()) %>%
     pivot_longer(!c(n_it,post_LLH)) %>% # post_LLH,
     filter(name %in% filter_vars) %>%
-    mutate(type=ifelse(grepl("LLH|foi_cob",name),gsub("\\..*$", "",name),name),
-          # type=ifelse(grepl("foi_cob",name),"foi_cob",name),
-           # type=factor(type,levels=type), 
-      # [!grepl("foi_cob",list_mcmc$fit_col_names)]
-      # c("LLH", joint_params$fit_param_names) 
-           ethn=factor(ifelse(grepl("foi_cob|LLH",type),
+    mutate(type=ifelse(grepl("LLH|foi_cob|foi_uk",name),gsub("\\..*$", "",name),name),
+           ethn=factor(ifelse(grepl("foi_cob|foi_uk|LLH",type),
                                 gsub(".*\\.", "", name),"JOINT"), # 
                        levels=c("JOINT",cntr_names )) ) 
     
-  # print(df_caterpillar)
+  # print(df_caterpillar[,c("name","type","ethn")] %>% unique())
+  # print(unique(df_caterpillar$ethn))
+  
+      # type=ifelse(grepl("foi_cob",name),"foi_cob",name),
+      # type=factor(type,levels=type), 
+      # [!grepl("foi_cob",list_mcmc$fit_col_names)]
+      # c("LLH", joint_params$fit_param_names) 
 
   if (!plot_opts$show_LLH) {
     df_caterpillar <- df_caterpillar %>%
@@ -2210,8 +2218,10 @@ if (plot_opts$mean_norm) {
                   mean_vals=unique(mean_val),
                   y_min=1) %>%
       rowwise() %>%
-      mutate(y_min=y_min+ifelse(grepl("foi_cob",name),
-        (grep(gsub("foi_cob\\.","",name),cntr_names )-2)/10,0) )
+      mutate(y_min=y_min + 
+          case_when(grepl("foi_cob",name) ~ (grep(gsub("foi_cob\\.","",name),cntr_names )-2)/10,
+                    grepl("foi_uk",name) ~ (grep(gsub("foi_uk\\.","",name),cntr_names )-2)/10,
+            .default = 0) )
       # print(df_caterpillar_means)
   }
 
@@ -2222,9 +2232,11 @@ ggplot(aes(x=n_it,y=value,group=name,color=ethn)) +
     facet_wrap(~type,scales="free_y") +
     geom_line(linewidth=1/3,alpha=1/2) + 
     xlab("") + 
-    labs(caption=gsub("foi_cob.India","\nfoi_cob.India",
+    labs(caption=gsub(
+            "foi_cob.IND","\nfoi_cob.IND",
+            gsub("foi_uk.IND","\nfoi_uk.IND",
             gsub("foi_exp_last_yrs.India","\nfoi_exp_last_yrs.India",
-            list_mcmc$param_caption)),color="") +
+            list_mcmc$param_caption))),color="") +
     scale_color_manual(values=c("JOINT"="black",
       "India"="red",
       "Pakistan"="darkorange",
@@ -2510,7 +2522,8 @@ fcn_plot_multiple_joint_fits <- function(
                                  list_ets_plot = list_ets_data,
                                  joint_pars = joint_params)
   
-  # print(df_ets)
+  list_mcmc_loop$param_caption <- gsub("foi_uk.IND","\nfoi_uk.IND",
+                                    gsub("foi_cob.IND","\nfoi_cob.IND",list_mcmc_loop$param_caption))
   
   if (!grepl("age",sel_var)) {
   message(sel_var)
@@ -2549,7 +2562,8 @@ fcn_plot_multiple_joint_fits <- function(
   df_llh_labels <- left_join(
     data.frame(ethn=names(list_post_sample_results$l_incid_age_tfrom_imm),
                year=min(list_ets_data$India$df_ets_plot$year),
-    llh=round(unlist( with(list_post_sample_results,lapply(names(l_incid_age_tfrom_imm), function(x)
+    llh=round(unlist( with(list_post_sample_results,
+      lapply(names(l_incid_age_tfrom_imm), function(x)
       l_incid_age_tfrom_imm[[x]]$LLH ) ))) ) %>% 
     mutate(!!sym(x_var):=sort(unlist(unique(df_model[,x_var])))[2] ), # 
     df_ets %>% group_by(ethn) %>% #  df_model
@@ -2630,7 +2644,7 @@ fcn_sample_poster_run_sims <- function(sample_size,
     message(paste0(list_post_sample$k_ct,"/",
                    length(list_post_sample$k_it_sel) ))
     
-    sel_colnames <- grep("foi_cob",with(list_mcmc_loop,c(names(fixed_param_vals),fit_col_names)),
+    sel_colnames <- grep("foi",with(list_mcmc_loop,c(names(fixed_param_vals),fit_col_names)),
       value=T,invert=T)
     # print("df colnames: "); print(colnames(list_post_sample$df_sel))
     # print("list colnames: "); print(sel_colnames)
@@ -2642,7 +2656,12 @@ fcn_sample_poster_run_sims <- function(sample_size,
         "India"=as.numeric(list_post_sample$df_sel$foi_cob.India[k_par]),
         "Pakistan"=as.numeric(list_post_sample$df_sel$foi_cob.Pakistan[k_par]), 
         "Bangladesh"=as.numeric(list_post_sample$df_sel$foi_cob.Bangladesh[k_par]),
-        "Sub_Saharan_Africa"=as.numeric(list_post_sample$df_sel$foi_cob.Sub_Saharan_Africa[k_par])))) )
+        "Sub_Saharan_Africa"=as.numeric(list_post_sample$df_sel$foi_cob.Sub_Saharan_Africa[k_par]))),
+        foi_uk=as.list(c(
+        "India"=as.numeric(list_post_sample$df_sel$foi_uk.India[k_par]),
+        "Pakistan"=as.numeric(list_post_sample$df_sel$foi_uk.Pakistan[k_par]), 
+        "Bangladesh"=as.numeric(list_post_sample$df_sel$foi_uk.Bangladesh[k_par]),
+        "Sub_Saharan_Africa"=as.numeric(list_post_sample$df_sel$foi_uk.Sub_Saharan_Africa[k_par]))) ) )
     
     # print("list: "); print((ll_post))
     
