@@ -86,10 +86,10 @@ unlist(lapply(l_singlerun_params$l_incid_age_tfrom_imm, `[[`, "LLH")) %>% sum()
 # BARPLOT of TSE/AGE, fill by latent type
 
 local({
-k_var=1; save_flag=T
+k_var=c("age","n_t_5yr")[2]; save_flag=T
 fcn_plot_tsince_age_Ltype(
   list_singlerun_params = l_singlerun_params,
-  sel_var = c("age","n_t_5yr")[k_var],
+  sel_var = k_var,
   l_ets_data = l_data$l_ets_plot_multi_cntr,
   cntr_names = names(l_cntr_spec_params),
   plot_opts = list(standard_theme=joint_CoB_UK_params$standard_theme,
@@ -97,7 +97,7 @@ fcn_plot_tsince_age_Ltype(
 
 if (save_flag) {
   paste0( l_singlerun_params$full_path,
-           c("age","n_t_5yr")[k_var],"_L_type.png",collapse="") %>% 
+           k_var,"_L_type.png",collapse="") %>% 
     ggsave(width=44,height=22,units="cm")   
   }
 })

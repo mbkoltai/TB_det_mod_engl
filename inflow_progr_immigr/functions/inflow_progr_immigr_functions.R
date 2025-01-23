@@ -3296,14 +3296,14 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
   
   # print(list_fit_param$l_joint_fit_captions$par_names)
   
-  list_fit_param$l_joint_fit_captions$par_names <- gsub("slow_progr","slowprogr",
+  list_fit_param$l_joint_fit_captions$par_names <- gsub("slow_progr|slowprogr","slow",
                        list_fit_param$l_joint_fit_captions$par_names)
     
   # list_fit_param$l_joint_fit_captions$log_flag=F
   list_fit_param$foi_opt = foi_opt
   list_fit_param$full_path <- paste0(c("output/inflow_progr_immigr/manual_fits/foi_",
                                   list_fit_param$foi_opt,"/",
-                                  list_fit_param$l_joint_fit_captions$par_names,"/"),
+                                  gsub("\n","",list_fit_param$l_joint_fit_captions$par_names),"/"),
                                   collapse = "")
   
   
