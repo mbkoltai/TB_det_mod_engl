@@ -2323,18 +2323,26 @@ df_plot <- datafr_mcmc[-(1:list_mcmc$n_burn_in),] %>%
   #  setdiff(list_mcmc$fit_col_names,"slowprogr_baseval"))
   
 # PLOT
+  joint_params$standard_theme$axis.text.x$size=11
+  joint_params$standard_theme$axis.text.x$angle=0
+  list_mcmc$param_caption = gsub("foi_cob.IND","\nfoi_cob.IND",
+                                 gsub("foi_uk.IND","\nfoi_uk.IND",
+                                 list_mcmc$param_caption))
+  
 df_plot %>%
 ggplot() + facet_wrap(~name,scales="free_x",ncol = 4) +
   geom_histogram(aes(x=value),fill="lightgrey",color="black",linewidth=1/6) +
   # geom_vline(data=df_vline_prior,aes(xintercept=value,color="prior")) +
-  geom_text(data=df_vline_prior,aes(x=(med_val+min_val)/2,
-    y=n_samples/10,label=paste0("prior: ",prior_val),color="prior"),show.legend = F) + 
+  geom_text(data=df_vline_prior,
+            aes(x=(med_val+min_val)/2.01,
+                y=n_samples/10,label=paste0("prior: ",prior_val),color="prior"),
+                size=3,show.legend=F) +
   geom_vline(data=df_vline_post,aes(xintercept=mean,color="mean of \nposterior")) +
   scale_y_continuous(expand=expansion(mult=c(1/100,1/20))) +
   scale_color_manual(values=c("prior"="blue","mean of \nposterior"="red")) + 
   labs(color="",caption=list_mcmc$param_caption ) + # strsplit(, "\n")[[1]][2]
   xlab("") + ylab("n_samples") + 
-  theme_bw() + joint_params$standard_theme + theme(legend.position = "top")
+  theme_bw() + joint_params$standard_theme + theme(legend.position="none")
   
 }
 
