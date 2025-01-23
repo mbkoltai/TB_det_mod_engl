@@ -1,4 +1,52 @@
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# contact matrix rescaling for immigrants
+
+# load Prem matrices
+load("data/contact_matr/contact_all.rdata")
+
+# add two more columns ( -> splitting the last col into 3)
+# nrow(cont_matr)<joint_CoB_UK_params$n_age | ncol(cont_matr)<joint_CoB_UK_params$n_age
+cont_matr_UK <- fcn_add_extra_cols_cont_matr(
+    cont_matr=fcn_double_resol_cont_matrix(contact_all$GBR),
+    n_res=2)
+
+# PLOT
+fcn_matrix_to_df(mat = cont_matr_UK) %>%
+  mutate(norm_val=value/max(value)) %>%
+ggplot(aes(factor(row*5),factor(col*5),fill=norm_val)) +
+  # facet_wrap(~name,nrow = 2) +
+  geom_tile(color="grey") +
+  geom_text(aes(label=round(norm_val,2)),color="white",size=3.5) +
+  scale_y_discrete(limits = rev(as.character((1:ncol(cont_matr_UK))*5)) ) +
+  # scale_x_continuous(breaks=1:16,expand=c(0,0)) +
+  # scale_y_continuous(breaks=1:16,expand=c(0,0),transform="reverse") +
+  ggtitle(paste0("UK all contacts, max:",round(max(cont_matr_UK),1))) + 
+  xlab("age (contactee)") + ylab("age (contactor)") + 
+  theme_bw()
+
+# ons data age structure
+l_data$l_ONS_data$ons_2011_ethn_age_ROB %>%
+  filter(grepl("Ban|India|Pakis|Africa",Ethnicity) & 
+           grepl("foreign",ROB)) %>%
+  mutate(subgroup1 = ifelse(grepl("85",as.character(agegroup)),1,1),
+         subgroup2 = ifelse(grepl("85",as.character(agegroup)),2,1),
+         subgroup_val=ifelse(grepl("85",as.character(agegroup)),value/2,value)
+  ) %>% select(!value) %>%
+  pivot_longer(c(subgroup1,subgroup2)) %>%
+  mutate(new_age=case_when(
+    grepl("85",as.character(agegroup)) & name %in% "subgroup1" ~ "85-90",
+    grepl("85",as.character(agegroup)) & name %in% "subgroup2" ~ "90+",
+    .default=agegroup)) %>%
+  group_by(Ethnicity,ROB,new_age) %>%
+  summarise(value=unique(subgroup_val)) %>%
+  rename(agegroup=new_age) %>%
+  uncount(2) %>%  # Duplicate each row, creating two rows for each agegroup
+  group_by(Ethnicity, agegroup) %>%
+  mutate(value = value / 2,  # Split the value column in half
+         agegroup_num = paste0(agegroup, "_",row_number()) ) %>%
+  
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 
 # add longterm emigr to ETS dataframe

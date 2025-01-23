@@ -2289,8 +2289,7 @@ fcn_plot_mcmc_posterior_histogr <- function(datafr_mcmc,
 
 # df for PLOT
 df_plot <- datafr_mcmc[-(1:list_mcmc$n_burn_in),] %>%
-    # select(!c(LLH_sum,post_LLH)) %>%
-    select(!contains("LLH")) %>%
+    select(!contains("LLH")) %>% # select(!c(LLH_sum,post_LLH)) %>%
     pivot_longer(!n_it) %>%
     mutate( # value=ifelse(grepl("slowprogr_baseval|sigma_F",name),1/value,value), 
            name=ifelse(grepl("slowprogr_baseval",name),"σ_S",name),
