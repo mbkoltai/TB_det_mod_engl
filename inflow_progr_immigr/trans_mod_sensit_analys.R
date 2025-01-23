@@ -25,7 +25,7 @@ ggplot(aes(factor(row*5),factor(col*5),fill=norm_val)) +
   theme_bw()
 
 # ons data age structure
-ons_ethn_age_res <- with(l_data$l_ONS_data,
+l_data$l_ONS_data$ons_ethn_age_res <- with(l_data$l_ONS_data,
       bind_rows(ons_2011_ethn_age_ROB %>% mutate(year=2011),
                 ons_2021_ethn_age_ROB %>% mutate(year=2021))) %>%
   filter(grepl("Ban|India|Pakis|Africa",Ethnicity) & 
@@ -47,12 +47,13 @@ ons_ethn_age_res <- with(l_data$l_ONS_data,
   mutate(value = value / 2,  # Split the value column in half
          agegroup_plus = paste0(agegroup, "_",row_number())) %>%
   group_by(Ethnicity,year) %>%
-  mutate(age_num=row_number())
+  mutate(age_num=row_number(),
+         prop_pop=value/sum(value))
   
-ons_ethn_age_res %>%
-ggplot(aes(x=age_num*2.5,y=value/1e3,color=year,group=factor(year))) + 
+l_data$l_ONS_data$ons_ethn_age_res %>%
+ggplot(aes(x=age_num*2.5,y=value/1e3,color=factor(year),group=year)) + 
   facet_wrap(~Ethnicity,scales="free_y") +
-  ylab("thousand ppl") +
+  xlab("age") + ylab("thousand ppl") +
   geom_line() + theme_bw()
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
