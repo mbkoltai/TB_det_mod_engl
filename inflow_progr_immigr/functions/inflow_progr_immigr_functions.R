@@ -1249,9 +1249,9 @@ fcn_set_l_mcmc_all_param <- function(niter,
 # generate proposal distrib, using multivariate normal distr --------------
 
 fcn_prop_distrib_covar <- function(use_calc_cov,
-                                  def_weight_scale,
-                                    list_mcmc_loop,
-                                    list_int_mcmc) {
+                                   def_weight_scale,
+                                   list_mcmc_loop,
+                                   list_int_mcmc) {
   
   if (list_mcmc_loop$l_covar$use_trunc_distrib) {
     # truncated distrib
@@ -2282,12 +2282,13 @@ fcn_plot_mcmc_posterior_histogr <- function(datafr_mcmc,
     group_by(name) %>% 
     summarise(mean=mean(value),
               median=median(value)) %>%
-    mutate(name=factor(name,levels=unique(name)))
+    mutate(name=fcn_shorten_geogr_names(name),
+           name=factor(name,levels=unique(name)))
 # c("1/σ_F","1/σ_S",
 #   setdiff(list_mcmc$fit_col_names,"slowprogr_baseval")
 
 # df for PLOT
-df_plot <- datafr_mcmc[-(1:list_mcmc$n_burn_in),] %>% 
+df_plot <- datafr_mcmc[-(1:list_mcmc$n_burn_in),] %>%
     # select(!c(LLH_sum,post_LLH)) %>%
     select(!contains("LLH")) %>%
     pivot_longer(!n_it) %>%
@@ -2296,7 +2297,8 @@ df_plot <- datafr_mcmc[-(1:list_mcmc$n_burn_in),] %>%
            name=ifelse(grepl("sigma_F",name),"σ_F",name)) %>%
     filter(name %in% c("σ_F","σ_S",
                   setdiff(list_mcmc$fit_col_names,"slowprogr_baseval"))) %>%
-    mutate(name=factor(name,levels=unique(name)))
+    mutate(name=fcn_shorten_geogr_names(name),
+           name=factor(name,levels=unique(name)))
 
 # c("1/σ_F","1/σ_S",
 #  setdiff(list_mcmc$fit_col_names,"slowprogr_baseval")
@@ -2312,7 +2314,8 @@ df_plot <- datafr_mcmc[-(1:list_mcmc$n_burn_in),] %>%
            name=ifelse(grepl("slowprogr_baseval",name),"σ_S",name),
            name=ifelse(grepl("sigma_F",name),"σ_F",name)) %>%
     mutate(prior_val=signif(prior_val,3),
-      name=factor(name,levels=unique(name))),
+           name=fcn_shorten_geogr_names(your_string = name),
+           name=factor(name,levels=unique(name))),
     df_vline_post), 
     df_plot %>% group_by(name) %>% 
       summarise(min_val=min(value),
