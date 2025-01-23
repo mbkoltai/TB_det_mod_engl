@@ -44,17 +44,38 @@ l_data$l_ONS_data$ons_ethn_age_res <- with(l_data$l_ONS_data,
   # rename(agegroup=new_age) %>%
   uncount(2) %>%  # Duplicate each row, creating two rows for each agegroup
   group_by(Ethnicity,year,agegroup) %>%
-  mutate(value = value / 2,  # Split the value column in half
-         agegroup_plus = paste0(agegroup, "_",row_number())) %>%
+  mutate(value=value/2,  # Split the value column in half
+         agegroup_plus=paste0(agegroup, "_",row_number())) %>%
   group_by(Ethnicity,year) %>%
   mutate(age_num=row_number(),
          prop_pop=value/sum(value))
-  
+# PLOT
 l_data$l_ONS_data$ons_ethn_age_res %>%
-ggplot(aes(x=age_num*2.5,y=value/1e3,color=factor(year),group=year)) + 
+ggplot(aes(x=age_num*2.5,y=prop_pop*100,color=factor(year),group=year)) + 
   facet_wrap(~Ethnicity,scales="free_y") +
-  xlab("age") + ylab("thousand ppl") +
+  xlab("age") + ylab(c("thousand ppl","% pop")[2]) +
   geom_line() + theme_bw()
+
+# census_population_data_by_age_groups_national %>%
+#   filter(Ethnicity %in% "All" & !(Age_Group %in% "All"))
+
+EW_age_by_single_year <- read_csv(
+"data/demogr_migration_data/ONS_demographics/TS007-2021-3-filtered-2025-01-23T17_56_40Z_age_by_single_year.csv") %>%
+  group_by(`Age (101 categories) Code`) %>%
+  summarise(age=`Age (101 categories) Code`,value=Observation) %>%
+  select(!`Age (101 categories) Code`) %>%
+  mutate(age_cat=ifelse(age>=89,89,age)) %>%
+  group_by(age_cat) %>%
+  summarise(value=sum(value)) 
+
+l_data$l_ONS_data$EW_2021_2.5yr_age_res <- EW_age_by_single_year %>%
+  uncount(2,.id="a") %>%
+  mutate(value=value/2,
+         age=age_cat+a*0.5,
+         age_num=ceiling(age/2.5)) %>%
+  group_by(age_num) %>%
+  summarise(value=sum(value))
+  
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
