@@ -3165,25 +3165,36 @@ fcn_assign_single_paramvect_from_mcmc <- function(datafr_mcmc,
                                             sel_opt) {
   
   # if (!exists("list_fit_param")) { list_fit_param <- list() }
-  list_fit_param <- list()
-  l_mcmc_sel<-list(); 
-  # 
-  # l_mcmc_sel$df <- tail(df_mcmc_params,1) 
+  list_fit_param <- list(); l_mcmc_sel<-list()
+  
   if (grepl("last",sel_opt$type)) {
     l_mcmc_sel$df <- colMeans(tail(datafr_mcmc,sel_opt$n_sel))
   } else {
     l_mcmc_sel$df <- colMeans(datafr_mcmc[with(sel_opt,min_max[1]:min_max[2]),])
     }
 
-  l_mcmc_sel$parnam <- setdiff(joint_param$fit_param_names,"foi_cob")
-  if (any(grepl("foi",colnames(datafr_mcmc)))) {
+  l_mcmc_sel$parnam <- setdiff(joint_param$fit_param_names,c("foi_uk","foi_cob"))
+  if (any(grepl("foi_cob",colnames(datafr_mcmc)))) {
     list_fit_param$foi_cob <- as.list(l_mcmc_sel$df[paste0("foi_cob.",cntr_names)]) 
   } else {
     list_fit_param$foi_cob <- joint_param$fixed_param_vals$foi_cob
   }
+  
+  if (any(grepl("foi_uk",colnames(datafr_mcmc)))) {
+    list_fit_param$foi_uk <- as.list(l_mcmc_sel$df[paste0("foi_uk.",cntr_names)]) 
+  } else {
+    list_fit_param$foi_uk <- joint_param$fixed_param_vals$foi_uk
+  }
+  
   # print(list_fit_param$foi_cob)
   names(list_fit_param$foi_cob) <- cntr_names
+  names(list_fit_param$foi_uk) <- cntr_names
+  # print(l_mcmc_sel$parnam)
+  
   list_fit_param[l_mcmc_sel$parnam] <- l_mcmc_sel$df[l_mcmc_sel$parnam]
+  reord_names <- c( grep("foi",names(list_fit_param),value=T,invert = T), 
+                    grep("foi",names(list_fit_param),value=T))
+  list_fit_param <- list_fit_param[reord_names]
   print( signif(unlist(list_fit_param),3)) # [joint_param$fit_param_names]
   
   # add fixed params too (this is not for mcmc)

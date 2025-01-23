@@ -26,23 +26,6 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 # check inflow type
 map_chr(l_cntr_spec_params, pluck, "assumed_imm_flow")
 
-# TRUNCATE DATA?
-# remove cases with t_since_entr > n_t_since*5 yrs
-if (F){
-l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type="age", 
-                            n_age = 10, # n_t_since=3,
-                            list_ets=l_data$l_ets_plot_multi_cntr)
-}
-
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# unlist(l_singlerun_params[joint_CoB_UK_params$fit_param_names])
-# colMeans(tail(df_mcmc_params %>% select(contains(joint_CoB_UK_params$all_adj_params)),100))
-# c( setNames( values, unlist(lapply(joint_CoB_UK_params$fit_param_names,
-#                   function(x) if (grepl("foi",x)) {rep(x,4)} else {x}) ) ))
-
-
 ### ### ### ### ### ### ### ### ### ### ### ### 
 # # variable infectiousness by age
 # joint_CoB_UK_params$vect_infness <- with(list(
@@ -304,20 +287,30 @@ if (F) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by year & Age (facets by age, x-axis year)
-fcn_plot_multiple_joint_fits(list_post_sample_results = l_mcmc_loop$l_post_sample_results,
-                             list_ets_data=l_data$l_ets_plot_multi_cntr,
-                             joint_params=joint_CoB_UK_params,
-                             llh_label_y=0.9,hjust_val=0.05,
-                             sel_var="age", x_var="year",
-                             facet_2nd_var="age",k_age=13,
-                             flag_ets_line=T,flag_aggreg_age=T,
-                             list_mcmc_loop=l_mcmc_loop,
-                             list_cntr_spec_params=l_cntr_spec_params)
-# SAVE
-if (F) {
-  paste0(l_mcmc_loop$full_path,"sampling_from_post_YEAR_AGE.png",collapse="") %>%
-  ggsave(width=33,height=16,units="cm")
+# fcn_plot_multiple_joint_fits(list_post_sample_results = l_mcmc_loop$l_post_sample_results,
+#                              list_ets_data=l_data$l_ets_plot_multi_cntr,
+#                              joint_params=joint_CoB_UK_params,
+#                              llh_label_y=0.9,hjust_val=0.05,
+#                              sel_var="age", x_var="year",
+#                              facet_2nd_var="age",k_age=13,
+#                              flag_ets_line=T,flag_aggreg_age=T,
+#                              list_mcmc_loop=l_mcmc_loop,
+#                              list_cntr_spec_params=l_cntr_spec_params)
+# # SAVE
+# if (F) {
+#   paste0(l_mcmc_loop$full_path,"sampling_from_post_YEAR_AGE.png",collapse="") %>%
+#   ggsave(width=33,height=16,units="cm")
+# }
+
+
+# TRUNCATE DATA?
+# remove cases with t_since_entr > n_t_since*5 yrs
+if (F){
+  l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type="age", 
+                                          n_age = 10, # n_t_since=3,
+                                          list_ets=l_data$l_ets_plot_multi_cntr)
 }
+
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by year & Age (facets by age, x-axis year)
