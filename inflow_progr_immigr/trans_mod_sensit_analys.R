@@ -28,22 +28,24 @@ ggplot(aes(factor(row*5),factor(col*5),fill=norm_val)) +
 l_data$l_ONS_data$ons_2011_ethn_age_ROB %>%
   filter(grepl("Ban|India|Pakis|Africa",Ethnicity) & 
            grepl("foreign",ROB)) %>%
-  mutate(subgroup1 = ifelse(grepl("85",as.character(agegroup)),1,1),
-         subgroup2 = ifelse(grepl("85",as.character(agegroup)),2,1),
-         subgroup_val=ifelse(grepl("85",as.character(agegroup)),value/2,value)
-  ) %>% select(!value) %>%
-  pivot_longer(c(subgroup1,subgroup2)) %>%
-  mutate(new_age=case_when(
-    grepl("85",as.character(agegroup)) & name %in% "subgroup1" ~ "85-90",
-    grepl("85",as.character(agegroup)) & name %in% "subgroup2" ~ "90+",
-    .default=agegroup)) %>%
-  group_by(Ethnicity,ROB,new_age) %>%
-  summarise(value=unique(subgroup_val)) %>%
-  rename(agegroup=new_age) %>%
+  # mutate(subgroup1 = ifelse(grepl("85",as.character(agegroup)),1,1),
+  #        subgroup2 = ifelse(grepl("85",as.character(agegroup)),2,1),
+  #        subgroup_val=ifelse(grepl("85",as.character(agegroup)),value/2,value)
+  # ) %>% select(!value) %>%
+  # pivot_longer(c(subgroup1,subgroup2)) %>%
+  # mutate(new_age=case_when(
+  #   grepl("85",as.character(agegroup)) & name %in% "subgroup1" ~ "85-90",
+  #   grepl("85",as.character(agegroup)) & name %in% "subgroup2" ~ "90+",
+  #   .default=agegroup)) %>%
+  # group_by(Ethnicity,ROB,new_age) %>%
+  # summarise(value=unique(subgroup_val)) %>%
+  # rename(agegroup=new_age) %>%
   uncount(2) %>%  # Duplicate each row, creating two rows for each agegroup
   group_by(Ethnicity, agegroup) %>%
   mutate(value = value / 2,  # Split the value column in half
-         agegroup_num = paste0(agegroup, "_",row_number()) ) %>%
+         agegroup_plus = paste0(agegroup, "_",row_number())) %>%
+  group_by(Ethnicity) %>%
+  mutate(age_num=row_number())
   
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
