@@ -25,7 +25,9 @@ ggplot(aes(factor(row*5),factor(col*5),fill=norm_val)) +
   theme_bw()
 
 # ons data age structure
-l_data$l_ONS_data$ons_2011_ethn_age_ROB %>%
+ons_ethn_age_res <- with(l_data$l_ONS_data,
+      bind_rows(ons_2011_ethn_age_ROB %>% mutate(year=2011),
+                ons_2021_ethn_age_ROB %>% mutate(year=2021))) %>%
   filter(grepl("Ban|India|Pakis|Africa",Ethnicity) & 
            grepl("foreign",ROB)) %>%
   # mutate(subgroup1 = ifelse(grepl("85",as.character(agegroup)),1,1),
@@ -41,12 +43,17 @@ l_data$l_ONS_data$ons_2011_ethn_age_ROB %>%
   # summarise(value=unique(subgroup_val)) %>%
   # rename(agegroup=new_age) %>%
   uncount(2) %>%  # Duplicate each row, creating two rows for each agegroup
-  group_by(Ethnicity, agegroup) %>%
+  group_by(Ethnicity,year,agegroup) %>%
   mutate(value = value / 2,  # Split the value column in half
          agegroup_plus = paste0(agegroup, "_",row_number())) %>%
-  group_by(Ethnicity) %>%
+  group_by(Ethnicity,year) %>%
   mutate(age_num=row_number())
   
+ons_ethn_age_res %>%
+ggplot(aes(x=age_num*2.5,y=value/1e3,color=year,group=factor(year))) + 
+  facet_wrap(~Ethnicity,scales="free_y") +
+  ylab("thousand ppl") +
+  geom_line() + theme_bw()
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
