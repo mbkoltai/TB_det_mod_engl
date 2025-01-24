@@ -1093,9 +1093,9 @@ fcn_set_l_mcmc_covar_params <- function(list_mcmc,
   list_mcmc$covar_def_weight <- covar_def_weight # 0.05
   # list_mcmc$scaling_fact <- scaling_fact # 0.65
   if (length(list_mcmc$priors$SD)>1) {
-  list_mcmc$covar_matr_def <- diag(as.numeric(unlist(list_mcmc$priors$SD))) 
+  list_mcmc$covar_matr_def <- diag(as.numeric(log(unlist(list_mcmc$priors$SD)))) 
   } else {
-  list_mcmc$covar_matr_def <-  as.numeric(list_mcmc$priors$SD)
+  list_mcmc$covar_matr_def <-  log(as.numeric(list_mcmc$priors$SD))
   }
   
   # list_mcmc$covar_matr_mcmc <- matrix(0,ncol=length(list_mcmc$fit_col_names),
@@ -1195,8 +1195,8 @@ fcn_set_l_mcmc_all_param <- function(niter,
                                                 use_trunc_distrib=l_covar$use_trunc_distrib)
   
   if (grepl("last|mcmc",type))  {
-          list_mcmc_loop$covar_matr_def <- cov(df_mcmc %>% 
-            select(contains(joint_params$fit_param_names)))
+          list_mcmc_loop$covar_matr_def <- cov(log(df_mcmc %>% 
+            select(contains(joint_params$fit_param_names))))
     }
   
   if (!any(grepl("foi_cob",joint_params$fit_param_names))) {
@@ -1259,32 +1259,34 @@ fcn_prop_distrib_covar <- function(use_calc_cov,
     if ( !use_calc_cov ) {
       if (any(c(list_int_mcmc$covar_matr_mcmc)<0)) { message("negat values in covar matr") }
       
-      prop_distr <- with(list_mcmc_loop,
+      prop_distr <- exp(with(list_mcmc_loop,
                        rtmvnorm(n=1,
-                                mean=as.numeric(list_int_mcmc$currentx),
+                                mean=log(as.numeric(list_int_mcmc$currentx)),
                                 sigma=l_adapt$scaling_fact*l_covar$covar_matr_def,
-                                lower=priors$param_lower_lims,
-                                upper=priors$param_upper_lims) )
+                                lower=log(priors$param_lower_lims),
+                                upper=log(priors$param_upper_lims)) ))
       
     } else {
       # use calc covar matr
       cov_baseline <- list_mcmc_loop$l_covar$covar_def_weight*def_weight_scale
       
       # check if covar matrix posit definite
-        if ( min(eigen(list_int_mcmc$covar_matr_mcmc)$values) <= list_mcmc_loop$l_covar$min_eig_val ) {
-                list_int_mcmc$covar_matr_mcmc <- nearPD(list_int_mcmc$covar_matr_mcmc)$mat
+        if ( min(eigen(list_int_mcmc$covar_matr_mcmc)$values) <= 
+            list_mcmc_loop$l_covar$min_eig_val ) {
+      list_int_mcmc$covar_matr_mcmc <- nearPD(list_int_mcmc$covar_matr_mcmc)$mat
             }
       
       prop_distr <- with(list_mcmc_loop,
-                       cov_baseline*rtmvnorm(n=1,
-                                             mean=as.numeric(list_int_mcmc$currentx),
-                                             sigma=l_adapt$scaling_fact*l_covar$covar_matr_def,
-                                             lower=priors$param_lower_lims,
-                                             upper=priors$param_upper_lims) +
-                         (1-cov_baseline)*rtmvnorm(1,mean=as.numeric(list_int_mcmc$currentx),
-                                                   sigma=l_adapt$scaling_fact*list_int_mcmc$covar_matr_mcmc,
-                                                   lower=priors$param_lower_lims,
-                                                   upper=priors$param_upper_lims))
+                       cov_baseline*exp(rtmvnorm(n=1,
+                              mean=log(as.numeric(list_int_mcmc$currentx)),
+                              sigma=l_adapt$scaling_fact*l_covar$covar_matr_def,
+                              lower=log(priors$param_lower_lims),
+                              upper=log(priors$param_upper_lims))) +
+                         (1-cov_baseline)*exp(rtmvnorm(n=1,
+                           mean=log(as.numeric(list_int_mcmc$currentx)),
+                           sigma=l_adapt$scaling_fact*list_int_mcmc$covar_matr_mcmc,
+                           lower=log(priors$param_lower_lims),
+                           upper=log(priors$param_upper_lims))) )
       
     }
     
@@ -1293,10 +1295,13 @@ fcn_prop_distrib_covar <- function(use_calc_cov,
     
   } else {
     prop_distr <- with(list_mcmc_loop,
-                       covar_def_weight*mvrnorm(1,mu=as.numeric(list_int_mcmc$currentx),
-                                Sigma=l_adapt$scaling_fact*l_covar$covar_matr_def ) +
-                         (1-covar_def_weight)*mvrnorm(1,mu=as.numeric(list_int_mcmc$currentx),
+                       covar_def_weight*exp(mvrnorm(1,
+                                mu=log(as.numeric(list_int_mcmc$currentx)),
+                                Sigma=l_adapt$scaling_fact*l_covar$covar_matr_def )) +
+                         (1-covar_def_weight)*exp(mvrnorm(1,
+                                mu=log(as.numeric(list_int_mcmc$currentx)),
                                 Sigma=l_adapt$scaling_fact*list_int_mcmc$covar_matr_mcmc))
+                      )
   }
   prop_distr <- as.numeric(prop_distr)
   names(prop_distr)=list_mcmc_loop$fit_col_names
@@ -2885,9 +2890,10 @@ fcn_run_mcmc <- function(df_prev=NULL,
     print_freq_every_nth=rep(print_freq_every_nth,2) }
   
   # create empty dataframe
-  mcmc_dataframe <- fcn_create_df_mcmc(list_mcmc_loop = list_mcmc_params,
-                                       niter=niter,
-                                       cntr_names = names(list_cntr_spec) ) %>%
+  mcmc_dataframe <- fcn_create_df_mcmc(
+      list_mcmc_loop = list_mcmc_params,
+      niter=niter,
+      cntr_names = names(list_cntr_spec) ) %>%
     mutate(adapt_exp_term=NA,adapt_scale_fact=NA,acc_rate=NA)
   
   # print(mcmc_dataframe[1:3,])
@@ -2916,13 +2922,13 @@ fcn_run_mcmc <- function(df_prev=NULL,
         if (l_int_mcmc$k_acc >= list_mcmc_params$l_covar$covar_start) {
           # +l_covar$covar_range
           
-          cov_df <- cov(mcmc_dataframe[1:k_iter,] %>% 
+          cov_df <- cov(log(mcmc_dataframe[1:k_iter,] %>% 
                         filter(ACCEPT) %>%
-                        select(list_mcmc_params$fit_col_names) )
+                        select(list_mcmc_params$fit_col_names) ))
           
           if (l_int_mcmc$k_acc == list_mcmc_params$l_covar$covar_start) {
               print("covar matr use started") 
-            print(signif(cov_df,3))
+              # print(signif(cov_df,3))
             }
           
           # shld FOI parameters (cntr-specific be treated separately?)
@@ -2984,10 +2990,10 @@ fcn_run_mcmc <- function(df_prev=NULL,
                                     list_mcmc_loop=list_mcmc_params,
                                     list_int_mcmc=l_int_mcmc)
       } else {
-        # covar matrix not used
+        # covar matrix not used (don't use this)
         l_int_mcmc$proposedx = rnorm(n=length(l_int_mcmc$currentx),
-                                     mean=l_int_mcmc$currentx,
-                                     sd=list_mcmc_params$l_adapt$scaling_fact*unlist(list_mcmc_params$priors$SD) )
+                      mean=l_int_mcmc$currentx,
+                      sd=list_mcmc_params$l_adapt$scaling_fact*unlist(list_mcmc_params$priors$SD) )
         names(l_int_mcmc$proposedx)=list_mcmc_params$fit_col_names
       }
       
@@ -2996,12 +3002,12 @@ fcn_run_mcmc <- function(df_prev=NULL,
     ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
     # CAP some params to avoid nonsensical values
     # (this only needed if not using truncated distributions)
-    if (!list_mcmc_params$l_covar$use_trunc_distrib) {
-      l_int_mcmc <- fcn_cap_fit_pars(joint_params = joint_params,
-                                     list_mcmc_loop = list_mcmc_params,
-                                     list_int_mcmc = l_int_mcmc,
-                                     slowprogr_max = 1/2)
-    }
+    # if (!list_mcmc_params$l_covar$use_trunc_distrib) {
+    #   l_int_mcmc <- fcn_cap_fit_pars(joint_params = joint_params,
+    #                                  list_mcmc_loop = list_mcmc_params,
+    #                                  list_int_mcmc = l_int_mcmc,
+    #                                  slowprogr_max = 1/2)
+    # }
     
     ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
     
@@ -3012,8 +3018,8 @@ fcn_run_mcmc <- function(df_prev=NULL,
       list(foi_cob=as.list(l_int_mcmc$proposedx[grepl("foi_cob",names(l_int_mcmc$proposedx))])),
       list(foi_uk=as.list(l_int_mcmc$proposedx[grepl("foi_uk",names(l_int_mcmc$proposedx))])) )
     
-    names(l_int_mcmc$l_prop_distr$foi_cob) = gsub("foi_cob.","",names(l_int_mcmc$l_prop_distr$foi_cob))
-    names(l_int_mcmc$l_prop_distr$foi_uk) = gsub("foi_uk.","",names(l_int_mcmc$l_prop_distr$foi_uk))
+    names(l_int_mcmc$l_prop_distr$foi_cob) <- gsub("foi_cob.","",names(l_int_mcmc$l_prop_distr$foi_cob))
+    names(l_int_mcmc$l_prop_distr$foi_uk) <- gsub("foi_uk.","",names(l_int_mcmc$l_prop_distr$foi_uk))
     
     } else {
       l_int_mcmc$l_prop_distr <- l_int_mcmc$proposedx

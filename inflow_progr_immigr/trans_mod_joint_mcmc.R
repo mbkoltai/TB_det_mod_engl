@@ -127,14 +127,17 @@ effectiveSize(as.mcmc(
   bind_rows() %>% 
   mutate(n_it=row_number()*n_step) %>%
   pivot_longer(!n_it) %>%
-  mutate(value_prop=value/nrow(df_mcmc_params)) %>%
+  mutate(value_prop=value/nrow(df_mcmc_params),
+        name=fcn_shorten_geogr_names(your_string = name)) %>%
 ggplot(aes(x=n_it,y=value_prop)) + facet_wrap(~name,scales="free_y") +
-  geom_line() + ylab("ESS (prop of chain length)") + scale_y_continuous(limits = c(0,NA)) +
+  geom_line() + ylab("ESS (prop of chain length)") + 
+  geom_hline(yintercept=0.1,linetype="dashed",color="red") +
+  scale_y_continuous(limits=c(0,NA)) +
   ggtitle(paste0(nrow(df_mcmc_params)," iters")) +
   theme_bw() + joint_CoB_UK_params$standard_theme )
 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 1 # 3.3e3 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 40 # 3.3e3 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
@@ -192,6 +195,10 @@ if (F) {
     ggsave(width=33,height=16,units="cm")
 }
 
+# ratio of CoB/UK FoIs
+lapply(list(1:4,5:8), function(x) with(l_mcmc_loop, 
+  colMeans(df_mcmc_params[-(1:n_burn_in),] %>% select(contains("foi")) )[x])) |> (\(x) x[[1]] / x[[2]])()
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # histograms of parameters  ---------------
 fcn_plot_mcmc_posterior_histogr(datafr_mcmc=df_mcmc_params,
@@ -214,7 +221,7 @@ df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),] %>%
   filter(!grepl("prior|sum",name)) %>%
 ggplot(aes(x=n_it,y=value,group=1)) + 
   facet_wrap(~name,scales="free_y") +
-  labs(caption=l_mcmc_loop$param_caption) +
+  labs(caption=gsub("(foi_(cob|uk)\\.IND)", "\n\\1", l_mcmc_loop$param_caption, perl=T)) +
   geom_line(alpha=2/3,linewidth=1/4) + # geom_point(shape=21,alpha=1/3) +
   theme_bw() + joint_CoB_UK_params$standard_theme
 if (T) {
@@ -240,7 +247,8 @@ if (F) {
   ifelse(loadedNamespaces() %in% "psych", "",  library(psych) )
   png(paste0(l_mcmc_loop$full_path,"corr_plots.png"),
       width=44,height=22,units="cm",res=150) 
-  pairs.panels( df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),l_mcmc_loop$fit_col_names], 
+  pairs.panels( with(l_mcmc_loop,df_mcmc_params[-(1:n_burn_in),fit_col_names] %>%
+      setNames(fcn_shorten_geogr_names(your_string=fit_col_names))),
                 method="pearson", # correlation method
                 hist.col="lightgrey",cex.labels=1.5,
                 density=T,  # show density plots
