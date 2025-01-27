@@ -2264,6 +2264,10 @@ p <- p +
          label=paste0("μ=",signif(mean_vals,3))), color="black",size=5) # 
 }
 
+if (plot_opts$log) {
+  p <- p + scale_y_log10()
+}
+
 p
 
 }
@@ -2274,7 +2278,8 @@ p
 
 fcn_plot_mcmc_posterior_histogr <- function(datafr_mcmc,
                                             list_mcmc,
-                                            joint_params) {
+                                            joint_params,
+                                            x_log=F) {
   
   df_vline_post <- datafr_mcmc[
     -(1:list_mcmc$n_burn_in),c(list_mcmc$fit_col_names,"n_it")] %>%
@@ -2336,10 +2341,10 @@ df_plot <- datafr_mcmc[-(1:list_mcmc$n_burn_in),] %>%
                                  gsub("foi_uk.IND","\nfoi_uk.IND",
                                  list_mcmc$param_caption))
   
-df_plot %>%
-ggplot() + facet_wrap(~name,scales="free_x",ncol = 4) +
-  geom_histogram(aes(x=value),fill="lightgrey",color="black",linewidth=1/6) +
-  # geom_vline(data=df_vline_prior,aes(xintercept=value,color="prior")) +
+p <- df_plot %>% 
+  ggplot() + 
+  facet_wrap(~name,scales="free_x",ncol=4) +
+  geom_histogram(aes(x=value),fill="lightgrey",color="black",linewidth=1/6) + # log
   geom_text(data=df_vline_prior,
             aes(x=(med_val+min_val)/2.01,
                 y=n_samples/10,label=paste0("prior: ",prior_val),color="prior"),
@@ -2351,6 +2356,9 @@ ggplot() + facet_wrap(~name,scales="free_x",ncol = 4) +
   xlab("") + ylab("n_samples") + 
   theme_bw() + joint_params$standard_theme + theme(legend.position="none")
   
+  if (x_log) { p <- p + scale_x_log10() }
+
+  p
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -3319,8 +3327,8 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
   list_fit_param$foi_opt = foi_opt
   list_fit_param$full_path <- paste0(c("output/inflow_progr_immigr/manual_fits/foi_",
                                   list_fit_param$foi_opt,"/",
-                                  gsub("\n","",list_fit_param$l_joint_fit_captions$par_names),"/"),
-                                  collapse = "")
+                                  gsub("\n","_",list_fit_param$l_joint_fit_captions$par_names),"/"),
+                                  collapse="")
   
   
   return(list_fit_param)

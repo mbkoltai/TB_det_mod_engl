@@ -49,10 +49,10 @@ if (F) {
       cntr_names=names(l_cntr_spec_params)) )
 }
 
-# assign fitting params from MCMC sampling (mean of last n / range of rows)...
+# assign fitting params from MCMC sampling (mean of last n / sel range rows)...
 if (F) {
   l_singlerun_params <- fcn_assign_single_paramvect_from_mcmc(
-    datafr_mcmc = df_mcmc_params, # dim(df_mcmc_params)
+    datafr_mcmc = df_mcmc_params, # %>% mutate(across(contains("uk"), ~ 0)), 
     joint_param = joint_CoB_UK_params,
     cntr_names = names(l_cntr_spec_params),
     sel_opt=list("type"=c("last_n","range")[1],
@@ -158,7 +158,7 @@ fcn_CoB_prevalence_plot(
   joint_params=joint_CoB_UK_params)
 
 if (T) {
-  with(l_singlerun_params, paste0(full_path,
+  with(l_singlerun_params, paste0(full_path,"preval/",
                            l_plot_preval$var_name,"_preval_",
                            l_plot_preval$plot_type, "_",
                            l_joint_fit_captions$x_sel,
@@ -188,7 +188,7 @@ ggplot(aes(x=time,y=100*value,group=var,colour=var)) +
 # 
 if (T) {
   with(l_singlerun_params, paste0(full_path, 
-                           "dyn_preval_",l_joint_fit_captions$x_sel,
+                           "preval/dyn_preval_",l_joint_fit_captions$x_sel,
                            ".png",collapse="")) %>%
     ggsave(width=44,height=22,units="cm")
 }
@@ -198,6 +198,151 @@ if (T) {
 }) # end of local
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# comparison of uk-foi vs NO uk-foi cases
+
+
+# fcn_plot_joint_fit(sel_var=sel_plot_var,
+#                    list_incid_age_tfrom_imm=l_singlerun_params$l_incid_age_tfrom_imm,
+#                    joint_params=joint_CoB_UK_params,  
+#                    fit_params=l_singlerun_params,
+#                    geomtext_yval = 0.7,hjust_val = -0.2,
+#                    list_ets_data=l_data$l_ets_plot_multi_cntr, # l_ets_truncated 
+#                    list_cntr_spec_params=l_cntr_spec_params,
+#                    log_flag=F)
+
+# PLOT
+local({
+  sel_var=c("n_t_5yr","age")[1]
+# with(list(),
+p <- lapply(1:length(l_comp), function(n_list_comp) 
+              lapply(1:length(l_comp[[n_list_comp]]$l_incid_age_tfrom_imm),
+         function(n_df) 
+           data.frame(l_comp[[n_list_comp]]$l_incid_age_tfrom_imm[[n_df]]$result,
+                      ethn=names(l_comp[[n_list_comp]]$l_incid_age_tfrom_imm)[n_df],
+                      fit_type=names(l_comp)[n_list_comp]) ) %>% 
+    bind_rows() %>%
+    filter(year %in% unique(l_data$l_ets_plot_multi_cntr[[1]]$df_ets_plot$year)) %>% # 
+    group_by(ethn,year,!!sym(sel_var),fit_type) %>% # age
+    summarise(value=sum(value)) %>%
+    mutate(ethn=fcn_shorten_geogr_names(ethn) )  ) %>%
+    bind_rows() %>%
+ggplot(aes(x=get(sel_var),y=value)) + 
+    facet_grid(ethn~year,scales="free_y") + # 
+    geom_line(aes(group=fit_type,color=fit_type)) + 
+    geom_point(data=fcn_ets_reshape_plot(
+                          sel_plot_var=sel_var,
+                          list_ets_plot=l_data$l_ets_plot_multi_cntr,
+                          joint_pars=joint_CoB_UK_params) %>%
+                          mutate(ethn=fcn_shorten_geogr_names(gsub("\n|-","_",ethn))),
+      color="black",alpha=1/2) +
+    xlab("time since entry") + ylab("# cases") + 
+    theme_bw() + joint_CoB_UK_params$standard_theme + 
+    theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=10),
+          strip.text=element_text(size=13),
+      legend.position="top",legend.title=element_blank())
+if (grepl("age",sel_var)) { p <- p + scale_x_discrete(breaks=show_every_nth(n=3))}
+p
+# SAVE
+with(l_singlerun_params, paste0(full_path, 
+                  "foi_comp/n_case_by_",sel_var,".png",collapse="")) %>%
+    ggsave(width=44,height=22,units="cm")
+})
+
+# geom_line(data=df_ETS_plot, color="red",alpha=1/2,linetype="dashed",linewidth=1/3) +
+    # geom_text(data=l_caption$df_llh_plot,
+    #           aes(label=LLH,y=max_ETS_value*geomtext_yval),size=4,hjust=hjust_val) +
+    # ggtitle(label=paste0("LLH=",
+    #            round(sum(unlist(lapply(names(list_cntr_spec_params),
+    #                   function(xx) list_incid_age_tfrom_imm[[xx]]$LLH))))) ) +
+    # labs(caption = paste0("fitted: ",l_caption$caption_str,",FOI:",fit_params$foi_opt, "\n", 
+    #       "default: ",
+    #       fcn_print_name_vals(x = joint_params$fixed_param_vals[] ) ) ) +
+  
+  # df_ETS_plot <- fcn_ets_reshape_plot(
+  #                         sel_plot_var=sel_var,
+  #                         list_ets_plot=l_data$l_ets_plot_multi_cntr,
+  #                         joint_pars=joint_CoB_UK_params)
+  
+  # if (any(names(joint_params$fixed_param_vals) %in% names(fit_params))) {
+  #   common_pars <- intersect(names(joint_params$fixed_param_vals),names(fit_params))
+  #   joint_params$fixed_param_vals[common_pars] <- fit_params[common_pars]
+  # }
+
+# plot model vs data n_case without aggregation
+local({
+  sel_eth=names(l_singlerun_params$l_incid_age_tfrom_imm)[3]
+  
+  lapply(1:length(l_comp), function(n_list_comp) 
+              lapply(1:length(l_comp[[n_list_comp]]$l_incid_age_tfrom_imm),
+         function(n_df) 
+           data.frame(l_comp[[n_list_comp]]$l_incid_age_tfrom_imm[[n_df]]$result,
+                      ethn=names(l_comp[[n_list_comp]]$l_incid_age_tfrom_imm)[n_df],
+                      fit_type=names(l_comp)[n_list_comp]) %>% 
+                  filter(year %in% 2006:2018) ) %>%
+    bind_rows() ) %>% bind_rows() %>%
+  group_by(year,n_t_5yr,age,ethn,fit_type) %>%
+  summarise(value=sum(value)) %>% 
+  filter(n_t_5yr<75 & grepl(sel_eth,ethn)) %>%
+ggplot(aes(x=age,y=value)) +
+  geom_line(aes(group=fit_type,color=fit_type)) +
+  geom_point(data=l_data$l_ets_plot_multi_cntr[[sel_eth]]$df_ets_plot %>%
+              filter(n_t_5yr<75),
+              alpha=1/2,size=1) +
+  facet_grid(n_t_5yr~year,scales="free_y") + 
+  theme_bw() + joint_CoB_UK_params$standard_theme +
+  xlab("") + ggtitle(sel_eth) +
+  theme(legend.title=element_blank(),legend.position="top",
+    axis.text.x=element_text(angle=90,size=9),
+    axis.text.y=element_text(size=9)) +
+  scale_x_discrete(breaks=show_every_nth(n=3))
+# SAVE
+with(l_singlerun_params, 
+  paste0(full_path, "foi_comp/n_case_year_TSE_",sel_eth,".png",collapse="")) %>%
+    ggsave(width=44,height=33,units="cm")
+})
+
+# plot LLH
+local({
+for (sel_eth in names(l_singlerun_params$l_incid_age_tfrom_imm)) {
+  
+# sel_eth <- names(l_singlerun_params$l_incid_age_tfrom_imm)[1]
+p <- left_join(lapply(1:length(l_comp), function(n_list_comp) 
+              lapply(1:length(l_comp[[n_list_comp]]$l_incid_age_tfrom_imm),
+         function(n_df) 
+           data.frame(l_comp[[n_list_comp]]$l_incid_age_tfrom_imm[[n_df]]$result,
+                      ethn=names(l_comp[[n_list_comp]]$l_incid_age_tfrom_imm)[n_df],
+                      fit_type=names(l_comp)[n_list_comp]) %>% 
+                  filter(year %in% 2006:2018) ) %>%
+    bind_rows() ) %>% bind_rows() %>%
+  group_by(year,n_t_5yr,age,ethn,fit_type) %>%
+  summarise(value=sum(value)) %>% 
+  filter(grepl(sel_eth,ethn) & year %in% 2006:2018),
+  l_data$l_ets_plot_multi_cntr[[sel_eth]]$df_ets_plot %>%
+  rename(data=value)) %>%
+  mutate(LLH=dpois(x=data,lambda=value,log=T)) %>%
+  group_by(year,n_t_5yr,age,ethn) %>%
+  summarise(better_LLH=ifelse(LLH[grepl("no_uk",fit_type)]>=LLH[!grepl("no_uk",fit_type)],
+                              "no_uk_foi","uk_foi"),
+            diff_LLH=max(LLH)-min(LLH)) %>%
+ggplot(aes(x=age,y=diff_LLH)) +
+  geom_point(aes(color=better_LLH),size=1.5,alpha=2/3) +
+  facet_grid(n_t_5yr~year,scales="free_y") + 
+  theme_bw() + joint_CoB_UK_params$standard_theme +
+  xlab("") + ggtitle(sel_eth) +
+  theme(legend.title=element_blank(),legend.position="top",
+    axis.text.x=element_text(angle=90,size=9),
+    axis.text.y=element_text(size=9)) +
+  scale_x_discrete(breaks=show_every_nth(n=3)) +
+  scale_y_continuous(limits = c(0,NA))
+#
+p
+# SAVE
+with(l_singlerun_params, 
+  paste0(full_path, "foi_comp/diff_LLH_year_TSE_",sel_eth,".png",collapse="")) %>%
+    ggsave(width=44,height=33,units="cm")
+}
+})
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # plot fit for ONE ETHNIC group (in UK)
 fcn_plot_single_ethn_fit_tsince_age(

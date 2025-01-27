@@ -38,7 +38,7 @@ map_chr(l_cntr_spec_params, pluck, "assumed_imm_flow")
 # SET MCMC params
 # LAST accepted iter from mcmc
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
-    niter=1e3,
+    niter=3e3,
     type=c("manual","last_mcmc")[2],
     df_mcmc = if (exists("df_mcmc_params")) {df_mcmc_params} else {NA},
     prior_means=setNames( tail(df_mcmc_params[,l_mcmc_loop$fit_col_names],1),
@@ -119,7 +119,7 @@ if (F){
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 
 # effective sample size
-p_ess <- with(list(n_step=5,
+p_ess <- with(list(n_step=10,
                    n_r=nrow(df_mcmc_params)), 
 lapply(0:(0.9*n_r/n_step), function(x)
 effectiveSize(as.mcmc(
@@ -137,7 +137,7 @@ ggplot(aes(x=n_it,y=value_prop)) + facet_wrap(~name,scales="free_y") +
   theme_bw() + joint_CoB_UK_params$standard_theme )
 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 40 # 3.3e3 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 1e3 # 3.3e3 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
@@ -189,7 +189,8 @@ fcn_caterpillar_plot(datafr_mcmc = df_mcmc_params,
                      cntr_names = names(l_cntr_spec_params),
                      plot_opts=list( show_LLH=F,
                                      geom_point=F,
-                                     mean_norm=F))
+                                     mean_norm=F,
+                                    log=T))
 if (F) {
   paste0(l_mcmc_loop$full_path,"param_traces_caterpillar.png") %>%
     ggsave(width=33,height=16,units="cm")
@@ -197,13 +198,17 @@ if (F) {
 
 # ratio of CoB/UK FoIs
 lapply(list(1:4,5:8), function(x) with(l_mcmc_loop, 
-  colMeans(df_mcmc_params[-(1:n_burn_in),] %>% select(contains("foi")) )[x])) |> (\(x) x[[1]] / x[[2]])()
+  colMeans(df_mcmc_params[-(1:n_burn_in),] %>%
+      select(contains("foi")) )[x])) |> (\(x) x[[2]] / x[[1]])()
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # histograms of parameters  ---------------
-fcn_plot_mcmc_posterior_histogr(datafr_mcmc=df_mcmc_params,
-                                list_mcmc=l_mcmc_loop,
-                                joint_params=joint_CoB_UK_params)
+fcn_plot_mcmc_posterior_histogr(
+        datafr_mcmc=df_mcmc_params,
+        list_mcmc=l_mcmc_loop,
+        joint_params=joint_CoB_UK_params,
+        x_log=T)
+
 if (F) {
   paste0(l_mcmc_loop$full_path,"param_histograms.png") %>%
     ggsave(width=33,height=16,units="cm")
@@ -213,7 +218,7 @@ if (F) {
 # FoIs/LLHs separately
 local({
   sel_var=c("LLH","foi")[2]
-df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),] %>%
+p <- df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),] %>%
   select(contains(sel_var)) %>% 
   # row_number(var="n_it") %>% 
   mutate(n_it=as.numeric(row_number())) %>%
@@ -223,7 +228,9 @@ ggplot(aes(x=n_it,y=value,group=1)) +
   facet_wrap(~name,scales="free_y") +
   labs(caption=gsub("(foi_(cob|uk)\\.IND)", "\n\\1", l_mcmc_loop$param_caption, perl=T)) +
   geom_line(alpha=2/3,linewidth=1/4) + # geom_point(shape=21,alpha=1/3) +
+  scale_y_log10() +
   theme_bw() + joint_CoB_UK_params$standard_theme
+print(p)
 if (T) {
   paste0(l_mcmc_loop$full_path,sel_var,"_trace.png") %>%
     ggsave(width=33,height=16,units="cm") }
@@ -243,18 +250,22 @@ dev.off()
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # correlations? scatter plots
 
-if (F) {
+local({
+  log_flag=T
+  df_input <- with(l_mcmc_loop,
+      df_mcmc_params[-(1:n_burn_in),fit_col_names] %>%
+      setNames(fcn_shorten_geogr_names(your_string=fit_col_names)))
+  if (log_flag) { df_input <- log(df_input)}
   ifelse(loadedNamespaces() %in% "psych", "",  library(psych) )
-  png(paste0(l_mcmc_loop$full_path,"corr_plots.png"),
+  png(paste0(l_mcmc_loop$full_path, paste0("corr_plots",ifelse(log_flag,"_log",""),".png")),
       width=44,height=22,units="cm",res=150) 
-  pairs.panels( with(l_mcmc_loop,df_mcmc_params[-(1:n_burn_in),fit_col_names] %>%
-      setNames(fcn_shorten_geogr_names(your_string=fit_col_names))),
+  pairs.panels( df_input,
                 method="pearson", # correlation method
                 hist.col="lightgrey",cex.labels=1.5,
-                density=T,  # show density plots
+                density=T, # show density plots
                 ellipses=T,cex.cor=1/2,cex=1/2,alpha=1/3) # cex.cor adjust?
   dev.off()
-}
+})
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
