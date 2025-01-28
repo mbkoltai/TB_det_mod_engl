@@ -20,18 +20,39 @@ create_params_from_scratch=F
 source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 }
 
+# SAVE and LOAD data inputs
+# save(l_data,l_cntr_spec_params,joint_CoB_UK_params,ETS_time_since_entry_imm,
+#        file="inflow_progr_immigr/inputs.Rdata")
+#
+# load(file="inflow_progr_immigr/inputs.Rdata")
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 
 # plot ETS data (grouped into 5-yr brackets)
-with(l_data, lapply(names(l_ets_plot_multi_cntr), function(x)
-  l_ets_plot_multi_cntr[[x]]$df_ets_plot %>% 
-    mutate(eth=x)) %>% bind_rows() %>%
-  group_by(eth,year,n_t_5yr) %>%
-  summarise(value=sum(value,na.rm=T)) %>%
-ggplot(aes(x=n_t_5yr,y=value)) + facet_grid(eth~year,scales = "free_y") +
+local({
+  sel_var=c("age","n_t_5yr")[1]; save_flag=T
+p_ets <- with(l_data,
+  lapply(names(l_ets_plot_multi_cntr), function(x)
+    l_ets_plot_multi_cntr[[x]]$df_ets_plot %>% 
+      mutate(eth=x)) %>% bind_rows() %>%
+      group_by(eth,year,!!sym(sel_var)) %>%
+      summarise(value=sum(value,na.rm=T)) %>%
+  # bind_rows() %>%
+ggplot(aes(x=get(sel_var),y=value,group=1)) + 
+  facet_grid(eth~year,scales = "free_y") +
   geom_point(alpha=1/5) + geom_line() +
+  xlab(ifelse(grepl("age",sel_var),"age","time-since-entry")) + 
+  ylab("number of cases") + 
   theme_bw() + joint_CoB_UK_params$standard_theme)
+if (grepl("age",sel_var)) {
+  p_ets <- p_ets + scale_x_discrete(breaks=show_every_nth(n=3))
+}
+p_ets
+if (save_flag) {
+  paste0("output/ETS_plots/n_case_by_",sel_var,".png") %>% 
+    ggsave(width=44,height=22,units="cm") }
+})
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 
@@ -98,7 +119,7 @@ fcn_plot_tsince_age_Ltype(
 if (save_flag) {
   paste0( l_singlerun_params$full_path,
            k_var,"_L_type.png",collapse="") %>% 
-    ggsave(width=44,height=22,units="cm")   
+    ggsave(width=44,height=22,units="cm")
   }
 })
 
