@@ -63,7 +63,7 @@ sel_eth="India"; max_val=50; save_flag=T
       levels=paste0((1:(max_val/5))*5,c(rep("",(max_val-1)/5),"+")))) %>%
     group_by(year,age,n_t_5yr) %>%
     summarise(value=sum(value,na.rm = T)) %>%
-    mutate(value=ifelse(value==0,NA,value)) 
+    mutate(value=ifelse(value==0,NA,value))
   #
   df_plot %>%
   ggplot(aes(x=age,y=value,group=1)) +
@@ -71,7 +71,7 @@ sel_eth="India"; max_val=50; save_flag=T
     geom_point(alpha=1/2,size=1) + 
     geom_point(data=df_plot %>% mutate(value=40), color=NA) +
     geom_line(alpha=1/2) + 
-    scale_x_discrete(breaks=show_every_nth(n=3)) + 
+    scale_x_discrete(breaks=show_every_nth(n=3)) +
     scale_y_continuous(limits=c(0,NA)) + # , expand = expansion(mult = c(0, 0.1))
     xlab("") + ylab("number of cases") +
     theme_bw() + joint_CoB_UK_params$standard_theme + 
