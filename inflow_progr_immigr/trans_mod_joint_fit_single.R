@@ -54,6 +54,34 @@ if (save_flag) {
     ggsave(width=44,height=22,units="cm") }
 })
 
+# PLOT w/o aggregation
+local({
+sel_eth="India"; max_val=50; save_flag=T
+  df_plot = l_data$l_ets_plot_multi_cntr[[sel_eth]]$df_ets_plot %>%
+    mutate(n_t_5yr=ifelse(n_t_5yr>=max_val,paste0(max_val,"+"),as.character(n_t_5yr)),
+           n_t_5yr=factor(n_t_5yr,
+      levels=paste0((1:(max_val/5))*5,c(rep("",(max_val-1)/5),"+")))) %>%
+    group_by(year,age,n_t_5yr) %>%
+    summarise(value=sum(value,na.rm = T)) %>%
+    mutate(value=ifelse(value==0,NA,value)) 
+  #
+  df_plot %>%
+  ggplot(aes(x=age,y=value,group=1)) +
+    facet_grid(n_t_5yr~year,scale="free_y") +
+    geom_point(alpha=1/2,size=1) + 
+    geom_point(data=df_plot %>% mutate(value=40), color=NA) +
+    geom_line(alpha=1/2) + 
+    scale_x_discrete(breaks=show_every_nth(n=3)) + 
+    scale_y_continuous(limits=c(0,NA)) + # , expand = expansion(mult = c(0, 0.1))
+    xlab("") + ylab("number of cases") +
+    theme_bw() + joint_CoB_UK_params$standard_theme + 
+    theme(axis.text.y=element_text(size=12))
+  # 
+  if (save_flag) {
+    paste0("output/ETS_plots/n_case_year_TSE_",sel_eth,"_aggregfrom",max_val,".png") %>% 
+      ggsave(width=44,height=28,units="cm") }
+})
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 
 # assign fitting params manually
