@@ -343,6 +343,77 @@ with(l_singlerun_params,
 }
 })
 
+# LLH, aggregate
+left_join(lapply(1:length(l_comp), function(n_list_comp) 
+              lapply(1:length(l_comp[[n_list_comp]]$l_incid_age_tfrom_imm),
+         function(n_df) 
+           data.frame(l_comp[[n_list_comp]]$l_incid_age_tfrom_imm[[n_df]]$result,
+                      ethn=names(l_comp[[n_list_comp]]$l_incid_age_tfrom_imm)[n_df],
+                      fit_type=names(l_comp)[n_list_comp]) %>% 
+                  filter(year %in% 2006:2018) ) %>%
+    bind_rows() ) %>% bind_rows() %>%
+  group_by(year,n_t_5yr,age,ethn,fit_type) %>%
+  summarise(value=sum(value)) %>% 
+  filter(year %in% 2006:2018), # grepl(sel_eth,ethn) & 
+  lapply(names(l_data$l_ets_plot_multi_cntr), function(x) 
+    l_data$l_ets_plot_multi_cntr[[x]]$df_ets_plot %>% 
+      mutate(ethn=x)) %>% bind_rows() %>%
+  rename(data=value)) %>%
+  mutate(LLH=dpois(x=data,lambda=value,log=T)) %>%
+  group_by(year,n_t_5yr,ethn,fit_type) %>%
+  summarise(LLH=sum(LLH,na.rm=T)) %>%
+ggplot(aes(x=year,y=LLH,color=fit_type,group=fit_type)) +
+  geom_point(alpha=2/3) + # size=1.5,
+  geom_line() +
+  facet_grid(ethn~n_t_5yr,scales="free_y") + 
+  theme_bw() + joint_CoB_UK_params$standard_theme +
+  xlab("") + ggtitle("t-since-entry") +
+  theme(legend.title=element_blank(),legend.position="top",
+    axis.text.x=element_text(angle=90,size=9),
+    axis.text.y=element_text(size=9)) # +
+  # scale_x_discrete(breaks=show_every_nth(n=3)) +
+  # scale_y_continuous(limits = c(0,NA))
+# SAVE
+with(l_singlerun_params, 
+  paste0(full_path, "foi_comp/LLH_year_TSE_aggreg.png",collapse="")) %>%
+    ggsave(width=44,height=25,units="cm")
+
+# AGGREG across TSE, show age
+left_join(lapply(1:length(l_comp), 
+  function(n_list_comp) 
+              lapply(1:length(l_comp[[n_list_comp]]$l_incid_age_tfrom_imm),
+         function(n_df) 
+           data.frame(l_comp[[n_list_comp]]$l_incid_age_tfrom_imm[[n_df]]$result,
+                      ethn=names(l_comp[[n_list_comp]]$l_incid_age_tfrom_imm)[n_df],
+                      fit_type=names(l_comp)[n_list_comp]) %>% 
+                  filter(year %in% 2006:2018) ) %>%
+    bind_rows() ) %>% bind_rows() %>%
+  group_by(year,n_t_5yr,age,ethn,fit_type) %>%
+  summarise(value=sum(value)) %>% 
+  filter(year %in% 2006:2018), # grepl(sel_eth,ethn) & 
+  lapply(names(l_data$l_ets_plot_multi_cntr), function(x) 
+    l_data$l_ets_plot_multi_cntr[[x]]$df_ets_plot %>% 
+      mutate(ethn=x)) %>% bind_rows() %>%
+  rename(data=value)) %>%
+  mutate(LLH=dpois(x=data,lambda=value,log=T)) %>%
+  group_by(year,age,ethn,fit_type) %>%
+  summarise(LLH=sum(LLH,na.rm=T)) %>%
+ggplot(aes(x=age,y=LLH,color=fit_type,group=fit_type)) +
+  geom_point(alpha=2/3) + # size=1.5,
+  geom_line() +
+  facet_grid(ethn~year,scales="free_y") + 
+  theme_bw() + joint_CoB_UK_params$standard_theme +
+  xlab("") + ggtitle("by AGE") +
+  theme(legend.title=element_blank(),legend.position="top",
+    axis.text.x=element_text(angle=90,size=9),
+    axis.text.y=element_text(size=9)) +
+  scale_x_discrete(breaks=show_every_nth(n=3)) # +
+  # scale_y_continuous(limits = c(0,NA))
+# SAVE
+with(l_singlerun_params,
+  paste0(full_path, "foi_comp/LLH_age_year_aggreg.png",collapse="")) %>%
+    ggsave(width=44,height=25,units="cm")
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # plot fit for ONE ETHNIC group (in UK)
 fcn_plot_single_ethn_fit_tsince_age(
