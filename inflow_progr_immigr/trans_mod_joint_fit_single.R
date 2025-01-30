@@ -298,19 +298,18 @@ local({
   sel_var_plot_x=c("age","n_t_5yr")[1]
   sel_var_plot_y=c("prop","n_inf")[1]
   save_flag=T
-  
 p <- lapply(c("age","n_t_5yr"), function(sel_var)
   lapply(1:length(l_comp), function(n_list_comp)
     lapply(1:length(l_comp[[n_list_comp]]$l_incid_age_tfrom_imm),
-         function(n_df)
-           data.frame(l_comp[[n_list_comp]]$l_incid_age_tfrom_imm[[n_df]]$result,
-                      ethn=names(l_comp[[n_list_comp]]$l_incid_age_tfrom_imm)[n_df],
-                      fit_type=names(l_comp)[n_list_comp]) ) %>%
+         function(n_df) data.frame(
+           l_comp[[n_list_comp]]$l_incid_age_tfrom_imm[[n_df]]$result,
+           ethn=names(l_comp[[n_list_comp]]$l_incid_age_tfrom_imm)[n_df],
+           fit_type=names(l_comp)[n_list_comp]) ) %>%
     bind_rows() %>%
     filter(year %in% 2006:2018) %>% #
-    group_by(ethn,year,!!sym(sel_var),fit_type) %>% # age # 
+    group_by(ethn,year,!!sym(sel_var),fit_type) %>%
     summarise(value=sum(value)) %>%
-    mutate(ethn=fcn_shorten_geogr_names(ethn) )  ) %>%
+    mutate(ethn=fcn_shorten_geogr_names(ethn) ) ) %>%
   bind_rows() %>%
   group_by(ethn,year,!!sym(sel_var)) %>%
   summarise(value_uk_inf_diff=value[!grepl("no",fit_type)]-value[grepl("no",fit_type)],
@@ -349,8 +348,50 @@ if (save_flag) {
 p
 })
 
+# Out of ALL cases
+local({
+  sel_var_y=c("value_tot","value_imp_inf")[2]
+  save_flag=T
+p <- lapply(c("age","n_t_5yr")[1], function(sel_var)
+  lapply(1:length(l_comp), function(n_list_comp)
+    lapply(1:length(l_comp[[n_list_comp]]$l_incid_age_tfrom_imm),
+           function(n_df) data.frame(
+             l_comp[[n_list_comp]]$l_incid_age_tfrom_imm[[n_df]]$result,
+             ethn=names(l_comp[[n_list_comp]]$l_incid_age_tfrom_imm)[n_df],
+             fit_type=names(l_comp)[n_list_comp]) ) %>%
+      bind_rows() %>%
+      filter(year %in% 2006:2018) %>% #
+      group_by(ethn,year,!!sym(sel_var),fit_type) %>%
+      summarise(value=sum(value)) %>%
+      mutate(ethn=fcn_shorten_geogr_names(ethn) ) ) %>%
+    bind_rows() %>%
+    group_by(ethn,year,!!sym(sel_var)) %>%
+    summarise(value_uk_inf_diff=value[!grepl("no",fit_type)]-value[grepl("no",fit_type)],
+              value_imp_inf=value[grepl("no",fit_type)],
+              value_tot=value[!grepl("no",fit_type)]) %>%
+    pivot_longer(!!sym(sel_var),names_to="sel_var",
+                 values_to="sel_var_value") %>% 
+    mutate(sel_var_value=factor(sel_var_value)) ) %>%
+  bind_rows() %>%
+  group_by(ethn,year) %>%
+  summarise(uk_prop=sum(value_uk_inf_diff)/sum(value_imp_inf)) %>%
+ggplot(aes(x=year,y=uk_prop)) + facet_wrap(~ethn) + 
+  geom_line() + geom_point(shape=21,alpha=1/2) +
+  scale_x_continuous(breaks=2006:2018) +
+  xlab("") + ylab("UK-acquired case per imported case") +
+  theme_bw() + joint_CoB_UK_params$standard_theme
+# SAVE
+if (save_flag) {
+  with(l_singlerun_params, 
+       paste0(full_path, "foi_comp/","uk_inf_per_imp_case.png",collapse="")) %>%
+    ggsave(width=44,height=22,units="cm")
+}
 
-### ### ### ### ### ### ### ### ### ### ### ### 
+p
+
+})
+
+### ### ### ### ### ### ### ### ### ### ### ###
 # plot model vs data n_case without aggregation
 local({
   sel_eth=names(l_singlerun_params$l_incid_age_tfrom_imm)[3]
