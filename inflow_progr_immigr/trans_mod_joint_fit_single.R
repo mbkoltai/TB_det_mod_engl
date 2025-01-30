@@ -379,7 +379,9 @@ ggplot(aes(x=year,y=uk_prop)) + facet_wrap(~ethn) +
   geom_line() + geom_point(shape=21,alpha=1/2) +
   scale_x_continuous(breaks=2006:2018) +
   xlab("") + ylab("UK-acquired case per imported case") +
-  theme_bw() + joint_CoB_UK_params$standard_theme
+  theme_bw() + joint_CoB_UK_params$standard_theme + 
+  theme(axis.title.x=element_text(size=18),axis.title.y=element_text(size=18),
+        axis.text.x=element_text(size=15),axis.text.y=element_text(size=15))
 # SAVE
 if (save_flag) {
   with(l_singlerun_params, 
