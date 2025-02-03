@@ -3669,7 +3669,7 @@ fcn_CoB_prevalence_plot <- function(list_joint_fit_captions,
     ggplot(aes(x=age,y=value)) + facet_wrap(~name,scales="free_y") +
       geom_point(alpha=1/2) + geom_line() + ylab("% popul") +
       scale_y_continuous(limits=c(0,NA)) +
-      ggtitle(paste0(sel_eth," prevalence % by age (fast and slow infections)")) +
+      ggtitle(paste0(sel_eth," latent inf. prevalence % by age")) +
       theme_bw() + joint_params$standard_theme
     
     # par(mfrow=c(1,2))

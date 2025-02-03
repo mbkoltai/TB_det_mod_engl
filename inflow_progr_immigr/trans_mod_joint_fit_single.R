@@ -206,6 +206,11 @@ fcn_CoB_prevalence_plot(
   plot_params=l_singlerun_params$l_plot_preval,
   joint_params=joint_CoB_UK_params)
 
+# p <- p + theme(plot.title=element_text(size=30),axis.title.x=element_text(size=25),
+#       axis.title.y=element_text(size=25), 
+#       axis.text.x=element_text(size=20),axis.text.y=element_text(size=20),
+#       strip.text = element_text(size=25)) + ylab("% prevalence"); p
+
 if (T) {
   with(l_singlerun_params, paste0(full_path,"preval/",
                            l_plot_preval$var_name,"_preval_",
