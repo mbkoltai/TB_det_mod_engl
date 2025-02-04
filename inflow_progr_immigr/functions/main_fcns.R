@@ -99,13 +99,21 @@ show_every_nth <- function(n) { return(function(x) {x[c(TRUE, rep(FALSE, n - 1))
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ###  standard plotting settings --------------
-standard_theme <- theme(plot.title=element_text(hjust=0.5,size=16),
-                        axis.text.x=element_text(size=13,angle=90,vjust=1/2),
-                        axis.text.y=element_text(size=13),
-                        axis.title.x=element_text(size=15),axis.title.y=element_text(size=15),
-                        strip.text = element_text(size=17),
-                        text=element_text(family="Calibri"),
-                        legend.text=element_text(size=12))
+standard_theme <- theme( # for publ plots
+                        plot.title=element_text(hjust=0.5,size=22),
+                        axis.text.x=element_text(size=15,angle=90,vjust=1/2),
+                        axis.text.y=element_text(size=15),
+                        axis.title.x=element_text(size=20),
+                        axis.title.y=element_text(size=20),
+                        strip.text=element_text(size=22),
+                        legend.text=element_text(size=20),
+                        text=element_text(family="sans"))
+
+                        # axis.text.x=element_text(size=13,),
+                        # axis.text.y=element_text(size=13),
+                        # axis.title.x=element_text(size=15),
+                        # axis.title.y=element_text(size=15),
+                        # strip.text = element_text(size=17),
 # panel.grid=element_line(linetype="dashed",colour="black",size=0.1),
 # every_nth = function(n) { return(function(x) {x[c(TRUE, rep(FALSE, n - 1))]}) }
 

@@ -2536,7 +2536,7 @@ fcn_plot_multiple_joint_fits <- function(
   if (is.null(list_post_sample_results)) {
     list_post_sample_results <- list_mcmc_loop$l_post_sample_results }
   
-  plot_theme <- joint_params$plot_theme
+  plot_theme <- joint_params$standard_theme
   # list_post_sample_results=list_mcmc_loop$l_post_sample_results
   
   if (is.null(x_var)) {x_var=sel_var}
@@ -2600,8 +2600,8 @@ fcn_plot_multiple_joint_fits <- function(
   }
   
   title_str <- paste0("LLH=",round(mean(list_post_sample_results$df_sel$post_LLH[
-      unique((list_post_sample_results$sols %>% bind_rows())$k_it)])),
-      " (by ",ifelse(grepl("n_t_",facet_2nd_var),"time since entry",facet_2nd_var),")")
+      unique((list_post_sample_results$sols %>% bind_rows())$k_it)])))
+  # ," (by ",ifelse(grepl("n_t_",facet_2nd_var),"time since entry",facet_2nd_var),")"
   
 p <- df_model %>%
 ggplot(aes(x=get(x_var),y=value)) + 
@@ -2614,10 +2614,10 @@ ggplot(aes(x=get(x_var),y=value)) +
     geom_text(data=df_llh_labels,aes(label=paste0("LLH=",llh)),
               hjust=hjust_val,size=geomtext_size) + # 
     labs(caption=list_mcmc_loop$param_caption) +
-    theme_bw() + plot_theme + 
-    theme(axis.text.x=element_text(size=10),
-          axis.text.y=element_text(size=10),
-          strip.text=element_text(size=13))
+    theme_bw() + plot_theme 
+    # +     theme(axis.text.x=element_text(size=10),
+        #  axis.text.y=element_text(size=10),
+         # strip.text=element_text(size=13))
 
   if (grepl("age",x_var)) {
   p <- p + scale_x_discrete(breaks=show_every_nth(n=ifelse(grepl("age",sel_var),4,1)))

@@ -190,9 +190,9 @@ fcn_caterpillar_plot(datafr_mcmc = df_mcmc_params,
                      plot_opts=list( show_LLH=F,
                                      geom_point=F,
                                      mean_norm=F,
-                                    log=T))
+                                    log=F))
 if (F) {
-  paste0(l_mcmc_loop$full_path,"param_traces_caterpillar.png") %>%
+  paste0(l_mcmc_loop$full_path,"param_traces_caterpillar.pdf") %>%
     ggsave(width=33,height=16,units="cm")
 }
 
@@ -204,14 +204,14 @@ lapply(list(1:4,5:8), function(x) with(l_mcmc_loop,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # histograms of parameters  ---------------
 fcn_plot_mcmc_posterior_histogr(
-        datafr_mcmc=df_mcmc_params,
+        datafr_mcmc=df_mcmc_params, #  %>% select(!foi_uk.Sub_Saharan_Africa)
         list_mcmc=l_mcmc_loop,
         joint_params=joint_CoB_UK_params,
         x_log=T)
 
 if (F) {
-  paste0(l_mcmc_loop$full_path,"param_histograms.png") %>%
-    ggsave(width=33,height=16,units="cm")
+  paste0(l_mcmc_loop$full_path,"param_histograms.pdf") %>%
+    ggsave(width=33,height=16,units="cm" , device = cairo_pdf)
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -257,8 +257,8 @@ local({
       setNames(fcn_shorten_geogr_names(your_string=fit_col_names)))
   if (log_flag) { df_input <- log(df_input)}
   ifelse(loadedNamespaces() %in% "psych", "",  library(psych) )
-  png(paste0(l_mcmc_loop$full_path, paste0("corr_plots",ifelse(log_flag,"_log",""),".png")),
-      width=44,height=22,units="cm",res=150) 
+  pdf(paste0(l_mcmc_loop$full_path, paste0("corr_plots",ifelse(log_flag,"_log",""),".png")),
+      width=44,height=22) # ,units="cm",res=150
   pairs.panels( df_input,
                 method="pearson", # correlation method
                 hist.col="lightgrey",cex.labels=1.5,
@@ -290,8 +290,8 @@ fcn_plot_multiple_joint_fits(sel_var="n_t_5yr",
 
 # SAVE
 if (F) {
-  paste0(l_mcmc_loop$full_path,"sampling_from_post_TSINCE.png") %>% 
-    ggsave(width=33,height=16,units="cm")
+  paste0(l_mcmc_loop$full_path,"sampling_from_post_TSINCE.pdf") %>% 
+    ggsave(width=36,height=26,units="cm")
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -304,8 +304,8 @@ fcn_plot_multiple_joint_fits(sel_var="age",
                              llh_label_y=1)
 # SAVE
 if (F) {
-  paste0(l_mcmc_loop$full_path, "sampling_from_post_AGE.png") %>% 
-    ggsave(width=33,height=16,units="cm")
+  paste0(l_mcmc_loop$full_path, "sampling_from_post_AGE.pdf") %>% 
+    ggsave(width=36,height=26,units="cm")
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
