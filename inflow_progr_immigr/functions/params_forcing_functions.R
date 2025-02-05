@@ -230,19 +230,21 @@ ggplot(aes(x=EntryYear,y=value,color=Country,group=Country)) +
 if (F) {
   # shortterm/longterm proportion in time
 read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>% 
-    filter(Country %in% joint_CoB_UK_params$sel_eth_group) %>%
+    filter(Country %in% "India") %>%
     group_by(EntryYear,agegroup) %>%
     mutate(prop_LT=sum(longterm_imm)/sum(longterm_imm+shortterm_imm),
            prop_LT=ifelse(grepl("Study",Visa),prop_LT,NA)) %>%
     filter(EntryYear<2018) %>%
+    mutate(Visa=gsub("Agg","",Visa)) %>%
 ggplot(aes(x=EntryYear,y=p,color=Visa)) +
     geom_line() + geom_point() + facet_wrap(~agegroup,scales="free_y") + 
     geom_line(aes(x=EntryYear,y=prop_LT,group=Visa),color="grey") +
     geom_point(aes(x=EntryYear,y=prop_LT,group=Visa),color="black") +
     scale_y_continuous(limits=c(0,NA)) + # scale_x_continuous(limits = c(2004,2018)) + 
-    ggtitle(joint_CoB_UK_params$sel_eth_group) +
-    xlab("") + ylab("proportion long-term (1=100%)") + theme_bw() + standard_theme + 
-    theme(axis.text.x=element_text(angle=0))
+    ggtitle(joint_CoB_UK_params$sel_eth_group) + labs(color="") +
+    xlab("") + ylab("proportion long-term (1=100%)") + 
+    theme_bw() + joint_CoB_UK_params$standard_theme 
+  # +     theme(axis.text.x=element_text(angle=0))
   # save
   ggsave(paste0("output/ODEs/time_since_immigr/model_inputs/",
                 joint_CoB_UK_params$sel_eth_group,"_prop_LT_dynamics_byvisatype.png"), 

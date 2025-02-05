@@ -164,7 +164,15 @@ file.rename(from=paste0(l_mcmc_loop$Rdata_filename), # l_mcmc_loop$folder_path,
 # autocorrelation plot
 png(paste0(l_mcmc_loop$full_path,"autocorr.png"),
       width=33,height=23,units="cm",res=100)
-with(l_mcmc_loop, autocorr.plot(as.mcmc(df_mcmc_params[-(1:n_burn_in),fit_col_names])))
+par(mfrow = c(4, 3),  # 3x3 grid for 9 panels
+    mar = c(3, 2.5, 2, 2),  # Margins: c(bottom, left, top, right)
+    oma = c(1, 1, 1, 1),  # Outer margins (optional)
+    mgp = c(1.5, 0.5, 0), 
+    cex.axis=1.2,  # Increase axis tick label size
+    cex.lab=1.5,   # Increase axis title size
+    cex.main=2)
+with(l_mcmc_loop, 
+  autocorr.plot(as.mcmc(df_mcmc_params[-(1:n_burn_in),fit_col_names]),auto.layout=F))
 # filter(row_number() %% 5 == 1)
 dev.off()
 
@@ -257,13 +265,13 @@ local({
       setNames(fcn_shorten_geogr_names(your_string=fit_col_names)))
   if (log_flag) { df_input <- log(df_input)}
   ifelse(loadedNamespaces() %in% "psych", "",  library(psych) )
-  pdf(paste0(l_mcmc_loop$full_path, paste0("corr_plots",ifelse(log_flag,"_log",""),".png")),
-      width=44,height=22) # ,units="cm",res=150
+  png(paste0(l_mcmc_loop$full_path, paste0("corr_plots",ifelse(log_flag,"_log",""),".png")),
+      width=44,height=25,units="cm",res=85) # 
   pairs.panels( df_input,
                 method="pearson", # correlation method
-                hist.col="lightgrey",cex.labels=1.5,
+                hist.col="lightgrey",cex.labels=1.3,
                 density=T, # show density plots
-                ellipses=T,cex.cor=1/2,cex=1/2,alpha=1/3) # cex.cor adjust?
+                ellipses=T,cex.cor=2/3,cex=2/3,alpha=1/3) # cex.cor adjust?
   dev.off()
 })
 

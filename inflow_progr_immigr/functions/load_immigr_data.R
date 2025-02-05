@@ -185,7 +185,7 @@ ggplot(aes(x=year,y=get(sel_var)/ifelse(grepl("norm",sel_var),1,1e3),color=name)
     xlab("") + ylab(ifelse(grepl("norm",sel_var),"normalised value","thousand ppl")) +
     scale_y_continuous(limits=c(0,NA),expand=expansion(add=c(0.3,0.3))) +
     scale_x_continuous(breaks=1975+(0:9)*5,expand=expansion(0.01,0.01)) +
-    theme_bw() + standard_theme
+    theme_bw() + joint_CoB_UK_params$standard_theme
   # save
   ggsave(paste0(folder_path,"immigr_data_sources_",ifelse(grepl("norm",sel_var),
          "normalised value","thousand ppl"),".png"),

@@ -31,27 +31,30 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 
 # plot ETS data (grouped into 5-yr brackets)
 local({
-  sel_var=c("age","n_t_5yr")[2]; save_flag=T
+  sel_var=c("age","n_t_5yr")[1]; save_flag=T
 p_ets <- with(l_data,
   lapply(names(l_ets_plot_multi_cntr), function(x)
     l_ets_plot_multi_cntr[[x]]$df_ets_plot %>% 
       mutate(eth=x)) %>% bind_rows() %>%
       group_by(eth,year,!!sym(sel_var)) %>%
       summarise(value=sum(value,na.rm=T)) %>%
+    mutate(eth=gsub("_","-",eth),
+           eth=gsub("-Africa","\nAfrica",eth)) %>%
   # bind_rows() %>%
 ggplot(aes(x=get(sel_var),y=value,group=1)) + 
   facet_grid(eth~year,scales = "free_y") +
   geom_point(alpha=1/5) + geom_line() +
-  xlab(ifelse(grepl("age",sel_var),"age","time-since-entry")) + 
+  xlab(ifelse(grepl("age",sel_var),"","time-since-entry")) + 
   ylab("number of cases") + 
-  theme_bw() + joint_CoB_UK_params$standard_theme)
+  theme_bw() + joint_CoB_UK_params$standard_theme) + 
+  theme(strip.text = element_text(size=20))
 if (grepl("age",sel_var)) {
-  p_ets <- p_ets + scale_x_discrete(breaks=show_every_nth(n=3))
+  p_ets <- p_ets + scale_x_discrete(breaks=show_every_nth(n=4))
 }
-p_ets
 if (save_flag) {
   paste0("output/ETS_plots/n_case_by_",sel_var,".pdf") %>% 
-    ggsave(width=44,height=22,units="cm") }
+    ggsave(width=35,height=22,units="cm") }
+p_ets
 })
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -84,7 +87,7 @@ sel_eth="India"; max_val=50; save_flag=T
   # 
   if (save_flag) {
     paste0("output/ETS_plots/n_case_year_TSE_",sel_eth,"_aggregfrom",max_val,".pdf") %>% 
-      ggsave(width=36,height=24,units="cm") }
+      ggsave(width=36,height=26,units="cm") }
   p
 })
 

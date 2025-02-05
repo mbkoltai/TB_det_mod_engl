@@ -98,6 +98,271 @@ ggplot(aes(x=timesinceent,y=n)) + facet_wrap(~eth,scales = "free") +
   theme_bw() + joint_CoB_UK_params$standard_themes
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# Migrant Journey visa expiry plot
+
+local({
+df_visa_exp_2022 <- read_csv(
+  "data/demogr_migration_data/MigrantJourney/2022_report/migrant-journey-detailed-datasets_MJ_D01.csv",
+  skip=1) %>%
+  filter(!is.na(Year)) %>% 
+  filter(grepl("Sub-Saharan",Region) | 
+           Nationality %in% c("Bangladesh","India","Pakistan","China")) %>%
+  mutate(nationality=ifelse(grepl("Sub-Saharan",Region),"Sub_Saharan_Africa",Nationality)) %>% 
+  mutate(visa_cat_broad=case_when(grepl("Dependant",`Initial leave type group`) ~ "Family",
+                                  grepl("Safe and",`Initial leave type group`) ~ "Asylum",
+                                  .default = `Initial leave type group`),
+         year_issued=as.numeric(`Year of initial leave`),
+         status_year_end=ifelse(`Immigration Status at end of year` %in% "Expired",
+           "Expired","Valid visa"),
+         year=Year) %>%
+  group_by(year,year_issued,nationality,visa_cat_broad,status_year_end) %>% 
+  summarise(value=sum(Journeys)) %>% 
+  mutate(yr_from_issuance=year-year_issued) %>%
+  filter(grepl("Valid",status_year_end) ) %>%
+  group_by(year_issued,nationality,visa_cat_broad) %>%
+  mutate(value_perc_init=value/value[yr_from_issuance==0],
+         asympt_val=value_perc_init[year==max(year)],
+         value_perc_scaled=(value_perc_init-asympt_val)/(1-asympt_val),
+         diff_perc_scaled=lag(value_perc_scaled,order_by = year,n=1)-value_perc_scaled)
+
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# PLOT valid visa time courses from their year of issuance
+# yr_colors <- colorRampPalette(c("blue","red"))(length(unique(df_visa_exp_2022$year)))
+sel_x_var <- c("year","yr_from_issuance")[1]
+sel_y_var <- c("value","value_perc_init","value_perc_scaled","diff_perc_scaled")[1]
+
+last_issue_yr <- 2014
+p <- df_visa_exp_2022 %>% 
+  filter(year_issued<=last_issue_yr & 
+      !grepl("Asylum",visa_cat_broad) & 
+      !grepl("Chin",nationality)) %>% 
+  mutate(nationality=gsub("Sub_Saharan_","Sub-Saharan-\n",nationality)) %>%
+ggplot(aes(x=get(sel_x_var),y=get(sel_y_var),group=year_issued)) + # color=factor(year_issued),
+  facet_grid(visa_cat_broad~nationality,scales="free_y") + 
+  geom_line(alpha=2/3) + 
+  geom_point(shape=21,alpha=1/3,size=1) +
+  xlab(ifelse(grepl("year",sel_x_var),"",sel_x_var)) + 
+  ylab(paste0("number of valid visas")) + #  (",gsub("value_perc_|value","",sel_y_var),")
+  scale_x_continuous(expand=expansion(0.02,0.01)) + 
+  theme_bw() + joint_CoB_UK_params$standard_theme + theme(legend.position="top")
+# scale_y_continuous(trans=ifelse(!grepl("value_perc",sel_y_var),'log10','identity')) +
+  # labs(color="issued in") + # breaks=seq(2004,2020,2),
+  # geom_hline(yintercept=ifelse(grepl("diff",sel_y_var),3/100,NA),linewidth=1/2) +
+  # scale_color_manual(values=yr_colors,breaks=show_every_nth(n=4)) + 
+  # guides(color=guide_legend(ncol=4)) +
+# SAVE
+ggsave(paste0("output/demogr_migration_data_plots/migrant_journey/",
+              "valid_visas_SEP_",
+              ifelse(grepl("year",sel_x_var),"cal_year","yr_from_issue"),
+              gsub("value","",sel_y_var),".pdf"), 
+  width=33,height=22,units="cm")
+p
+})
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# proportion long-term migrants by visatype, age etc
+
+local({
+sel_eth="India"
+p <- read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>% 
+    filter(Country %in% sel_eth) %>%
+    group_by(EntryYear,agegroup) %>%
+    mutate(prop_LT=sum(longterm_imm)/sum(longterm_imm+shortterm_imm),
+           prop_LT=ifelse(grepl("Study",Visa),prop_LT,NA)) %>%
+    filter(EntryYear<2018) %>%
+    mutate(Visa=gsub("Agg","",Visa)) %>%
+ggplot(aes(x=EntryYear,y=p,color=Visa)) +
+    geom_line() + geom_point() + facet_wrap(~agegroup,scales="free_y") + 
+    geom_line(aes(x=EntryYear,y=prop_LT,group=Visa),color="grey") +
+    geom_point(aes(x=EntryYear,y=prop_LT,group=Visa),color="black") +
+    scale_y_continuous(limits=c(0,NA)) + # scale_x_continuous(limits = c(2004,2018)) + 
+    labs(color="") +
+    xlab("") + ylab("proportion long-term (1=100%)") + 
+    theme_bw() + joint_CoB_UK_params$standard_theme 
+  # save
+  ggsave(paste0("output/demogr_migration_data_plots/prop_LT_dynamics_byvisatype_",
+                sel_eth,".pdf"), width=36,height=20,units="cm")
+  p
+})
+
+# not showing by year, just by age, for all ethnicities
+
+local({
+# sel_eth="India"
+p <- read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>% 
+    filter(Country %in% names(l_cntr_spec_params) & EntryYear<2018) %>%
+    group_by(Country, Visa) %>% # EntryYear,agegroup,
+    summarise(prop_LT=sum(longterm_imm,na.rm=T)/sum(
+                    longterm_imm+shortterm_imm,na.rm=T)) %>%
+    mutate(Visa=gsub("Agg","",Visa)) %>%
+ggplot(aes(x=Visa,y=prop_LT,fill=Visa)) +
+    facet_wrap(~Country) +
+    geom_bar(stat="identity",color="black",linewidth=1/3) +
+    # geom_line() + geom_point() + 
+    scale_y_continuous(limits=c(0,1)) + # scale_x_continuous(limits = c(2004,2018)) + 
+    labs(color="",fill="") +
+    xlab("") + ylab("proportion long-term (1=100%)") + 
+    theme_bw() + joint_CoB_UK_params$standard_theme 
+  # save
+if (T) {
+  ggsave(paste0("output/demogr_migration_data_plots/prop_LT_by_ethn_visatype.pdf"),
+         width=36,height=20,units="cm") }
+  p
+})
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# immigration data sources
+
+
+local({
+# time trend of total immigration volume
+south_asian_immigr_1975_2015 <- read_csv(
+  "data/demogr_migration_data/ONS_migration_tables/south_asian_immigr_1975_2015.csv") %>%
+  filter(agegroup %in% "All" & type %in% "inflow") %>%
+  mutate(year=min(year,na.rm=T):max(year,na.rm=T),
+         mean=as.numeric(mean)*1e3)
+# plot(south_asian_immigr_1975_2015$year,
+#   south_asian_immigr_1975_2015$mean,type="b")
+
+# Migrant Journey data
+joint_CoB_UK_params$migrant_journey_totals <- read_csv(
+  "data/demogr_migration_data/immigr_flows_agedistrib.csv") %>%
+  filter(grepl("India|Pakis|Bangl|Africa",Country) & EntryYear<2020) %>%
+  group_by(EntryYear,Visa,Country) %>%
+  summarise(value=unique(I0)) %>%
+  group_by(EntryYear,Country) %>%
+  summarise(value=sum(value))
+
+# totals from Intern Pass survey
+bangl_india_pak_1975_2000_total_migr <- read_csv(
+  paste0("data/demogr_migration_data/ONS_migration_tables/",
+  "bangl_india_pak_1975_2000_total_migr.csv"))
+
+# totals from IPS LTIM
+IPS_LTIM_2000_2019 <- read_csv(paste0(
+  "data/demogr_migration_data/ONS_migration_tables/",
+  "International Passenger Survey 4.07, sex by age by citizenship/",
+  "Bangl_Pakist_India_SubSahAfr_2000_2019_IPS_LTIM.csv")) %>% 
+  mutate(name="IPS_LTIM",mean=mean*1e3,CI=CI*1e3)
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+
+IPS_1975_2015 <- read_csv(
+  paste0("data/demogr_migration_data/ONS_migration_tables/",
+         "3.24ipscitizenshipoldandnewcountrygroupings1975to2015_inflow.csv")) %>%
+  fill(`Year of Interview`) %>% 
+  mutate(mean_thousand=as.numeric(mean_thousand)*1e3) 
+
+
+bind_rows(
+    south_asian_immigr_1975_2015 %>% select(year,mean) %>% 
+      rename(value=mean) %>% 
+      mutate(name="IPS_LTIM",region="South Asia") %>%
+      filter(region %in% ifelse(grepl("Bangl|Pakis|India",joint_CoB_UK_params$sel_eth_group),
+                    "South Asia","Sub_Saharan_Africa")),
+    # country only
+    joint_CoB_UK_params$migrant_journey_totals %>%
+      filter(Country %in% joint_CoB_UK_params$sel_eth_group) %>% select(!Country) %>%
+      rename(year=EntryYear) %>% mutate(region=joint_CoB_UK_params$sel_eth_group,name="MigrantJ"),
+    # whole region
+    # joint_CoB_UK_params$migrant_journey_totals %>%
+    #   filter(grepl( ifelse(grepl("Bangl|Pakis|India",joint_CoB_UK_params$sel_eth_group),
+    #               "Bangl|Pakis|India","Africa"),Country)) %>%
+    #   group_by(EntryYear) %>% 
+    #   summarise(value=sum(value)) %>%
+    #   rename(year=EntryYear) %>% 
+    #   mutate(region=ifelse(grepl("Bangl|Pakis|India",joint_CoB_UK_params$sel_eth_group),
+    #             "South Asia","Sub_Saharan_Africa(cont)"), name="MigrantJ"),
+    # EU/Non-EU categs
+    read_csv(
+      "data/demogr_migration_data/ONS_migration_tables/immigration_1964_to_2019.csv") %>% 
+      select(year,Non_EU) %>% 
+      mutate(value=Non_EU*1e3) %>% select(!Non_EU) %>% 
+      mutate(region="Non-EU",name="IPS_combined"),
+    # specific data for South Asian cntrs
+    bangl_india_pak_1975_2000_total_migr %>%
+      filter(grepl(joint_CoB_UK_params$sel_eth_group,region)) %>% 
+      mutate(value=value*1e3,name="IPS",region=joint_CoB_UK_params$sel_eth_group) %>%
+      select(!CI),
+    IPS_LTIM_2000_2019 %>% rename(value=mean) %>%
+      filter(grepl(joint_CoB_UK_params$sel_eth_group,region)) %>%
+      select(!c(CI)),
+    IPS_1975_2015 %>% 
+      rename(year=`Year of Interview`,region=Citizenship,value=mean_thousand) %>%
+      filter(grepl(ifelse(grepl("Africa",joint_CoB_UK_params$sel_eth_group),"sub-saharan",
+                          joint_CoB_UK_params$sel_eth_group),
+                   tolower(region))) %>%
+      mutate(region=joint_CoB_UK_params$sel_eth_group,name="IPS_1975_2015")
+    ) %>% filter(!is.na(value)) %>%
+      group_by(name) %>%
+      mutate(norm_val=value/value[year==max(year)])
+
+# sel_var <- c("value","norm_val")[1]
+joint_CoB_UK_params$all_immigr_sources %>%
+#     filter(!grepl("Non",region)) %>%
+ggplot(aes(x=year,y=value,color=name)) + # 
+    facet_wrap(~region,scales="free") + geom_line() + geom_point() + 
+    xlab("") + ylab("thousand people") +
+    scale_y_continuous(limits=c(0,NA),expand=expansion(add=c(0.3,0.3))) +
+    scale_x_continuous(breaks=1975+(0:9)*5,expand=expansion(0.01,0.01)) +
+    theme_bw() + joint_CoB_UK_params$standard_theme
+  # save
+  ggsave(paste0("output/demogr_migration_data_plots/","immigr_data_sources_thousand_ppl.png"),
+         width=44,height=22,units="cm")
+
+})
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# ETS data for 4 main foreign-born groups
+if (F) {
+  # PLOT
+  ETS_total_TB_cases_aggr <- read_csv("data/ETS files/ETS_total_TB_cases.csv") %>%
+  filter( grepl("born",ukborn) & 
+          grepl("Indian|Bangl|Black_Afr|Pakist|White|Chin",ethgrp) & 
+          !is.na(age_grp5)) %>%
+  mutate(age_grp5_num=as.numeric(gsub("\\D*(\\d+).*", "\\1", age_grp5))/5,
+         age_grp5_num=ifelse(age_grp5_num>17,17,age_grp5_num),
+         age_grp5=ifelse(age_grp5_num>=17,"85+",age_grp5),
+         age_grp5=reorder(age_grp5,age_grp5_num)) %>%
+  group_by(year,ethgrp,ukborn,age_grp5,age_grp5_num) %>%
+  summarise(n=sum(n)) %>% 
+  group_by(year,ukborn,ethgrp) %>%
+  mutate(prop_per_yr=n/sum(n),year_tot=sum(n)) %>%
+    # ETS_total_TB_cases_aggr %>% 
+    mutate(ethgrp=factor(ethgrp,levels=rev(c("Bangladeshi",
+          "Indian","Pakistani","Black_African","Chinese","White")))) %>%
+    group_by(ethgrp,ukborn,year) %>% summarise(n=sum(n)) %>%
+    group_by(year) %>% mutate(`share of annual total`=100*n/sum(n)) %>%
+    # filter(grepl("India|Bangl|Pakis|Afr",ethgrp)) %>%
+    rename(`case numbers`=n) %>%
+    mutate(ukborn=ifelse(grepl("non",ukborn),"foreign-born","UK-born")) %>%
+    pivot_longer(!c(ethgrp,ukborn,year)) %>%
+
+# PLOT    
+ETS_total_TB_cases_aggr %>%
+    filter(!grepl("Chin",ethgrp)) %>%
+    mutate(ethgrp=factor(gsub("_"," ",ethgrp),
+      levels=rev(c("Bangladeshi","Indian","Pakistani","Black African","White")) )) %>%
+ggplot(aes(x=year,y=value,fill=ethgrp)) + 
+    facet_grid(name~ukborn,scales = "free_y") +
+    geom_area(position="stack",color="black",linewidth=1/10,alpha=2/3) + 
+    # geom_line(data = all_others,aes(x=year,y=value),color="black",linewidth=1) +
+    xlab("") + ylab("") +
+    scale_x_continuous(expand=expansion(1/3e2,1/3e2),breaks=2006:2021) +
+    scale_y_continuous(expand=expansion(mult=c(1/1e3,1/20))) +
+    # scale_fill_manual(values=c("grey","red",
+    #           unlist(array(unique(ggplot_build(p)$data[[1]]["fill"])))[1:4]) ) +
+    scale_fill_manual(values = c("White"="grey","Bangladeshi"="#DA291C",
+      "Black African"="black","Indian"="#FF9933", "Pakistani"="#006600")) +
+    labs(fill="") + theme_bw() + joint_CoB_UK_params$standard_theme # + 
+    # theme(legend.position="top",legend.text=element_text(size=20))
+  # save
+  ggsave("output/ETS_plots/ETS_allethn_totals_shares_area.pdf",
+         width=38,height=22,units="cm")
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # sensit analysis of ODE model for CoB
 
 # how does age distrib depend on FOI and other params?
@@ -558,8 +823,9 @@ l_PREDICT_data$df_eth_age_2.5yr <- l_PREDICT_data$df_aggreg_eth_age %>%
 
 # PLOT
 l_PREDICT_data$ntest_cutoff=5
-l_PREDICT_data$df_eth_age_2.5yr %>%
-  mutate(prop_pos_filt=ifelse(n_test<l_PREDICT_data$ntest_cutoff,NA,prop_pos),
+# l_PREDICT_data$df_eth_age_2.5yr %>%
+l_data$TB_predict$df_eth_age_2.5yr %>%
+  mutate(prop_pos_filt=ifelse(n_test<l_data$TB_predict$ntest_cutoff,NA,prop_pos),
          roll_mean=rollmean(prop_pos_filt,fill=NA,k=3)) %>%
 ggplot(aes(x=age,y=prop_pos_filt)) +
   facet_wrap(~ethnicity) + 
@@ -567,11 +833,12 @@ ggplot(aes(x=age,y=prop_pos_filt)) +
   geom_line(linewidth=1/3,linetype="dashed") +
   geom_line(aes(y=roll_mean),linewidth=1,color="blue") +
   ggtitle(paste0("prop_pos (≥",
-                 l_PREDICT_data$ntest_cutoff," tests) for t-since-entry ≤",
-                 l_PREDICT_data$yrs_in_uk_cutoff,"yrs immigr.s") ) +
-  ylab("positivity (1=100%)") + theme_bw() + joint_CoB_UK_params$standard_theme
+                 l_data$TB_predict$ntest_cutoff," tests) for t-since-entry ≤",
+                 l_data$TB_predict$yrs_in_uk_cutoff,"yrs immigr.s") ) +
+  ylab("positivity (1=100%)") + theme_bw() + 
+    joint_CoB_UK_params$standard_theme
 if (F) {
-  paste0("output/TB_predict/aggreg_2.5yr_brackets_posit.png") %>% 
+  paste0("output/TB_predict/TB_predict_aggreg_2.5yr_brackets_posit.png") %>% 
     ggsave(width=32,height=20,units="cm")
 }
 
