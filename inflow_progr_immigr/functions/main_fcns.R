@@ -172,15 +172,15 @@ fetchGHdata <- function(repo, path,gh_account) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### get size of objects larger than X Mb (memory) --------------
-fcn_objs_mem_use <- function(min_size){
-  mem_use_df=round(data.frame(unlist(sapply(ls(envir=.GlobalEnv), 
-                      function(n) object.size(get(n)), simplify = FALSE)))/1e6,1)
-  colnames(mem_use_df)[1]<-"size (Mb)"
-  mem_use_df[,"objs"]=rownames(mem_use_df)
-  mem_use_df <- mem_use_df[order(mem_use_df$size,decreasing=T),]
-  rownames(mem_use_df)<-c()
-  mem_use_df[mem_use_df$size>min_size,c(2,1)]
-}
+# fcn_objs_mem_use <- function(min_size){
+#   mem_use_df=round(data.frame(unlist(sapply(ls(envir=.GlobalEnv), 
+#                       function(n) object.size(get(n)), simplify = FALSE)))/1e6,1)
+#   colnames(mem_use_df)[1]<-"size (Mb)"
+#   mem_use_df[,"objs"]=rownames(mem_use_df)
+#   mem_use_df <- mem_use_df[order(mem_use_df$size,decreasing=T),]
+#   rownames(mem_use_df)<-c()
+#   mem_use_df[mem_use_df$size>min_size,c(2,1)]
+# }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### IBM input files --------------
@@ -309,3 +309,13 @@ fun_recipr_contmatr <- function(C_m_full,
 #               function(n_r) rowSums(matrix(input_vector,nrow=N_age*N_subgrp)[n_r,]) )))) ) %>% 
 #   rename(`UK-born`=X1,nonukborn_LT=X2,nonukborn_ST=X3)
 # }
+
+if (exists("standard_theme")) {
+  
+  if (is.null(joint_CoB_UK_params$standard_theme)) {
+  joint_CoB_UK_params$standard_theme <- standard_theme
+  } else { rm(standard_theme) }
+  
+}
+
+rm(url_list)

@@ -24,14 +24,17 @@ source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 # save(l_data,l_cntr_spec_params,joint_CoB_UK_params,ETS_time_since_entry_imm,
 #        file="inflow_progr_immigr/inputs.Rdata")
 #
-# load(file="inflow_progr_immigr/inputs.Rdata")
+# or LOAD all params from saved files
+load(file="inflow_progr_immigr/inputs.Rdata")
+source("inflow_progr_immigr/functions/main_fcns.R")
+source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 
 # plot ETS data (grouped into 5-yr brackets)
 local({
-  sel_var=c("age","n_t_5yr")[1]; save_flag=T
+  sel_var=c("age","n_t_5yr")[1]; save_flag=F
 p_ets <- with(l_data,
   lapply(names(l_ets_plot_multi_cntr), function(x)
     l_ets_plot_multi_cntr[[x]]$df_ets_plot %>% 
@@ -268,7 +271,7 @@ if (T) {
 local({
   sel_var=c("n_t_5yr","age")[1]
   sel_yrs <- c(2006,2008,2010,2012:2018)
-  save_flag=T
+  save_flag=F
   
 p <- lapply(1:length(l_comp), function(n_list_comp) 
               lapply(1:length(l_comp[[n_list_comp]]$l_incid_age_tfrom_imm),
@@ -377,11 +380,11 @@ p
 # Out of ALL cases, by year
 
 local({
-  sel_var_y=c("value_tot","value_imp_inf")[1]
+  # sel_var_y=c("value_tot","value_imp_inf")[1]
   save_flag=T
 p <- lapply(names(l_comp$uk_foi$l_incid_age_tfrom_imm), function(x)
   with(list(uk_foi=(l_comp$uk_foi$l_incid_age_tfrom_imm[[x]]$result %>% 
-                  group_by(year) %>% 
+                  group_by(year) %>%
                   summarise(value=sum(value)))$value, 
           no_uk_foi=(l_comp$no_uk_foi$l_incid_age_tfrom_imm[[x]]$result %>% 
     group_by(year) %>% summarise(value=sum(value)))$value), 
@@ -389,18 +392,20 @@ p <- lapply(names(l_comp$uk_foi$l_incid_age_tfrom_imm), function(x)
               year=1950:2020,
               uk_inf=uk_foi-no_uk_foi,
               uk_imp=no_uk_foi) %>% 
-      mutate(uk_prop=uk_inf/uk_imp))  ) %>%
+      mutate(`ratio of UK-acquired to imported`=uk_inf/uk_imp,
+             `proportion of UK-acquired (of total)`=uk_inf/(uk_imp+uk_inf)))  ) %>%
   bind_rows() %>%
   filter(year %in% 2006:2018) %>%
-ggplot(aes(x=year,y=uk_prop)) + facet_wrap(~ethn) + 
+  pivot_longer(c(`ratio of UK-acquired to imported`,
+                 `proportion of UK-acquired (of total)`)) %>%
+ggplot(aes(x=year,y=value,color=name,group=name)) + facet_wrap(~ethn) + 
   geom_line() + 
   geom_point(shape=21,alpha=1/2,size=2) +
   scale_x_continuous(breaks=2006:2018) +
-  # scale_y_log10() +
-  xlab("") + ylab("UK-acquired case per imported case") +
-  theme_bw() + joint_CoB_UK_params$standard_theme # + 
-  # theme(axis.title.x=element_text(size=18),axis.title.y=element_text(size=18),
-  #       axis.text.x=element_text(size=15),axis.text.y=element_text(size=15))
+  labs(color="") + # scale_y_log10() +
+  xlab("") + ylab("ratio/proportion of UK-acquired cases") +
+  theme_bw() + joint_CoB_UK_params$standard_theme + 
+  theme(legend.position="top")
 # SAVE
 if (save_flag) {
   with(l_singlerun_params, 
