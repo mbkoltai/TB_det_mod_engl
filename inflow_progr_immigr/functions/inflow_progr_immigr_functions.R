@@ -2599,8 +2599,9 @@ fcn_plot_multiple_joint_fits <- function(
       mutate(!!sym(facet_2nd_var):=unlist(unique(df_model[,facet_2nd_var]))[1])
   }
   
-  title_str <- paste0("LLH=",round(mean(list_post_sample_results$df_sel$post_LLH[
-      unique((list_post_sample_results$sols %>% bind_rows())$k_it)])))
+  title_str <- paste0("LLH=",
+              round(mean(list_post_sample_results$df_sel$post_LLH[
+              unique((list_post_sample_results$sols %>% bind_rows())$k_it)])))
   # ," (by ",ifelse(grepl("n_t_",facet_2nd_var),"time since entry",facet_2nd_var),")"
   
 p <- df_model %>%

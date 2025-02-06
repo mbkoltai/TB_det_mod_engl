@@ -215,9 +215,9 @@ if (T) {
 # immigration data sources
 
 
-local({
+if (F) {
 # time trend of total immigration volume
-south_asian_immigr_1975_2015 <- read_csv(
+l_migr$south_asian_immigr_1975_2015 <- read_csv(
   "data/demogr_migration_data/ONS_migration_tables/south_asian_immigr_1975_2015.csv") %>%
   filter(agegroup %in% "All" & type %in% "inflow") %>%
   mutate(year=min(year,na.rm=T):max(year,na.rm=T),
@@ -226,7 +226,7 @@ south_asian_immigr_1975_2015 <- read_csv(
 #   south_asian_immigr_1975_2015$mean,type="b")
 
 # Migrant Journey data
-joint_CoB_UK_params$migrant_journey_totals <- read_csv(
+l_migr$migrant_journey_totals <- read_csv(
   "data/demogr_migration_data/immigr_flows_agedistrib.csv") %>%
   filter(grepl("India|Pakis|Bangl|Africa",Country) & EntryYear<2020) %>%
   group_by(EntryYear,Visa,Country) %>%
@@ -235,12 +235,12 @@ joint_CoB_UK_params$migrant_journey_totals <- read_csv(
   summarise(value=sum(value))
 
 # totals from Intern Pass survey
-bangl_india_pak_1975_2000_total_migr <- read_csv(
+l_migr$bangl_india_pak_1975_2000_total_migr <- read_csv(
   paste0("data/demogr_migration_data/ONS_migration_tables/",
   "bangl_india_pak_1975_2000_total_migr.csv"))
 
 # totals from IPS LTIM
-IPS_LTIM_2000_2019 <- read_csv(paste0(
+l_migr$IPS_LTIM_2000_2019 <- read_csv(paste0(
   "data/demogr_migration_data/ONS_migration_tables/",
   "International Passenger Survey 4.07, sex by age by citizenship/",
   "Bangl_Pakist_India_SubSahAfr_2000_2019_IPS_LTIM.csv")) %>% 
@@ -248,68 +248,73 @@ IPS_LTIM_2000_2019 <- read_csv(paste0(
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 
-IPS_1975_2015 <- read_csv(
+l_migr$IPS_1975_2015 <- read_csv(
   paste0("data/demogr_migration_data/ONS_migration_tables/",
          "3.24ipscitizenshipoldandnewcountrygroupings1975to2015_inflow.csv")) %>%
   fill(`Year of Interview`) %>% 
   mutate(mean_thousand=as.numeric(mean_thousand)*1e3) 
 
 
+l_migr$all_immigr_sources <- with(l_migr,
 bind_rows(
-    south_asian_immigr_1975_2015 %>% select(year,mean) %>% 
+    south_asian_immigr_1975_2015 %>% 
+      select(year,mean) %>% 
       rename(value=mean) %>% 
-      mutate(name="IPS_LTIM",region="South Asia") %>%
-      filter(region %in% ifelse(grepl("Bangl|Pakis|India",joint_CoB_UK_params$sel_eth_group),
-                    "South Asia","Sub_Saharan_Africa")),
+      mutate(name="IPS_LTIM",region="South Asia"),
+      # %>% filter(grepl("South Asia|Sub_Saharan_Africa",region)),
     # country only
-    joint_CoB_UK_params$migrant_journey_totals %>%
-      filter(Country %in% joint_CoB_UK_params$sel_eth_group) %>% select(!Country) %>%
-      rename(year=EntryYear) %>% mutate(region=joint_CoB_UK_params$sel_eth_group,name="MigrantJ"),
-    # whole region
-    # joint_CoB_UK_params$migrant_journey_totals %>%
-    #   filter(grepl( ifelse(grepl("Bangl|Pakis|India",joint_CoB_UK_params$sel_eth_group),
-    #               "Bangl|Pakis|India","Africa"),Country)) %>%
-    #   group_by(EntryYear) %>% 
-    #   summarise(value=sum(value)) %>%
-    #   rename(year=EntryYear) %>% 
-    #   mutate(region=ifelse(grepl("Bangl|Pakis|India",joint_CoB_UK_params$sel_eth_group),
-    #             "South Asia","Sub_Saharan_Africa(cont)"), name="MigrantJ"),
+    migrant_journey_totals %>%
+    # filter(Country %in% joint_CoB_UK_params$sel_eth_group) %>% 
+    # select(!Country) %>%
+    rename(region=Country,year=EntryYear) %>% 
+    mutate(name="MigrantJ"), # region=joint_CoB_UK_params$sel_eth_group,
     # EU/Non-EU categs
-    read_csv(
-      "data/demogr_migration_data/ONS_migration_tables/immigration_1964_to_2019.csv") %>% 
+    read_csv("data/demogr_migration_data/ONS_migration_tables/immigration_1964_to_2019.csv") %>% 
       select(year,Non_EU) %>% 
-      mutate(value=Non_EU*1e3) %>% select(!Non_EU) %>% 
+      mutate(value=Non_EU*1e3) %>% 
+      select(!Non_EU) %>% 
       mutate(region="Non-EU",name="IPS_combined"),
     # specific data for South Asian cntrs
     bangl_india_pak_1975_2000_total_migr %>%
-      filter(grepl(joint_CoB_UK_params$sel_eth_group,region)) %>% 
-      mutate(value=value*1e3,name="IPS",region=joint_CoB_UK_params$sel_eth_group) %>%
+      mutate(value=value*1e3,name="IPS") %>%
       select(!CI),
+      # filter(grepl(joint_CoB_UK_params$sel_eth_group,region)) %>% 
+      # region=joint_CoB_UK_params$sel_eth_group
     IPS_LTIM_2000_2019 %>% rename(value=mean) %>%
-      filter(grepl(joint_CoB_UK_params$sel_eth_group,region)) %>%
-      select(!c(CI)),
+      # filter(grepl(joint_CoB_UK_params$sel_eth_group,region)) %>%
+      select(!CI),
     IPS_1975_2015 %>% 
-      rename(year=`Year of Interview`,region=Citizenship,value=mean_thousand) %>%
-      filter(grepl(ifelse(grepl("Africa",joint_CoB_UK_params$sel_eth_group),"sub-saharan",
-                          joint_CoB_UK_params$sel_eth_group),
-                   tolower(region))) %>%
-      mutate(region=joint_CoB_UK_params$sel_eth_group,name="IPS_1975_2015")
-    ) %>% filter(!is.na(value)) %>%
-      group_by(name) %>%
-      mutate(norm_val=value/value[year==max(year)])
+      rename(year=`Year of Interview`,
+      region=Citizenship,
+      value=mean_thousand) %>%
+      mutate(name="IPS_1975_2015") %>% 
+      filter(!is.na(value)) %>%
+      group_by(name) 
+      # %>% mutate(norm_val=value/value[year==max(year)])
+      # filter(grepl(ifelse(grepl("Africa",
+      # joint_CoB_UK_params$sel_eth_group),"sub-saharan",
+      # joint_CoB_UK_params$sel_eth_group),
+      # tolower(region))) %>%
+) )
+}
 
 # sel_var <- c("value","norm_val")[1]
-joint_CoB_UK_params$all_immigr_sources %>%
-#     filter(!grepl("Non",region)) %>%
-ggplot(aes(x=year,y=value,color=name)) + # 
+l_data$l_migr %>%
+  mutate(region=gsub("_","-",ifelse(grepl("SUB-SAHARAN",region),
+          "Sub_Saharan_Africa",region)),
+        source_type=ifelse(grepl("IPS",name),"IPS",name)) %>%
+  filter(region %in% gsub("_","-",names(l_cntr_spec_params))) %>%
+ggplot(aes(x=year,y=value/1e3,color=source_type,group=name)) + # 
     facet_wrap(~region,scales="free") + geom_line() + geom_point() + 
-    xlab("") + ylab("thousand people") +
-    scale_y_continuous(limits=c(0,NA),expand=expansion(add=c(0.3,0.3))) +
+    xlab("") + ylab("number of immigrants (1000s)") +
+    labs(color="data source") +
     scale_x_continuous(breaks=1975+(0:9)*5,expand=expansion(0.01,0.01)) +
-    theme_bw() + joint_CoB_UK_params$standard_theme
-  # save
-  ggsave(paste0("output/demogr_migration_data_plots/","immigr_data_sources_thousand_ppl.png"),
-         width=44,height=22,units="cm")
+    scale_y_continuous(limits=c(0,NA)) + # ,expand=expansion(add=c(0.3,0.3))
+    theme_bw() + joint_CoB_UK_params$standard_theme +
+    theme(legend.position="top")
+# save
+ggsave(paste0("output/demogr_migration_data_plots/immigr_data_sources_thousand_ppl.pdf"),
+         width=36,height=22,units="cm")
 
 })
 

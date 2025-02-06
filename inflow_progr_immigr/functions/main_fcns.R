@@ -107,6 +107,7 @@ standard_theme <- theme( # for publ plots
                         axis.title.y=element_text(size=20),
                         strip.text=element_text(size=22),
                         legend.text=element_text(size=20),
+                        legend.title=element_text(size=22),
                         text=element_text(family="sans"))
 
                         # axis.text.x=element_text(size=13,),
