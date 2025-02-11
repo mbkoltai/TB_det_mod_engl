@@ -2,6 +2,10 @@
 # lapply(c("tidyverse","deSolve","zoo","nleqslv","matlib",
 #          "lhs","socialmixr","httr","tictoc","wpp2019"), library, character.only=T)
 
+# package conflicts
+conflicted::conflict_prefer("select", "dplyr")
+conflicted::conflict_prefer("filter", "dplyr")
+conflicted::conflict_prefer("lag", "dplyr")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### scale vector by nth element --------------------

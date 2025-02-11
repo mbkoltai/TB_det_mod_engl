@@ -62,35 +62,41 @@ p_ets
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT w/o aggregation
+
 local({
-sel_eth="India"; max_val=50; save_flag=T
+max_val=50; # sel_eth="India"; 
+save_flag=T
   
-  sel_yrs=c(2006,2010,2012,2014,2016,2018)
-  df_plot = l_data$l_ets_plot_multi_cntr[[sel_eth]]$df_ets_plot %>%
+  sel_yrs=c(2006,2008,2010,2012,2014,2016,2018)
+  df_plot <- lapply(names(l_data$l_ets_plot_multi_cntr), 
+  function(x) l_data$l_ets_plot_multi_cntr[[x]]$df_ets_plot %>% 
+    mutate(eth=x) ) %>% bind_rows() %>%
+    # l_data$l_ets_plot_multi_cntr[[sel_eth]]$df_ets_plot %>%
     mutate(n_t_5yr=ifelse(n_t_5yr>=max_val,paste0(max_val,"+"),as.character(n_t_5yr)),
            n_t_5yr=factor(n_t_5yr,
       levels=paste0((1:(max_val/5))*5,c(rep("",(max_val-1)/5),"+")))) %>%
-    group_by(year,age,n_t_5yr) %>%
+    group_by(eth,year,age,n_t_5yr) %>%
     summarise(value=sum(value,na.rm = T)) %>%
     mutate(value=ifelse(value==0,NA,value))
   #
   p <- df_plot %>%
     filter(year %in% sel_yrs) %>%
-  ggplot(aes(x=age,y=value,group=1)) +
+    mutate(eth=fcn_shorten_geogr_names(eth)) %>%
+  ggplot(aes(x=age,y=value,group=eth,color=eth)) +
     facet_grid(n_t_5yr~year,scale="free_y") +
-    geom_point(alpha=1/2,size=1) + 
+    geom_line() + # 
+    geom_point(alpha=2/3,size=1,shape=21) + 
     geom_point(data=df_plot %>% filter(year %in% sel_yrs) %>%
         mutate(value=40), color=NA) +
-    geom_line(alpha=1/2) + 
     scale_x_discrete(breaks=show_every_nth(n=3)) +
     scale_y_continuous(limits=c(0,NA)) + # , expand = expansion(mult = c(0, 0.1))
-    xlab("") + ylab("number of cases") +
+    xlab("") + ylab("number of cases") + labs(color="") +
     theme_bw() + joint_CoB_UK_params$standard_theme 
     # + theme(axis.text.y=element_text(size=12))
   # 
   if (save_flag) {
-    paste0("output/ETS_plots/n_case_year_TSE_",sel_eth,"_aggregfrom",max_val,".pdf") %>% 
-      ggsave(width=36,height=26,units="cm") }
+    paste0("output/ETS_plots/n_case_year_TSE_","aggregfrom",max_val,".pdf") %>% # sel_eth,
+      ggsave(width=44,height=34,units="cm") }
   p
 })
 
@@ -143,6 +149,78 @@ toc()
 # all likelihoods
 unlist(lapply(l_singlerun_params$l_incid_age_tfrom_imm, `[[`, "LLH")) %>% sum()
 
+########################## ########################## ##########################
+########################## ########################## ##########################
+# TREND of ALL cases
+
+left_join(
+lapply(names(l_data$l_ets_plot_multi_cntr), 
+  function(x) l_singlerun_params$l_incid_age_tfrom_imm[[x]]$result %>% 
+    group_by(year) %>% 
+    summarise(eth=x,value=sum(value,na.rm=T)) %>% 
+    filter(year %in% 2006:2018)) %>% 
+    bind_rows() %>% rename(simulated=value), 
+lapply(names(l_data$l_ets_plot_multi_cntr), 
+  function(x) l_data$l_ets_plot_multi_cntr[[x]]$df_ets_plot %>% 
+  group_by(year) %>% 
+  summarise(eth=x,value=sum(value,na.rm=T))) %>% 
+  bind_rows() %>% rename(data=value)  ) %>% # left_join end
+  mutate(ratio_model_data=simulated/data) %>% # signif(,3)
+  # pivot_longer(c(value_sim,value_data)) %>%
+ggplot(aes(x=year)) + 
+  facet_wrap(~eth,scale="free_y") + 
+  geom_line(aes(y=simulated)) + 
+  geom_point(aes(y=data),color="red",alpha=1/2,size=3) + 
+  geom_line(aes(y=data),color="red",linewidth=1/2,alpha=1/2,linetype="dashed") + 
+  xlab("") + ylab("case number") +
+  scale_x_continuous(breaks=seq.default(2006,2018,2)) +
+  scale_y_continuous(limits=c(0,NA)) +
+  theme_bw() + joint_CoB_UK_params$standard_theme
+if (T) {
+    paste0(l_singlerun_params$full_path,"n_case_all_sim_ETS.pdf") %>% # sel_eth,
+      ggsave(width=33,height=22,units="cm")
+  }
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# TSE or age-groups separately, dynamics by year
+
+
+local({
+  save_flag=F
+  sel_var=c("n_t_5yr","age")[2]
+  
+p <- left_join(
+lapply(names(l_data$l_ets_plot_multi_cntr), 
+  function(x) l_singlerun_params$l_incid_age_tfrom_imm[[x]]$result %>% 
+    filter(year %in% 2006:2018) %>% 
+    group_by(year,!!sym(sel_var)) %>% 
+    summarise(eth=x,value=sum(value,na.rm=T)) ) %>% 
+    bind_rows() %>% rename(simulated=value), 
+lapply(names(l_data$l_ets_plot_multi_cntr), 
+  function(x) l_data$l_ets_plot_multi_cntr[[x]]$df_ets_plot %>% 
+  group_by(year,!!sym(sel_var)) %>% 
+  summarise(eth=x,value=sum(value,na.rm=T))) %>% 
+  bind_rows() %>% rename(data=value)  ) %>%
+ggplot(aes(x=year)) + 
+  facet_grid(eth~get(sel_var),scale="free_y") + 
+  geom_line(aes(y=simulated)) + 
+  geom_point(aes(y=data),color="red",alpha=1/2,size=3) + 
+  geom_line(aes(y=data),color="red",linewidth=1/2,alpha=1/2,linetype="dashed") + 
+  xlab("") + ylab("case number") +
+  scale_x_continuous(breaks=seq.default(2006,2018,4)) +
+  scale_y_continuous(limits=c(0,NA)) +
+  theme_bw() + joint_CoB_UK_params$standard_theme
+
+if (save_flag) {
+  paste0(l_singlerun_params$full_path,"n_case_year_",
+          ifelse(grepl("n_t",sel_var),"TSE",sel_var),"_sim_ETS.pdf") %>% 
+      ggsave(width=48,height=20,units="cm")
+}
+ p 
+})
+
+########################## ########################## ##########################
 ########################## ########################## ##########################
 # BARPLOT of TSE/AGE, fill by latent type
 

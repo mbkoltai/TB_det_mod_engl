@@ -59,8 +59,8 @@ ggplot(aes(x=age_num*2.5,y=prop_pop*100,color=factor(year),group=year)) +
 # census_population_data_by_age_groups_national %>%
 #   filter(Ethnicity %in% "All" & !(Age_Group %in% "All"))
 
-EW_age_by_single_year <- read_csv(
-"data/demogr_migration_data/ONS_demographics/TS007-2021-3-filtered-2025-01-23T17_56_40Z_age_by_single_year.csv") %>%
+EW_age_by_single_year <- read_csv(paste0("data/demogr_migration_data/ONS_demographics/",
+        "TS007-2021-3-filtered-2025-01-23T17_56_40Z_age_by_single_year.csv")) %>%
   group_by(`Age (101 categories) Code`) %>%
   summarise(age=`Age (101 categories) Code`,value=Observation) %>%
   select(!`Age (101 categories) Code`) %>%
@@ -76,9 +76,118 @@ l_data$l_ONS_data$EW_2021_2.5yr_age_res <- EW_age_by_single_year %>%
   group_by(age_num) %>%
   summarise(value=sum(value))
   
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# ERROR: indiv simul vs ETS
+# dynamics by year, disaggreg either by AGE or TSE (and aggreg across the other)
+
+local({
+  save_flag=T
+  sel_var=c("n_t_5yr","age")[2]
+  
+p <- left_join(
+lapply(names(l_data$l_ets_plot_multi_cntr), 
+  function(x) l_singlerun_params$l_incid_age_tfrom_imm[[x]]$result %>% 
+    filter(year %in% 2006:2018) %>% 
+    group_by(year,!!sym(sel_var)) %>% 
+    summarise(eth=x,value=sum(value,na.rm=T)) ) %>% 
+    bind_rows() %>% rename(simulated=value), 
+lapply(names(l_data$l_ets_plot_multi_cntr), 
+  function(x) l_data$l_ets_plot_multi_cntr[[x]]$df_ets_plot %>% 
+  group_by(year,!!sym(sel_var)) %>% 
+  summarise(eth=x,value=sum(value,na.rm=T))) %>% 
+  bind_rows() %>% rename(data=value)  ) %>%
+  mutate(eth=fcn_shorten_geogr_names(eth),
+        `error (abs.num.)`=abs(simulated-data)) %>%
+  group_by(eth,!!sym(sel_var)) %>% 
+  mutate(`cumulative error`=cumsum(`error (abs.num.)`)) %>%
+  pivot_longer(c(simulated,data,`error (abs.num.)`,`cumulative error`)) %>%
+  filter(grepl("error",name)) %>%
+ggplot(aes(x=year,y=value,color=name)) + 
+  facet_grid(eth~get(sel_var),scale="free_y") + 
+  geom_line() + 
+  xlab("") + ylab("error in case number") +
+  scale_x_continuous(breaks=seq.default(2006,2018,4)) +
+  scale_y_continuous(limits=c(0,NA)) + # scale_y_log10() + # 
+  labs(color="") +
+  theme_bw() + joint_CoB_UK_params$standard_theme +
+  theme(legend.position="top")
+
+if (save_flag) {
+  paste0(l_singlerun_params$full_path,"abs_error_year_",
+          ifelse(grepl("n_t",sel_var),"TSE",sel_var),"_sim_ETS.pdf") %>% 
+      ggsave(width=48,height=20,units="cm")
+}
+ p 
+})
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# ERROR: indiv simul vs ETS
+# dynamics by year, disaggreg by both AGE and TSE
+
+local({
+  save_flag=T
+  # sel_var=c("n_t_5yr","age")[2]
+  for (sel_eth in c("IND","BAN","PAK","SSAfr")) { # [1]
+# p <- 
+left_join(
+lapply(names(l_data$l_ets_plot_multi_cntr), 
+  function(x) l_singlerun_params$l_incid_age_tfrom_imm[[x]]$result %>% 
+    filter(year %in% 2006:2018) %>% 
+    group_by(year,n_t_5yr,age) %>% 
+    summarise(eth=x,value=sum(value,na.rm=T)) ) %>% 
+    bind_rows() %>% rename(simulated=value), 
+lapply(names(l_data$l_ets_plot_multi_cntr), 
+  function(x) l_data$l_ets_plot_multi_cntr[[x]]$df_ets_plot %>% 
+  group_by(year,n_t_5yr,age) %>% 
+  summarise(eth=x,value=sum(value,na.rm=T))) %>% 
+  bind_rows() %>% rename(data=value)  ) %>%
+  mutate(eth=fcn_shorten_geogr_names(eth),
+        abs_error=abs(simulated-data)) %>%
+  filter( grepl(sel_eth,eth)) %>% # grepl("simulated|data",name) & 
+  mutate(age=ifelse(as.numeric(age)<=3,"<15",as.character(age)),
+         age=factor(age,levels=unique(age)),
+    n_t_5yr=ifelse(n_t_5yr>60,60,n_t_5yr)) %>%
+    group_by(eth,year,n_t_5yr,age) %>% 
+    summarise(data=sum(data),
+              simulated=sum(simulated),
+            abs_error=sum(abs_error)) %>%
+    group_by(eth,n_t_5yr,age) %>%
+    mutate(sum_abs_err=sum(abs_error),
+           sum_data=sum(data),
+           mape_ratio=sum_abs_err/sum_data) %>%
+    group_by(eth,n_t_5yr) %>%
+    mutate(max_y=0.9*max(c(max(data),max(simulated)))) %>%
+   ungroup() %>%
+  mutate(mape_ratio_text=ifelse(
+      sum_abs_err>c("IND"=100,"BAN"=50,"PAK"=100,"SSAfr"=60)[[sel_eth]] & 
+      sum_abs_err/sum_data>0.2 & year %in% 2011,
+      paste0(signif(mape_ratio,1)," (n=",sum_data,")"),"")) %>%
+ggplot(aes(x=year)) +
+  facet_grid(n_t_5yr~age,scale="free_y") + 
+  geom_line(aes(y=simulated)) + 
+  geom_point(aes(y=data),color="red",alpha=1/2,size=2) + 
+  geom_text(aes(label=mape_ratio_text,y=max_y),color="blue",size=3) +
+  xlab("") + ylab("case number") +
+  # scale_x_continuous(breaks=seq.default(2006,2018,4)) +
+  scale_y_continuous(limits=c(0,NA)) + # scale_y_log10() + # 
+  labs(color="",caption = "abs. error/n (n=cases in data)") + ggtitle(sel_eth) +
+  theme_bw() + joint_CoB_UK_params$standard_theme +
+  theme(legend.position="top")
+
+if (save_flag) {
+  paste0(l_singlerun_params$full_path,"ncase_year_",
+          sel_eth,"_age_TSE_sim_ETS.pdf") %>% 
+      ggsave(width=44,height=25,units="cm")
+}
+}
+#  p 
+})
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
 
 # add longterm emigr to ETS dataframe
 ETS_time_since_entry_imm <- ETS_time_since_entry_imm %>%
@@ -316,7 +425,6 @@ ggplot(aes(x=year,y=value/1e3,color=source_type,group=name)) + #
 ggsave(paste0("output/demogr_migration_data_plots/immigr_data_sources_thousand_ppl.pdf"),
          width=36,height=22,units="cm")
 
-})
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # ETS data for 4 main foreign-born groups
