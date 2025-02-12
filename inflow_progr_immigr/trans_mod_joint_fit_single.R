@@ -151,7 +151,7 @@ unlist(lapply(l_singlerun_params$l_incid_age_tfrom_imm, `[[`, "LLH")) %>% sum()
 
 ########################## ########################## ##########################
 ########################## ########################## ##########################
-# TREND of ALL cases
+# TREND of ALL cases (sim vs ETS)
 
 left_join(
 lapply(names(l_data$l_ets_plot_multi_cntr), 
@@ -185,29 +185,40 @@ if (T) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # TSE or age-groups separately, dynamics by year
 
-
 local({
-  save_flag=F
-  sel_var=c("n_t_5yr","age")[2]
+  save_flag=T
+  sel_var=c("n_t_5yr","age")[1]
   
 p <- left_join(
 lapply(names(l_data$l_ets_plot_multi_cntr), 
   function(x) l_singlerun_params$l_incid_age_tfrom_imm[[x]]$result %>% 
     filter(year %in% 2006:2018) %>% 
+    mutate(age_aggreg=ifelse(age_5yr<=3,"<15",as.character(age)),
+          age_aggreg=ifelse(age_5yr>=16,"75+",age_aggreg),
+          age_aggreg=factor(age_aggreg,levels=unique(age_aggreg)),
+          n_t_5yr=ifelse(n_t_5yr>60,60,n_t_5yr)) %>%
+    select(!age) %>% rename(age=age_aggreg) %>%
     group_by(year,!!sym(sel_var)) %>% 
-    summarise(eth=x,value=sum(value,na.rm=T)) ) %>% 
+    summarise(eth=x,value=sum(value,na.rm=T)) ) %>%
     bind_rows() %>% rename(simulated=value), 
 lapply(names(l_data$l_ets_plot_multi_cntr), 
   function(x) l_data$l_ets_plot_multi_cntr[[x]]$df_ets_plot %>% 
+    mutate(age_aggreg=ifelse(as.numeric(age)<=3,"<15",as.character(age)),
+          age_aggreg=ifelse(as.numeric(age)>=16,"75+",age_aggreg),
+          age_aggreg=factor(age_aggreg,levels=unique(age_aggreg)),
+          n_t_5yr=ifelse(n_t_5yr>60,60,n_t_5yr)) %>%
+  select(!age) %>% rename(age=age_aggreg) %>%
   group_by(year,!!sym(sel_var)) %>% 
   summarise(eth=x,value=sum(value,na.rm=T))) %>% 
   bind_rows() %>% rename(data=value)  ) %>%
+  mutate(eth=fcn_shorten_geogr_names(eth)) %>%
 ggplot(aes(x=year)) + 
   facet_grid(eth~get(sel_var),scale="free_y") + 
   geom_line(aes(y=simulated)) + 
   geom_point(aes(y=data),color="red",alpha=1/2,size=3) + 
   geom_line(aes(y=data),color="red",linewidth=1/2,alpha=1/2,linetype="dashed") + 
-  xlab("") + ylab("case number") +
+  xlab("") + ylab("case number") + 
+  ggtitle(paste0(ifelse(grepl("age",sel_var),sel_var,"TSE")," ->")) +
   scale_x_continuous(breaks=seq.default(2006,2018,4)) +
   scale_y_continuous(limits=c(0,NA)) +
   theme_bw() + joint_CoB_UK_params$standard_theme
