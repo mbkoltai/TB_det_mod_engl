@@ -146,7 +146,9 @@ lapply(names(l_data$l_ets_plot_multi_cntr),
   mutate(eth=fcn_shorten_geogr_names(eth),
         abs_error=abs(simulated-data)) %>%
   filter( grepl(sel_eth,eth)) %>% # grepl("simulated|data",name) & 
-  mutate(age=ifelse(as.numeric(age)<=3,"<15",as.character(age)),
+  mutate(age=case_when(as.numeric(age)<=3 ~ "<15",
+                      as.numeric(age)>=16 ~ "75+",
+                    .default = as.character(age)),
          age=factor(age,levels=unique(age)),
     n_t_5yr=ifelse(n_t_5yr>60,60,n_t_5yr)) %>%
     group_by(eth,year,n_t_5yr,age) %>% 
@@ -179,7 +181,7 @@ ggplot(aes(x=year)) +
 if (save_flag) {
   paste0(l_singlerun_params$full_path,"ncase_year_",
           sel_eth,"_age_TSE_sim_ETS.pdf") %>% 
-      ggsave(width=44,height=25,units="cm")
+      ggsave(width=44,height=28,units="cm")
 }
 }
 #  p 
@@ -450,7 +452,7 @@ if (F) {
     # filter(grepl("India|Bangl|Pakis|Afr",ethgrp)) %>%
     rename(`case numbers`=n) %>%
     mutate(ukborn=ifelse(grepl("non",ukborn),"foreign-born","UK-born")) %>%
-    pivot_longer(!c(ethgrp,ukborn,year)) %>%
+    pivot_longer(!c(ethgrp,ukborn,year)) # %>%
 
 # PLOT    
 ETS_total_TB_cases_aggr %>%
@@ -471,8 +473,10 @@ ggplot(aes(x=year,y=value,fill=ethgrp)) +
     labs(fill="") + theme_bw() + joint_CoB_UK_params$standard_theme # + 
     # theme(legend.position="top",legend.text=element_text(size=20))
   # save
+if (F) {
   ggsave("output/ETS_plots/ETS_allethn_totals_shares_area.pdf",
-         width=38,height=22,units="cm")
+         width=48,height=22,units="cm")
+  }
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 

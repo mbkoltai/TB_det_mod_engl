@@ -34,7 +34,7 @@ source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 
 # plot ETS data (grouped into 5-yr brackets)
 local({
-  sel_var=c("age","n_t_5yr")[1]; save_flag=F
+  sel_var=c("age","n_t_5yr")[2]; save_flag=T
 p_ets <- with(l_data,
   lapply(names(l_ets_plot_multi_cntr), function(x)
     l_ets_plot_multi_cntr[[x]]$df_ets_plot %>% 
@@ -56,7 +56,7 @@ if (grepl("age",sel_var)) {
 }
 if (save_flag) {
   paste0("output/ETS_plots/n_case_by_",sel_var,".pdf") %>% 
-    ggsave(width=35,height=22,units="cm") }
+    ggsave(width=48,height=22,units="cm") }
 p_ets
 })
 
@@ -123,7 +123,7 @@ if (F) {
     joint_param = joint_CoB_UK_params,
     cntr_names = names(l_cntr_spec_params),
     sel_opt=list("type"=c("last_n","range")[1],
-                  "n_sel"=200))
+                  "n_sel"=100))
 }
 
 # age-dependent infectiousness
@@ -176,7 +176,7 @@ ggplot(aes(x=year)) +
   scale_x_continuous(breaks=seq.default(2006,2018,2)) +
   scale_y_continuous(limits=c(0,NA)) +
   theme_bw() + joint_CoB_UK_params$standard_theme
-if (T) {
+if (F) {
     paste0(l_singlerun_params$full_path,"n_case_all_sim_ETS.pdf") %>% # sel_eth,
       ggsave(width=33,height=22,units="cm")
   }
@@ -187,7 +187,7 @@ if (T) {
 
 local({
   save_flag=T
-  sel_var=c("n_t_5yr","age")[1]
+  sel_var=c("n_t_5yr","age")[2]
   
 p <- left_join(
 lapply(names(l_data$l_ets_plot_multi_cntr), 
@@ -236,7 +236,8 @@ if (save_flag) {
 # BARPLOT of TSE/AGE, fill by latent type
 
 local({
-k_var=c("age","n_t_5yr")[2]; save_flag=T
+k_var=c("age","n_t_5yr")[1]
+save_flag=T
 fcn_plot_tsince_age_Ltype(
   list_singlerun_params = l_singlerun_params,
   sel_var = k_var,
@@ -256,7 +257,7 @@ if (save_flag) {
 # LINE PLOT
 
 local({
-  sel_plot_var<-c("n_t_5yr","age")[1]; save_flag=F
+  sel_plot_var<-c("n_t_5yr","age")[2]; save_flag=F
 # PLOT case numbers for ALL ETHNs by years-since-entry
 fcn_plot_joint_fit(sel_var=sel_plot_var,
                    list_incid_age_tfrom_imm=l_singlerun_params$l_incid_age_tfrom_imm,

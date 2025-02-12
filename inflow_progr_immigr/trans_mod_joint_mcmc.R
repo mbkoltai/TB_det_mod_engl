@@ -38,7 +38,7 @@ map_chr(l_cntr_spec_params, pluck, "assumed_imm_flow")
 # SET MCMC params
 # LAST accepted iter from mcmc
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
-    niter=3e3,
+    niter=1e3,
     type=c("manual","last_mcmc")[2],
     df_mcmc = if (exists("df_mcmc_params")) {df_mcmc_params} else {NA},
     prior_means=setNames( tail(df_mcmc_params[,l_mcmc_loop$fit_col_names],1),
@@ -70,6 +70,17 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
                  "start"=2,
                  "max_scaling"=10)
   )
+
+# adjust duration of fast emigr
+for (k_ct in names(l_cntr_spec_params)) {
+  joint_CoB_UK_params$fast_emigr_dur <- 15
+  diag(l_cntr_spec_params[[k_ct]]$K_emigr)[
+    with(joint_CoB_UK_params,seq_len(n_age*fast_emigr_dur/d_age))] <- with(joint_CoB_UK_params,
+            rep(diag(l_cntr_spec_params[[k_ct]]$K_emigr)[1:n_age],fast_emigr_dur/d_age) )
+  diag(l_cntr_spec_params[[k_ct]]$K_emigr)[
+    with(joint_CoB_UK_params,setdiff(seq_len(n_dim),seq_len(n_age*fast_emigr_dur/d_age)) )] <- 0
+}
+# plot(abs(diag(l_cntr_spec_params$India$K_emigr))[1:250],type="l")
 
 ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN THE LOOP
@@ -137,7 +148,7 @@ ggplot(aes(x=n_it,y=value_prop)) + facet_wrap(~name,scales="free_y") +
   theme_bw() + joint_CoB_UK_params$standard_theme )
 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 1e3 # 3.3e3 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 50 # 3.3e3 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
@@ -149,7 +160,7 @@ l_mcmc_loop <- fcn_appendto_l_mcmc_loop(
                     joint_par=joint_CoB_UK_params)
 # SAVE ESS plot
 if (F) {
-p_ess; paste0(l_mcmc_loop$full_path,"ESS_plot.png") %>%
+p_ess; paste0(l_mcmc_loop$full_path,"ESS_plot.pdf") %>%
     ggsave(width=33,height=16,units="cm"); rm(p_ess)
 }
 
@@ -159,18 +170,18 @@ dir.create(path = l_mcmc_loop$full_path)
 # move Rdata file into folder
 file.rename(from=paste0(l_mcmc_loop$Rdata_filename), # l_mcmc_loop$folder_path,
             to = paste0(l_mcmc_loop$full_path,
-                        tail(strsplit(l_mcmc_loop$Rdata_filename,split = "/")[[1]],1)) )
+  tail(strsplit(l_mcmc_loop$Rdata_filename,split = "/")[[1]],1)) )
 }
+
+
 # autocorrelation plot
-png(paste0(l_mcmc_loop$full_path,"autocorr.png"),
-      width=33,height=23,units="cm",res=100)
+pdf(paste0(l_mcmc_loop$full_path,"autocorr.pdf"),
+      width=33,height=23) # ,res=100 ,units="cm"
 par(mfrow = c(4, 3),  # 3x3 grid for 9 panels
-    mar = c(3, 2.5, 2, 2),  # Margins: c(bottom, left, top, right)
-    oma = c(1, 1, 1, 1),  # Outer margins (optional)
-    mgp = c(1.5, 0.5, 0), 
-    cex.axis=1.2,  # Increase axis tick label size
-    cex.lab=1.5,   # Increase axis title size
-    cex.main=2)
+    mar = c(7, 8, 4, 2),  # Margins: c(bottom, left, top, right)
+    # oma = c(1, 3, 1, 1),  # Outer margins (optional)
+    mgp = c(5, 2, 0), 
+    cex.axis=3, cex.lab=4, cex.main=5 ) # Increase axis title size
 with(l_mcmc_loop, 
   autocorr.plot(as.mcmc(df_mcmc_params[-(1:n_burn_in),fit_col_names]),auto.layout=F))
 # filter(row_number() %% 5 == 1)
@@ -180,11 +191,13 @@ dev.off()
 # save mcmc evolution ---------------
 if (F) {
   # dir.create(path = l_mcmc_loop$full_path)
-  png(paste0(l_mcmc_loop$full_path,"mcmc_thread_llh.png"),
-      width=33,height=23,units="cm",res = 100)
+  pdf(paste0(l_mcmc_loop$full_path,"mcmc_thread_llh.pdf"),
+      width=33,height=23) # ,res = 100,units="cm"
+  par()
   plot( c(NA,(l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params)),
     c(NA,df_mcmc_params$post_LLH[-(1:l_mcmc_loop$n_burn_in)]),
-    type="b",ylab="logLLH",cex=1/3,xlab="n iter")
+    type="b",ylab="logLLH",cex=1,cex.axis=3, cex.lab=4, cex.main=5,
+    xlab="n iter")
   dev.off()
 }
 
@@ -204,7 +217,7 @@ if (F) {
     ggsave(width=33,height=16,units="cm")
 }
 
-# ratio of CoB/UK FoIs
+# FoIs: UK/CoB ratio
 lapply(list(1:4,5:8), function(x) with(l_mcmc_loop, 
   colMeans(df_mcmc_params[-(1:n_burn_in),] %>%
       select(contains("foi")) )[x])) |> (\(x) x[[2]] / x[[1]])()
@@ -215,7 +228,7 @@ fcn_plot_mcmc_posterior_histogr(
         datafr_mcmc=df_mcmc_params, #  %>% select(!foi_uk.Sub_Saharan_Africa)
         list_mcmc=l_mcmc_loop,
         joint_params=joint_CoB_UK_params,
-        x_log=T)
+        x_log=F)
 
 if (F) {
   paste0(l_mcmc_loop$full_path,"param_histograms.pdf") %>%
@@ -224,6 +237,7 @@ if (F) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # FoIs/LLHs separately
+
 local({
   sel_var=c("LLH","foi")[2]
 p <- df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),] %>%
@@ -232,27 +246,28 @@ p <- df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),] %>%
   mutate(n_it=as.numeric(row_number())) %>%
   pivot_longer(!n_it) %>%
   filter(!grepl("prior|sum",name)) %>%
+  mutate(name=fcn_shorten_geogr_names(name)) %>%
 ggplot(aes(x=n_it,y=value,group=1)) + 
-  facet_wrap(~name,scales="free_y") +
+  facet_wrap(~name,scales="free_y",ncol=4) +
   labs(caption=gsub("(foi_(cob|uk)\\.IND)", "\n\\1", l_mcmc_loop$param_caption, perl=T)) +
   geom_line(alpha=2/3,linewidth=1/4) + # geom_point(shape=21,alpha=1/3) +
   scale_y_log10() +
   theme_bw() + joint_CoB_UK_params$standard_theme
 print(p)
 if (T) {
-  paste0(l_mcmc_loop$full_path,sel_var,"_trace.png") %>%
+  paste0(l_mcmc_loop$full_path,sel_var,"_trace.pdf") %>%
     ggsave(width=33,height=16,units="cm") }
 })
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # cumul accept rate
 if (F) {
-png(paste0(l_mcmc_loop$full_path,"/accept_rate.png"),
-    width=33,height=23,units="cm",res = 100)
+# png(paste0(l_mcmc_loop$full_path,"/accept_rate.pdf"),
+#     width=33,height=23,units="cm",res = 100)
 plot(100*(1:nrow(df_mcmc_params))/df_mcmc_params$n_it,
     ylab="cumul accept %",cex=1/4,type="l",ylim=c(0,50))
 abline(h=c(0,23),col="red") #,ylim=c(0,1)  ,log="y"
-dev.off()
+# dev.off()
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -304,6 +319,7 @@ if (F) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by AGE (facets by years, x-axis age)
+
 fcn_plot_multiple_joint_fits(sel_var="age",
                              list_mcmc_loop=l_mcmc_loop,
                              list_cntr_spec_params=l_cntr_spec_params,
@@ -345,21 +361,21 @@ if (F){
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by year & Age (facets by age, x-axis year)
-fcn_plot_multiple_joint_fits(
-                    list_post_sample_results = l_mcmc_loop$l_post_sample_results,
-                    list_ets_data=l_data$l_ets_plot_multi_cntr,
-                    sel_var="n_t_5yr", x_var="year",
-                    llh_label_y=1,hjust_val = -0.1,
-                    facet_2nd_var="n_t_5yr",# flag_aggreg_age = T,k_age = 13,
-                    flag_ets_line=T, 
-                    list_mcmc_loop=l_mcmc_loop,
-                    list_cntr_spec_params=l_cntr_spec_params,
-                    plot_theme=joint_CoB_UK_params$standard_theme)
-# SAVE
-if (F) {
-  paste0(l_mcmc_loop$full_path, "sampling_from_post_YEAR_TSINCE.png",collapse="") %>%
-  ggsave(width=33,height=22,units="cm")
-}
+# fcn_plot_multiple_joint_fits(
+#                     list_post_sample_results = l_mcmc_loop$l_post_sample_results,
+#                     list_ets_data=l_data$l_ets_plot_multi_cntr,
+#                     sel_var="n_t_5yr", x_var="year",
+#                     llh_label_y=1,hjust_val = -0.1,
+#                     facet_2nd_var="n_t_5yr",# flag_aggreg_age = T,k_age = 13,
+#                     flag_ets_line=T, 
+#                     list_mcmc_loop=l_mcmc_loop,
+#                     list_cntr_spec_params=l_cntr_spec_params,
+#                     plot_theme=joint_CoB_UK_params$standard_theme)
+# # SAVE
+# if (F) {
+#   paste0(l_mcmc_loop$full_path, "sampling_from_post_YEAR_TSINCE.png",collapse="") %>%
+#   ggsave(width=33,height=22,units="cm")
+# }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### plot immigr inflow
