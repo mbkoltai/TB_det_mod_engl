@@ -98,6 +98,26 @@ fcn_print_name_vals <- function(x,btwn_name_val="=",btwn_vars=", ") {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# print hierarchical list as one string ------------------
+# single elements as name=val, multi-element elems as list..
+
+fcn_print_hier_list <- function(hier_list,n_signif=2) {
+  
+  paste0(
+    unlist(lapply(names(hier_list),
+                  function(x) if (length(hier_list[[x]])==1) {
+                    paste0(names(hier_list[x]),"=",
+                           signif(hier_list[[x]],n_signif) )
+                  } else {
+                    fcn_shorten_geogr_names(paste0("\n",x,": ",
+                        paste0(paste0(names(hier_list[[x]]),"=",
+                        signif(as.numeric(hier_list[[x]]),n_signif)),collapse = ",")))
+                  })), collapse=",")
+}
+
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # from multi-var dataframe, create one with all pairs of variables ------------------
 
 fcn_create_all_variable_pairs <- function(df, index_cols) {
@@ -2766,8 +2786,8 @@ fcn_shorten_geogr_names <- function(your_string,replace_map=NA) {
 if (is.na(replace_map)) {
 replace_map <- c( "India" = "IND", 
     "Pakistan" = "PAK", 
-    "Bangladesh" = "BAN", 
-    "Sub_Saharan_Africa" = "SSAfr")
+    "Bangladesh" = "BGD", 
+    "Sub_Saharan_Africa" = "SSA")
 }
 
   return(str_replace_all(string = your_string, replace_map))
