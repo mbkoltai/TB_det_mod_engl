@@ -415,6 +415,7 @@ l_data$l_migr %>%
           "Sub_Saharan_Africa",region)),
         source_type=ifelse(grepl("IPS",name),"IPS",name)) %>%
   filter(region %in% gsub("_","-",names(l_cntr_spec_params))) %>%
+  mutate(source_type=gsub("MigrantJ","Migrant Journey",source_type)) %>%
 ggplot(aes(x=year,y=value/1e3,color=source_type,group=name)) + # 
     facet_wrap(~region,scales="free") + geom_line() + geom_point() + 
     xlab("") + ylab("number of immigrants (1000s)") +
@@ -422,12 +423,13 @@ ggplot(aes(x=year,y=value/1e3,color=source_type,group=name)) + #
     scale_x_continuous(breaks=1975+(0:9)*5,expand=expansion(0.01,0.01)) +
     scale_y_continuous(limits=c(0,NA)) + # ,expand=expansion(add=c(0.3,0.3))
     theme_bw() + joint_CoB_UK_params$standard_theme +
-    theme(legend.position="top")
+    theme(legend.position="top",legend.title=element_blank(),
+      legend.text = element_text(size=24))
 # save
 ggsave(paste0("output/demogr_migration_data_plots/immigr_data_sources_thousand_ppl.pdf"),
-         width=36,height=22,units="cm")
+         width=48,height=22,units="cm")
 
-
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # ETS data for 4 main foreign-born groups
 if (F) {
