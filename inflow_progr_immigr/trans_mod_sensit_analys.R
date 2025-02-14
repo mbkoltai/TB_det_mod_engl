@@ -6,75 +6,167 @@ load("data/contact_matr/contact_all.rdata")
 
 # add two more columns ( -> splitting the last col into 3)
 # nrow(cont_matr)<joint_CoB_UK_params$n_age | ncol(cont_matr)<joint_CoB_UK_params$n_age
-cont_matr_UK <- fcn_add_extra_cols_cont_matr(
+l_data$l_cont_matr$UK <- fcn_add_extra_cols_cont_matr(
     cont_matr=fcn_double_resol_cont_matrix(contact_all$GBR),
     n_res=2)
 
 # PLOT
-fcn_matrix_to_df(mat = cont_matr_UK) %>%
+with(joint_CoB_UK_params,
+fcn_matrix_to_df(mat = l_data$l_cont_matr$UK) %>%
   mutate(norm_val=value/max(value)) %>%
-ggplot(aes(factor(row*5),factor(col*5),fill=norm_val)) +
+ggplot(aes(factor(row*d_age),factor(col*d_age),fill=norm_val)) +
   # facet_wrap(~name,nrow = 2) +
   geom_tile(color="grey") +
   geom_text(aes(label=round(norm_val,2)),color="white",size=3.5) +
-  scale_y_discrete(limits = rev(as.character((1:ncol(cont_matr_UK))*5)) ) +
-  # scale_x_continuous(breaks=1:16,expand=c(0,0)) +
-  # scale_y_continuous(breaks=1:16,expand=c(0,0),transform="reverse") +
-  ggtitle(paste0("UK all contacts, max:",round(max(cont_matr_UK),1))) + 
+  scale_y_discrete(limits = rev(as.character((1:ncol(l_data$l_cont_matr$UK))*d_age)) ) +
+  ggtitle(paste0("UK all contacts, max:",round(max(l_data$l_cont_matr$UK),1))) + 
   xlab("age (contactee)") + ylab("age (contactor)") + 
+  theme_bw() )
+# SAVE
+if (F) {
+paste0("output/cont_matr/contact_matr_uk.pdf") %>% 
+      ggsave(width=40,height=20,units="cm")
+}
+
+# per capita (CONTACTEE) rate
+# l_data$l_cont_matr$UK
+# l_data$l_ONS_data$EW_2021_2.5yr_age_res$value
+l_data$l_cont_matr$UK_per_cap <- with(l_data, t(t(l_cont_matr$UK)/
+              l_ONS_data$EW_2021_2.5yr_age_res$value ))
+# multiply by ethnic populs (scaled by ratio of totals)
+l_data$l_cont_matr$immigrs <- with(l_data, 
+  lapply(unique(l_ONS_data$ons_2021_ethn_age_ROB_2.5yr_res$ethn), function(x)
+  t(t(l_cont_matr$UK_per_cap)*(l_ONS_data$ons_2021_ethn_age_ROB_2.5yr_res %>% 
+    filter(grepl(x,ethn)))$value)*sum(l_ONS_data$EW_2021_2.5yr_age_res$value)/
+            sum( (l_ONS_data$ons_2021_ethn_age_ROB_2.5yr_res %>% filter(grepl(x,ethn)))$value)  )
+  )
+names(l_data$l_cont_matr$immigrs) <- names(l_cntr_spec_params)
+
+# plot ethn cont matrices
+local({
+  sel_var=c("value","norm_val")[2]
+  save_flag=T
+  if (grepl("norm",sel_var)) {
+    m_norm <- 1} else { 
+      m_norm <- l_data$l_cont_matr$UK }
+  
+p <- with(l_data$l_cont_matr, 
+lapply(names(immigrs), function(x)
+  fcn_matrix_to_df(mat = t(immigrs[[x]]/m_norm)) %>%
+  mutate(ethn=x,norm_val=value/max(value),
+         ethn_max_val=paste0(ethn," (",round(max(value),1),")") ) ) ) %>%
+  bind_rows() %>%
+ggplot(aes(x=factor(row*2.5),y=factor(col*2.5),fill=get(sel_var))) +
+  facet_wrap(~ethn_max_val) + # ,nrow = 2
+  geom_tile(color="grey") +
+  geom_text(aes(label=round(get(sel_var),2)),color="white",size=2) +
+  scale_x_discrete(breaks=show_every_nth(n=3)) + 
+  scale_y_discrete(breaks=show_every_nth(n=3),
+            limits=rev(as.character((1:ncol(l_data$l_cont_matr$UK))*2.5))) +
+  xlab("age (contactee)") + ylab("age (contactor)") + 
+  ggtitle(ifelse(grepl("norm",sel_var),"norm by max","norm by uk_all")) +
   theme_bw()
+# SAVE
+if (save_flag) {
+paste0("output/cont_matr/contact_matr_uk_norm_by",
+  ifelse(grepl("norm",sel_var),"max","uk_all"),".pdf") %>% 
+      ggsave(width=40,height=20,units="cm")
+}
+p
+})
+
+# fcn_matrix_to_df(mat = t(l_data$l_cont_matr$UK)) %>%
+# ggplot(aes(x=factor(row*2.5),y=factor(col*2.5),fill=value)) +
+# #   facet_wrap(~ethn_max_val) + # ,nrow = 2
+#   geom_tile(color="grey") +
+#   geom_text(aes(label=round(value,1)),color="white",size=2) +
+#   scale_x_discrete(breaks=show_every_nth(n=3)) + 
+#   scale_y_discrete(breaks=show_every_nth(n=3),
+#             limits=rev(as.character((1:ncol(l_data$l_cont_matr$UK))*2.5)))
+
+# l_data$l_ONS_data$ons_2021_ethn_age_ROB_2.5yr_res <- with(l_data$l_ONS_data,
+#   ons_2021_ethn_age_ROB_yrly_res %>%
+#   mutate(age=ifelse(age>90,90,age) ) %>%
+#   group_by(ethn,ROB,age) %>%
+#   summarise(value=sum(value)) %>%
+#   uncount(2,.id = "id") %>% 
+#   mutate(value=value/2,
+#          age_split=age+(1-id)*0.5,
+#         age_br=ceiling(age_split/2.5)) %>%
+#   group_by(ethn,ROB,age_br) %>%
+#   summarise(value=sum(value)) )
+
+# l_data$l_ONS_data$ons_2021_ethn_age_ROB %>%
+#     filter(grepl("foreign",ROB) & grepl("India",Ethnicity))
+  # l_data$l_ONS_data$ons_2021_ethn_age_ROB_yrly_res <- read_csv(
+  # "data/demogr_migration_data/ONS_demographics/custom-filtered-2025-02-14T14_28_01Z.csv") %>%
+
+# l_data$l_ONS_data$ons_2021_ethn_age_ROB_yrly_res <- l_data$l_ONS_data$ons_2021_ethn_age_ROB_yrly_res %>%
+#   select(!contains("Code")) %>% 
+#   filter(grepl("outside",`Country of birth (UK) (3 categories)`) & 
+#          grepl("India|Bang|Pakis|African: African",`Ethnic group (20 categories)`)) %>%
+#   rename(ethn=`Ethnic group (20 categories)`,
+#         age=`Age (91 categories)`,
+#         ROB=`Country of birth (UK) (3 categories)`,
+#         value=Observation) %>%
+#   mutate(ROB="foreign-born",
+#         age=as.numeric(factor(age,levels=unique(age))),
+#     ethn=case_when(grepl("India",ethn) ~ "India",
+#                    grepl("Bangl",ethn) ~ "Bangladesh",
+#                    grepl("Africa",ethn) ~ "Sub_Saharan_Africa",
+#                    grepl("Pak",ethn) ~ "Pakistan" ))
 
 # ons data age structure
-l_data$l_ONS_data$ons_ethn_age_res <- with(l_data$l_ONS_data,
-      bind_rows(ons_2011_ethn_age_ROB %>% mutate(year=2011),
-                ons_2021_ethn_age_ROB %>% mutate(year=2021))) %>%
-  filter(grepl("Ban|India|Pakis|Africa",Ethnicity) & 
-           grepl("foreign",ROB)) %>%
-  # mutate(subgroup1 = ifelse(grepl("85",as.character(agegroup)),1,1),
-  #        subgroup2 = ifelse(grepl("85",as.character(agegroup)),2,1),
-  #        subgroup_val=ifelse(grepl("85",as.character(agegroup)),value/2,value)
-  # ) %>% select(!value) %>%
-  # pivot_longer(c(subgroup1,subgroup2)) %>%
-  # mutate(new_age=case_when(
-  #   grepl("85",as.character(agegroup)) & name %in% "subgroup1" ~ "85-90",
-  #   grepl("85",as.character(agegroup)) & name %in% "subgroup2" ~ "90+",
-  #   .default=agegroup)) %>%
-  # group_by(Ethnicity,ROB,new_age) %>%
-  # summarise(value=unique(subgroup_val)) %>%
-  # rename(agegroup=new_age) %>%
-  uncount(2) %>%  # Duplicate each row, creating two rows for each agegroup
-  group_by(Ethnicity,year,agegroup) %>%
-  mutate(value=value/2,  # Split the value column in half
-         agegroup_plus=paste0(agegroup, "_",row_number())) %>%
-  group_by(Ethnicity,year) %>%
-  mutate(age_num=row_number(),
-         prop_pop=value/sum(value))
-# PLOT
-l_data$l_ONS_data$ons_ethn_age_res %>%
-ggplot(aes(x=age_num*2.5,y=prop_pop*100,color=factor(year),group=year)) + 
-  facet_wrap(~Ethnicity,scales="free_y") +
-  xlab("age") + ylab(c("thousand ppl","% pop")[2]) +
-  geom_line() + theme_bw()
+# l_data$l_ONS_data$ons_ethn_age_res <- with(l_data$l_ONS_data,
+#       bind_rows(ons_2011_ethn_age_ROB %>% mutate(year=2011),
+#                 ons_2021_ethn_age_ROB %>% mutate(year=2021))) %>%
+#   filter(grepl("Ban|India|Pakis|Africa",Ethnicity) & 
+#            grepl("foreign",ROB)) %>%
+#   # mutate(subgroup1 = ifelse(grepl("85",as.character(agegroup)),1,1),
+#   #        subgroup2 = ifelse(grepl("85",as.character(agegroup)),2,1),
+#   #        subgroup_val=ifelse(grepl("85",as.character(agegroup)),value/2,value)
+#   # ) %>% select(!value) %>%
+#   # pivot_longer(c(subgroup1,subgroup2)) %>%
+#   # mutate(new_age=case_when(
+#   #   grepl("85",as.character(agegroup)) & name %in% "subgroup1" ~ "85-90",
+#   #   grepl("85",as.character(agegroup)) & name %in% "subgroup2" ~ "90+",
+#   #   .default=agegroup)) %>%
+#   # group_by(Ethnicity,ROB,new_age) %>%
+#   # summarise(value=unique(subgroup_val)) %>%
+#   # rename(agegroup=new_age) %>%
+#   uncount(2) %>%  # Duplicate each row, creating two rows for each agegroup
+#   group_by(Ethnicity,year,agegroup) %>%
+#   mutate(value=value/2,  # Split the value column in half
+#          agegroup_plus=paste0(agegroup, "_",row_number())) %>%
+#   group_by(Ethnicity,year) %>%
+#   mutate(age_num=row_number(),
+#          prop_pop=value/sum(value))
+# # PLOT
+# l_data$l_ONS_data$ons_ethn_age_res %>%
+# ggplot(aes(x=age_num*2.5,y=prop_pop*100,color=factor(year),group=year)) + 
+#   facet_wrap(~Ethnicity,scales="free_y") +
+#   xlab("age") + ylab(c("thousand ppl","% pop")[2]) +
+#   geom_line() + theme_bw()
 
 # census_population_data_by_age_groups_national %>%
 #   filter(Ethnicity %in% "All" & !(Age_Group %in% "All"))
 
-EW_age_by_single_year <- read_csv(paste0("data/demogr_migration_data/ONS_demographics/",
-        "TS007-2021-3-filtered-2025-01-23T17_56_40Z_age_by_single_year.csv")) %>%
-  group_by(`Age (101 categories) Code`) %>%
-  summarise(age=`Age (101 categories) Code`,value=Observation) %>%
-  select(!`Age (101 categories) Code`) %>%
-  mutate(age_cat=ifelse(age>=89,89,age)) %>%
-  group_by(age_cat) %>%
-  summarise(value=sum(value)) 
-
-l_data$l_ONS_data$EW_2021_2.5yr_age_res <- EW_age_by_single_year %>%
-  uncount(2,.id="a") %>%
-  mutate(value=value/2,
-         age=age_cat+a*0.5,
-         age_num=ceiling(age/2.5)) %>%
-  group_by(age_num) %>%
-  summarise(value=sum(value))
+# EW_age_by_single_year <- read_csv(paste0("data/demogr_migration_data/ONS_demographics/",
+#         "TS007-2021-3-filtered-2025-01-23T17_56_40Z_age_by_single_year.csv")) %>%
+#   group_by(`Age (101 categories) Code`) %>%
+#   summarise(age=`Age (101 categories) Code`,value=Observation) %>%
+#   select(!`Age (101 categories) Code`) %>%
+#   mutate(age_cat=ifelse(age>=89,89,age)) %>%
+#   group_by(age_cat) %>%
+#   summarise(value=sum(value)) 
+# 
+# l_data$l_ONS_data$EW_2021_2.5yr_age_res <- EW_age_by_single_year %>%
+#   uncount(2,.id="a") %>%
+#   mutate(value=value/2,
+#          age=age_cat+a*0.5,
+#          age_num=ceiling(age/2.5)) %>%
+#   group_by(age_num) %>%
+#   summarise(value=sum(value))
   
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -424,7 +516,7 @@ ggplot(aes(x=year,y=value/1e3,color=source_type,group=name)) + #
     scale_y_continuous(limits=c(0,NA)) + # ,expand=expansion(add=c(0.3,0.3))
     theme_bw() + joint_CoB_UK_params$standard_theme +
     theme(legend.position="top",legend.title=element_blank(),
-      legend.text = element_text(size=24))
+      legend.text=element_text(size=24))
 # save
 ggsave(paste0("output/demogr_migration_data_plots/immigr_data_sources_thousand_ppl.pdf"),
          width=48,height=22,units="cm")
