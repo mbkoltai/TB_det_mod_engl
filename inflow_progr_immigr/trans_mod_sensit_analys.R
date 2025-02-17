@@ -42,6 +42,11 @@ l_data$l_cont_matr$immigrs <- with(l_data,
   )
 names(l_data$l_cont_matr$immigrs) <- names(l_cntr_spec_params)
 
+# assign
+for (k_ct in names(l_data$l_cont_matr$immigrs)) {
+  l_cntr_spec_params[[k_ct]]$cont_matr_uk <- l_data$l_cont_matr$immigrs[[k_ct]]
+}
+
 # plot ethn cont matrices
 local({
   sel_var=c("value","norm_val")[2]

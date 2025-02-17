@@ -1117,9 +1117,11 @@ fcn_set_l_mcmc_covar_params <- function(list_mcmc,
   list_mcmc$covar_def_weight <- covar_def_weight # 0.05
   # list_mcmc$scaling_fact <- scaling_fact # 0.65
   if (length(list_mcmc$priors$SD)>1) {
-  list_mcmc$covar_matr_def <- diag(as.numeric(log(unlist(list_mcmc$priors$SD)))) 
+  list_mcmc$covar_matr_def <- diag(as.numeric( unlist(list_mcmc$priors$SD )) ) 
+  # for log-normal
+  # log(1 + (unlist(list_mcmc$priors$SD)^2)/(unlist(list_mcmc$priors$means)^2) )
   } else {
-  list_mcmc$covar_matr_def <-  log(as.numeric(list_mcmc$priors$SD))
+  list_mcmc$covar_matr_def <-  as.numeric( unlist(list_mcmc$priors$SD) )
   }
   
   # list_mcmc$covar_matr_mcmc <- matrix(0,ncol=length(list_mcmc$fit_col_names),
@@ -1219,7 +1221,7 @@ fcn_set_l_mcmc_all_param <- function(niter,
                                                 use_trunc_distrib=l_covar$use_trunc_distrib)
   
   if (grepl("last|mcmc",type))  {
-          list_mcmc_loop$covar_matr_def <- cov(log(df_mcmc %>% 
+          list_mcmc_loop$covar_matr_def <- cov((df_mcmc %>% # log
             select(contains(joint_params$fit_param_names))))
     }
   
@@ -1283,12 +1285,12 @@ fcn_prop_distrib_covar <- function(use_calc_cov,
     if ( !use_calc_cov ) {
       if (any(c(list_int_mcmc$covar_matr_mcmc)<0)) { message("negat values in covar matr") }
       
-      prop_distr <- exp(with(list_mcmc_loop,
+      prop_distr <- (with(list_mcmc_loop, # exp
                        rtmvnorm(n=1,
-                                mean=log(as.numeric(list_int_mcmc$currentx)),
+                                mean=(as.numeric(list_int_mcmc$currentx)), # log
                                 sigma=l_adapt$scaling_fact*l_covar$covar_matr_def,
-                                lower=log(priors$param_lower_lims),
-                                upper=log(priors$param_upper_lims)) ))
+                                lower=priors$param_lower_lims, # log(
+                                upper=priors$param_upper_lims) )) # log(
       
     } else {
       # use calc covar matr
@@ -1301,16 +1303,16 @@ fcn_prop_distrib_covar <- function(use_calc_cov,
             }
       
       prop_distr <- with(list_mcmc_loop,
-                       cov_baseline*exp(rtmvnorm(n=1,
-                              mean=log(as.numeric(list_int_mcmc$currentx)),
+                       cov_baseline*(rtmvnorm(n=1, # exp
+                              mean=as.numeric(list_int_mcmc$currentx), # log(
                               sigma=l_adapt$scaling_fact*l_covar$covar_matr_def,
-                              lower=log(priors$param_lower_lims),
-                              upper=log(priors$param_upper_lims))) +
-                         (1-cov_baseline)*exp(rtmvnorm(n=1,
-                           mean=log(as.numeric(list_int_mcmc$currentx)),
+                              lower=priors$param_lower_lims, # log(priors$param_lower_lims),
+                              upper=priors$param_upper_lims ) ) + # log(priors$param_upper_lims)
+                         (1-cov_baseline)*(rtmvnorm(n=1, # exp
+                           mean=as.numeric(list_int_mcmc$currentx), # log()
                            sigma=l_adapt$scaling_fact*list_int_mcmc$covar_matr_mcmc,
-                           lower=log(priors$param_lower_lims),
-                           upper=log(priors$param_upper_lims))) )
+                           lower=priors$param_lower_lims, # log(
+                           upper=priors$param_upper_lims)) ) # log(
       
     }
     
@@ -1319,11 +1321,11 @@ fcn_prop_distrib_covar <- function(use_calc_cov,
     
   } else {
     prop_distr <- with(list_mcmc_loop,
-                       covar_def_weight*exp(mvrnorm(1,
-                                mu=log(as.numeric(list_int_mcmc$currentx)),
+                       covar_def_weight*(mvrnorm(1, # exp
+                                mu=(as.numeric(list_int_mcmc$currentx)), # log(
                                 Sigma=l_adapt$scaling_fact*l_covar$covar_matr_def )) +
-                         (1-covar_def_weight)*exp(mvrnorm(1,
-                                mu=log(as.numeric(list_int_mcmc$currentx)),
+                         (1-covar_def_weight)*(mvrnorm(1, # exp
+                                mu=(as.numeric(list_int_mcmc$currentx)), # log
                                 Sigma=l_adapt$scaling_fact*list_int_mcmc$covar_matr_mcmc))
                       )
   }
@@ -1463,7 +1465,8 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     scaling_fact_initguess=joint_pars$scaling_fact_initguess,
     pop_struct_CoB_sim_start=list_cntr_spec_pars[[sel_eth]]$CoB_pop_dyn[
       with(joint_pars,imm_flow_sim_start_yr-CoB_pop_start_year)+1,],
-    cont_matr=list_cntr_spec_pars[[sel_eth]]$cont_matr, 
+    cont_matr=list_cntr_spec_pars[[sel_eth]]$cont_matr,
+    cont_matr_uk=list_cntr_spec_pars[[sel_eth]]$cont_matr_uk, 
     m_CoB_deaths_by_age=list_cntr_spec_pars[[sel_eth]]$m_CoB_deaths_by_age,
     ann_births_from1950=list_cntr_spec_pars[[sel_eth]]$ann_births_from_1950,
     diag_K_emigr=diag(list_cntr_spec_pars[[sel_eth]]$K_emigr),
@@ -1680,8 +1683,8 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
     
     # message(paste0(dim(m_cob_pop_age_struct),collapse = ","))
     
-    # cont matr
-    C_M_inf_vect_rep <-  rep(c(cont_matr %*% (rep(1,n_age)*vect_infness)),n_dim/n_age)
+    # cont matr in the UK
+    C_M_inf_vect_rep <-  rep(c(cont_matr_uk %*% (rep(1,n_age)*vect_infness)),n_dim/n_age)
       
     # prevalence matrices
     Ls_preval = CoB_dyn_sol[,n_age+(1:n_age)]/m_cob_pop_age_struct
@@ -1690,8 +1693,8 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
     S_preval = CoB_dyn_sol[,1:n_age]/m_cob_pop_age_struct
     
     # discrete time-step model for England (Cntr of immigration/arrival)
-    df_dom <- matrix(0,nrow=length(seq.default(imm_flow_sim_start_yr,sim_end_yr,by=t_step_uk)),
-                    ncol=2*n_dim )
+    df_dom <- matrix(0,nrow=length(seq.default(imm_flow_sim_start_yr,
+                                    sim_end_yr,by=t_step_uk)),ncol=2*n_dim )
     # vector of susceptibles
     Sdom_vect = rep(0,n_dim )
     
@@ -2955,7 +2958,7 @@ fcn_run_mcmc <- function(df_prev=NULL,
         if (l_int_mcmc$k_acc >= list_mcmc_params$l_covar$covar_start) {
           # +l_covar$covar_range
           
-          cov_df <- cov(log(mcmc_dataframe[1:k_iter,] %>% 
+          cov_df <- cov((mcmc_dataframe[1:k_iter,] %>% # log
                         filter(ACCEPT) %>%
                         select(list_mcmc_params$fit_col_names) ))
           
@@ -3016,10 +3019,11 @@ fcn_run_mcmc <- function(df_prev=NULL,
         #           l_int_mcmc$k_acc)/list_mcmc_params$l_covar$covar_start ))
         
         # generate proposal distribution
+        # print(signif(l_int_mcmc$proposedx,3))
         l_int_mcmc$proposedx <- fcn_prop_distrib_covar(
                                     use_calc_cov=l_int_mcmc$k_acc > list_mcmc_params$l_covar$covar_start,
-                                    def_weight_scale=exp( with(list_mcmc_params$l_covar,
-                                      (covar_start-l_int_mcmc$k_acc)/covar_start) ),
+                                    def_weight_scale=exp(with(list_mcmc_params$l_covar,
+                                      1-l_int_mcmc$k_acc/covar_start ) ),
                                     list_mcmc_loop=list_mcmc_params,
                                     list_int_mcmc=l_int_mcmc)
       } else {
