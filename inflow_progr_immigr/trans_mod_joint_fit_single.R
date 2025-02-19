@@ -104,16 +104,17 @@ save_flag=T
 
 # assign fitting params manually
 # if (F) {
-#   l_singlerun_params <- fcn_add_caption_l_fit_param(
-#     joint_pars = joint_CoB_UK_params,
-#     list_fit_param = create_named_fit_param_list(
-#       par_vals = c(
-#         0.25,0.24, 1e-6, 0.43, # "p_F", "sigma_F", "slowprogr_baseval", "slow_progr_expdep"
-#         0.5, 0,  # k_recov, k_TB_death
-#         rep(1e-4,4), # FoI_UK
-#         c(0.00085,0.00093,0.00057,0.0012) ), # FoI_CoB, 
-#       par_names = joint_CoB_UK_params$all_adj_params,
-#       cntr_names=names(l_cntr_spec_params)) )
+  # l_singlerun_params <- fcn_add_caption_l_fit_param(
+  #   joint_pars = joint_CoB_UK_params,
+  #   list_fit_param = create_named_fit_param_list(
+  #     par_vals = c(
+  #       0.26,0.26, # "p_F", "sigma_F",
+  #       1e-6, 0.43, # "slowprogr_baseval", "slow_progr_expdep"
+  #       0.5, 0,  # k_recov, k_TB_death
+  #       c(0.00028,0.00029,0.00028,7.9e-05), # FoI_UK
+  #       c(8e-04,0.00088,0.00056,0.0016) ), # FoI_CoB,
+  #     par_names = joint_CoB_UK_params$all_adj_params,
+  #     cntr_names=names(l_cntr_spec_params)) )
 # }
 
 # assign fitting params from MCMC sampling (mean of last n / sel range rows)...
@@ -134,8 +135,10 @@ joint_CoB_UK_params$vect_infness <- with(list(
 }
 
 # for how long does ST emigration rate apply?
-if (with(joint_CoB_UK_params,fast_emigr_dur/d_age !=
-    (min(which(diag(l_cntr_spec_params$India$K_emigr)==0))-1)/n_age )) {
+# with(joint_CoB_UK_params, c(fast_emigr_dur/d_age,
+#     (min(which(diag(l_cntr_spec_params$India$K_emigr)==0))-1)/n_age))
+if ( with(joint_CoB_UK_params,fast_emigr_dur/d_age !=
+    (min(which(diag(l_cntr_spec_params$India$K_emigr)==0))-1)/n_age) ) {
 for (k_ct in names(l_cntr_spec_params)) {
   diag(l_cntr_spec_params[[k_ct]]$K_emigr)[
     with(joint_CoB_UK_params,
@@ -442,12 +445,13 @@ p
 
 ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### 
-# calculate prop/ratio of UK-acquired to total cases
+# plot UK-acquired vs imported-progressed cases
+# by TSE and age (x-axis)
 
 local({
   # sel_var_plot_x=c("age","n_t_5yr")[2]
   sel_var_plot_y=c("prop","n_inf")[2]
-  save_flag=T
+  save_flag=F
   
 df_plot <- lapply(c("age","n_t_5yr"), function(sel_var)
   lapply(1:length(l_comp), function(n_list_comp)
@@ -501,34 +505,42 @@ if (save_flag) {
 p
 })
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# Out of ALL cases, by year
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# Prop UK-acquired out of ALL cases, by year
 
 local({
   # sel_var_y=c("value_tot","value_imp_inf")[1]
-  save_flag=T
-  df_prop <- lapply(names(l_comp$uk_foi), function(x)
-  with(list(uk_foi=(l_comp$uk_foi[[x]]$result %>% # $l_incid_age_tfrom_imm
+  save_flag=c(csv=T,plot=T)
+  # all cases or only TSE < 5, 10..
+  
+  df_prop <- lapply(c(5,10,30,70), function(x_tse)
+    lapply(names(l_comp$uk_foi), function(x)
+  with(list(uk_foi=(l_comp$uk_foi[[x]]$result %>%
                   group_by(year) %>%
-                  summarise(value=sum(value)))$value, 
-          no_uk_foi=(l_comp$no_uk_foi[[x]]$result %>% # $l_incid_age_tfrom_imm
-    group_by(year) %>% summarise(value=sum(value)))$value), 
+                  summarise(value=sum(value[n_t_5yr<=x_tse])))$value, 
+            no_uk_foi=(l_comp$no_uk_foi[[x]]$result %>%
+                  group_by(year) %>%
+                  summarise(value=sum(value[n_t_5yr<=x_tse])))$value),
     data.frame(ethn=fcn_shorten_geogr_names(x),
               year=1950:2020,
               uk_inf=uk_foi-no_uk_foi,
-              uk_imp=no_uk_foi) %>% 
-      mutate( #`ratio of UK-acquired to imported`=uk_inf/uk_imp,
-             `proportion of UK-acquired (of total)`=uk_inf/(uk_imp+uk_inf)))  ) %>%
+              uk_imp=no_uk_foi,
+              n_t_5yr=x_tse) %>%
+              mutate(prop_uk_acq=uk_inf/(uk_imp+uk_inf)) )  ) %>%
   bind_rows() %>%
-  filter(year %in% 2006:2018)
+  filter(year %in% 2006:2018) ) %>% 
+  bind_rows() 
+  
   # SAVE
   # by ethnicity
-  if (save_flag) {
+  if (save_flag[["csv"]]) {
   write_csv(df_prop %>% mutate(uk_inf=round(uk_inf),uk_imp=round(uk_imp)),
     file=paste0(l_singlerun_params$full_path, "uk_nonuk_case_prop_by_eth.csv"))
   # aggregated
   write_csv(df_prop %>% group_by(year) %>%
-            summarise(uk_imp_inf=sum(uk_imp),uk_acq_inf=sum(uk_inf),
+            summarise(uk_imp_inf=sum(uk_imp),
+                      uk_acq_inf=sum(uk_inf),
                       prop_uk_acq=round(uk_acq_inf/(uk_acq_inf+uk_imp_inf),3),
                       uk_acq_per_imp_case=uk_acq_inf/uk_imp_inf) %>%
       mutate(uk_acq_inf=round(uk_acq_inf),uk_imp_inf=round(uk_imp_inf)),
@@ -536,14 +548,15 @@ local({
   }
   
 p <- df_prop %>%
-  pivot_longer(c(# `ratio of UK-acquired to imported`,
-                 `proportion of UK-acquired (of total)`)) %>%
-ggplot(aes(x=year,y=value,color=name,group=name)) + 
+  mutate(n_t_5yr=ifelse(n_t_5yr %in% 70,"all",n_t_5yr),
+        n_t_5yr=factor(n_t_5yr,levels=unique(n_t_5yr))) %>%
+ggplot(aes(x=year,y=prop_uk_acq,group = n_t_5yr,color=factor(n_t_5yr))) + 
   facet_wrap(~ethn) + 
   geom_line(linewidth=1) + geom_point(shape=21,alpha=1/2,size=2) +
   scale_x_continuous(breaks=2006:2018) + 
   scale_y_continuous(limits=c(0,NA)) +
   labs(color="") + # scale_y_log10() +
+  # ggtitle("proportion of UK-acquired (of total)") +
   xlab("") + ylab("proportion of UK-acquired cases") + # ratio/
   labs(caption = with(joint_CoB_UK_params,paste0(fcn_print_hier_list(
     l_singlerun_params[fit_param_names]),
@@ -551,9 +564,9 @@ ggplot(aes(x=year,y=value,color=name,group=name)) +
   theme_bw() + joint_CoB_UK_params$standard_theme + 
   theme(legend.position="top")
 # SAVE
-if (save_flag) {
+if (save_flag[["plot"]]) {
   with(l_singlerun_params, 
-       paste0(full_path, "foi_comp/","uk_inf_prop_tot.pdf",collapse="")) %>%
+       paste0(full_path,"foi_comp/","uk_inf_prop_tot.pdf",collapse="")) %>%
     ggsave(width=44,height=22,units="cm") }
 p
 })
@@ -564,7 +577,7 @@ p
 
 local({
   sel_eth=names(l_singlerun_params$l_incid_age_tfrom_imm)[1]
-  save_flag=T
+  save_flag=F
   sel_yrs=c(2006,2010,2014,2016,2018)
   sel_tse=c(5,15,25,(7:13)*5)
   
