@@ -1561,6 +1561,7 @@ fcn_calc_agespec_prev_comp_model <- function(df_input,row_inds=NULL,n_comp,n_age
 # RUN JOINT ALGEBR+DDE MODEL for ONE ETHN GROUP ---------------------
 # CoB solved algebraically at t=0 (which can be 1950 or 1975), then as DDE
 # Domestic (England) dynamics as DDE
+# LINEAR DYNAMICS
 
 run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
   
@@ -1754,6 +1755,241 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
     
   })
 }
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# RUN JOINT ALGEBR+DDE MODEL for ONE ETHN GROUP ---------------------
+# CoB solved algebraically at t=0 (which can be 1950 or 1975), then as DDE
+# Domestic (England) dynamics as DDE
+# NONLINEAR DYNAMICS
+
+run_joint_alg_dde_nonlin_model <- function(l_pop_params, model_type="dde") {
+  
+  # initial guess
+  init_guess_exp <- fcn_init_guess_from_FoI(joint_pars=l_pop_params)
+  
+  # CoB dynamics
+  with(l_pop_params,{
+    # order of variables: S_vect, Ls_vect, Lf_vect, I_vect, R_vect
+    
+    # solve for steady state algebraically
+    # list for algebr solver
+    l_alg_sol <- l_pop_params[c("n_age","cont_matr",
+                                "foi_cob", "foi_uk",
+                                "vect_infness",
+                                "k_recov","sigma_F","sigma_S","p_F","d_age","K_age_CoB")]
+    l_alg_sol$birth_rate <- ann_births_from1950[imm_flow_sim_start_yr-agestr_data_start_yr+1]
+    l_alg_sol$death_rate  <- c(m_CoB_deaths_by_age[imm_flow_sim_start_yr-agestr_data_start_yr+1,])
+    
+    stat_pop_init <- c( -solve(l_alg_sol$K_age_CoB + diag(-l_alg_sol$death_rate)) %*% c(
+                        l_alg_sol$birth_rate, rep(0,n_age-1)) )
+    init_guess <- unlist( lapply(1:length(init_guess_exp), 
+                                 function(x) stat_pop_init*init_guess_exp[[x]]) )
+    # this is the solution for stationary pop struct; we need to use it as %s to 1975 age structure
+    # need to round bc some solutions can contain v small negative values 
+    # (-10e-10 etc, so these are effectively 0s)
+    alg_sol <- round( nleqslv(x=init_guess, 
+      fn=solve_algebr_CoB_lin, # solve_algebr_CoB_nonlin, 
+      jac=NULL, l_alg_sol)$x ) 
+    
+    
+    # if there are negative values in algebr sol we need to solve as an ODE
+    if (any(alg_sol<0) | all(alg_sol[(n_age+1):length(alg_sol)]==0) ) {
+      print("solve as ODE instead")
+      alg_sol <- runsteady(
+                      y=init_guess, 
+                      func=deriv_seir_linear_CoB_static_pop, # deriv_seir_CoB_static_pop
+                      time=c(0,t_max_ODE),l_alg_sol)$y
+      # if (F) {
+      # message("solve as ODE bc algebr solver failed")
+      # print(round(alg_sol)) }
+    }
+    # print(matrix(alg_sol,ncol=5))
+    
+    if (any(alg_sol[(n_age+1):length(alg_sol)]>0)) {
+
+      inds_to_rem <- 1:((imm_flow_sim_start_yr-agestr_data_start_yr)+1)
+      if (imm_flow_sim_start_yr>agestr_data_start_yr) {
+        m_cob_death_subset <- m_CoB_deaths_by_age[-inds_to_rem,]
+        ann_births_subset <- ann_births_from1950[-inds_to_rem]
+      } else {
+        m_cob_death_subset <- m_CoB_deaths_by_age
+        ann_births_subset <- ann_births_from1950
+      }
+      
+      # RUN DDE
+      if (model_type %in% "dde") {
+      dde_sol <- matrix(0,nrow = (1/t_step_CoB)*length(imm_flow_sim_start_yr:sim_end_yr), ncol=n_age*5)
+      dde_sol[1,] = sum(pop_struct_CoB_sim_start)*alg_sol/sum(alg_sol)
+      
+      # print(sigma_S)
+      
+      for (t_k in 2:nrow(dde_sol) ) {
+        deriv_dde <- dde_seir_CoB_linear( # dde_seir_CoB
+              t_round = ceiling(t_k*t_step_CoB),
+              state_vars = dde_sol[t_k-1,],
+              parms = list(
+              n_age=n_age, 
+              d_age=d_age,
+              foi_cob=foi_cob,
+              vect_infness=vect_infness,
+              # fitting
+              p_F=p_F, 
+              sigma_F=sigma_F, 
+              sigma_S=sigma_S,
+              k_recov=k_recov,
+              # TB deaths
+              k_TB_death=k_TB_death,
+              m_death_rates=m_cob_death_subset,
+              birth_rate=ann_births_subset,
+              C_M=cont_matr) )
+        
+        dde_sol[t_k,] = dde_sol[t_k-1,] + t_step_CoB*deriv_dde
+      }
+      
+      CoB_dyn_sol = dde_sol[seq.default(1,nrow(dde_sol),1/t_step_CoB),]
+      
+      } else {
+        
+        # print(dim(m_cob_death_subset))
+        
+        ode_sol <- ode(
+          y=sum(pop_struct_CoB_sim_start)*alg_sol/sum(alg_sol),
+          times=seq(1,length(imm_flow_sim_start_yr:sim_end_yr),t_step_CoB),
+          func=ode_seir_CoB_linear,
+          parms=list(
+                # t_step_CoB=t_step_CoB,
+                t_max=nrow(m_cob_death_subset),
+                n_age=n_age,
+                d_age=d_age,
+                foi_cob=foi_cob,
+                vect_infness=vect_infness,
+                # fitting pars
+                sigma_F=sigma_F,
+                sigma_S=sigma_S,
+                p_F=p_F,
+                k_recov=k_recov,
+                # biol constants
+                k_TB_death=k_TB_death,
+                m_death_rates=m_cob_death_subset,
+                birth_rate=ann_births_subset,
+                C_M=cont_matr) )[,-1]
+        
+        CoB_dyn_sol = ode_sol[seq.default(1,nrow(ode_sol),1/t_step_CoB),] # t_step_uk/
+      }
+      
+      # order of variables: 1) S_vect, 2) Ls_vect, 3) Lf_vect, I_vect, R_vect
+      m_cob_pop_age_struct <- matrix(unlist(lapply(1:n_age, function(x) 
+                    rowSums(CoB_dyn_sol[,x+(0:4)*n_age]))),nrow=nrow(CoB_dyn_sol))
+    
+    # message(paste0(dim(m_cob_pop_age_struct),collapse = ","))
+    
+    # cont matr in the UK
+    C_M_inf_vect_rep <-  rep(c(cont_matr_uk %*% (rep(1,n_age)*vect_infness)),n_dim/n_age)
+      
+    # prevalence matrices
+    # susceptibles
+    S_preval = CoB_dyn_sol[,1:n_age]/m_cob_pop_age_struct
+    # latents
+    Ls_preval = CoB_dyn_sol[,n_age+(1:n_age)]/m_cob_pop_age_struct
+    Lf_preval = CoB_dyn_sol[,2*n_age+(1:n_age)]/m_cob_pop_age_struct
+    # I (no I inflow)
+    I_preval = CoB_dyn_sol[,3*n_age+(1:n_age)]/m_cob_pop_age_struct
+    # R prevalence
+    R_preval = CoB_dyn_sol[,4*n_age+(1:n_age)]/m_cob_pop_age_struct
+    preval_scaling_matr <- 1/(S_preval + Ls_preval + Lf_preval + R_preval)
+    
+    # discrete time-step model for England (Cntr of immigration/arrival)
+    df_dom <- matrix(0,
+                    nrow=length(seq.default(imm_flow_sim_start_yr,
+                                    sim_end_yr,by=t_step_uk)),
+                    ncol=2*n_dim )
+    # vector of susceptibles
+    Sdom_vect = rep(0,n_dim )
+    # vector of infectious
+    Idom_vect = rep(0,n_dim )
+    # vector recovered
+    Rdom_vect = rep(0,n_dim )
+    
+    if (flag_init_cond) {
+      # Ls, Lf
+      df_dom[1,1:n_age] <- Ls_preval[1,]*init_cond
+    }
+    
+    # RUN
+    for (t_k in 2:nrow(df_dom) ) {
+      # message(t_k)
+      
+      Lsdom_vect <- df_dom[t_k-1,(1:n_dim)]
+      Lfdom_vect <- df_dom[t_k-1,(1:n_dim)+n_dim]
+      # volume inflows: L_s, L_f
+      # annual inflow
+      t_round <- ceiling(t_k*t_step_uk)
+      inflow_Ls_volume <- c( m_inflow_total_volumes[t_round,]*Ls_preval[t_round,]*preval_scaling_matr[t_round,],
+                              rep(0,n_dim-n_age))
+      inflow_Lf_volume <- c( m_inflow_total_volumes[t_round,]*Lf_preval[t_round,]*preval_scaling_matr[t_round,],
+                              rep(0,n_dim-n_age))
+      inflow_S_volume <- c( m_inflow_total_volumes[t_round,]*S_preval[t_round,]*preval_scaling_matr[t_round,],
+                            rep(0,n_dim-n_age))
+      # no I inflow
+      inflow_R_volume <- c( m_inflow_total_volumes[t_round,]*R_preval[t_round,]*preval_scaling_matr[t_round,],
+        rep(0,n_dim-n_age))
+      
+      # scale K_emigr for inflows before 2004 (we have no data there)
+      if (fast_emigr_pre2004_manual) {
+      K_emigr_scalefact <- ifelse(imm_flow_sim_start_yr+t_round<migr_journ_data_start_yr,
+                                  fast_emigr_pre2004_scalefact,1)
+      } else { K_emigr_scalefact <-1 }
+      
+      
+      # use sparse matrices!
+      N_dom <- rowSums(matrix(Sdom_vect+Lsdom_vect+Lfdom_vect+Idom_vect+Rdom_vect,nrow=n_dim/n_age))
+      I_dom_prev <- rowSums(matrix(Idom_vect,nrow=n_dim/n_age))/N_dom
+      lambda_vect <- rep(c(cont_matr_uk %*% I_dom_prev),n_dim/n_age)
+      # time derivs
+      dLsdom_dt <- inflow_Ls_volume + as.numeric( K_age_sparse %*% Lsdom_vect + 
+                          (K_emigr_scalefact*diag_K_emigr + 
+                             diag_K_death + diag_K_progr_slow)*Lsdom_vect ) + 
+                    (1-p_F)*foi_uk*Sdom_vect*lambda_vect
+      dLfdom_dt <- inflow_Lf_volume + as.numeric( K_age_sparse %*% Lfdom_vect + 
+                          (K_emigr_scalefact*diag_K_emigr + 
+                             diag_K_death + diag_K_progr_fast)*Lfdom_vect ) + 
+                    p_F*foi_uk*Sdom_vect*lambda_vect
+      # S compartment
+      
+      dSdom_dt <- inflow_S_volume + as.numeric( K_age_sparse %*% Sdom_vect + 
+                          (K_emigr_scalefact*diag_K_emigr + 
+                             diag_K_death - foi_uk*lambda_vect)*Sdom_vect )
+      # I compartment
+      dIdom_dt <- as.numeric( K_age_sparse %*% Idom_vect + 
+                          (K_emigr_scalefact*diag_K_emigr + 
+                             diag_K_death )*Idom_vect -
+                              diag_K_progr_fast*Lfdom_vect -
+                              diag_K_progr_slow*Lsdom_vect )
+      # R compartment
+      dRdom_dt <- inflow_R_volume + as.numeric( K_age_sparse %*% Rdom_vect + 
+                          (K_emigr_scalefact*diag_K_emigr + 
+                             diag_K_death )*Rdom_vect + k_recov*Idom_vect )
+      
+      # print(round(dLfdom_dt))
+      # increment
+      df_dom[t_k,] <- df_dom[t_k-1,] + t_step_uk*c(dLsdom_dt,dLfdom_dt)
+      Sdom_vect <- Sdom_vect + t_step_uk*c(dSdom_dt)
+      Idom_vect <- Idom_vect + t_step_uk*c(dIdom_dt)
+      Rdom_vect <- Rdom_vect + t_step_uk*c(dRdom_dt)
+    }
+    
+    # print(colSums(df_dom[seq.default(1,nrow(df_dom),1/t_step_uk),]))
+    
+    # OUTPUT
+    list("CoB_dyn_sol"=CoB_dyn_sol,
+         "df_dom"=df_dom[seq.default(1,nrow(df_dom),1/t_step_uk),] )
+    } else {
+      list("CoB_dyn_sol"=NA, "df_dom"=NA )
+    } # R0>1
+    
+  })
+}
+
 
 # init_guess_exp <- list(
 #   exp(-(0:(n_age-1))*foi_cob*scaling_fact_initguess[1]),     # S
