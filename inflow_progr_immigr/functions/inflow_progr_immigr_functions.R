@@ -1424,7 +1424,8 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
                                                joint_pars,
                                                fit_params,
                                                list_cntr_spec_pars,
-                                               l_vect_foi) {
+                                               l_vect_foi,
+                                               nonlin_flag=F) {
   
   fit_params$sigma_S_vals <- fit_params$slowprogr_baseval*exp(
                   fit_params$slow_progr_expdep*(0:(joint_pars$n_age-1)))
@@ -1481,8 +1482,14 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
   ll_pop_params$K_age_sparse <- Matrix(joint_pars$K_age,sparse=T)
   
   # RUN
-  run_joint_alg_dde_model(l_pop_params=ll_pop_params,
-                          model_type=joint_pars$CoB_model_type)
+  if (nonlin_flag) {
+    run_joint_alg_dde_nonlin_model(l_pop_params=ll_pop_params,
+                            model_type=joint_pars$CoB_model_type)
+  } else {
+    run_joint_alg_dde_model(l_pop_params=ll_pop_params,
+                                  model_type=joint_pars$CoB_model_type)
+    }
+  
   
 }
 
@@ -1897,15 +1904,16 @@ run_joint_alg_dde_nonlin_model <- function(l_pop_params, model_type="dde") {
     # R prevalence
     R_preval = CoB_dyn_sol[,4*n_age+(1:n_age)]/m_cob_pop_age_struct
     preval_scaling_matr <- 1/(S_preval + Ls_preval + Lf_preval + R_preval)
+    # preval_scaling_matr[1,] <- 1
+    # print(preval_scaling_matr)
     
     # discrete time-step model for England (Cntr of immigration/arrival)
-    df_dom <- matrix(0,
-                    nrow=length(seq.default(imm_flow_sim_start_yr,
+    df_dom <- matrix(0, nrow=length(seq.default(imm_flow_sim_start_yr,
                                     sim_end_yr,by=t_step_uk)),
-                    ncol=2*n_dim )
+                        ncol=2*n_dim )
     # vector of susceptibles
     Sdom_vect = rep(0,n_dim )
-    # vector of infectious
+    # vector of infectious ppl: in 1950 assume it's the same preval as CoB
     Idom_vect = rep(0,n_dim )
     # vector recovered
     Rdom_vect = rep(0,n_dim )
@@ -1942,9 +1950,23 @@ run_joint_alg_dde_nonlin_model <- function(l_pop_params, model_type="dde") {
       
       
       # use sparse matrices!
-      N_dom <- rowSums(matrix(Sdom_vect+Lsdom_vect+Lfdom_vect+Idom_vect+Rdom_vect,nrow=n_dim/n_age))
-      I_dom_prev <- rowSums(matrix(Idom_vect,nrow=n_dim/n_age))/N_dom
+      N_dom <- rowSums(matrix(Sdom_vect+Lsdom_vect+Lfdom_vect+Idom_vect+Rdom_vect,nrow=n_age))
+      if (sum(N_dom)==0) {
+          I_dom_prev <- rep(0,n_age) } else {
+          I_dom_prev <- rowSums(matrix(Idom_vect,nrow=n_age))/N_dom
+      }
+      # print(length(N_dom))
+      # print(length(I_dom_prev))
       lambda_vect <- rep(c(cont_matr_uk %*% I_dom_prev),n_dim/n_age)
+      # if (t_k<=10) {
+      #   print("S"); print(round(sum(Sdom_vect)))
+      #   print("Ls"); print(round(sum(Lsdom_vect)))
+      #   print("Lf"); print(round(sum(Lfdom_vect)))
+      #   print("I"); print(round(sum(Idom_vect)))
+      #   print("R"); print(round(sum(Rdom_vect)))
+      #   # print(paste0("t_k: ",t_k,", sum: ",sum(round(Rdom_vect,1)))) # ; print()
+      #   }
+      
       # time derivs
       dLsdom_dt <- inflow_Ls_volume + as.numeric( K_age_sparse %*% Lsdom_vect + 
                           (K_emigr_scalefact*diag_K_emigr + 
@@ -2119,8 +2141,36 @@ fcn_matrix_to_df_incid_age_tfrom_imm <- function(model_output,
   
 }
 
-
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# check if fast emigr duration in joint_params and 
+# emigration matrices in l_cntr.. are consistent
+
+fcn_check_set_emigr_matr <- function(joint_pars,l_cntr_spec) {
+  
+  if ( with(joint_pars,fast_emigr_dur/d_age !=
+            (min(which(diag(l_cntr_spec$India$K_emigr)==0))-1)/n_age) ) {
+    
+    print(with(joint_pars, c(fast_emigr_dur/d_age,
+                             (min(which(diag(l_cntr_spec$India$K_emigr)==0))-1)/n_age)*d_age))
+    
+    for (k_ct in names(l_cntr_spec)) {
+      diag(l_cntr_spec[[k_ct]]$K_emigr)[
+        with(joint_pars,
+             seq_len(n_age*fast_emigr_dur/d_age))] <- with(
+               joint_pars,
+               rep(diag(l_cntr_spec[[k_ct]]$K_emigr)[1:n_age],
+                   fast_emigr_dur/d_age) )
+      diag(l_cntr_spec[[k_ct]]$K_emigr)[
+        with(joint_pars,setdiff(seq_len(n_dim),
+                                seq_len(n_age*fast_emigr_dur/d_age)) )] <- 0
+    }
+  } else {
+    print("settings consistent")
+  }
+  l_cntr_spec
+}
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # RUN simuls for all ethnic groups ---------------------
 # with joint params + cntr specific params
@@ -2131,7 +2181,8 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
                                              list_foi_estimates=NA,
                                              list_cntr_spec_params,
                                              list_data,
-                                             flag_reshape) {
+                                             flag_reshape,
+                                             nonlin_flag=F) {
   
   if (is.na(model_type)) { model_type=joint_params$CoB_model_type }
   list_ets_all_cntrs <- list_data$l_ets_plot_multi_cntr
@@ -2177,7 +2228,8 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
                                                       sel_eth = sel_eth_group,
                                                       joint_pars = joint_params,
                                                       list_cntr_spec_pars = list_cntr_spec_params,
-                                                      l_vect_foi = NA)
+                                                      l_vect_foi = NA,
+                                                      nonlin_flag=nonlin_flag)
     
     ##########################
     # create dataframe of incident cases
@@ -2984,9 +3036,7 @@ fcn_reshape_modeloutput_matrix <- function(model_output,
   
   if (!is.null(dim(model_output))) {
   mm <-  model_output[row_inds,]
-    # as.matrix(t(as.data.frame(
-    # lapply( row_inds, function(r_i) model_output[r_i,]) ) ) )
-  
+
   # first n_age*t_max cols = Ls, 2nd block = Lf
   # columns are: 1->36 age groups of given time since entry
    # L_s -> convert to incidence
@@ -2999,22 +3049,23 @@ fcn_reshape_modeloutput_matrix <- function(model_output,
   # add up in 5-yr age brackets
   zz <- mm_incid[, seq(1, ncol(mm_incid), by = 2)] +
           mm_incid[, seq(2, ncol(mm_incid), by = 2)]
-    
-    # as.matrix(as.data.frame(
-    # lapply(1:(ncol(mm_incid)/2), function(c_i)
-    #   rowSums(mm_incid[,c_i*2+c(-1,0)]) ) ) ) # ; colnames(mm_incid)=c()
-  
   # add up in 5-year t-since-immigr brackets
   yy <- zz[seq(1, nrow(zz), by = 2), ] + zz[seq(2, nrow(zz), by = 2), ]
-    # as.matrix(t(as.data.frame(
-    # lapply(1:(nrow(zz)/2), function(r_i)
-    #   colSums(zz[r_i*2+c(-1,0),]) )) ))
   
   colnames(yy)=rownames(yy)=c()
   
   } else { yy = NA}
   return(yy)
 }
+
+# as.matrix(t(as.data.frame(
+# lapply(1:(nrow(zz)/2), function(r_i)
+#   colSums(zz[r_i*2+c(-1,0),]) )) ))
+#
+# as.matrix(as.data.frame(
+# lapply(1:(ncol(mm_incid)/2), function(c_i)
+#   rowSums(mm_incid[,c_i*2+c(-1,0)]) ) ) ) # ; colnames(mm_incid)=c()
+
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -3148,7 +3199,8 @@ fcn_run_mcmc <- function(df_prev=NULL,
                          print_freq_every_nth,
                          print_flags_acc_rej,
                          neg_val_cutoff=-1e-3,
-                         print_rounding=3) {
+                         print_rounding=3,
+                         nonlin_flag=F) {
   
   list_ets_data <- list_data$l_ets_plot_multi_cntr
   
@@ -3310,7 +3362,8 @@ fcn_run_mcmc <- function(df_prev=NULL,
       model_type=joint_params$CoB_model_type,
       list_cntr_spec_params=list_cntr_spec,
       list_data=list_data,
-      flag_reshape=F)
+      flag_reshape=F,
+      nonlin_flag = nonlin_flag )
     
     # print(l_int_mcmc$l_incid_age_tfrom_imm$India$result[1:3,1:33])
     # print(unlist(lapply(l_int_mcmc$l_incid_age_tfrom_imm, `[[`, "LLH")))

@@ -135,22 +135,10 @@ joint_CoB_UK_params$vect_infness <- with(list(
 }
 
 # for how long does ST emigration rate apply?
-# with(joint_CoB_UK_params, c(fast_emigr_dur/d_age,
-#     (min(which(diag(l_cntr_spec_params$India$K_emigr)==0))-1)/n_age))
-if ( with(joint_CoB_UK_params,fast_emigr_dur/d_age !=
-    (min(which(diag(l_cntr_spec_params$India$K_emigr)==0))-1)/n_age) ) {
-for (k_ct in names(l_cntr_spec_params)) {
-  diag(l_cntr_spec_params[[k_ct]]$K_emigr)[
-    with(joint_CoB_UK_params,
-          seq_len(n_age*fast_emigr_dur/d_age))] <- with(
-            joint_CoB_UK_params,
-            rep(diag(l_cntr_spec_params[[k_ct]]$K_emigr)[1:n_age],
-              fast_emigr_dur/d_age) )
-  diag(l_cntr_spec_params[[k_ct]]$K_emigr)[
-    with(joint_CoB_UK_params,setdiff(seq_len(n_dim),
-      seq_len(n_age*fast_emigr_dur/d_age)) )] <- 0
-}
-}
+# check if matrices consistent w/ scalar in joint...
+l_cntr_spec_params <- fcn_check_set_emigr_matr(
+                            joint_pars = joint_CoB_UK_params,
+                            l_cntr_spec = l_cntr_spec_params)
 
 # !!!!!!!!!! RUN SIMUL !!!!!!!!!!!!!!!
 tic()
@@ -159,7 +147,8 @@ l_singlerun_params$l_incid_age_tfrom_imm <- fcn_calc_joint_params_all_groups(
   fit_params=l_singlerun_params,
   list_cntr_spec_params=l_cntr_spec_params,
   list_data=l_data, # l_ets_truncated, 
-  flag_reshape=T)
+  flag_reshape=T,
+  nonlin_flag=T)
 toc()
 
 # run with and without FoI in the UK
@@ -173,7 +162,9 @@ for (k_nm in c("uk_foi","no_uk_foi")) {
     joint_params=joint_CoB_UK_params,
     fit_params=ll,
     list_cntr_spec_params=l_cntr_spec_params,
-    list_data=l_data, flag_reshape=T)
+    list_data=l_data, 
+    flag_reshape=T,
+    nonlin_flag = T)
   rm(list = c("ll","k_nm"))
 }
 
@@ -207,8 +198,10 @@ ggplot(aes(x=year)) +
   geom_point(aes(y=data),color="red",alpha=1/2,size=3) + 
   geom_line(aes(y=data),color="red",linewidth=1/2,alpha=1/2,linetype="dashed") + 
   xlab("") + ylab("case number") + 
-  labs(caption = with(joint_CoB_UK_params,paste0(fcn_print_hier_list(
-            l_singlerun_params[fit_param_names]),",\nfast emigr dur=",fast_emigr_dur)) ) +
+  labs(caption = with(joint_CoB_UK_params,
+          paste0(fcn_print_hier_list(
+            l_singlerun_params[fit_param_names]),
+            ",\nfast emigr dur=",fast_emigr_dur)) ) +
   scale_x_continuous(breaks=seq.default(2006,2018,2)) +
   scale_y_continuous(limits=c(0,NA)) +
   theme_bw() + joint_CoB_UK_params$standard_theme
@@ -256,8 +249,10 @@ ggplot(aes(x=year)) +
   geom_point(aes(y=data),color="red",alpha=1/2,size=3) + 
   geom_line(aes(y=data),color="red",linewidth=1/2,alpha=1/2,linetype="dashed") + 
   xlab("") + ylab("case number") + 
-  labs(caption = with(joint_CoB_UK_params,paste0(fcn_print_hier_list(
-    l_singlerun_params[fit_param_names]),",\nfast emigr dur=",fast_emigr_dur)) ) +
+  labs(caption = with(joint_CoB_UK_params, 
+        paste0(fcn_print_hier_list(
+    l_singlerun_params[fit_param_names]),
+    ",\nfast emigr dur=",fast_emigr_dur)) ) +
   ggtitle(paste0(ifelse(grepl("age",sel_var),sel_var,"TSE")," ->")) +
   scale_x_continuous(breaks=seq.default(2006,2018,4)) +
   theme_bw() + joint_CoB_UK_params$standard_theme
@@ -389,19 +384,15 @@ if (T) {
 } # end of forloop
 }) # end of local
 
-
-# p <- p + theme(plot.title=element_text(size=30),axis.title.x=element_text(size=25),
-#       axis.title.y=element_text(size=25), 
-#       axis.text.x=element_text(size=20),axis.text.y=element_text(size=20),
-#       strip.text = element_text(size=25)) + ylab("% prevalence"); p
-
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # comparison of uk-foi vs NO uk-foi cases
 
-# PLOT
+# PLOT age/TSE distribution by YEAR, 
+# w/ vs w/o UK infections
+
 local({
-  sel_var=c("n_t_5yr","age")[2]
+  sel_var=c("n_t_5yr","age")[1]
   sel_yrs <- c(2006,2008,2010,2012:2018)
   save_flag=T
   
@@ -429,8 +420,10 @@ ggplot(aes(x=get(sel_var),y=value)) +
         filter(year %in% sel_yrs),
       color="black",alpha=1/2) +
     xlab(ifelse(grepl("age",sel_var),sel_var,"t-since-entry")) + ylab("# cases") + 
-    labs(caption = with(joint_CoB_UK_params,paste0(fcn_print_hier_list(
-            l_singlerun_params[fit_param_names]),",\nfast emigr dur=",fast_emigr_dur)) ) +
+    labs(caption = with(joint_CoB_UK_params,
+          paste0(fcn_print_hier_list(
+            l_singlerun_params[fit_param_names]),
+            ",\nfast emigr dur=",fast_emigr_dur)) ) +
     theme_bw() + joint_CoB_UK_params$standard_theme + 
     theme(legend.position="top",legend.title=element_blank())
 if (grepl("age",sel_var)) { p <- p + scale_x_discrete(breaks=show_every_nth(n=3))}
@@ -446,12 +439,12 @@ p
 ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### 
 # plot UK-acquired vs imported-progressed cases
-# by TSE and age (x-axis)
+# by TSE and age (x-axis) all years on ONE panel
 
 local({
   # sel_var_plot_x=c("age","n_t_5yr")[2]
   sel_var_plot_y=c("prop","n_inf")[2]
-  save_flag=F
+  save_flag=T
   
 df_plot <- lapply(c("age","n_t_5yr"), function(sel_var)
   lapply(1:length(l_comp), function(n_list_comp)
@@ -511,7 +504,7 @@ p
 
 local({
   # sel_var_y=c("value_tot","value_imp_inf")[1]
-  save_flag=c(csv=T,plot=T)
+  save_flag <- c(csv=T,plot=T)
   # all cases or only TSE < 5, 10..
   
   df_prop <- lapply(c(5,10,30,70), function(x_tse)
@@ -531,21 +524,6 @@ local({
   bind_rows() %>%
   filter(year %in% 2006:2018) ) %>% 
   bind_rows() 
-  
-  # SAVE
-  # by ethnicity
-  if (save_flag[["csv"]]) {
-  write_csv(df_prop %>% mutate(uk_inf=round(uk_inf),uk_imp=round(uk_imp)),
-    file=paste0(l_singlerun_params$full_path, "uk_nonuk_case_prop_by_eth.csv"))
-  # aggregated
-  write_csv(df_prop %>% group_by(year) %>%
-            summarise(uk_imp_inf=sum(uk_imp),
-                      uk_acq_inf=sum(uk_inf),
-                      prop_uk_acq=round(uk_acq_inf/(uk_acq_inf+uk_imp_inf),3),
-                      uk_acq_per_imp_case=uk_acq_inf/uk_imp_inf) %>%
-      mutate(uk_acq_inf=round(uk_acq_inf),uk_imp_inf=round(uk_imp_inf)),
-    file=paste0(l_singlerun_params$full_path, "uk_nonuk_case_prop_aggreg.csv"))
-  }
   
 p <- df_prop %>%
   mutate(n_t_5yr=ifelse(n_t_5yr %in% 70,"all",n_t_5yr),
@@ -568,7 +546,30 @@ if (save_flag[["plot"]]) {
   with(l_singlerun_params, 
        paste0(full_path,"foi_comp/","uk_inf_prop_tot.pdf",collapse="")) %>%
     ggsave(width=44,height=22,units="cm") }
+
+# SAVE csv
+# by ethnicity
+if (save_flag[["csv"]]) {
+  write_csv(df_prop %>% 
+            mutate(uk_inf=round(uk_inf),
+                   uk_imp=round(uk_imp)),
+            file=paste0(l_singlerun_params$full_path,
+                        "uk_nonuk_case_prop_by_eth.csv"))
+  # aggregated
+  write_csv(df_prop %>% 
+              group_by(year,n_t_5yr) %>%
+              summarise(uk_imp_inf=sum(uk_imp),
+                        uk_acq_inf=sum(uk_inf),
+                        prop_uk_acq=signif(uk_acq_inf/(uk_acq_inf+uk_imp_inf),3),
+                        uk_acq_per_imp_case=signif(uk_acq_inf/uk_imp_inf,3)) %>%
+              mutate(uk_acq_inf=round(uk_acq_inf),
+                     uk_imp_inf=round(uk_imp_inf)) %>%
+              arrange(n_t_5yr,year),
+            file=paste0(l_singlerun_params$full_path, "uk_nonuk_case_prop_aggreg.csv"))
+}
+
 p
+
 })
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###

@@ -45,20 +45,9 @@ map_chr(l_cntr_spec_params, pluck, "assumed_imm_flow")
 
 # check/adjust duration of fast emigr
 # joint_CoB_UK_params$fast_emigr_dur <- 7.5
-lapply(names(l_cntr_spec_params), 
-  function(x) with(joint_CoB_UK_params,c(fast_emigr_dur,
-  d_age*(min(which(diag(l_cntr_spec_params[[x]]$K_emigr)==0))-1)/n_age) )) # %>% unlist()
-
-if (with(joint_CoB_UK_params,fast_emigr_dur/d_age !=
-    (min(which(diag(l_cntr_spec_params$India$K_emigr)==0))-1)/n_age )) {
-for (k_ct in names(l_cntr_spec_params)) {
-  diag(l_cntr_spec_params[[k_ct]]$K_emigr)[
-    with(joint_CoB_UK_params,seq_len(n_age*fast_emigr_dur/d_age))] <- with(joint_CoB_UK_params,
-            rep(diag(l_cntr_spec_params[[k_ct]]$K_emigr)[1:n_age],fast_emigr_dur/d_age) )
-  diag(l_cntr_spec_params[[k_ct]]$K_emigr)[ with(joint_CoB_UK_params,
-      setdiff(seq_len(n_dim),seq_len(n_age*fast_emigr_dur/d_age)) )] <- 0 }
-rm(k_ct)
-}
+l_cntr_spec_params <- fcn_check_set_emigr_matr(
+  joint_pars = joint_CoB_UK_params,
+  l_cntr_spec = l_cntr_spec_params)
 
 
 # plot(abs(diag(l_cntr_spec_params$India$K_emigr))[
@@ -80,8 +69,6 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     # setNames( tail(df_mcmc_params[,l_mcmc_loop$fit_col_names],1),
     #        unlist(lapply(joint_CoB_UK_params$fit_param_names,
     #        function(x) if (grepl("foi_cob|foi_uk",x)) {rep(x,4)} else {x}) ) ),
-    #
-    # c(0.25,0.24,0.43, 1e-4, c(8.5e-4,9.3e-4,5.6e-4,12e-4)),
     # as.numeric(unlist(l_singlerun_params[joint_CoB_UK_params$fit_param_names])),
     joint_params = joint_CoB_UK_params,
     folder_path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/",
@@ -116,7 +103,8 @@ df_mcmc_params <- fcn_run_mcmc(
                    list_data=l_data,
                    list_cntr_spec=l_cntr_spec_params,
                    print_freq_every_nth = c(1,10), # show every nth acc / rejected parsets
-                   print_flags_acc_rej=c(T,T) )
+                   print_flags_acc_rej=c(T,T),
+                   nonlin_flag = T )
 toc()
 
 ########################## ########################## ##########################
@@ -153,7 +141,7 @@ if (F){
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 100 # 3.3e3 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 70 # 3.3e3 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
@@ -163,9 +151,7 @@ l_mcmc_loop <- fcn_appendto_l_mcmc_loop(
                     list_mcmc_loop = l_mcmc_loop,
                     df_mcmc_results = df_mcmc_params,
                     joint_par=joint_CoB_UK_params)
-# SAVE ESS plot
-if (F) {
-  # effective sample size
+# ESS plot
 with(list(n_step=10,
           n_r=nrow(df_mcmc_params)-l_mcmc_loop$n_burn_in), 
 lapply(0:(0.9*n_r/n_step), function(x)
@@ -186,7 +172,6 @@ if (F) {
 paste0(l_mcmc_loop$full_path,"ESS_plot.pdf") %>%
     ggsave(width=33,height=16,units="cm") } 
   # rm(p_ess)
-}
 
 # create folder
 # if (!is.null(l_mcmc_loop$Rdata_filename)) {

@@ -175,6 +175,100 @@ p
   
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# comparison of linear vs nonlinear
+
+# source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
+
+# tic()
+# xx$nonlin <- fcn_single_run_joint_alg_dde_model(
+#   sel_eth = "India",
+#   fit_params = l_singlerun_params[joint_CoB_UK_params$all_adj_params],
+#   joint_pars = joint_CoB_UK_params,
+#   list_cntr_spec_pars = l_cntr_spec_params,
+#   nonlin_flag=T)
+# toc()
+
+xx <- list()
+tic()
+xx <- lapply(c(T,F), function(x_t_f)
+  fcn_calc_joint_params_all_groups(
+    joint_params=joint_CoB_UK_params,
+    fit_params=l_singlerun_params,
+    list_cntr_spec_params=l_cntr_spec_params,
+    list_data=l_data, # l_ets_truncated, 
+    flag_reshape=T,
+    nonlin_flag = x_t_f)  )
+toc()
+names(xx) <- c("nonlin","lin")
+
+# fcn_single_run_joint_alg_dde_model(
+#  sel_eth = "India",
+#  fit_params = l_singlerun_params[joint_CoB_UK_params$all_adj_params],
+#  joint_pars = joint_CoB_UK_params,
+#  list_cntr_spec_pars = l_cntr_spec_params,
+#  nonlin_flag = x_t_f)
+
+local({
+  save_flag=T
+  sel_var=c("n_t_5yr","age")[2]
+  y_log=F
+  
+  p <- lapply(names(xx), function(mod_typ)
+    left_join(
+    lapply(names(l_data$l_ets_plot_multi_cntr), 
+           function(x) xx[[mod_typ]][[x]]$result %>% 
+             filter(year %in% 2006:2018) %>% 
+             mutate(age_aggreg=ifelse(age_5yr<=3,"<15",as.character(age)),
+                    age_aggreg=ifelse(age_5yr>=16,"75+",age_aggreg),
+                    age_aggreg=factor(age_aggreg,levels=unique(age_aggreg)),
+                    n_t_5yr=ifelse(n_t_5yr>60,60,n_t_5yr)) %>%
+             select(!age) %>% rename(age=age_aggreg) %>%
+             group_by(year,!!sym(sel_var)) %>% 
+             summarise(eth=x,value=sum(value,na.rm=T)) ) %>%
+      bind_rows() %>% rename(simulated=value), 
+    lapply(names(l_data$l_ets_plot_multi_cntr), 
+           function(x) l_data$l_ets_plot_multi_cntr[[x]]$df_ets_plot %>% 
+             mutate(age_aggreg=ifelse(as.numeric(age)<=3,"<15",as.character(age)),
+                    age_aggreg=ifelse(as.numeric(age)>=16,"75+",age_aggreg),
+                    age_aggreg=factor(age_aggreg,levels=unique(age_aggreg)),
+                    n_t_5yr=ifelse(n_t_5yr>60,60,n_t_5yr)) %>%
+             select(!age) %>% rename(age=age_aggreg) %>%
+             group_by(year,!!sym(sel_var)) %>% 
+             summarise(eth=x,value=sum(value,na.rm=T))) %>% 
+      bind_rows() %>% rename(data=value)  ) %>%
+    mutate(eth=fcn_shorten_geogr_names(eth),
+           model_type=mod_typ) ) %>%
+    bind_rows() %>%
+ggplot(aes(x=year)) + 
+    facet_grid(eth~get(sel_var),scale="free_y") + 
+    geom_line(aes(y=simulated,color=model_type,group=model_type)) + 
+    geom_point(aes(y=data),color="red",alpha=1/3,size=3) + 
+    geom_line(aes(y=data),color="red",linewidth=1/2,alpha=1/2,linetype="dashed") + 
+    xlab("") + ylab("case number") + 
+    scale_color_manual(values = c("lin"="blue","nonlin"="black")) +
+    labs(color="",caption=with(joint_CoB_UK_params,paste0(fcn_print_hier_list(
+      l_singlerun_params[fit_param_names]),",\nfast emigr dur=",fast_emigr_dur)) ) +
+    ggtitle(paste0(ifelse(grepl("age",sel_var),sel_var,"TSE")," ->")) + # model_type
+    scale_x_continuous(breaks=seq.default(2006,2018,4)) +
+    theme_bw() + joint_CoB_UK_params$standard_theme +
+    theme(legend.position="top")
+  if (y_log) {p <- p + scale_y_log10()} else {p <- p + scale_y_continuous(limits=c(0,NA))}
+  
+  if (save_flag) {
+    paste0("output/inflow_progr_immigr/manual_fits/foi_const/lin_nonlin_comp/",
+           "n_case_year_",
+           ifelse(grepl("n_t",sel_var),"TSE",sel_var),
+           "_sim_ETS",ifelse(y_log,"_log",""),# "_",
+           ".pdf") %>% # model_type
+      ggsave(width=48,height=20,units="cm")
+  }
+  
+  p 
+})
+
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # ERROR: indiv simul vs ETS
 # dynamics by year, disaggreg either by AGE or TSE (and aggreg across the other)
 
