@@ -103,13 +103,12 @@ df_mcmc_params <- fcn_run_mcmc(
                    list_data=l_data,
                    list_cntr_spec=l_cntr_spec_params,
                    print_freq_every_nth = c(1,10), # show every nth acc / rejected parsets
-                   print_flags_acc_rej=c(T,T),
-                   nonlin_flag = T )
+                   print_flags_acc_rej=c(T,T))
 toc()
 
 ########################## ########################## ##########################
 ########################## ########################## ##########################
-# SAVE results 
+# SAVE results
 
 if (T) {
   fcn_mcmc_filename(
@@ -141,7 +140,7 @@ if (F){
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 70 # 3.3e3 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 55 # 3.3e3 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
@@ -194,11 +193,15 @@ lapply(l_mcmc_loop$fit_col_names, function(x)
                   grepl("foi_cob",name) ~ "foi_cob",
                   .default=name),
         type=ifelse(grepl("foi",name),gsub("foi_uk.|foi_cob.","",name),"joint")) %>%
-ggplot(aes(x=n_lag,y=value,color=type)) + facet_wrap(~categ) +
-  geom_line() + geom_hline(yintercept=0,linewidth=1/2,linetype="dashed") +
+ggplot(aes(x=n_lag,y=value,color=type)) + 
+  facet_wrap(~categ) +
+  geom_line() + 
+  geom_hline(yintercept=0,linewidth=1/2,linetype="dashed") +
   scale_color_manual(values = c("joint"="black",
-        "India"="red", "Pakistan"="darkorange",
+      "India"="red", "Pakistan"="darkorange",
       "Bangladesh"="violet", "Sub_Saharan_Africa"="blue")) +
+  labs(caption = gsub("(foi_(cob|uk)\\.IND)", "\n\\1", 
+                      l_mcmc_loop$param_caption, perl=T)) +
   theme_bw() + joint_CoB_UK_params$standard_theme
 # SAVE
 if (F) {

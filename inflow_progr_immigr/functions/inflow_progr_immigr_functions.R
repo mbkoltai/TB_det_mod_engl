@@ -3199,8 +3199,7 @@ fcn_run_mcmc <- function(df_prev=NULL,
                          print_freq_every_nth,
                          print_flags_acc_rej,
                          neg_val_cutoff=-1e-3,
-                         print_rounding=3,
-                         nonlin_flag=F) {
+                         print_rounding=3) {
   
   list_ets_data <- list_data$l_ets_plot_multi_cntr
   
@@ -3363,7 +3362,7 @@ fcn_run_mcmc <- function(df_prev=NULL,
       list_cntr_spec_params=list_cntr_spec,
       list_data=list_data,
       flag_reshape=F,
-      nonlin_flag = nonlin_flag )
+      nonlin_flag = joint_params$uk_nonlin_flag )
     
     # print(l_int_mcmc$l_incid_age_tfrom_imm$India$result[1:3,1:33])
     # print(unlist(lapply(l_int_mcmc$l_incid_age_tfrom_imm, `[[`, "LLH")))
