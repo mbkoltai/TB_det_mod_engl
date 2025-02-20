@@ -217,7 +217,7 @@ if (F) {
 
 local({
   save_flag=T
-  sel_var=c("n_t_5yr","age")[2]
+  sel_var=c("n_t_5yr","age")[1]
   y_log=F
   
 p <- left_join(
@@ -392,7 +392,7 @@ if (T) {
 # w/ vs w/o UK infections
 
 local({
-  sel_var=c("n_t_5yr","age")[1]
+  sel_var=c("n_t_5yr","age")[2]
   sel_yrs <- c(2006,2008,2010,2012:2018)
   save_flag=T
   
