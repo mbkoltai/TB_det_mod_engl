@@ -60,7 +60,7 @@ l_cntr_spec_params <- fcn_check_set_emigr_matr(
 # SET MCMC params
 # LAST accepted iter from mcmc
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
-    niter=1e3,
+    niter=2e4,
     type=c("manual","last_mcmc")[2],
     df_mcmc = if (exists("df_mcmc_params")) {df_mcmc_params} else {NA},
     prior_means=setNames( c( 0.2,0.2, 0.3,  rep(1e-4,4),  rep(1e-3,4) ),
