@@ -8,6 +8,13 @@ conflicted::conflict_prefer("filter", "dplyr")
 conflicted::conflict_prefer("lag", "dplyr")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# joint_CoB_UK_params
+# joint_CoB_UK_params$age_rep_struct=c(6,4,4,4,4,4,4,6)
+# joint_CoB_UK_params$exp_series=rep(0,71)
+# t_emigr_data_start=29
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### scale vector by nth element --------------------
 
 fcn_scale_vector_nth_elem <- function(x,n) { x/x[n] }
@@ -523,63 +530,63 @@ data.frame(ode_sol) %>%
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # functions to create params and ODE system
 
-# create matrices for ageing and disease progression
-fcn_params_list_create <- function(max_age,max_t_fromimmigr,age_bracket_size,
-  tot_imm,
-  emigr_rate,
-  fast_rate_dur,
-  death_rates,
-  sigma_S_vect,sigma_F,
-  last_yr, # 
-  emigr_data_startyear,
-  imm_data_start_year) {
-  
-  # dimensions
-  n_age_compartm <- length(seq.default(from=0,to=max_age,by=age_bracket_size))-1
-  n_timefromimmigr_compartm <- length(seq.default(from=0,
-                                                  to=max_t_fromimmigr,by=age_bracket_size))-1
-  message(n_timefromimmigr_compartm)
-  n_dim <- n_age_compartm*n_timefromimmigr_compartm
-  delta_vect <- rep( c(rep(1/age_bracket_size,n_age_compartm-1),0),
-                     n_timefromimmigr_compartm)
-  
-  K_age = matrix(0,n_dim,n_dim); K_progr_slow=K_age; K_progr_fast=K_age
-  K_emigr=K_age; K_death=K_age
-  for (k_age_targ in 2:n_age_compartm) {
-    for (k_t_imm_targ in 2:n_timefromimmigr_compartm) {
-      linear_ind_targ <- (k_t_imm_targ-1)*n_age_compartm + k_age_targ
-      linear_ind_source <- (k_t_imm_targ-2)*n_age_compartm + k_age_targ-1
-      K_age[linear_ind_targ,linear_ind_source] <- 1/age_bracket_size
-    }
-  }
-  diag(K_age) = (-delta_vect)
-  # print(K_age)
-  diag(K_progr_slow) <- -rep(sigma_S_vect,n_timefromimmigr_compartm)
-  diag(K_progr_fast) <- -rep(rep(sigma_F,n_age_compartm),n_timefromimmigr_compartm)
-  # emigration rates: a slow rate applying to everyone staying >5yrs
-  diag(K_emigr) = -rep(emigr_rate$slow, n_timefromimmigr_compartm)
-  # FAST rate applying for ppl <5 OR 10 yrs in the country
-  inds_fast_emigr <- 1:(n_age_compartm*(fast_rate_dur/age_bracket_size) )
-  diag(K_emigr)[inds_fast_emigr] = -rep(emigr_rate$fast, fast_rate_dur/age_bracket_size )
-  # message(n_timefromimmigr_compartm)
-  message(paste0("Kdeath dim: ",dim(K_death)))
-  diag(K_death) = -rep(death_rates,n_timefromimmigr_compartm)
-  # inflow_vect=matrix(0,nrow = n_dim,ncol=1),
-  
-  
-  return(list(K_age=K_age,
-              K_progr_slow=K_progr_slow,K_progr_fast=K_progr_fast,
-              K_emigr=K_emigr,K_death=K_death,
-              max_t=max_t_fromimmigr, 
-              tot_imm=tot_imm,
-              n_age=n_age_compartm,
-              n_dim=n_dim,
-              last_yr=last_yr,
-              fast_emigr_dur=fast_rate_dur,
-              age_resol=age_bracket_size,
-              t_emigr_data_start=emigr_data_startyear-imm_data_start_year,
-              imm_data_start_year=imm_data_start_year) )
-}
+# # create matrices for ageing and disease progression
+# fcn_params_list_create <- function(max_age,max_t_fromimmigr,age_bracket_size,
+#   tot_imm,
+#   emigr_rate,
+#   fast_rate_dur,
+#   death_rates,
+#   sigma_S_vect,sigma_F,
+#   last_yr, # 
+#   emigr_data_startyear,
+#   imm_data_start_year) {
+#   
+#   # dimensions
+#   n_age_compartm <- length(seq.default(from=0,to=max_age,by=age_bracket_size))-1
+#   n_timefromimmigr_compartm <- length(seq.default(from=0,
+#                                                   to=max_t_fromimmigr,by=age_bracket_size))-1
+#   message(n_timefromimmigr_compartm)
+#   n_dim <- n_age_compartm*n_timefromimmigr_compartm
+#   delta_vect <- rep( c(rep(1/age_bracket_size,n_age_compartm-1),0),
+#                      n_timefromimmigr_compartm)
+#   
+#   K_age = matrix(0,n_dim,n_dim); K_progr_slow=K_age; K_progr_fast=K_age
+#   K_emigr=K_age; K_death=K_age
+#   for (k_age_targ in 2:n_age_compartm) {
+#     for (k_t_imm_targ in 2:n_timefromimmigr_compartm) {
+#       linear_ind_targ <- (k_t_imm_targ-1)*n_age_compartm + k_age_targ
+#       linear_ind_source <- (k_t_imm_targ-2)*n_age_compartm + k_age_targ-1
+#       K_age[linear_ind_targ,linear_ind_source] <- 1/age_bracket_size
+#     }
+#   }
+#   diag(K_age) = (-delta_vect)
+#   # print(K_age)
+#   diag(K_progr_slow) <- -rep(sigma_S_vect,n_timefromimmigr_compartm)
+#   diag(K_progr_fast) <- -rep(rep(sigma_F,n_age_compartm),n_timefromimmigr_compartm)
+#   # emigration rates: a slow rate applying to everyone staying >5yrs
+#   diag(K_emigr) = -rep(emigr_rate$slow, n_timefromimmigr_compartm)
+#   # FAST rate applying for ppl <5 OR 10 yrs in the country
+#   inds_fast_emigr <- 1:(n_age_compartm*(fast_rate_dur/age_bracket_size) )
+#   diag(K_emigr)[inds_fast_emigr] = -rep(emigr_rate$fast, fast_rate_dur/age_bracket_size )
+#   # message(n_timefromimmigr_compartm)
+#   message(paste0("Kdeath dim: ",dim(K_death)))
+#   diag(K_death) = -rep(death_rates,n_timefromimmigr_compartm)
+#   # inflow_vect=matrix(0,nrow = n_dim,ncol=1),
+#   
+#   
+#   return(list(K_age=K_age,
+#               K_progr_slow=K_progr_slow,K_progr_fast=K_progr_fast,
+#               K_emigr=K_emigr,K_death=K_death,
+#               max_t=max_t_fromimmigr, 
+#               tot_imm=tot_imm,
+#               n_age=n_age_compartm,
+#               n_dim=n_dim,
+#               last_yr=last_yr,
+#               fast_emigr_dur=fast_rate_dur,
+#               age_resol=age_bracket_size,
+#               t_emigr_data_start=emigr_data_startyear-imm_data_start_year,
+#               imm_data_start_year=imm_data_start_year) )
+# }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### create the progression vector (sigma_F/sigma_S and matrices from scalars
@@ -605,10 +612,12 @@ fcn_create_progr_vect_matr <- function(l_params,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### plot trend of total immigr -----------------------------------
 
-fcn_plot_immigr_totals <- function(joint_pars,l_cntr_spec_pars,
+fcn_plot_immigr_totals <- function(joint_pars,
+                                   l_cntr_spec_pars,
                                    min_plot_year=NA,
                                    flag_plot_return=F) {
   
+  imm_data_start_year <- min(joint_pars$all_immigr_sources$year)
   x_imm_plot = with(joint_pars, 
                     bind_rows(lapply(names(l_cntr_spec_pars), function(x)
                       data.frame(year=imm_data_start_year:sim_end_yr,
@@ -618,7 +627,7 @@ fcn_plot_immigr_totals <- function(joint_pars,l_cntr_spec_pars,
   
   max_y_vals = x_imm_plot %>% group_by(CoB) %>% 
     summarise(max_val=0.9*max(n_imm)/1e3,
-              max_year=joint_pars$imm_data_start_year+which.max(n_imm)-1)
+              max_year=imm_data_start_year+which.max(n_imm)-1)
   
   if (!is.na(min_plot_year)) {
     x_imm_plot <- x_imm_plot %>% filter(year>=min_plot_year)
@@ -631,7 +640,7 @@ fcn_plot_immigr_totals <- function(joint_pars,l_cntr_spec_pars,
       ggplot(aes(x=year,y=n_imm/1e3)) + facet_wrap(~CoB,scales = "free_y") +
       geom_line() + geom_point() + 
       geom_vline(data=data.frame(CoB=names(l_cntr_spec_pars),
-                                 max_year=(joint_pars$imm_data_start_year-1)+unlist(
+                                 max_year=(imm_data_start_year-1)+unlist(
                                    lapply(names(l_cntr_spec_pars), function(x) 
                                      which.max(rowSums(l_cntr_spec_pars[[x]]$m_inflow_total_volumes)) ))),
                  aes(xintercept = max_year),color="red") +
@@ -1581,14 +1590,15 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
     
     # solve for steady state algebraically
     # list for algebr solver
-    l_alg_sol <- l_pop_params[c("n_age","cont_matr",
+    l_alg_sol <- l_pop_params[c("n_age",
+                                "cont_matr",
                                 "foi_cob", "foi_uk",
                                 "vect_infness",
                                 "k_recov","sigma_F","sigma_S","p_F","d_age","K_age_CoB")]
     l_alg_sol$birth_rate <- ann_births_from1950[imm_flow_sim_start_yr-agestr_data_start_yr+1]
     l_alg_sol$death_rate  <- c(m_CoB_deaths_by_age[imm_flow_sim_start_yr-agestr_data_start_yr+1,])
     
-    stat_pop_init <- c( -solve(l_alg_sol$K_age_CoB + diag(-l_alg_sol$death_rate)) %*% c(
+    stat_pop_init <- c( -solve(l_alg_sol$K_age_CoB - diag(l_alg_sol$death_rate)) %*% c(
                         l_alg_sol$birth_rate, rep(0,n_age-1)) )
     init_guess <- unlist( lapply(1:length(init_guess_exp), 
                                  function(x) stat_pop_init*init_guess_exp[[x]]) )
@@ -2111,7 +2121,7 @@ fcn_matrix_to_df_incid_age_tfrom_imm <- function(model_output,
                                                  new_params)  {
   
   age_upp_lim <- default_params$max_agelim
-  age_res <- default_params$age_resol
+  age_res <- default_params$d_age
   
   model_output %>% data.frame() %>% 
     mutate(time=row_number(), # *joint_params$t_step_uk,
@@ -2148,25 +2158,56 @@ fcn_matrix_to_df_incid_age_tfrom_imm <- function(model_output,
 
 fcn_check_set_emigr_matr <- function(joint_pars,l_cntr_spec) {
   
+  
   if ( with(joint_pars,fast_emigr_dur/d_age !=
             (min(which(diag(l_cntr_spec$India$K_emigr)==0))-1)/n_age) ) {
     
+    print("current: ")
     print(with(joint_pars, c(fast_emigr_dur/d_age,
-                             (min(which(diag(l_cntr_spec$India$K_emigr)==0))-1)/n_age)*d_age))
+               (min(which(diag(l_cntr_spec$India$K_emigr)==0))-1)/n_age)*d_age))
     
     for (k_ct in names(l_cntr_spec)) {
+      k_em_vals <- with(joint_pars, unlist(lapply(1:length(age_rep_struct), function(x) 
+                        rep(-(1-l_cntr_spec[[k_ct]]$immigr_agedistrib_aggr$lt_prop^(1/fast_emigr_dur))[x],
+                        age_rep_struct[x]) )))
+      # ST emigration rates
+      #  # diag(l_cntr_spec[[k_ct]]$K_emigr)[1:n_age],
       diag(l_cntr_spec[[k_ct]]$K_emigr)[
         with(joint_pars,
-             seq_len(n_age*fast_emigr_dur/d_age))] <- with(
-               joint_pars,
-               rep(diag(l_cntr_spec[[k_ct]]$K_emigr)[1:n_age],
-                   fast_emigr_dur/d_age) )
+             seq_len(n_age*fast_emigr_dur/d_age))] <- with(joint_pars,
+               rep(k_em_vals, fast_emigr_dur/d_age) ) 
+      # 0s for years after
       diag(l_cntr_spec[[k_ct]]$K_emigr)[
         with(joint_pars,setdiff(seq_len(n_dim),
                                 seq_len(n_age*fast_emigr_dur/d_age)) )] <- 0
     }
+    
+    print("new: ")
+    print(with(joint_pars, c(fast_emigr_dur/d_age,
+               (min(which(diag(l_cntr_spec$India$K_emigr)==0))-1)/n_age)*d_age))
+    
   } else {
-    print("settings consistent")
+    print("duration settings consistent:")
+    
+    for (k_ct in names(l_cntr_spec)) {
+      k_em_vals <- with(joint_pars, unlist(lapply(1:length(age_rep_struct), function(x) 
+    rep(-(1-l_cntr_spec[[k_ct]]$immigr_agedistrib_aggr$lt_prop^(1/fast_emigr_dur))[x], 
+      age_rep_struct[x]) )) )
+      if (!identical(with(joint_pars,
+               rep(k_em_vals, fast_emigr_dur/d_age) ) , 
+                  diag(l_cntr_spec[[k_ct]]$K_emigr)[
+        with(joint_pars,
+             seq_len(n_age*fast_emigr_dur/d_age))])) {
+    print("rates not consistent w/ ST emigr duration - adjusting...")
+      diag(l_cntr_spec[[k_ct]]$K_emigr)[
+        with(joint_pars,
+             seq_len(n_age*fast_emigr_dur/d_age))] <- with(joint_pars,
+               rep(k_em_vals, fast_emigr_dur/d_age) ) 
+      }
+    }
+    
+    print(with(joint_pars, c(fast_emigr_dur/d_age,
+               (min(which(diag(l_cntr_spec$India$K_emigr)==0))-1)/n_age)*d_age))
   }
   l_cntr_spec
 }
@@ -4101,23 +4142,22 @@ fcn_wrangle_popdyn_to_df <- function(pop_dyn_matr,pop_dom_pars,age_max) {
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# ODE system for whole immigrant population -----------------
-if (F) {
-deriv_pop_linear_age_timefromimmigr <- function(time, state_vars, parms) {
-  with(parms,{
-    n_fast <- fast_emigr_dur/age_resol
-    if (time>t_emigr_data_start) { # n_fast*age_resol
-      diag(K_emigr)[1:(n_fast*n_age)] <- m_fast_emigr_exps[time,]
-    }
-    # output derivatives
-    dx_dt <- c( m_inflow_total_volumes[time,], rep(0,n_dim-n_age)) + 
-      (K_age+K_emigr+K_death) %*% state_vars
-    
-    return(dx_dt)
-  })
-}
-
-}
+# # ODE system for whole immigrant population -----------------
+# if (F) {
+# deriv_pop_linear_age_timefromimmigr <- function(time, state_vars, parms) {
+#   with(parms,{
+#     n_fast <- fast_emigr_dur/age_resol
+#     if (time>t_emigr_data_start) { # n_fast*age_resol
+#       diag(K_emigr)[1:(n_fast*n_age)] <- m_fast_emigr_exps[time,]
+#     }
+#     # output derivatives
+#     dx_dt <- c( m_inflow_total_volumes[time,], rep(0,n_dim-n_age)) + 
+#       (K_age+K_emigr+K_death) %*% state_vars
+#     
+#     return(dx_dt)
+#   })
+# }
+# }
 
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -4189,7 +4229,7 @@ fcn_exp_mod_LLH <- function(fit_array,
                             fixed_pars,
                             type_out="LLH") {
   
-  year_range = joint_params$imm_data_start_year:max(ets_data$year)
+  year_range = min(joint_params$all_immigr_sources$year):max(ets_data$year)
   
   # create list
   list_exp_model <- fcn_exp_mod_paramlist_from_array(fit_array=fit_array,
@@ -4281,155 +4321,155 @@ fcn_exp_model_list_to_df <- function(list_exp_model) {
 ### MCMC for simple expon model (where age distrib of prevalence ~ beta distrib) ------------------
 ### peak of prevalence can change exponentially from yr to yr
 
-if (F) {
-fcn_exp_mod_simple_mcmc <- function(list_all_inputs,
-                                    n_length,
-                                    l_cov,
-                                    lower_bounds=NA,
-                                    upper_bounds=NA,
-                                    sd_scale_factor=NA,
-                                    step_size_vect=NA,
-                                    print_every_nth=list(all_T_F=F,all=100,
-                                                         accept_T_F=T,accept_n=5,
-                                                         acc_val=F),
-                                    trunc_alg="rejection") {
-
-  llh_vals <- c(); l_array_acc <- list(); acc_rate <- c()
-  datafr_array_acc <- data.frame(matrix(NA,nrow = n_length,ncol = length(list_all_inputs$fitting_array)))
-  # l_vartypes <- unique(gsub("[0-9]","",names(list_all_inputs$fitting_array)))
-  names_fitting_array <- names(list_all_inputs$fitting_array)
-  adapt_scaling_val <- 1
-
-  for (k_mcmc in 1:n_length) {
-    # print(k_mcmc)
-    if (k_mcmc==1) {
-      # first iteration
-      k_acc = 0
-      llh_vals[k_mcmc] <- fcn_exp_mod_LLH(fit_array = list_all_inputs$fitting_array,
-                                          names_fit_array=names(list_all_inputs$fitting_array),
-                                          cntr_names = names(list_all_inputs$l_cntr_spec_params),
-                                          ets_data = list_all_inputs$ETS_time_since_entry_imm,
-                                          joint_params = list_all_inputs$joint_CoB_UK_params,
-                                          fixed_pars=list_all_inputs$fixed_pars)
-      llh_last_acc <- llh_vals[k_mcmc]
-      fitting_array_acc <- list_all_inputs$fitting_array
-    } else {
-      # k_mcmc>1 iterations
-
-      if (list_all_inputs$l_adapt$adapt_T_F & k_acc > list_all_inputs$l_adapt$start ) {
-        epsilon = min(list_all_inputs$l_adapt$epsilon, 1/sqrt(k_mcmc))  # Decreasing but not too small
-        #
-        adapt_scaling_val <- exp( log(adapt_scaling_val) +
-                      ((1-epsilon)^k_mcmc)*( acc_rate[k_acc-1] -
-                                                        list_all_inputs$l_adapt$exp_acc_rate) )
-        adapt_scaling_val <- min(c(list_all_inputs$l_adapt$max_scaling,adapt_scaling_val))
-        # if (k_mcmc %% print_every_nth$all==0) { print(adapt_scaling_val) }
-      }
-
-      # print(paste0("k_mcmc=",k_mcmc))
-      # print(paste0("dim=",dim(diag((step_size_vect)^2)*adapt_scaling_val) ))
-      # print(paste0("length_mean=",length(fitting_array_acc)))
-
-      # generate prop distrib w/o covariance
-      if (all(is.na(lower_bounds))) {
-        def_var_term <- rnorm(n=length(fitting_array_acc),
-                                    mean = fitting_array_acc, sd = step_size_vect*adapt_scaling_val) } else {
-        def_var_term <- as.numeric(rtmvnorm(n=1, mean=as.numeric(fitting_array_acc),
-                                   sigma=diag((step_size_vect)^2)*adapt_scaling_val,
-                                   lower = lower_bounds,
-                                   upper = upper_bounds, algorithm = trunc_alg))
-        # print(fitting_array_prop); print(k_acc)
-                                    }
-      # proposal distrib
-      # BEFORE starting to use covariance matrix
-      if (k_acc <= l_cov$cov_matr_start+l_cov$cov_shift) {
-        # print(def_var_term)
-        fitting_array_prop <- def_var_term
-
-      } else {
-        # use covariance matrix
-
-        # no lower bounds
-        if (all(is.na(lower_bounds))) {
-          if (k_acc==(l_cov$cov_matr_start+l_cov$cov_shift)) {print("Covar matrix switched on.")}
-          cov_term <- cov_weight*mvrnorm(mu=fitting_array_acc,
-                            Sigma = cov(datafr_array_acc[l_cov$cov_start:k_acc,])*adapt_scaling_val )
-        } else {
-          cov_matrix <- cov(datafr_array_acc[l_cov$cov_matr_start:k_acc,])
-          l_cov_sep <- list()
-          for (k_var in 1:length(l_cov$l_vartypes)) {
-            cov_matr_sub <- cov_matrix[grepl(l_cov$l_vartypes[k_var],names_fitting_array),
-                       grepl(l_cov$l_vartypes[k_var],names_fitting_array)]
-
-            l_cov_sep[[k_var]] <- c(rtmvnorm(n=1,
-                      mean=fitting_array_acc[grepl(l_cov$l_vartypes[k_var],names_fitting_array)],
-                      sigma=cov_matr_sub*adapt_scaling_val,
-                      lower=lower_bounds[grepl(l_cov$l_vartypes[k_var],names_fitting_array)],
-                      upper=upper_bounds[grepl(l_cov$l_vartypes[k_var],names_fitting_array)],
-                      algorithm=trunc_alg) )
-            names(l_cov_sep[[k_var]]) <- grep(l_cov$l_vartypes[k_var],
-                                              names_fitting_array,value=T)
-          }
-          # print(l_cov_sep)
-          cov_term <- as.numeric(unlist(l_cov_sep)[names_fitting_array])
-          # print(cov_term)
-
-        }
-        # exp( log(scaling) + ((1 - list_all_inputs$l_adapt$epsilon)^k)*( acc_rate[k_acc-1] -
-        #       list_all_inputs$l_adapt$exp_acc_rate) )
-        fitting_array_prop <- (1-l_cov$cov_weight)*def_var_term + l_cov$cov_weight*cov_term
-      }
-
-      # if (all(is.na(step_size_vect))) {step_size_vect <- fitting_array_acc*sd_scale_factor }
-
-      # likelihood of proposal distrib
-      llh_k <- fcn_exp_mod_LLH(fit_array = fitting_array_prop,
-                               names_fit_array=names(list_all_inputs$fitting_array),
-                               cntr_names = names(list_all_inputs$l_cntr_spec_params),
-                               ets_data = list_all_inputs$ETS_time_since_entry_imm,
-                               joint_params = list_all_inputs$joint_CoB_UK_params,
-                               fixed_pars=list_all_inputs$fixed_pars)
-
-      if (print_every_nth$all_T_F & (k_mcmc %% print_every_nth$all == 0)) { print(k_mcmc) }
-
-      # print(paste0("new prob:",llh_k,", last prob: ",llh_last_acc))
-
-      # ACCEPT PROPOSAL?
-        if (log(runif(1)) < llh_k - llh_last_acc) { # log(runif(1)) < llh_prop - llh_last_acc
-          k_acc <- k_acc+1; fitting_array_acc <- fitting_array_prop
-          llh_last_acc <- llh_k
-          llh_vals[k_acc] <- llh_k
-          acc_rate[k_acc] <- k_acc/k_mcmc
-          # print scaling
-          if (k_acc > list_all_inputs$l_adapt$start) {
-            print(paste0("adapt_scaling_val=",signif(adapt_scaling_val,2)))    }
-
-          l_array_acc[[k_acc]] <- fitting_array_acc
-          datafr_array_acc[k_acc,] <- l_array_acc[[k_acc]]
-
-          if (print_every_nth$accept_T_F) {
-            if (k_acc %% print_every_nth$accept_n == 0) {
-              print(paste0("r_acc=",signif(k_acc/k_mcmc,2),"|n=",k_mcmc,"|","LLH=",signif(llh_k)))
-              # print(paste0("LLH=",signif(llh_k)))
-              if (print_every_nth$acc_val) {print(signif(fitting_array_acc,3))}
-            }
-          } # print
-
-        } # accepted proposal distrib
-
-    }
-  }
-
-  datafr_array_acc <- datafr_array_acc[1:k_acc,] %>% # as.data.frame(do.call(rbind, l_array_acc)) %>%
-    setNames(names(list_all_inputs$fitting_array)) %>%
-    rownames_to_column(var = "n_it") %>%
-    mutate(n_it=as.numeric(n_it),
-           LLH=llh_vals,accept_rate=acc_rate)
-
-  return(datafr_array_acc)
-
-}
-}
+# if (F) {
+# fcn_exp_mod_simple_mcmc <- function(list_all_inputs,
+#                                     n_length,
+#                                     l_cov,
+#                                     lower_bounds=NA,
+#                                     upper_bounds=NA,
+#                                     sd_scale_factor=NA,
+#                                     step_size_vect=NA,
+#                                     print_every_nth=list(all_T_F=F,all=100,
+#                                                          accept_T_F=T,accept_n=5,
+#                                                          acc_val=F),
+#                                     trunc_alg="rejection") {
+# 
+#   llh_vals <- c(); l_array_acc <- list(); acc_rate <- c()
+#   datafr_array_acc <- data.frame(matrix(NA,nrow = n_length,ncol = length(list_all_inputs$fitting_array)))
+#   # l_vartypes <- unique(gsub("[0-9]","",names(list_all_inputs$fitting_array)))
+#   names_fitting_array <- names(list_all_inputs$fitting_array)
+#   adapt_scaling_val <- 1
+# 
+#   for (k_mcmc in 1:n_length) {
+#     # print(k_mcmc)
+#     if (k_mcmc==1) {
+#       # first iteration
+#       k_acc = 0
+#       llh_vals[k_mcmc] <- fcn_exp_mod_LLH(fit_array = list_all_inputs$fitting_array,
+#                                           names_fit_array=names(list_all_inputs$fitting_array),
+#                                           cntr_names = names(list_all_inputs$l_cntr_spec_params),
+#                                           ets_data = list_all_inputs$ETS_time_since_entry_imm,
+#                                           joint_params = list_all_inputs$joint_CoB_UK_params,
+#                                           fixed_pars=list_all_inputs$fixed_pars)
+#       llh_last_acc <- llh_vals[k_mcmc]
+#       fitting_array_acc <- list_all_inputs$fitting_array
+#     } else {
+#       # k_mcmc>1 iterations
+# 
+#       if (list_all_inputs$l_adapt$adapt_T_F & k_acc > list_all_inputs$l_adapt$start ) {
+#         epsilon = min(list_all_inputs$l_adapt$epsilon, 1/sqrt(k_mcmc))  # Decreasing but not too small
+#         #
+#         adapt_scaling_val <- exp( log(adapt_scaling_val) +
+#                       ((1-epsilon)^k_mcmc)*( acc_rate[k_acc-1] -
+#                                                         list_all_inputs$l_adapt$exp_acc_rate) )
+#         adapt_scaling_val <- min(c(list_all_inputs$l_adapt$max_scaling,adapt_scaling_val))
+#         # if (k_mcmc %% print_every_nth$all==0) { print(adapt_scaling_val) }
+#       }
+# 
+#       # print(paste0("k_mcmc=",k_mcmc))
+#       # print(paste0("dim=",dim(diag((step_size_vect)^2)*adapt_scaling_val) ))
+#       # print(paste0("length_mean=",length(fitting_array_acc)))
+# 
+#       # generate prop distrib w/o covariance
+#       if (all(is.na(lower_bounds))) {
+#         def_var_term <- rnorm(n=length(fitting_array_acc),
+#                                     mean = fitting_array_acc, sd = step_size_vect*adapt_scaling_val) } else {
+#         def_var_term <- as.numeric(rtmvnorm(n=1, mean=as.numeric(fitting_array_acc),
+#                                    sigma=diag((step_size_vect)^2)*adapt_scaling_val,
+#                                    lower = lower_bounds,
+#                                    upper = upper_bounds, algorithm = trunc_alg))
+#         # print(fitting_array_prop); print(k_acc)
+#                                     }
+#       # proposal distrib
+#       # BEFORE starting to use covariance matrix
+#       if (k_acc <= l_cov$cov_matr_start+l_cov$cov_shift) {
+#         # print(def_var_term)
+#         fitting_array_prop <- def_var_term
+# 
+#       } else {
+#         # use covariance matrix
+# 
+#         # no lower bounds
+#         if (all(is.na(lower_bounds))) {
+#           if (k_acc==(l_cov$cov_matr_start+l_cov$cov_shift)) {print("Covar matrix switched on.")}
+#           cov_term <- cov_weight*mvrnorm(mu=fitting_array_acc,
+#                             Sigma = cov(datafr_array_acc[l_cov$cov_start:k_acc,])*adapt_scaling_val )
+#         } else {
+#           cov_matrix <- cov(datafr_array_acc[l_cov$cov_matr_start:k_acc,])
+#           l_cov_sep <- list()
+#           for (k_var in 1:length(l_cov$l_vartypes)) {
+#             cov_matr_sub <- cov_matrix[grepl(l_cov$l_vartypes[k_var],names_fitting_array),
+#                        grepl(l_cov$l_vartypes[k_var],names_fitting_array)]
+# 
+#             l_cov_sep[[k_var]] <- c(rtmvnorm(n=1,
+#                       mean=fitting_array_acc[grepl(l_cov$l_vartypes[k_var],names_fitting_array)],
+#                       sigma=cov_matr_sub*adapt_scaling_val,
+#                       lower=lower_bounds[grepl(l_cov$l_vartypes[k_var],names_fitting_array)],
+#                       upper=upper_bounds[grepl(l_cov$l_vartypes[k_var],names_fitting_array)],
+#                       algorithm=trunc_alg) )
+#             names(l_cov_sep[[k_var]]) <- grep(l_cov$l_vartypes[k_var],
+#                                               names_fitting_array,value=T)
+#           }
+#           # print(l_cov_sep)
+#           cov_term <- as.numeric(unlist(l_cov_sep)[names_fitting_array])
+#           # print(cov_term)
+# 
+#         }
+#         # exp( log(scaling) + ((1 - list_all_inputs$l_adapt$epsilon)^k)*( acc_rate[k_acc-1] -
+#         #       list_all_inputs$l_adapt$exp_acc_rate) )
+#         fitting_array_prop <- (1-l_cov$cov_weight)*def_var_term + l_cov$cov_weight*cov_term
+#       }
+# 
+#       # if (all(is.na(step_size_vect))) {step_size_vect <- fitting_array_acc*sd_scale_factor }
+# 
+#       # likelihood of proposal distrib
+#       llh_k <- fcn_exp_mod_LLH(fit_array = fitting_array_prop,
+#                                names_fit_array=names(list_all_inputs$fitting_array),
+#                                cntr_names = names(list_all_inputs$l_cntr_spec_params),
+#                                ets_data = list_all_inputs$ETS_time_since_entry_imm,
+#                                joint_params = list_all_inputs$joint_CoB_UK_params,
+#                                fixed_pars=list_all_inputs$fixed_pars)
+# 
+#       if (print_every_nth$all_T_F & (k_mcmc %% print_every_nth$all == 0)) { print(k_mcmc) }
+# 
+#       # print(paste0("new prob:",llh_k,", last prob: ",llh_last_acc))
+# 
+#       # ACCEPT PROPOSAL?
+#         if (log(runif(1)) < llh_k - llh_last_acc) { # log(runif(1)) < llh_prop - llh_last_acc
+#           k_acc <- k_acc+1; fitting_array_acc <- fitting_array_prop
+#           llh_last_acc <- llh_k
+#           llh_vals[k_acc] <- llh_k
+#           acc_rate[k_acc] <- k_acc/k_mcmc
+#           # print scaling
+#           if (k_acc > list_all_inputs$l_adapt$start) {
+#             print(paste0("adapt_scaling_val=",signif(adapt_scaling_val,2)))    }
+# 
+#           l_array_acc[[k_acc]] <- fitting_array_acc
+#           datafr_array_acc[k_acc,] <- l_array_acc[[k_acc]]
+# 
+#           if (print_every_nth$accept_T_F) {
+#             if (k_acc %% print_every_nth$accept_n == 0) {
+#               print(paste0("r_acc=",signif(k_acc/k_mcmc,2),"|n=",k_mcmc,"|","LLH=",signif(llh_k)))
+#               # print(paste0("LLH=",signif(llh_k)))
+#               if (print_every_nth$acc_val) {print(signif(fitting_array_acc,3))}
+#             }
+#           } # print
+# 
+#         } # accepted proposal distrib
+# 
+#     }
+#   }
+# 
+#   datafr_array_acc <- datafr_array_acc[1:k_acc,] %>% # as.data.frame(do.call(rbind, l_array_acc)) %>%
+#     setNames(names(list_all_inputs$fitting_array)) %>%
+#     rownames_to_column(var = "n_it") %>%
+#     mutate(n_it=as.numeric(n_it),
+#            LLH=llh_vals,accept_rate=acc_rate)
+# 
+#   return(datafr_array_acc)
+# 
+# }
+# }
 
 # with lower/upper bounds
 # corr_term <- diag(ncol(datafr_array_acc))*1/1e3

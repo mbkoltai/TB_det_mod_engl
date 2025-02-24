@@ -7,23 +7,23 @@
 # load country-specific params into the list `l_cntr_spec_params`
 # should we use an initial condition for 1975?
 # should census data of 1981 be adjusted by subtracting 1975-1980 immigration
-if (F) {
-flag_init_cond=F; flag_init_cond_corr=F
-all_adj_params <- c("p_F",             # 1
-                    "sigma_F",           # 2
-                    "slowprogr_baseval", # 3
-                    "slow_progr_expdep", # 4
-                    "k_recov",           # 5
-                    "k_TB_death",        # 6
-                    "foi_uk",            # 7-10
-                    "foi_cob"          # 11-14
-                    )
-fit_param_names <- grep("p_F|sigma|slow_progr_expdep|foi",all_adj_params,value=T) # |foi
-# shld params be re-created or loaded from file?
-create_params_from_scratch=F
-# create params
-source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
-}
+# if (F) {
+# flag_init_cond=F; flag_init_cond_corr=F
+# all_adj_params <- c("p_F",             # 1
+#                     "sigma_F",           # 2
+#                     "slowprogr_baseval", # 3
+#                     "slow_progr_expdep", # 4
+#                     "k_recov",           # 5
+#                     "k_TB_death",        # 6
+#                     "foi_uk",            # 7-10
+#                     "foi_cob"          # 11-14
+#                     )
+# fit_param_names <- grep("p_F|sigma|slow_progr_expdep|foi",all_adj_params,value=T) # |foi
+# # shld params be re-created or loaded from file?
+# create_params_from_scratch=F
+# # create params
+# source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
+# }
 
 # LOAD data inputs
 # save(l_data,l_cntr_spec_params,joint_CoB_UK_params,ETS_time_since_entry_imm,
@@ -48,11 +48,10 @@ map_chr(l_cntr_spec_params, pluck, "assumed_imm_flow")
 l_cntr_spec_params <- fcn_check_set_emigr_matr(
   joint_pars = joint_CoB_UK_params,
   l_cntr_spec = l_cntr_spec_params)
-
-
-# plot(abs(diag(l_cntr_spec_params$India$K_emigr))[
-#   1:with(joint_CoB_UK_params,n_age*(1+fast_emigr_dur/d_age))],
-#   type="b",ylab="annual leaving rate")
+# PLOT
+plot(abs(diag(l_cntr_spec_params$India$K_emigr))[
+  1:with(joint_CoB_UK_params,3+n_age*(fast_emigr_dur/d_age))],
+  type="b",ylab="annual leaving rate")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -60,13 +59,13 @@ l_cntr_spec_params <- fcn_check_set_emigr_matr(
 # SET MCMC params
 # LAST accepted iter from mcmc
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
-    niter=2e4,
+    niter=1e3,
     type=c("manual","last_mcmc")[2],
-    df_mcmc = if (exists("df_mcmc_params")) {df_mcmc_params} else {NA},
+    df_mcmc = if (exists("df_mcmc_params")) {tail(df_mcmc_params,500)} else {NA},
     prior_means=setNames( c( 0.2,0.2, 0.3,  rep(1e-4,4),  rep(1e-3,4) ),
                           unlist(lapply(joint_CoB_UK_params$fit_param_names,
                             function(x) if (grepl("foi_cob|foi_uk",x)) {rep(x,4)} else {x}) ) ),
-    # setNames( tail(df_mcmc_params[,l_mcmc_loop$fit_col_names],1),
+    # setNames( colMeans(tail(df_mcmc_params[,l_mcmc_loop$fit_col_names],200)),
     #        unlist(lapply(joint_CoB_UK_params$fit_param_names,
     #        function(x) if (grepl("foi_cob|foi_uk",x)) {rep(x,4)} else {x}) ) ),
     # as.numeric(unlist(l_singlerun_params[joint_CoB_UK_params$fit_param_names])),
@@ -94,6 +93,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN THE LOOP
+# linear or nonlin uk model? joint_CoB_UK_params$uk_nonlin_flag
 tic()
 df_mcmc_params <- fcn_run_mcmc(
                    # df_prev=df_mcmc_params, # NULL, # 
@@ -140,7 +140,7 @@ if (F){
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 55 # 3.3e3 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 150 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
@@ -155,7 +155,8 @@ with(list(n_step=10,
           n_r=nrow(df_mcmc_params)-l_mcmc_loop$n_burn_in), 
 lapply(0:(0.9*n_r/n_step), function(x)
 effectiveSize(as.mcmc(
-  df_mcmc_params[-(1:((x+1)*n_step+l_mcmc_loop$n_burn_in)),l_mcmc_loop$fit_col_names])) ) %>%
+  df_mcmc_params[-(1:((x+1)*n_step+l_mcmc_loop$n_burn_in)),
+                  l_mcmc_loop$fit_col_names])) ) %>%
   bind_rows() %>% 
   mutate(n_it=row_number()*n_step) %>%
   pivot_longer(!n_it) %>%
@@ -184,7 +185,8 @@ paste0(l_mcmc_loop$full_path,"ESS_plot.pdf") %>%
 
 # autocorrelation plot
 lapply(l_mcmc_loop$fit_col_names, function(x)
-          as.numeric((acf(df_mcmc_params[,x],plot=F))$acf)) %>%
+          as.numeric((acf(
+            df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),x],plot=F))$acf)) %>%
   bind_cols() %>% setNames(l_mcmc_loop$fit_col_names) %>%
   mutate(n_lag=row_number()) %>%
   pivot_longer(!n_lag) %>%

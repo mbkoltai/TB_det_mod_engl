@@ -151,6 +151,7 @@ l_singlerun_params$l_incid_age_tfrom_imm <- fcn_calc_joint_params_all_groups(
   nonlin_flag=T)
 toc()
 
+### ### ### ### ### ### ### ### ### ### ### ### 
 # run with and without FoI in the UK
 for (k_nm in c("uk_foi","no_uk_foi")) {
   if (!exists("l_comp")) {l_comp <- list() }
@@ -216,8 +217,8 @@ if (F) {
 # TSE or age-groups separately, dynamics by year
 
 local({
-  save_flag=T
-  sel_var=c("n_t_5yr","age")[1]
+  save_flag=F
+  sel_var=c("n_t_5yr","age")[2]
   y_log=F
   
 p <- left_join(
@@ -299,7 +300,8 @@ fcn_plot_joint_fit(sel_var=sel_plot_var,
                    list_incid_age_tfrom_imm=l_singlerun_params$l_incid_age_tfrom_imm,
                    joint_params=joint_CoB_UK_params,  
                    fit_params=l_singlerun_params,
-                   geomtext_yval = 0.7,hjust_val = -0.2,
+                   geomtext_yval=0.7,
+                   hjust_val = -0.2,
                    list_ets_data=l_data$l_ets_plot_multi_cntr, # l_ets_truncated 
                    list_cntr_spec_params=l_cntr_spec_params,
                    log_flag=F)
@@ -313,7 +315,7 @@ if (save_flag) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# simulate/plot ONE ETHNIC GROUP group -------------------
+# prevalences for immigr flows -------------------
 
 local({
 for (k_x in 1:4) {
@@ -392,7 +394,7 @@ if (T) {
 # w/ vs w/o UK infections
 
 local({
-  sel_var=c("n_t_5yr","age")[2]
+  sel_var=c("n_t_5yr","age")[1]
   sel_yrs <- c(2006,2008,2010,2012:2018)
   save_flag=T
   
@@ -527,7 +529,14 @@ local({
   
 p <- df_prop %>%
   mutate(n_t_5yr=ifelse(n_t_5yr %in% 70,"all",n_t_5yr),
-        n_t_5yr=factor(n_t_5yr,levels=unique(n_t_5yr))) %>%
+         n_t_5yr=factor(n_t_5yr,levels=unique(n_t_5yr))) %>%
+  group_by(year,n_t_5yr) %>%
+  mutate(prop_uk_acq_all=sum(uk_inf)/sum(uk_imp+uk_inf)) %>%
+  pivot_longer(c(prop_uk_acq_all,prop_uk_acq)) %>%
+  mutate(ethn=ifelse(name %in% "prop_uk_acq_all","all",ethn)) %>%
+  select(!c(uk_inf,uk_imp)) %>%
+  distinct() %>%
+  rename(prop_uk_acq=value) %>%
 ggplot(aes(x=year,y=prop_uk_acq,group = n_t_5yr,color=factor(n_t_5yr))) + 
   facet_wrap(~ethn) + 
   geom_line(linewidth=1) + geom_point(shape=21,alpha=1/2,size=2) +
