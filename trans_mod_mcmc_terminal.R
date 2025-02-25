@@ -7,6 +7,7 @@ options(dplyr.summarise.inform=FALSE)
 # # CMD LINE ARGS
 # nohup Rscript --vanilla trans_mod_mcmc_terminal.R \
 # create_params_flag=0 niter=20000 mcmc_type=1 \
+# cob_inf_model=2
 # inflow_IND=3 inflow_PAK=3 inflow_BGD=3 inflow_SSA=3 \
 # p_F_FIT_ON=1 sigma_F_FIT_ON=1 slow_progr_expdep_FIT_ON=1 foi_cob_FIT_ON=1 foi_uk_FIT_ON=1 \
 # p_F=0.156 sigma_F=0.112 slow_progr_expdep=0.292 \
@@ -21,7 +22,7 @@ options(dplyr.summarise.inform=FALSE)
 # print_freq_every_nth_acc=1 print_freq_every_nth_all_iter=10 \
 # flag_init_cond=0 flag_init_cond_corr=0 print_flags_acc=1 \
 # print_flags_rej=1 > \
-# output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const/logs/****.log 2>&1 &
+# output/inflow_progr_immigr/mcmc/logs/****.log 2>&1 &
 
 # print arguments
 command_arg_vals <- parse_args(commandArgs(trailingOnly=TRUE))
@@ -90,6 +91,7 @@ if (any( grepl("foi", names(joint_CoB_UK_params$fixed_param_vals) ) )) {
                                   as.numeric(init_guess[grepl("foi",names(init_guess))]))
     names(joint_CoB_UK_params$fixed_param_vals$foi_cob) <- names(l_cntr_spec_params)
 }
+
 
 # others
 non_foi_pars <- grep("foi",names(joint_CoB_UK_params$fixed_param_vals),value=T,invert = T)
@@ -195,7 +197,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     df_mcmc = NA,
     prior_means=init_guess_means,
     joint_params = joint_CoB_UK_params,
-    folder_path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/",
+    folder_path = "output/inflow_progr_immigr/mcmc/",
     cntr_names = names(l_cntr_spec_params),
     lower_lim_pars=NA,
     upper_lim_pars=c("p_F"=command_arg_vals[["p_F_uplim"]],
@@ -216,6 +218,15 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     	      "exp_acc_rate"=command_arg_vals[["exp_acc_rate"]],
 		        "start"=command_arg_vals[["adapt_start"]],
     		    "max_scaling"=command_arg_vals[["adapt_max_scaling"]]))
+
+# infections in CoB: modelled linearly or nonlin?
+if ( any(grepl("cob_inf_model",names(command_arg_vals))) ) {
+  if (cob_inf_model==2) {
+  joint_CoB_UK_params$uk_nonlin_flag=T} else {
+    joint_CoB_UK_params$uk_nonlin_flag=F
+  }
+}
+
 
 # preload covariance matrix
 if ( any(grepl("cov_matr_preload",names(command_arg_vals))) ) {
