@@ -2366,6 +2366,7 @@ fcn_calc_log_llh <- function(list_sol,
       sum(dbinom(x=round(prev_data$n_pos),
                 size=round(prev_data$n_test), 
                 prob=sim_preval[x,],log=T)) )))
+  
   if (any(is.nan(LLH_preval_dbinom))) {
     print(sim_preval[x,is.nan(LLH_preval_dbinom)])
   }
