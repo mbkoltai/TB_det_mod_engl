@@ -5,24 +5,26 @@ source("inflow_progr_immigr/functions/main_fcns.R")
 options(dplyr.summarise.inform=FALSE)
 
 # # CMD LINE ARGS
-# nohup Rscript --vanilla trans_mod_mcmc_terminal.R \
-# create_params_flag=0 niter=20000 mcmc_type=1 \
-# cob_inf_model=2
+# nohup Rscript --vanilla trans_mod_mcmc_terminal.R create_params_flag=0 \
+# niter=5e4 mcmc_type=1 cov_matr_preload=1 \
+# cob_model_nonlin=1 \
 # inflow_IND=3 inflow_PAK=3 inflow_BGD=3 inflow_SSA=3 \
-# p_F_FIT_ON=1 sigma_F_FIT_ON=1 slow_progr_expdep_FIT_ON=1 foi_cob_FIT_ON=1 foi_uk_FIT_ON=1 \
-# p_F=0.156 sigma_F=0.112 slow_progr_expdep=0.292 \
-# foi_IND=0.011 foi_PAK=0.007 foi_BGD=0.027 foi_SSA=0.012 \
-# foi_uk_scaling=0.1
-# slowprogr_baseval=1e-5 k_recov=0.5 k_TB_death=0 \
-# foi_sel_opt=1 \
-# krecov_lowlim=0.1 FOI_uplim=1 slowprogrexpdep_uplim=0.4 p_F_uplim=1 \
-# rel_step_size=0.02 exp_acc_rate=0.23 \
-# covar_use_flag=1 covar_start=2 covar_range=2 covar_def_weight=0.05 \
-# use_trunc_distrib=1 adapt_start=3 adapt_epsilon=1e-4 adapt_max_scaling=10 \
+# p_F_FIT_ON=1 sigma_F_FIT_ON=1 slow_progr_expdep_FIT_ON=1 \
+# foi_uk_FIT_ON=1 foi_cob_FIT_ON=1 \
+# p_F=0.255 sigma_F=0.306 slow_progr_expdep=0.44 \
+# foi_IND=0.00081 foi_PAK=0.0009 foi_BGD=0.0006 foi_SSA=0.0014 \
+# foi_uk_IND=1.20e-04 foi_uk_PAK=8.63e-05 foi_uk_BGD=9.33e-05 foi_uk_SSA=5.82e-06 \
+# slowprogr_baseval=1e-6 k_recov=0.5 k_TB_death=0 \
+# foi_sel_opt=1 slowprogrexpdep_uplim=0.5 p_F_uplim=1 \
+# rel_step_size=1e-2 \
+# exp_acc_rate=0.234 \
+# covar_use_flag=1 covar_start=100 covar_def_weight=0.01 \
+# use_trunc_distrib=1 \
+# adapt_start=3 adapt_epsilon=1e-4 adapt_max_scaling=10 \
 # print_freq_every_nth_acc=1 print_freq_every_nth_all_iter=10 \
-# flag_init_cond=0 flag_init_cond_corr=0 print_flags_acc=1 \
-# print_flags_rej=1 > \
-# output/inflow_progr_immigr/mcmc/logs/****.log 2>&1 &
+# flag_init_cond=0 flag_init_cond_corr=0 \
+# print_flags_acc=1 print_flags_rej=1 > \
+# output/inflow_progr_immigr/mcmc/logs/nonlin_test.log 2>&1 &
 
 # print arguments
 command_arg_vals <- parse_args(commandArgs(trailingOnly=TRUE))
@@ -220,8 +222,8 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     		    "max_scaling"=command_arg_vals[["adapt_max_scaling"]]))
 
 # infections in CoB: modelled linearly or nonlin?
-if ( any(grepl("cob_inf_model",names(command_arg_vals))) ) {
-  if (cob_inf_model==2) {
+if ( any(grepl("cob_model_nonlin",names(command_arg_vals))) ) {
+  if (cob_model_nonlin==1) {
   joint_CoB_UK_params$uk_nonlin_flag=T} else {
     joint_CoB_UK_params$uk_nonlin_flag=F
   }
@@ -268,8 +270,8 @@ df_mcmc_params <- fcn_run_mcmc(
 		print_freq_every_nth = c(command_arg_vals[["print_freq_every_nth_acc"]],
                            command_arg_vals[["print_freq_every_nth_all_iter"]]),
 		print_flags_acc_rej=c(ifelse(command_arg_vals[["print_flags_acc"]]==1,T,F),
-                        ifelse(command_arg_vals[["print_flags_rej"]]==1,T,F))
-)
+                        ifelse(command_arg_vals[["print_flags_rej"]]==1,T,F)),
+		rtmv_alg_type = "rejection" )
 
 ########################## ########################## ##########################
 ########################## ########################## ##########################
