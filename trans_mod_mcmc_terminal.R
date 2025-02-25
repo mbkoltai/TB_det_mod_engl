@@ -16,7 +16,7 @@ options(dplyr.summarise.inform=FALSE)
 # foi_IND=1e-3 foi_PAK=1e-3 foi_BGD=1e-3 foi_SSA=1e-3 \
 # foi_uk_IND=1e-3 foi_uk_PAK=1e-3 foi_uk_BGD=1e-3 foi_uk_SSA=1e-3 \
 # slowprogr_baseval=1e-6 k_recov=0.5 k_TB_death=0 \
-# fast_emigr_dur=7.5
+# fast_emigr_dur=7.5 \
 # foi_sel_opt=1 \
 # slowprogrexpdep_uplim=0.5 p_F_uplim=1 \
 # rel_step_size=1e-3 \
