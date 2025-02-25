@@ -136,7 +136,7 @@ joint_CoB_UK_params$vect_infness <- with(list(
 
 # for how long does ST emigration rate apply?
 # check if matrices consistent w/ scalar in joint...
-l_cntr_spec_params <- fcn_check_set_emigr_matr(
+l_cntr_spec_params <- fcn_check_set_fast_emigr_matr(
                             joint_pars = joint_CoB_UK_params,
                             l_cntr_spec = l_cntr_spec_params)
 

@@ -45,7 +45,7 @@ map_chr(l_cntr_spec_params, pluck, "assumed_imm_flow")
 
 # check/adjust duration of fast emigr
 # joint_CoB_UK_params$fast_emigr_dur <- 7.5
-l_cntr_spec_params <- fcn_check_set_emigr_matr(
+l_cntr_spec_params <- fcn_check_set_fast_emigr_matr(
   joint_pars = joint_CoB_UK_params,
   l_cntr_spec = l_cntr_spec_params)
 # PLOT
@@ -62,7 +62,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     niter=1e3,
     type=c("manual","last_mcmc")[2],
     df_mcmc = if (exists("df_mcmc_params")) {tail(df_mcmc_params,500)} else {NA},
-    prior_means=setNames( c( 0.2,0.2, 0.3,  rep(1e-4,4),  rep(1e-3,4) ),
+    prior_means=setNames( c( 0.2,0.3, 0.3,  rep(1e-3,4),  rep(1e-3,4) ),
                           unlist(lapply(joint_CoB_UK_params$fit_param_names,
                             function(x) if (grepl("foi_cob|foi_uk",x)) {rep(x,4)} else {x}) ) ),
     # setNames( colMeans(tail(df_mcmc_params[,l_mcmc_loop$fit_col_names],200)),
@@ -70,12 +70,12 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     #        function(x) if (grepl("foi_cob|foi_uk",x)) {rep(x,4)} else {x}) ) ),
     # as.numeric(unlist(l_singlerun_params[joint_CoB_UK_params$fit_param_names])),
     joint_params = joint_CoB_UK_params,
-    folder_path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/",
+    folder_path = "output/inflow_progr_immigr/mcmc/", # transmission_model/joint_fits/
     cntr_names = names(l_cntr_spec_params),
     upper_lim_pars = c("p_F"=1,"slow_progr_expdep"=0.5), # 
     lower_lim_pars = NA,
     unif_distr_max=c("foi_cob"=1,"foi_uk"=1,"p_F"=1,"slow_progr_expdep"=1,"sigma_F"=1),
-    l_step_size=list(sd_scale=1,rel_step_size_scalar=1/30),
+    l_step_size=list(sd_scale=1,rel_step_size_scalar=1e-2),
     # COVAR matrix
     l_covar=list(covar_use_flag=T,
                  block_covar=F,
@@ -103,7 +103,8 @@ df_mcmc_params <- fcn_run_mcmc(
                    list_data=l_data,
                    list_cntr_spec=l_cntr_spec_params,
                    print_freq_every_nth = c(1,10), # show every nth acc / rejected parsets
-                   print_flags_acc_rej=c(T,T))
+                   print_flags_acc_rej=c(T,T),
+                   rtmv_alg_type="rejection")
 toc()
 
 ########################## ########################## ##########################

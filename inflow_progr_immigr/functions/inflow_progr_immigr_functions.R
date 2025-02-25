@@ -1083,7 +1083,7 @@ fcn_create_l_mcmc <- function(fit_param_names,
                               list_prior_means) {
   
   list_mcmc <- list()
-  list_mcmc$folder_path <- paste0(folder_path,"foi_",foi_sel_opt,"/") 
+  list_mcmc$folder_path <- folder_path  # paste0(folder_path,"foi_",foi_sel_opt,"/") 
   # "output/inflow_progr_immigr/mcmc/joint_fits/"
   list_mcmc$foi_sel_opt <- foi_sel_opt # "const"
   list_mcmc$CoB_model_type <- CoB_model_type # joint_params$CoB_model_type
@@ -1286,7 +1286,8 @@ fcn_set_l_mcmc_all_param <- function(niter,
 fcn_prop_distrib_covar <- function(use_calc_cov,
                                    def_weight_scale,
                                    list_mcmc_loop,
-                                   list_int_mcmc) {
+                                   list_int_mcmc,
+                                   rtmv_alg_type) {
   
   if (list_mcmc_loop$l_covar$use_trunc_distrib) {
     # truncated distrib
@@ -1294,12 +1295,13 @@ fcn_prop_distrib_covar <- function(use_calc_cov,
     if ( !use_calc_cov ) {
       if (any(c(list_int_mcmc$covar_matr_mcmc)<0)) { message("negat values in covar matr") }
       
-      prop_distr <- (with(list_mcmc_loop, # exp
+      prop_distr <- with(list_mcmc_loop, # exp
                        rtmvnorm(n=1,
                                 mean=(as.numeric(list_int_mcmc$currentx)), # log
                                 sigma=l_adapt$scaling_fact*l_covar$covar_matr_def,
                                 lower=priors$param_lower_lims, # log(
-                                upper=priors$param_upper_lims) )) # log(
+                                upper=priors$param_upper_lims,
+                                algorithm=rtmv_alg_type) ) # 
       
     } else {
       # use calc covar matr
@@ -1316,12 +1318,14 @@ fcn_prop_distrib_covar <- function(use_calc_cov,
                               mean=as.numeric(list_int_mcmc$currentx), # log(
                               sigma=l_adapt$scaling_fact*l_covar$covar_matr_def,
                               lower=priors$param_lower_lims, # log(priors$param_lower_lims),
-                              upper=priors$param_upper_lims ) ) + # log(priors$param_upper_lims)
+                              upper=priors$param_upper_lims,
+                              algorithm=rtmv_alg_type) ) + # ,algorithm="gibbs"
                          (1-cov_baseline)*(rtmvnorm(n=1, # exp
                            mean=as.numeric(list_int_mcmc$currentx), # log()
                            sigma=l_adapt$scaling_fact*list_int_mcmc$covar_matr_mcmc,
                            lower=priors$param_lower_lims, # log(
-                           upper=priors$param_upper_lims)) ) # log(
+                           upper=priors$param_upper_lims,
+                           algorithm=rtmv_alg_type)) ) # ,algorithm="gibbs"
       
     }
     
@@ -1533,7 +1537,8 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # create an initial guess (for stationary solution) from a given force of infection
 
-fcn_init_guess_from_FoI <- function(joint_pars,foi_cob_val=NA) {
+fcn_init_guess_from_FoI <- function(joint_pars,
+                                    foi_cob_val=NA) {
   
   if (is.null(joint_pars$foi_cob)) {
     joint_pars$foi_cob <- c(joint_pars,foi_cob=foi_cob_val)
@@ -1598,8 +1603,8 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
     l_alg_sol$birth_rate <- ann_births_from1950[imm_flow_sim_start_yr-agestr_data_start_yr+1]
     l_alg_sol$death_rate  <- c(m_CoB_deaths_by_age[imm_flow_sim_start_yr-agestr_data_start_yr+1,])
     
-    stat_pop_init <- c( -solve(l_alg_sol$K_age_CoB - diag(l_alg_sol$death_rate)) %*% c(
-                        l_alg_sol$birth_rate, rep(0,n_age-1)) )
+    stat_pop_init <- c( solve(l_alg_sol$K_age_CoB - diag(l_alg_sol$death_rate)) %*% c(
+                        -l_alg_sol$birth_rate, rep(0,n_age-1)) )
     init_guess <- unlist( lapply(1:length(init_guess_exp), 
                                  function(x) stat_pop_init*init_guess_exp[[x]]) )
     # this is the solution for stationary pop struct; we need to use it as %s to 1975 age structure
@@ -1797,10 +1802,13 @@ run_joint_alg_dde_nonlin_model <- function(l_pop_params, model_type="dde") {
     l_alg_sol$birth_rate <- ann_births_from1950[imm_flow_sim_start_yr-agestr_data_start_yr+1]
     l_alg_sol$death_rate  <- c(m_CoB_deaths_by_age[imm_flow_sim_start_yr-agestr_data_start_yr+1,])
     
-    stat_pop_init <- c( -solve(l_alg_sol$K_age_CoB + diag(-l_alg_sol$death_rate)) %*% c(
-                        l_alg_sol$birth_rate, rep(0,n_age-1)) )
+    stat_pop_init <- c( solve(l_alg_sol$K_age_CoB - diag(l_alg_sol$death_rate)) %*% c(
+                        -l_alg_sol$birth_rate, rep(0,n_age-1)) )
+    
     init_guess <- unlist( lapply(1:length(init_guess_exp), 
                                  function(x) stat_pop_init*init_guess_exp[[x]]) )
+    # print((init_guess_exp))
+    
     # this is the solution for stationary pop struct; we need to use it as %s to 1975 age structure
     # need to round bc some solutions can contain v small negative values 
     # (-10e-10 etc, so these are effectively 0s)
@@ -1960,13 +1968,13 @@ run_joint_alg_dde_nonlin_model <- function(l_pop_params, model_type="dde") {
       
       
       # use sparse matrices!
-      N_dom <- rowSums(matrix(Sdom_vect+Lsdom_vect+Lfdom_vect+Idom_vect+Rdom_vect,nrow=n_age))
+      N_dom <- rowSums(matrix(Sdom_vect+Lsdom_vect+Lfdom_vect+Idom_vect+Rdom_vect,
+                              nrow=n_age))
       if (sum(N_dom)==0) {
           I_dom_prev <- rep(0,n_age) } else {
           I_dom_prev <- rowSums(matrix(Idom_vect,nrow=n_age))/N_dom
       }
-      # print(length(N_dom))
-      # print(length(I_dom_prev))
+      
       lambda_vect <- rep(c(cont_matr_uk %*% I_dom_prev),n_dim/n_age)
       # if (t_k<=10) {
       #   print("S"); print(round(sum(Sdom_vect)))
@@ -1987,7 +1995,6 @@ run_joint_alg_dde_nonlin_model <- function(l_pop_params, model_type="dde") {
                              diag_K_death + diag_K_progr_fast)*Lfdom_vect ) + 
                     p_F*foi_uk*Sdom_vect*lambda_vect
       # S compartment
-      
       dSdom_dt <- inflow_S_volume + as.numeric( K_age_sparse %*% Sdom_vect + 
                           (K_emigr_scalefact*diag_K_emigr + 
                              diag_K_death - foi_uk*lambda_vect)*Sdom_vect )
@@ -1996,7 +2003,8 @@ run_joint_alg_dde_nonlin_model <- function(l_pop_params, model_type="dde") {
                           (K_emigr_scalefact*diag_K_emigr + 
                              diag_K_death )*Idom_vect -
                               diag_K_progr_fast*Lfdom_vect -
-                              diag_K_progr_slow*Lsdom_vect )
+                              diag_K_progr_slow*Lsdom_vect -
+                              k_recov*Idom_vect)
       # R compartment
       dRdom_dt <- inflow_R_volume + as.numeric( K_age_sparse %*% Rdom_vect + 
                           (K_emigr_scalefact*diag_K_emigr + 
@@ -2156,7 +2164,7 @@ fcn_matrix_to_df_incid_age_tfrom_imm <- function(model_output,
 # check if fast emigr duration in joint_params and 
 # emigration matrices in l_cntr.. are consistent
 
-fcn_check_set_emigr_matr <- function(joint_pars,l_cntr_spec) {
+fcn_check_set_fast_emigr_matr <- function(joint_pars,l_cntr_spec) {
   
   
   if ( with(joint_pars,fast_emigr_dur/d_age !=
@@ -2203,7 +2211,8 @@ fcn_check_set_emigr_matr <- function(joint_pars,l_cntr_spec) {
         with(joint_pars,
              seq_len(n_age*fast_emigr_dur/d_age))] <- with(joint_pars,
                rep(k_em_vals, fast_emigr_dur/d_age) ) 
-      }
+      } else { 
+        print("rates consistent w/ ST emigr duration") }
     }
     
     print(with(joint_pars, c(fast_emigr_dur/d_age,
@@ -2345,14 +2354,21 @@ fcn_calc_log_llh <- function(list_sol,
   m_cob_pop_age_struct <- matrix(unlist(lapply(1:n_age, function(x) 
                     		rowSums(list_sol$CoB_dyn_sol[,x+(0:4)*n_age]))),
 								          nrow=nrow(list_sol$CoB_dyn_sol))
-  Ls_preval <- (list_sol$CoB_dyn_sol[,n_age+(1:n_age)]/m_cob_pop_age_struct)[sim_sel_yrs,prev_data$age_bracket+1]
-  Lf_preval <- (list_sol$CoB_dyn_sol[,2*n_age+(1:n_age)]/m_cob_pop_age_struct)[sim_sel_yrs,prev_data$age_bracket+1]
+  Ls_preval <- (list_sol$CoB_dyn_sol[,n_age+(1:n_age)]/m_cob_pop_age_struct)[
+                      sim_sel_yrs,prev_data$age_bracket+1]
+  Lf_preval <- (list_sol$CoB_dyn_sol[,2*n_age+(1:n_age)]/m_cob_pop_age_struct)[
+                      sim_sel_yrs,prev_data$age_bracket+1]
   sim_preval <- Ls_preval + Lf_preval
   
   # LLHs
-  LLH_preval_dbinom = sum(unlist(lapply(1:nrow(sim_preval), function(x)
-      sum(dbinom(x = round(prev_data$n_pos),size=round(prev_data$n_test), 
-        prob=sim_preval[x,],log=T)) )))
+  LLH_preval_dbinom <- sum(unlist(lapply(1:nrow(sim_preval), function(x)
+      sum(dbinom(x=round(prev_data$n_pos),
+                size=round(prev_data$n_test), 
+                prob=sim_preval[x,],log=T)) )))
+  if (any(is.nan(LLH_preval_dbinom))) {
+    print(sim_preval[x,is.nan(LLH_preval_dbinom)])
+  }
+
   
   matrix_model <- fcn_reshape_modeloutput_matrix(
     model_output=list_sol$df_dom, 
@@ -3240,7 +3256,8 @@ fcn_run_mcmc <- function(df_prev=NULL,
                          print_freq_every_nth,
                          print_flags_acc_rej,
                          neg_val_cutoff=-1e-3,
-                         print_rounding=3) {
+                         print_rounding=3,
+                         rtmv_alg_type=c("gibbs","rejection")[1]) {
   
   list_ets_data <- list_data$l_ets_plot_multi_cntr
   
@@ -3353,7 +3370,8 @@ fcn_run_mcmc <- function(df_prev=NULL,
                                     def_weight_scale=exp(with(list_mcmc_params$l_covar,
                                       1-l_int_mcmc$k_acc/covar_start ) ),
                                     list_mcmc_loop=list_mcmc_params,
-                                    list_int_mcmc=l_int_mcmc)
+                                    list_int_mcmc=l_int_mcmc,
+                                    rtmv_alg_type=rtmv_alg_type)
       } else {
         # covar matrix not used (don't use this)
         l_int_mcmc$proposedx = rnorm(n=length(l_int_mcmc$currentx),
@@ -3683,11 +3701,10 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
     
   # list_fit_param$l_joint_fit_captions$log_flag=F
   list_fit_param$foi_opt = foi_opt
-  list_fit_param$full_path <- paste0(c("output/inflow_progr_immigr/manual_fits/foi_",
-                                  list_fit_param$foi_opt,"/",
+  list_fit_param$full_path <- paste0(c("output/inflow_progr_immigr/manual_fits/", # foi_
+                                  # list_fit_param$foi_opt,"/",
                                   gsub("\n","_",list_fit_param$l_joint_fit_captions$par_names),"/"),
                                   collapse="")
-  
   
   return(list_fit_param)
 }
