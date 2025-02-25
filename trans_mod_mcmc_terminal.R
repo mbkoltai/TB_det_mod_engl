@@ -1,7 +1,8 @@
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # load main functions
+load(file="inflow_progr_immigr/inputs.Rdata")
 source("inflow_progr_immigr/functions/main_fcns.R")
-
+source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 options(dplyr.summarise.inform=FALSE)
 
 # # CMD LINE ARGS
@@ -55,12 +56,12 @@ all_adj_params <- c("p_F",               # 1
   print("fit_param_names: "); print(fit_param_names)
   
   # create params from scratch (slow) or load them
-  create_params_from_scratch <- command_arg_vals[["create_params_flag"]]==1
+  # create_params_from_scratch <- command_arg_vals[["create_params_flag"]]==1
   
-  # load all params
-  source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
-
-  # message("global params loaded")
+  # # load all params
+  # source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
+  # load("inflow_progr_immigr/inputs.Rdata")
+  print("global params loaded")
   
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -105,9 +106,11 @@ print(unlist(joint_CoB_UK_params$fixed_param_vals))
 
 # emigration rates before 2004 same?
 if ("fast_emigr_pre2004_manual" %in% names(command_arg_vals)) {
-  joint_CoB_UK_params$fast_emigr_pre2004_manual <- (command_arg_vals[["fast_emigr_pre2004_manual"]]==1)
+  joint_CoB_UK_params$fast_emigr_pre2004_manual <- (
+            command_arg_vals[["fast_emigr_pre2004_manual"]]==1)
 if ("fast_emigr_pre2004_scalefact" %in% names(command_arg_vals)) {
-  joint_CoB_UK_params$fast_emigr_pre2004_scalefact <- command_arg_vals[["fast_emigr_pre2004_scalefact"]]
+  joint_CoB_UK_params$fast_emigr_pre2004_scalefact <- 
+    command_arg_vals[["fast_emigr_pre2004_scalefact"]]
   }
 } else {
   joint_CoB_UK_params$fast_emigr_pre2004_manual=F
@@ -126,7 +129,7 @@ for (k_inflow in paste0("inflow_", c("IND","PAK", "BGD", "SSA") ) ) {
                    "BGD"="Bangladesh","SSA"="Sub_Saharan_Africa")[[gsub("inflow_","",k_inflow)]]
     l_cntr_spec_params[[cntr_name]]$m_inflow_total_volumes <- fcn_linear_interp_matrix(
       mat=l_cntr_spec_params[[cntr_name]]$m_inflow_total_volumes,
-      n=with(joint_CoB_UK_params,imm_data_start_year-imm_flow_sim_start_yr)+1, 
+      n=with(joint_CoB_UK_params,min(all_immigr_sources$year)-imm_flow_sim_start_yr)+1,
       type=inflow_types[command_arg_vals[[k_inflow]]])
    # name
     l_cntr_spec_params[[cntr_name]]$assumed_imm_flow <- inflow_types[command_arg_vals[[k_inflow]]]
@@ -223,7 +226,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
 
 # infections in CoB: modelled linearly or nonlin?
 if ( any(grepl("cob_model_nonlin",names(command_arg_vals))) ) {
-  if (cob_model_nonlin==1) {
+  if (command_arg_vals[["cob_model_nonlin"]]==1) {
   joint_CoB_UK_params$uk_nonlin_flag=T} else {
     joint_CoB_UK_params$uk_nonlin_flag=F
   }
