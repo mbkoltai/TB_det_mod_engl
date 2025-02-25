@@ -140,7 +140,7 @@ if (F){
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 150 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 100 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)

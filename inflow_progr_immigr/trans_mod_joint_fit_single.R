@@ -124,7 +124,7 @@ if (F) {
     joint_param = joint_CoB_UK_params,
     cntr_names = names(l_cntr_spec_params),
     sel_opt=list("type"=c("last_n","range")[1],
-                  "n_sel"=100))
+                  "n_sel"=20))
 }
 
 # age-dependent infectiousness
@@ -446,7 +446,7 @@ p
 local({
   # sel_var_plot_x=c("age","n_t_5yr")[2]
   sel_var_plot_y=c("prop","n_inf")[2]
-  save_flag=T
+  save_flag=F
   
 df_plot <- lapply(c("age","n_t_5yr"), function(sel_var)
   lapply(1:length(l_comp), function(n_list_comp)
