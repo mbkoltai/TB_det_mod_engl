@@ -16,6 +16,7 @@ options(dplyr.summarise.inform=FALSE)
 # foi_IND=1e-3 foi_PAK=1e-3 foi_BGD=1e-3 foi_SSA=1e-3 \
 # foi_uk_IND=1e-3 foi_uk_PAK=1e-3 foi_uk_BGD=1e-3 foi_uk_SSA=1e-3 \
 # slowprogr_baseval=1e-6 k_recov=0.5 k_TB_death=0 \
+# fast_emigr_dur=7.5
 # foi_sel_opt=1 \
 # slowprogrexpdep_uplim=0.5 p_F_uplim=1 \
 # rel_step_size=1e-3 \
@@ -244,6 +245,18 @@ if (command_arg_vals[["cov_matr_preload"]]==1) {
 }
 }
 
+# emigration rates consistent with global settings
+if ( any(grepl("fast_emigr_dur",names(command_arg_vals))) ) {
+joint_CoB_UK_params$fast_emigr_dur <- command_arg_vals[["fast_emigr_dur"]]
+}
+
+l_cntr_spec_params <- fcn_check_set_fast_emigr_matr(
+  joint_pars = joint_CoB_UK_params,
+  l_cntr_spec = l_cntr_spec_params)
+
+
+print("joint_CoB_UK_params$fast_emigr_dur:")
+print(joint_CoB_UK_params$fast_emigr_dur)
 # message("l_mcmc_loop created")
 print("l_mcmc_loop$l_covar$block_covar:")
 print(l_mcmc_loop$l_covar$block_covar)
@@ -262,6 +275,8 @@ print(unlist(l_mcmc_loop$priors$means))
 ##
 print("l_mcmc_loop$priors$SD:")
 print(unlist(l_mcmc_loop$priors$SD))
+
+
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # RUN
