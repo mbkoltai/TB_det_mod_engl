@@ -6,18 +6,19 @@ source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 options(dplyr.summarise.inform=FALSE)
 
 # # CMD LINE ARGS
-# nohup Rscript --vanilla trans_mod_mcmc_terminal.R create_params_flag=0 \
-# niter=5e4 mcmc_type=1 cov_matr_preload=1 \
-# cob_model_nonlin=1 \
+# nohup Rscript --vanilla trans_mod_mcmc_terminal.R \
+# niter=100 \
+# mcmc_type=1 cov_matr_preload=0 cob_model_nonlin=1 \
 # inflow_IND=3 inflow_PAK=3 inflow_BGD=3 inflow_SSA=3 \
 # p_F_FIT_ON=1 sigma_F_FIT_ON=1 slow_progr_expdep_FIT_ON=1 \
 # foi_uk_FIT_ON=1 foi_cob_FIT_ON=1 \
-# p_F=0.255 sigma_F=0.306 slow_progr_expdep=0.44 \
-# foi_IND=0.00081 foi_PAK=0.0009 foi_BGD=0.0006 foi_SSA=0.0014 \
-# foi_uk_IND=1.20e-04 foi_uk_PAK=8.63e-05 foi_uk_BGD=9.33e-05 foi_uk_SSA=5.82e-06 \
+# p_F=0.2 sigma_F=0.3 slow_progr_expdep=0.3 \
+# foi_IND=1e-3 foi_PAK=1e-3 foi_BGD=1e-3 foi_SSA=1e-3 \
+# foi_uk_IND=1e-3 foi_uk_PAK=1e-3 foi_uk_BGD=1e-3 foi_uk_SSA=1e-3 \
 # slowprogr_baseval=1e-6 k_recov=0.5 k_TB_death=0 \
-# foi_sel_opt=1 slowprogrexpdep_uplim=0.5 p_F_uplim=1 \
-# rel_step_size=1e-2 \
+# foi_sel_opt=1 \
+# slowprogrexpdep_uplim=0.5 p_F_uplim=1 \
+# rel_step_size=1e-3 \
 # exp_acc_rate=0.234 \
 # covar_use_flag=1 covar_start=100 covar_def_weight=0.01 \
 # use_trunc_distrib=1 \

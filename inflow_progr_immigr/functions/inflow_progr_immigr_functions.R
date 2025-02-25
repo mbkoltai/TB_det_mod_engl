@@ -1970,8 +1970,9 @@ run_joint_alg_dde_nonlin_model <- function(l_pop_params, model_type="dde") {
       # use sparse matrices!
       N_dom <- rowSums(matrix(Sdom_vect+Lsdom_vect+Lfdom_vect+Idom_vect+Rdom_vect,
                               nrow=n_age))
-      if (sum(N_dom)==0) {
-          I_dom_prev <- rep(0,n_age) } else {
+      if (sum(N_dom,na.rm=T)==0) {
+          I_dom_prev <- rep(0,n_age) 
+          } else {
           I_dom_prev <- rowSums(matrix(Idom_vect,nrow=n_age))/N_dom
       }
       
