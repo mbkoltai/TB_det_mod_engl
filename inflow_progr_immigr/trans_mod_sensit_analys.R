@@ -1,3 +1,92 @@
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+
+ETS_time_since_entry_imm
+l_data$l_ets_plot_multi_cntr$India$df_ets_plot
+
+unique(ETS_time_since_entry_imm$eth)
+
+xx <- ETS_time_since_entry_imm %>%
+  uncount(2,.id = "id") %>% 
+  mutate(n=n/2,
+         age_split=age+(1-id)*0.5+1,
+         age_br=ceiling(age_split/2.5)) %>%
+   group_by(year,eth,timesinceent,age_br) %>%
+   summarise(n=sum(n),
+            age=mean(unique(age))) %>%
+  mutate(n=ifelse(age %% 2==0,ceiling(n),floor(n))) %>%
+  arrange(eth,year,age_br,age,timesinceent,n) %>%
+  mutate(age=)
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# plot ETS data (grouped into 5-yr brackets)
+local({
+  sel_var=c("age","n_t_5yr")[2]; save_flag=T
+p_ets <- with(l_data,
+  lapply(names(l_ets_plot_multi_cntr), function(x)
+    l_ets_plot_multi_cntr[[x]]$df_ets_plot %>% 
+      mutate(eth=x)) %>% bind_rows() %>%
+      group_by(eth,year,!!sym(sel_var)) %>%
+      summarise(value=sum(value,na.rm=T)) %>%
+    mutate(eth=gsub("_","-",eth),
+           eth=gsub("-Africa","\nAfrica",eth)) %>%
+  # bind_rows() %>%
+ggplot(aes(x=get(sel_var),y=value,group=1)) + 
+  facet_grid(eth~year,scales = "free_y") +
+  geom_point(alpha=1/5) + geom_line() +
+  xlab(ifelse(grepl("age",sel_var),"","time-since-entry")) + 
+  ylab("number of cases") + 
+  theme_bw() + joint_CoB_UK_params$standard_theme) + 
+  theme(strip.text = element_text(size=20))
+if (grepl("age",sel_var)) {
+  p_ets <- p_ets + scale_x_discrete(breaks=show_every_nth(n=4))
+}
+if (save_flag) {
+  paste0("output/ETS_plots/n_case_by_",sel_var,".pdf") %>% 
+    ggsave(width=48,height=22,units="cm") }
+p_ets
+})
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# PLOT w/o aggregation
+
+local({
+max_val=50; # sel_eth="India"; 
+save_flag=T
+  
+  sel_yrs=c(2006,2008,2010,2012,2014,2016,2018)
+  df_plot <- lapply(names(l_data$l_ets_plot_multi_cntr), 
+  function(x) l_data$l_ets_plot_multi_cntr[[x]]$df_ets_plot %>% 
+    mutate(eth=x) ) %>% bind_rows() %>%
+    # l_data$l_ets_plot_multi_cntr[[sel_eth]]$df_ets_plot %>%
+    mutate(n_t_5yr=ifelse(n_t_5yr>=max_val,paste0(max_val,"+"),as.character(n_t_5yr)),
+           n_t_5yr=factor(n_t_5yr,
+      levels=paste0((1:(max_val/5))*5,c(rep("",(max_val-1)/5),"+")))) %>%
+    group_by(eth,year,age,n_t_5yr) %>%
+    summarise(value=sum(value,na.rm = T)) %>%
+    mutate(value=ifelse(value==0,NA,value))
+  #
+  p <- df_plot %>%
+    filter(year %in% sel_yrs) %>%
+    mutate(eth=fcn_shorten_geogr_names(eth)) %>%
+  ggplot(aes(x=age,y=value,group=eth,color=eth)) +
+    facet_grid(n_t_5yr~year,scale="free_y") +
+    geom_line() + # 
+    geom_point(alpha=2/3,size=1,shape=21) + 
+    geom_point(data=df_plot %>% filter(year %in% sel_yrs) %>%
+        mutate(value=40), color=NA) +
+    scale_x_discrete(breaks=show_every_nth(n=3)) +
+    scale_y_continuous(limits=c(0,NA)) + # , expand = expansion(mult = c(0, 0.1))
+    xlab("") + ylab("number of cases") + labs(color="") +
+    theme_bw() + joint_CoB_UK_params$standard_theme 
+    # + theme(axis.text.y=element_text(size=12))
+  # 
+  if (save_flag) {
+    paste0("output/ETS_plots/n_case_year_TSE_","aggregfrom",max_val,".pdf") %>% # sel_eth,
+      ggsave(width=44,height=34,units="cm") }
+  p
+})
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # contact matrix rescaling for immigrants
 

@@ -3100,10 +3100,13 @@ fcn_reshape_modeloutput_matrix <- function(model_output,
   # first n_age*t_max cols = Ls, 2nd block = Lf
   # columns are: 1->36 age groups of given time since entry
    # L_s -> convert to incidence
-  mm_incid <- sweep(matrix(t(mm[,1:(param_list$n_dim)]),
+  mm_incid <- sweep(
+    matrix(t(
+      mm[,1:(param_list$n_dim)]),
                  ncol=param_list$n_age,byrow=T),2,
           param_list$sigma_S,"*") +
-    matrix(t(mm[,(1:(param_list$n_dim))+param_list$n_dim]), # L_f
+    matrix(t(
+      mm[,(1:(param_list$n_dim))+param_list$n_dim]), # L_f
            ncol=param_list$n_age,byrow=T)*param_list$sigma_F
   
   # add up in 5-yr age brackets
@@ -3195,14 +3198,14 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
            list_mcmc_loop$acc_params_signif, sep="",collapse=","), 
       "\n", "default: ", 
         fcn_shorten_geogr_names(fixed_par_names_string),",",
-      paste(c("inflowscale","FOIcovar"),"=",
-          c(scale_start_yr, !list_mcmc_loop$l_covar$block_covar), 
+      paste(c("inflowscale"),"=", # ,"FOIcovar"
+          c(scale_start_yr), # , !list_mcmc_loop$l_covar$block_covar
           sep="",collapse=","),", ",
-      paste0("pre1975imm:",unique(unlist(assumed_imm_flow))),", ",
+      paste0("pre1975imm:",unique(unlist(assumed_imm_flow))), # ", ",
         ifelse(fast_emigr_pre2004_manual,
                 paste0("pre2004em=",fast_emigr_pre2004_scalefact),""),
-      ifelse(length(unique(joint_par$vect_infness))==1,
-                  ",inf_unif",",inf_agedep"),
+      # ifelse(length(unique(joint_par$vect_infness))==1,
+      #             ",inf_unif",",inf_agedep"),
       paste0(",t_STem=",joint_par$fast_emigr_dur)
       )
       )

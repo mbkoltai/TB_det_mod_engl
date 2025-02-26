@@ -126,7 +126,7 @@ if (T) {
 if (F){
   # FILENAME
   Rdata_filename <- grep(pattern = "slowprog1e-06",
-       list.files(path = "output/inflow_progr_immigr/mcmc/transmission_model/joint_fits/foi_const", 
+       list.files(path = "output/inflow_progr_immigr/mcmc", 
              pattern=".Rdata",full.names=T),value=T)[3]
   # LOAD
   l_mcmc_loop$Rdata_filename <- Rdata_filename; rm(Rdata_filename)
@@ -141,7 +141,7 @@ if (F){
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 100 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 1e3 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
@@ -242,7 +242,7 @@ if (F) {
     ggsave(width=33,height=16,units="cm")
 }
 
-# FoIs: UK/CoB ratio
+# FoIs: UK/CoB ratio (not meaningful if UK is nonlin, but CoB is not)
 lapply(list(1:4,5:8), function(x) with(l_mcmc_loop, 
   colMeans(df_mcmc_params[-(1:n_burn_in),] %>%
       select(contains("foi")) )[x])) |> (\(x) x[[2]] / x[[1]])()
@@ -300,7 +300,7 @@ abline(h=c(0,23),col="red") #,ylim=c(0,1)  ,log="y"
 # correlations? scatter plots
 
 local({
-  log_flag=T
+  log_flag=F
   save_flag=F
   df_input <- with(l_mcmc_loop,
       df_mcmc_params[-(1:n_burn_in),fit_col_names] %>%

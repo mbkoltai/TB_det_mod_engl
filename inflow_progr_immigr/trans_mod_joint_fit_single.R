@@ -32,76 +32,6 @@ source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 
-# plot ETS data (grouped into 5-yr brackets)
-local({
-  sel_var=c("age","n_t_5yr")[2]; save_flag=T
-p_ets <- with(l_data,
-  lapply(names(l_ets_plot_multi_cntr), function(x)
-    l_ets_plot_multi_cntr[[x]]$df_ets_plot %>% 
-      mutate(eth=x)) %>% bind_rows() %>%
-      group_by(eth,year,!!sym(sel_var)) %>%
-      summarise(value=sum(value,na.rm=T)) %>%
-    mutate(eth=gsub("_","-",eth),
-           eth=gsub("-Africa","\nAfrica",eth)) %>%
-  # bind_rows() %>%
-ggplot(aes(x=get(sel_var),y=value,group=1)) + 
-  facet_grid(eth~year,scales = "free_y") +
-  geom_point(alpha=1/5) + geom_line() +
-  xlab(ifelse(grepl("age",sel_var),"","time-since-entry")) + 
-  ylab("number of cases") + 
-  theme_bw() + joint_CoB_UK_params$standard_theme) + 
-  theme(strip.text = element_text(size=20))
-if (grepl("age",sel_var)) {
-  p_ets <- p_ets + scale_x_discrete(breaks=show_every_nth(n=4))
-}
-if (save_flag) {
-  paste0("output/ETS_plots/n_case_by_",sel_var,".pdf") %>% 
-    ggsave(width=48,height=22,units="cm") }
-p_ets
-})
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# PLOT w/o aggregation
-
-local({
-max_val=50; # sel_eth="India"; 
-save_flag=T
-  
-  sel_yrs=c(2006,2008,2010,2012,2014,2016,2018)
-  df_plot <- lapply(names(l_data$l_ets_plot_multi_cntr), 
-  function(x) l_data$l_ets_plot_multi_cntr[[x]]$df_ets_plot %>% 
-    mutate(eth=x) ) %>% bind_rows() %>%
-    # l_data$l_ets_plot_multi_cntr[[sel_eth]]$df_ets_plot %>%
-    mutate(n_t_5yr=ifelse(n_t_5yr>=max_val,paste0(max_val,"+"),as.character(n_t_5yr)),
-           n_t_5yr=factor(n_t_5yr,
-      levels=paste0((1:(max_val/5))*5,c(rep("",(max_val-1)/5),"+")))) %>%
-    group_by(eth,year,age,n_t_5yr) %>%
-    summarise(value=sum(value,na.rm = T)) %>%
-    mutate(value=ifelse(value==0,NA,value))
-  #
-  p <- df_plot %>%
-    filter(year %in% sel_yrs) %>%
-    mutate(eth=fcn_shorten_geogr_names(eth)) %>%
-  ggplot(aes(x=age,y=value,group=eth,color=eth)) +
-    facet_grid(n_t_5yr~year,scale="free_y") +
-    geom_line() + # 
-    geom_point(alpha=2/3,size=1,shape=21) + 
-    geom_point(data=df_plot %>% filter(year %in% sel_yrs) %>%
-        mutate(value=40), color=NA) +
-    scale_x_discrete(breaks=show_every_nth(n=3)) +
-    scale_y_continuous(limits=c(0,NA)) + # , expand = expansion(mult = c(0, 0.1))
-    xlab("") + ylab("number of cases") + labs(color="") +
-    theme_bw() + joint_CoB_UK_params$standard_theme 
-    # + theme(axis.text.y=element_text(size=12))
-  # 
-  if (save_flag) {
-    paste0("output/ETS_plots/n_case_year_TSE_","aggregfrom",max_val,".pdf") %>% # sel_eth,
-      ggsave(width=44,height=34,units="cm") }
-  p
-})
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-
 # assign fitting params manually
 # if (F) {
   # l_singlerun_params <- fcn_add_caption_l_fit_param(
@@ -128,11 +58,11 @@ if (F) {
 }
 
 # age-dependent infectiousness
-if (!hasName(joint_CoB_UK_params,"vect_infness")) {
-joint_CoB_UK_params$vect_infness <- with(list(
-  xval=0:(joint_CoB_UK_params$n_age-1), ymin=1/20,x_half=8,k=4), 
-  ymin + (1-ymin)*((max(xval)^k+x_half^k)/max(xval)^k)*(xval^k)/(xval^k+x_half^k))
-}
+# if (!hasName(joint_CoB_UK_params,"vect_infness")) {
+# joint_CoB_UK_params$vect_infness <- with(list(
+#   xval=0:(joint_CoB_UK_params$n_age-1), ymin=1/20,x_half=8,k=4), 
+#   ymin + (1-ymin)*((max(xval)^k+x_half^k)/max(xval)^k)*(xval^k)/(xval^k+x_half^k))
+# }
 
 # for how long does ST emigration rate apply?
 # check if matrices consistent w/ scalar in joint...
@@ -154,12 +84,12 @@ toc()
 ### ### ### ### ### ### ### ### ### ### ### ### 
 # run with and without FoI in the UK
 for (k_nm in c("uk_foi","no_uk_foi")) {
-  if (!exists("l_comp")) {l_comp <- list() }
+  if (is.null(l_singlerun_params$l_comp)) {l_singlerun_params$l_comp <- list() }
   if (grepl("no",k_nm)) {
     ll <- l_singlerun_params; ll$foi_uk <- lapply(l_singlerun_params$foi_uk, "*", 0)
     } else { ll <- l_singlerun_params }
   
-  l_comp[[k_nm]] <- fcn_calc_joint_params_all_groups(
+  l_singlerun_params$l_comp[[k_nm]] <- fcn_calc_joint_params_all_groups(
     joint_params=joint_CoB_UK_params,
     fit_params=ll,
     list_cntr_spec_params=l_cntr_spec_params,
@@ -274,14 +204,15 @@ if (save_flag) {
 
 local({
 k_var=c("age","n_t_5yr")[1]
-save_flag=T
+save_flag=F
 fcn_plot_tsince_age_Ltype(
   list_singlerun_params = l_singlerun_params,
   sel_var = k_var,
   l_ets_data = l_data$l_ets_plot_multi_cntr,
   cntr_names = names(l_cntr_spec_params),
-  plot_opts = list(standard_theme=joint_CoB_UK_params$standard_theme,
-    point_alpha_val=1/3,point_size=1) )
+  plot_opts = list(point_alpha_val=1/3,
+    standard_theme=joint_CoB_UK_params$standard_theme,
+    int_size=1) )
 
 if (save_flag) {
   paste0( l_singlerun_params$full_path,
@@ -290,6 +221,7 @@ if (save_flag) {
   }
 })
 
+########################## ########################## ##########################
 ########################## ########################## ##########################
 # LINE PLOT
 
@@ -396,19 +328,20 @@ if (T) {
 local({
   sel_var=c("n_t_5yr","age")[1]
   sel_yrs <- c(2006,2008,2010,2012:2018)
-  save_flag=T
+  save_flag=F
   
-p <- lapply(1:length(l_comp), function(n_list_comp) 
+p <- with(l_singlerun_params,
+  lapply(1:length(l_comp), function(n_list_comp) 
               lapply(1:length(l_comp[[n_list_comp]]), # l_incid_age_tfrom_imm
          function(n_df) 
            data.frame(l_comp[[n_list_comp]][[n_df]]$result,
                       ethn=names(l_comp[[n_list_comp]])[n_df], # $l_incid_age_tfrom_imm
-                      fit_type=names(l_comp)[n_list_comp]) ) %>% 
+                      fit_type=names(l_comp)[n_list_comp]) )  %>% 
     bind_rows() %>%
     filter(year %in% sel_yrs) %>% # 
     group_by(ethn,year,!!sym(sel_var),fit_type) %>% # age
     summarise(value=sum(value)) %>%
-    mutate(ethn=fcn_shorten_geogr_names(ethn) )  ) %>%
+    mutate(ethn=fcn_shorten_geogr_names(ethn) )  ) ) %>%
     bind_rows() %>%
     mutate(fit_type=gsub("no_","no ",gsub("uk_foi","UK infections",fit_type))) %>%
 ggplot(aes(x=get(sel_var),y=value)) + 
@@ -449,17 +382,17 @@ local({
   save_flag=F
   
 df_plot <- lapply(c("age","n_t_5yr"), function(sel_var)
-  lapply(1:length(l_comp), function(n_list_comp)
+  with(l_singlerun_params, lapply(1:length(l_comp), function(n_list_comp)
     lapply(1:length(l_comp[[n_list_comp]]), # $l_incid_age_tfrom_imm
          function(n_df) data.frame(
-           l_comp[[n_list_comp]][[n_df]]$result, # $l_incid_age_tfrom_imm
+           l_singlerun_params$l_comp[[n_list_comp]][[n_df]]$result, # $l_incid_age_tfrom_imm
            ethn=names(l_comp[[n_list_comp]])[n_df],
            fit_type=names(l_comp)[n_list_comp]) ) %>%
     bind_rows() %>%
     filter(year %in% 2006:2018) %>% #
     group_by(ethn,year,!!sym(sel_var),fit_type) %>%
     summarise(value=sum(value)) %>%
-    mutate(ethn=fcn_shorten_geogr_names(ethn) ) ) %>%
+    mutate(ethn=fcn_shorten_geogr_names(ethn) ) )) %>%
   bind_rows() %>%
   group_by(ethn,year,!!sym(sel_var)) %>%
     summarise(value_uk_inf=value[!grepl("no",fit_type)]-value[grepl("no",fit_type)],
@@ -510,11 +443,11 @@ local({
   # all cases or only TSE < 5, 10..
   
   df_prop <- lapply(c(5,10,30,70), function(x_tse)
-    lapply(names(l_comp$uk_foi), function(x)
-  with(list(uk_foi=(l_comp$uk_foi[[x]]$result %>%
+    lapply(names(l_singlerun_params$l_comp$uk_foi), function(x)
+  with(list(uk_foi=(l_singlerun_params$l_comp$uk_foi[[x]]$result %>%
                   group_by(year) %>%
                   summarise(value=sum(value[n_t_5yr<=x_tse])))$value, 
-            no_uk_foi=(l_comp$no_uk_foi[[x]]$result %>%
+            no_uk_foi=(l_singlerun_params$l_comp$no_uk_foi[[x]]$result %>%
                   group_by(year) %>%
                   summarise(value=sum(value[n_t_5yr<=x_tse])))$value),
     data.frame(ethn=fcn_shorten_geogr_names(x),
@@ -597,14 +530,15 @@ local({
               summarise(value=sum(value,na.rm=T)) %>%
               filter(year %in% sel_yrs & n_t_5yr_aggr %in% sel_tse)
   
-p <- lapply(1:length(l_comp), function(n_list_comp) 
+p <- with(l_singlerun_params, lapply(1:length(l_comp), function(n_list_comp) 
               lapply(1:length(l_comp[[n_list_comp]]),
          function(n_df) 
            data.frame(l_comp[[n_list_comp]][[n_df]]$result,
                       ethn=names(l_comp[[n_list_comp]])[n_df],
                       fit_type=names(l_comp)[n_list_comp]) %>% 
                   filter(year %in% 2006:2018) ) %>%
-    bind_rows() ) %>% bind_rows() %>%
+    bind_rows() ) ) %>% 
+  bind_rows() %>%
   group_by(year,n_t_5yr,age,ethn,fit_type) %>%
   summarise(value=sum(value)) %>% 
   mutate(fit_type=gsub("no_","no ",gsub("uk_foi","UK infections",fit_type)),
