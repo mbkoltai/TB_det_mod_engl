@@ -1460,10 +1460,12 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     agestr_data_start_yr=joint_pars$agestr_data_start_yr,
     imm_flow_sim_start_yr=joint_pars$imm_flow_sim_start_yr,
     vect_infness=joint_pars$vect_infness,
-    # emigration scaling params
+    # emigration scaling params - PRE-2004
     migr_journ_data_start_yr=joint_pars$migr_journ_data_start_yr,
     fast_emigr_pre2004_manual=joint_pars$fast_emigr_pre2004_manual,
     fast_emigr_pre2004_scalefact=joint_pars$fast_emigr_pre2004_scalefact,
+    # scaling switching on later
+    fast_emigr_switch=joint_pars$fast_emigr_switch,
     # country-INDEPENDENT fitting params
     p_F=fit_params$p_F,
     sigma_S=fit_params$sigma_S_vals,
@@ -1743,8 +1745,17 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
       if (fast_emigr_pre2004_manual) {
       K_emigr_scalefact <- ifelse(imm_flow_sim_start_yr+t_round<migr_journ_data_start_yr,
                                   fast_emigr_pre2004_scalefact,1)
-      } else { K_emigr_scalefact <-1 }
+      } else { K_emigr_scalefact <- 1 }
       
+      # scale K_emigr from selected year
+      if (fast_emigr_switch$truthval) {
+      if ( (imm_flow_sim_start_yr + t_round) %in% fast_emigr_switch$year) {
+        K_emigr_scalefact <- fast_emigr_switch$scale_value
+        # print(paste0("imm_flow_sim_start_yr + t_round:",imm_flow_sim_start_yr + t_round))
+        # print(paste0("fast_emigr_switch$scale_value:",fast_emigr_switch$scale_value))
+      } else { K_emigr_scalefact <- 1 }
+      
+      } else { K_emigr_scalefact <- 1 }
       
       # use sparse matrices!
       dLsdom_dt <- inflow_Ls_volume + as.numeric( K_age_sparse %*% Lsdom_vect + 
@@ -1965,7 +1976,14 @@ run_joint_alg_dde_nonlin_model <- function(l_pop_params, model_type="dde") {
       K_emigr_scalefact <- ifelse(imm_flow_sim_start_yr+t_round<migr_journ_data_start_yr,
                                   fast_emigr_pre2004_scalefact,1)
       } else { K_emigr_scalefact <-1 }
-      
+      # scaling for selected years
+      if (fast_emigr_switch$truthval) {
+        if ( (imm_flow_sim_start_yr + t_round) %in% fast_emigr_switch$year) {
+      K_emigr_scalefact <- fast_emigr_switch$scale_value
+      # print(paste0("imm_flow_sim_start_yr + t_round:",imm_flow_sim_start_yr + t_round))
+      # print(paste0("fast_emigr_switch$scale_value:",fast_emigr_switch$scale_value))
+      } else { K_emigr_scalefact <- 1 }
+      } else { K_emigr_scalefact <- 1 }
       
       # use sparse matrices!
       N_dom <- rowSums(matrix(Sdom_vect+Lsdom_vect+Lfdom_vect+Idom_vect+Rdom_vect,
@@ -2539,8 +2557,11 @@ fcn_mcmc_filename <- function(foldername,
                  paste0("pre1975imm",unique(unlist(joint_pars$assumed_imm_flow))),
                  with(joint_pars,ifelse(fast_emigr_pre2004_manual,
                         paste0(",pre2004em",fast_emigr_pre2004_scalefact),"")),"_",
-                ifelse(length(unique(joint_pars$vect_infness))==1,
-                  "infUnif",",infAgedep"),"_",
+                with(joint_pars,ifelse(fast_emigr_switch$truthval,
+                        paste0(",STemfrom",min(fast_emigr_switch$year),"scale",
+                          fast_emigr_switch$scale_value),"")),"_",
+                # ifelse(length(unique(joint_pars$vect_infness))==1,
+                #   "infUnif",",infAgedep"),"_",
                 paste0("tSTem",joint_pars$fast_emigr_dur),
     ".",filetype))
   
@@ -3182,8 +3203,11 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
                  paste0("pre1975imm",unique(unlist(joint_par$assumed_imm_flow))),
                  with(joint_par,ifelse(fast_emigr_pre2004_manual,
                         paste0(",pre2004em",fast_emigr_pre2004_scalefact),"")),
-                ifelse(length(unique(joint_par$vect_infness))==1,
-                  ",inf_unif",",inf_agedep"),
+                with(joint_pars,ifelse(fast_emigr_switch$truthval,
+                        paste0("STemfrom",min(fast_emigr_switch$year),"scale",
+                          fast_emigr_switch$scale_value),"")),
+                # ifelse(length(unique(joint_par$vect_infness))==1,
+                #   ",inf_unif",",inf_agedep"),
                 paste0(",t_STem",joint_par$fast_emigr_dur) ),
                collapse="") )
 
@@ -3202,8 +3226,11 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
           c(scale_start_yr), # , !list_mcmc_loop$l_covar$block_covar
           sep="",collapse=","),", ",
       paste0("pre1975imm:",unique(unlist(assumed_imm_flow))), # ", ",
-        ifelse(fast_emigr_pre2004_manual,
-                paste0("pre2004em=",fast_emigr_pre2004_scalefact),""),
+      ifelse(fast_emigr_pre2004_manual,
+              paste0("pre2004em=",fast_emigr_pre2004_scalefact),""),
+      with(joint_pars,ifelse(fast_emigr_switch$truthval,
+              paste0("STemfrom",min(fast_emigr_switch$year),"scale",
+                fast_emigr_switch$scale_value),"")),
       # ifelse(length(unique(joint_par$vect_infness))==1,
       #             ",inf_unif",",inf_agedep"),
       paste0(",t_STem=",joint_par$fast_emigr_dur)

@@ -59,7 +59,7 @@ plot(abs(diag(l_cntr_spec_params$India$K_emigr))[
 # SET MCMC params
 # LAST accepted iter from mcmc
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
-    niter=1e3,
+    niter=1e4,
     type=c("manual","last_mcmc")[2],
     df_mcmc = if (exists("df_mcmc_params")) {tail(df_mcmc_params,500)} else {NA},
     prior_means=setNames( c( 0.2,0.3, 0.3,  rep(1e-3,4),  rep(1e-3,4) ),
@@ -129,6 +129,7 @@ if (F){
        list.files(path = "output/inflow_progr_immigr/mcmc", 
              pattern=".Rdata",full.names=T),value=T)[3]
   # LOAD
+  if (!exists("l_mcmc_loop")) {l_mcmc_loop <- list()}
   l_mcmc_loop$Rdata_filename <- Rdata_filename; rm(Rdata_filename)
   load(l_mcmc_loop$Rdata_filename) # l_mcmc_loop$folder_path,
 }
@@ -257,7 +258,7 @@ fcn_plot_mcmc_posterior_histogr(
 
 if (F) {
   paste0(l_mcmc_loop$full_path,"param_histograms.pdf") %>%
-    ggsave(width=33,height=16,units="cm" , device = cairo_pdf)
+    ggsave(width=33,height=16,units="cm" , device=cairo_pdf)
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -265,7 +266,7 @@ if (F) {
 
 local({
   sel_var=c("LLH","foi")[2]
-  save_flag=F
+  save_flag=T
 p <- df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),] %>%
   select(contains(sel_var)) %>% 
   # row_number(var="n_it") %>% 

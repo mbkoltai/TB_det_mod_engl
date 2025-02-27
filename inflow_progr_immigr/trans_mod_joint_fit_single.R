@@ -1,5 +1,5 @@
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # should we use an initial condition for first year of UK simul?
 # if (!exists("joint_CoB_UK_params")) {
 #   # should census data of 1981 be adjusted by subtracting 1975-1980 immigration
@@ -132,7 +132,10 @@ ggplot(aes(x=year)) +
   labs(caption = with(joint_CoB_UK_params,
           paste0(fcn_print_hier_list(
             l_singlerun_params[fit_param_names]),
-            ",\nfast emigr dur=",fast_emigr_dur)) ) +
+            ",\nfast emigr dur=",fast_emigr_dur,"\n",
+            ifelse(fast_emigr_switch$truthval,
+    paste0("STemScaleBy",fast_emigr_switch$scale_value,
+    "from",min(fast_emigr_switch$year)),""))) ) +
   scale_x_continuous(breaks=seq.default(2006,2018,2)) +
   scale_y_continuous(limits=c(0,NA)) +
   theme_bw() + joint_CoB_UK_params$standard_theme
@@ -147,7 +150,7 @@ if (F) {
 # TSE or age-groups separately, dynamics by year
 
 local({
-  save_flag=F
+  save_flag=T
   sel_var=c("n_t_5yr","age")[2]
   y_log=F
   
@@ -183,7 +186,10 @@ ggplot(aes(x=year)) +
   labs(caption = with(joint_CoB_UK_params, 
         paste0(fcn_print_hier_list(
     l_singlerun_params[fit_param_names]),
-    ",\nfast emigr dur=",fast_emigr_dur)) ) +
+    ",\nfast emigr dur=",fast_emigr_dur,",\n",
+    ifelse(fast_emigr_switch$truthval,
+      paste0("STemScaleBy",fast_emigr_switch$scale_value,
+        "from",min(fast_emigr_switch$year)),"") ) ) )  +
   ggtitle(paste0(ifelse(grepl("age",sel_var),sel_var,"TSE")," ->")) +
   scale_x_continuous(breaks=seq.default(2006,2018,4)) +
   theme_bw() + joint_CoB_UK_params$standard_theme
@@ -348,17 +354,20 @@ ggplot(aes(x=get(sel_var),y=value)) +
     facet_grid(ethn~year,scales="free_y") + # 
     geom_line(aes(group=fit_type,color=fit_type),linewidth=1) + 
     geom_point(data=fcn_ets_reshape_plot(
-                          sel_plot_var=sel_var,
-                          list_ets_plot=l_data$l_ets_plot_multi_cntr,
-                          joint_pars=joint_CoB_UK_params) %>%
-                          mutate(ethn=fcn_shorten_geogr_names(gsub("\n|-","_",ethn))) %>%
+              sel_plot_var=sel_var,
+              list_ets_plot=l_data$l_ets_plot_multi_cntr,
+              joint_pars=joint_CoB_UK_params) %>%
+          mutate(ethn=fcn_shorten_geogr_names(gsub("\n|-","_",ethn))) %>%
         filter(year %in% sel_yrs),
       color="black",alpha=1/2) +
     xlab(ifelse(grepl("age",sel_var),sel_var,"t-since-entry")) + ylab("# cases") + 
     labs(caption = with(joint_CoB_UK_params,
           paste0(fcn_print_hier_list(
             l_singlerun_params[fit_param_names]),
-            ",\nfast emigr dur=",fast_emigr_dur)) ) +
+            ",\nfast emigr dur=",fast_emigr_dur,",\n",
+    ifelse(fast_emigr_switch$truthval,
+      paste0("STemScaleBy",fast_emigr_switch$scale_value,
+            "from",min(fast_emigr_switch$year)),"")) ) ) +
     theme_bw() + joint_CoB_UK_params$standard_theme + 
     theme(legend.position="top",legend.title=element_blank())
 if (grepl("age",sel_var)) { p <- p + scale_x_discrete(breaks=show_every_nth(n=3))}
@@ -478,9 +487,13 @@ ggplot(aes(x=year,y=prop_uk_acq,group = n_t_5yr,color=factor(n_t_5yr))) +
   labs(color="") + # scale_y_log10() +
   # ggtitle("proportion of UK-acquired (of total)") +
   xlab("") + ylab("proportion of UK-acquired cases") + # ratio/
-  labs(caption = with(joint_CoB_UK_params,paste0(fcn_print_hier_list(
-    l_singlerun_params[fit_param_names]),
-    ",\nfast emigr dur=",fast_emigr_dur)) ) +
+  labs(caption = with(joint_CoB_UK_params,
+    paste0(fcn_print_hier_list(
+          l_singlerun_params[fit_param_names]),
+          ",\nfast emigr dur=",fast_emigr_dur,"\n",
+    ifelse(fast_emigr_switch$truthval,
+      paste0("STemScaleBy",fast_emigr_switch$scale_value,
+        "from",min(fast_emigr_switch$year)),""))) ) +
   theme_bw() + joint_CoB_UK_params$standard_theme + 
   theme(legend.position="top")
 # SAVE
