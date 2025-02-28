@@ -117,7 +117,14 @@ if ("fast_emigr_pre2004_scalefact" %in% names(command_arg_vals)) {
 } else {
   joint_CoB_UK_params$fast_emigr_pre2004_manual=F
   
-  }
+}
+
+
+# emigr scaling
+joint_CoB_UK_params$fast_emigr_switch$truthval <- (command_arg_vals[["fast_em_sw_T_F"]]==1 )
+joint_CoB_UK_params$fast_emigr_switch$year <- command_arg_vals[["fast_em_sw_start"]]:
+                                              command_arg_vals[["fast_em_sw_end"]]
+joint_CoB_UK_params$fast_emigr_switch$scale_value <- command_arg_vals[["fast_em_sw_scale"]]
 
 # total inflows before 1975: *same* as in 1975, *zero*, or *gradually increasing*
 # from starting point of (England simul) 
