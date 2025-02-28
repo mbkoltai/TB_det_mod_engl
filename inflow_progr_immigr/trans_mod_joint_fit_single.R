@@ -151,7 +151,7 @@ if (F) {
 
 local({
   save_flag=T
-  sel_var=c("n_t_5yr","age")[2]
+  sel_var=c("n_t_5yr","age")[1]
   y_log=F
   
 p <- left_join(
@@ -232,7 +232,7 @@ if (save_flag) {
 # LINE PLOT
 
 local({
-  sel_plot_var<-c("n_t_5yr","age")[2]; save_flag=F
+  sel_plot_var<-c("n_t_5yr","age")[1]; save_flag=T
 # PLOT case numbers for ALL ETHNs by years-since-entry
 fcn_plot_joint_fit(sel_var=sel_plot_var,
                    list_incid_age_tfrom_imm=l_singlerun_params$l_incid_age_tfrom_imm,
@@ -334,7 +334,7 @@ if (T) {
 local({
   sel_var=c("n_t_5yr","age")[1]
   sel_yrs <- c(2006,2008,2010,2012:2018)
-  save_flag=F
+  save_flag=T
   
 p <- with(l_singlerun_params,
   lapply(1:length(l_comp), function(n_list_comp) 
@@ -388,7 +388,7 @@ p
 local({
   # sel_var_plot_x=c("age","n_t_5yr")[2]
   sel_var_plot_y=c("prop","n_inf")[2]
-  save_flag=F
+  save_flag=T
   
 df_plot <- lapply(c("age","n_t_5yr"), function(sel_var)
   with(l_singlerun_params, lapply(1:length(l_comp), function(n_list_comp)
