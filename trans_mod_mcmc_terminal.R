@@ -126,6 +126,8 @@ joint_CoB_UK_params$fast_emigr_switch$year <- command_arg_vals[["fast_em_sw_star
                                               command_arg_vals[["fast_em_sw_end"]]
 joint_CoB_UK_params$fast_emigr_switch$scale_value <- command_arg_vals[["fast_em_sw_scale"]]
 
+print((joint_CoB_UK_params$fast_emigr_switch))
+
 # total inflows before 1975: *same* as in 1975, *zero*, or *gradually increasing*
 # from starting point of (England simul) 
 inflow_types <- c("same","zero","grad")
