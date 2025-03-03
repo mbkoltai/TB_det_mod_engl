@@ -2578,6 +2578,71 @@ fcn_mcmc_filename <- function(foldername,
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# plot ESS for MCMC
+
+fcn_plot_ess <- function(df_mcmc,
+                    list_mcmc,
+                    joint_params,
+                    ylab_text="ESS (prop of chain length)",
+                    n_step_val=10,
+                    y_int_val=0.1,
+                    max_prop=0.9) {
+
+with(list(n_step=n_step_val,
+          n_r=nrow(df_mcmc)-list_mcmc$n_burn_in), 
+lapply(0:(max_prop*n_r/n_step), function(x)
+effectiveSize(as.mcmc(
+  df_mcmc[-(1:((x+1)*n_step+list_mcmc$n_burn_in)),
+                  list_mcmc$fit_col_names])) ) %>%
+  bind_rows() %>% 
+  mutate(n_it=row_number()*n_step) %>%
+  pivot_longer(!n_it) %>%
+  mutate(value_prop=value/(nrow(df_mcmc)-list_mcmc$n_burn_in),
+        name=fcn_shorten_geogr_names(your_string = name)) %>%
+ggplot(aes(x=n_it,y=value_prop)) + facet_wrap(~name,scales="free_y") +
+  geom_line() + ylab(ylab_text) + 
+  geom_hline(yintercept=y_int_val,linetype="dashed",color="red") +
+  scale_y_continuous(limits=c(0,NA)) +
+  ggtitle(paste0(nrow(df_mcmc)," iters")) +
+  theme_bw() + joint_params$standard_theme )
+  
+  }
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# autocorrel plot
+
+fcn_plot_autocorr_mcmc <- function(l_mcmc,
+  joint_params,  
+  color_vals=c("joint"="black",
+      "India"="red",
+      "Pakistan"="darkorange",
+      "Bangladesh"="violet",
+      "Sub_Saharan_Africa"="blue")) {
+  
+lapply(l_mcmc$fit_col_names, function(x)
+          as.numeric((acf(
+            df_mcmc_params[-(1:l_mcmc$n_burn_in),x],plot=F))$acf)) %>%
+  bind_cols() %>% setNames(l_mcmc$fit_col_names) %>%
+  mutate(n_lag=row_number()) %>%
+  pivot_longer(!n_lag) %>%
+  mutate(categ=case_when(
+                  grepl("foi_uk",name) ~ "foi_uk",
+                  grepl("foi_cob",name) ~ "foi_cob",
+                  .default=name),
+        type=ifelse(grepl("foi",name),gsub("foi_uk.|foi_cob.","",name),"joint")) %>%
+ggplot(aes(x=n_lag,y=value,color=type)) + 
+  facet_wrap(~categ) +
+  geom_line() + 
+  geom_hline(yintercept=0,linewidth=1/2,linetype="dashed") +
+  scale_color_manual(values = color_vals) +
+  labs(caption = gsub("(foi_(cob|uk)\\.IND)", "\n\\1", 
+                      l_mcmc$param_caption, perl=T)) +
+  theme_bw() + joint_params$standard_theme
+  
+  }
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # PLOT
 fcn_caterpillar_plot <- function(datafr_mcmc,
                           list_mcmc,

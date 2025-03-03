@@ -142,7 +142,7 @@ if (F){
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 190 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 180 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
@@ -153,60 +153,18 @@ l_mcmc_loop <- fcn_appendto_l_mcmc_loop(
                     df_mcmc_results = df_mcmc_params,
                     joint_par=joint_CoB_UK_params)
 # ESS plot
-with(list(n_step=10,
-          n_r=nrow(df_mcmc_params)-l_mcmc_loop$n_burn_in), 
-lapply(0:(0.9*n_r/n_step), function(x)
-effectiveSize(as.mcmc(
-  df_mcmc_params[-(1:((x+1)*n_step+l_mcmc_loop$n_burn_in)),
-                  l_mcmc_loop$fit_col_names])) ) %>%
-  bind_rows() %>% 
-  mutate(n_it=row_number()*n_step) %>%
-  pivot_longer(!n_it) %>%
-  mutate(value_prop=value/(nrow(df_mcmc_params)-l_mcmc_loop$n_burn_in),
-        name=fcn_shorten_geogr_names(your_string = name)) %>%
-ggplot(aes(x=n_it,y=value_prop)) + facet_wrap(~name,scales="free_y") +
-  geom_line() + ylab("ESS (prop of chain length)") + 
-  geom_hline(yintercept=0.1,linetype="dashed",color="red") +
-  scale_y_continuous(limits=c(0,NA)) +
-  ggtitle(paste0(nrow(df_mcmc_params)," iters")) +
-  theme_bw() + joint_CoB_UK_params$standard_theme )
+fcn_plot_ess(df_mcmc = df_mcmc_params,
+              list_mcmc = l_mcmc_loop,
+  joint_params = joint_CoB_UK_params)
 if (F) {
 paste0(l_mcmc_loop$full_path,"ESS_plot.pdf") %>%
     ggsave(width=33,height=16,units="cm") } 
   # rm(p_ess)
 
-# create folder
-# if (!is.null(l_mcmc_loop$Rdata_filename)) {
-# dir.create(path = l_mcmc_loop$full_path)
-# # move Rdata file into folder
-# file.rename(from=paste0(l_mcmc_loop$Rdata_filename), # l_mcmc_loop$folder_path,
-#             to = paste0(l_mcmc_loop$full_path,
-#   tail(strsplit(l_mcmc_loop$Rdata_filename,split = "/")[[1]],1)) )
-# }
-
-
+### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # autocorrelation plot
-lapply(l_mcmc_loop$fit_col_names, function(x)
-          as.numeric((acf(
-            df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),x],plot=F))$acf)) %>%
-  bind_cols() %>% setNames(l_mcmc_loop$fit_col_names) %>%
-  mutate(n_lag=row_number()) %>%
-  pivot_longer(!n_lag) %>%
-  mutate(categ=case_when(
-                  grepl("foi_uk",name) ~ "foi_uk",
-                  grepl("foi_cob",name) ~ "foi_cob",
-                  .default=name),
-        type=ifelse(grepl("foi",name),gsub("foi_uk.|foi_cob.","",name),"joint")) %>%
-ggplot(aes(x=n_lag,y=value,color=type)) + 
-  facet_wrap(~categ) +
-  geom_line() + 
-  geom_hline(yintercept=0,linewidth=1/2,linetype="dashed") +
-  scale_color_manual(values = c("joint"="black",
-      "India"="red", "Pakistan"="darkorange",
-      "Bangladesh"="violet", "Sub_Saharan_Africa"="blue")) +
-  labs(caption = gsub("(foi_(cob|uk)\\.IND)", "\n\\1", 
-                      l_mcmc_loop$param_caption, perl=T)) +
-  theme_bw() + joint_CoB_UK_params$standard_theme
+fcn_plot_autocorr_mcmc(l_mcmc = l_mcmc_loop,
+  joint_params = joint_CoB_UK_params)
 # SAVE
 if (F) {
   paste0(l_mcmc_loop$full_path,"autocorr.pdf") %>%

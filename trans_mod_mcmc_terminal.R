@@ -16,7 +16,8 @@ options(dplyr.summarise.inform=FALSE)
 # foi_IND=1e-3 foi_PAK=1e-3 foi_BGD=1e-3 foi_SSA=1e-3 \
 # foi_uk_IND=1e-3 foi_uk_PAK=1e-3 foi_uk_BGD=1e-3 foi_uk_SSA=1e-3 \
 # slowprogr_baseval=1e-6 k_recov=0.5 k_TB_death=0 \
-# fast_emigr_dur=7.5 \
+# fast_emigr_dur=10 \
+# k_recov_uk_scale=4
 # foi_sel_opt=1 \
 # slowprogrexpdep_uplim=0.5 p_F_uplim=1 \
 # rel_step_size=1e-3 \
@@ -126,6 +127,9 @@ joint_CoB_UK_params$fast_emigr_switch$year <- command_arg_vals[["fast_em_sw_star
 joint_CoB_UK_params$fast_emigr_switch$scale_value <- command_arg_vals[["fast_em_sw_scale"]]
 
 print((joint_CoB_UK_params$fast_emigr_switch))
+
+# scaling of recovery of infect symptom cases in UK (compared to CoB)
+joint_CoB_UK_params$fixed_param_vals$k_recov_uk_scale <- command_arg_vals[["k_recov_uk_scale"]]
 
 # total inflows before 1975: *same* as in 1975, *zero*, or *gradually increasing*
 # from starting point of (England simul) 

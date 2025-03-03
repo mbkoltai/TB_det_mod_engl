@@ -150,7 +150,7 @@ if (F) {
 # TSE or age-groups separately, dynamics by year
 
 local({
-  save_flag=T
+  save_flag=F
   sel_var=c("n_t_5yr","age")[1]
   y_log=F
   
@@ -388,7 +388,7 @@ p
 local({
   # sel_var_plot_x=c("age","n_t_5yr")[2]
   sel_var_plot_y=c("prop","n_inf")[2]
-  save_flag=T
+  save_flag=F
   
 df_plot <- lapply(c("age","n_t_5yr"), function(sel_var)
   with(l_singlerun_params, lapply(1:length(l_comp), function(n_list_comp)
@@ -520,7 +520,8 @@ if (save_flag[["csv"]]) {
               mutate(uk_acq_inf=round(uk_acq_inf),
                      uk_imp_inf=round(uk_imp_inf)) %>%
               arrange(n_t_5yr,year),
-            file=paste0(l_singlerun_params$full_path, "uk_nonuk_case_prop_aggreg.csv"))
+            file=paste0(l_singlerun_params$full_path,
+              "uk_nonuk_case_prop_aggreg.csv"))
 }
 
 p
