@@ -2629,15 +2629,17 @@ lapply(l_mcmc$fit_col_names, function(x)
                   grepl("foi_uk",name) ~ "foi_uk",
                   grepl("foi_cob",name) ~ "foi_cob",
                   .default=name),
-        type=ifelse(grepl("foi",name),gsub("foi_uk.|foi_cob.","",name),"joint")) %>%
+        type=ifelse(grepl("foi",name),
+              gsub("foi_uk.|foi_cob.","",name),"joint")) %>%
 ggplot(aes(x=n_lag,y=value,color=type)) + 
   facet_wrap(~categ) +
   geom_line() + 
   geom_hline(yintercept=0,linewidth=1/2,linetype="dashed") +
   scale_color_manual(values = color_vals) +
-  labs(caption = gsub("(foi_(cob|uk)\\.IND)", "\n\\1", 
-                      l_mcmc$param_caption, perl=T)) +
-  theme_bw() + joint_params$standard_theme
+  labs(color="",caption=gsub("(foi_(cob|uk)\\.IND)", "\n\\1", 
+                      l_mcmc$param_caption,perl=T)) +
+  theme_bw() + joint_params$standard_theme + 
+    theme(legend.position = "top")
   
   }
 
@@ -3545,7 +3547,8 @@ fcn_run_mcmc <- function(df_prev=NULL,
       
       # print(l_int_mcmc$par_string_round) 
       print("LLH:")
-      print( round(unlist( lapply(l_int_mcmc$l_incid_age_tfrom_imm, function(x) x$LLH))) )
+      print( round(unlist( lapply(l_int_mcmc$l_incid_age_tfrom_imm, 
+                        function(x) x$LLH))) )
       
       # ll <- l_int_mcmc$l_incid_age_tfrom_imm
       # neg_vals <- lapply(names(ll), function(x) which(ll[[x]]$result<0, arr.ind = T))
@@ -3601,7 +3604,8 @@ fcn_run_mcmc <- function(df_prev=NULL,
     # sum of likelihoods
     mcmc_dataframe$LLH_sum[k_iter] = sum( unlist(lapply(names(list_cntr_spec), 
                                function(x) l_int_mcmc$l_incid_age_tfrom_imm[[x]]$LLH)) )
-    mcmc_dataframe[k_iter,"post_LLH"] = mcmc_dataframe$LLH_sum[k_iter] + mcmc_dataframe$prior_LLH[k_iter]
+    mcmc_dataframe[k_iter,"post_LLH"] = mcmc_dataframe$LLH_sum[k_iter] + 
+                                        mcmc_dataframe$prior_LLH[k_iter]
     
     # infinite LLH values
     # if ( is.infinite(mcmc_dataframe$prior_LLH[k_iter]) | 
@@ -3642,7 +3646,8 @@ fcn_run_mcmc <- function(df_prev=NULL,
           message( paste0("- (",
                           k_iter-(l_int_mcmc$k_acc+l_int_mcmc$k_nan),"/",
                           k_iter,"). postLLH: ",
-                          round(mcmc_dataframe[k_iter,"post_LLH"],1), l_int_mcmc$par_string_round ) )
+              round(mcmc_dataframe[k_iter,"post_LLH"],1),
+                    l_int_mcmc$par_string_round ) )
         } # print reject (every nth)
       } # print ANY rejected parset?
       mcmc_dataframe[k_iter,] = mcmc_dataframe[k_iter-1,]

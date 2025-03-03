@@ -142,7 +142,7 @@ if (F){
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 180 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 1 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
@@ -195,7 +195,7 @@ fcn_caterpillar_plot(datafr_mcmc = df_mcmc_params,
                      plot_opts=list(show_LLH=F,
                                     geom_point=F,
                                     mean_norm=F,
-                                    log=T))
+                                    log=F))
 if (F) {
   paste0(l_mcmc_loop$full_path,"param_traces_caterpillar.pdf") %>%
     ggsave(width=33,height=16,units="cm")
@@ -259,7 +259,7 @@ abline(h=c(0,23),col="red") #,ylim=c(0,1)  ,log="y"
 # correlations? scatter plots
 
 local({
-  log_flag=F; save_flag=T
+  log_flag=F; save_flag=F
   df_input <- with(l_mcmc_loop,
       df_mcmc_params[-(1:n_burn_in),fit_col_names] %>%
       setNames(fcn_shorten_geogr_names(your_string=fit_col_names)))
