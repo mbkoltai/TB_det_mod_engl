@@ -693,7 +693,8 @@ deriv_seir_CoB_ODE <- function(time, state_vars, parms) {
       (sigma_F + (1/d_age) + death_rate)*Lf_vect
     dI_dt <- sigma_S*Ls_vect +  sigma_F*Lf_vect + (1/d_age)*c(0,I_vect[1:(n_age-1)]) - 
       (k_recov + (1/d_age) + death_rate + k_TB_death)*I_vect
-    dR_dt <- k_recov*I_vect + (1/d_age)*c(0,R_vect[1:(n_age-1)]) - (1/d_age + death_rate)*R_vect
+    dR_dt <- k_recov*I_vect + (1/d_age)*c(0,R_vect[1:(n_age-1)]) - 
+            (1/d_age + death_rate)*R_vect
     # message(c(ann_births_before_1950[t_round]))
     # output
     list(c(dS_dt,dLs_dt,dLf_dt,dI_dt,dR_dt))
@@ -1007,6 +1008,7 @@ run_joint_ode_dde_model <- function(l_pop_params) {
                               sigma_S=sigma_S,
                               p_F=p_F,
                               k_recov=k_recov,
+                              k_recov_uk_scale=k_recov_uk_scale,
                               k_TB_death=k_TB_death,
                               m_death_rates=matr_death_rate_cob,
                               birth_rate=c(ann_births_before_1950,ann_births_from_1950),
@@ -1473,6 +1475,7 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     diag_K_progr_fast=rep(-fit_params$sigma_S_vals,with(joint_pars,n_dim/n_age) ),
     diag_K_progr_slow=rep(-fit_params$sigma_F,joint_pars$n_dim),
     k_recov=fit_params$k_recov,
+    k_recov_uk_scale=fit_params$k_recov_uk_scale,
     k_TB_death=fit_params$k_TB_death,
     # country-SPECIFIC fitting (FOI) params
     foi_cob=fit_params$foi_cob[[sel_eth]], # vect_foi=l_vect_foi,
@@ -1598,10 +1601,12 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
     # solve for steady state algebraically
     # list for algebr solver
     l_alg_sol <- l_pop_params[c("n_age",
-                                "cont_matr",
-                                "foi_cob", "foi_uk",
-                                "vect_infness",
-                                "k_recov","sigma_F","sigma_S","p_F","d_age","K_age_CoB")]
+                    "cont_matr",
+                    "foi_cob", "foi_uk",
+                    "vect_infness",
+                    "k_recov", # "k_recov_uk_scale"
+                    "sigma_F","sigma_S","p_F",
+                    "d_age","K_age_CoB")]
     l_alg_sol$birth_rate <- ann_births_from1950[imm_flow_sim_start_yr-agestr_data_start_yr+1]
     l_alg_sol$death_rate  <- c(m_CoB_deaths_by_age[imm_flow_sim_start_yr-agestr_data_start_yr+1,])
     
@@ -2023,11 +2028,12 @@ run_joint_alg_dde_nonlin_model <- function(l_pop_params, model_type="dde") {
                              diag_K_death )*Idom_vect -
                               diag_K_progr_fast*Lfdom_vect -
                               diag_K_progr_slow*Lsdom_vect -
-                              k_recov*Idom_vect)
+                              k_recov_uk_scale*k_recov*Idom_vect)
       # R compartment
       dRdom_dt <- inflow_R_volume + as.numeric( K_age_sparse %*% Rdom_vect + 
                           (K_emigr_scalefact*diag_K_emigr + 
-                             diag_K_death )*Rdom_vect + k_recov*Idom_vect )
+                             diag_K_death )*Rdom_vect + 
+                            k_recov_uk_scale*k_recov*Idom_vect )
       
       # print(round(dLfdom_dt))
       # increment
@@ -2115,6 +2121,7 @@ fcn_single_run_joint_ode_dde_model <- function(fit_params,sel_eth,joint_pars,
                                        default_params=joint_pars)$sigma_S_vals,
     sigma_F=fit_params$sigma_F,
     k_recov=fit_params$k_recov,
+    k_recov_uk_scale=fit_params$k_recov_uk_scale,
     # country-SPECIFIC fitting (FOI) params
     foi_cob=fit_params$foi_cob[[sel_eth]],
     vect_foi=l_vect_foi,
@@ -2553,7 +2560,8 @@ fcn_mcmc_filename <- function(foldername,
          ifelse(joint_pars$flag_imm_scaling,
                 paste0("inflowscale",joint_pars$scale_start_yr),
                 ""), "_",
-    ifelse(list_mcmc_loop$l_covar$block_covar,"noFOIcovar","FOIcovar"),"_",
+    ifelse(list_mcmc_loop$l_covar$block_covar,
+      "noFOIcovar","FOIcovar"),"_",
                  paste0("pre1975imm",unique(unlist(joint_pars$assumed_imm_flow))),
                  with(joint_pars,ifelse(fast_emigr_pre2004_manual,
                         paste0(",pre2004em",fast_emigr_pre2004_scalefact),"")),"_",
@@ -2885,6 +2893,7 @@ p_plot <- left_join(
   filter(year %in% 2006:2018)) %>% 
     bind_rows(),
   df_ets ) %>%
+  mutate(eth=fcn_shorten_geogr_names(eth)) %>%
 ggplot(aes(x=get(sel_var))) + facet_grid(eth~year,scales = "free_y") + 
   geom_bar(aes(y=value,fill=L_type),
     color="black",linewidth=1/5,stat="identity",alpha=2/3) +
@@ -3204,7 +3213,7 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
                  (ifelse(fast_emigr_pre2004_manual, # joint_par,
                         paste0(",pre2004em",fast_emigr_pre2004_scalefact),"")),
                 (ifelse(fast_emigr_switch$truthval, # joint_par,
-                        paste0("STemfrom",min(fast_emigr_switch$year),"scale",
+                        paste0(",STemfrom",min(fast_emigr_switch$year),"scale",
                           fast_emigr_switch$scale_value),"")) ),
                 # ifelse(length(unique(joint_par$vect_infness))==1,
                 #   ",inf_unif",",inf_agedep"),
@@ -3222,14 +3231,14 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
            list_mcmc_loop$acc_params_signif, sep="",collapse=","), 
       "\n", "default: ", 
         fcn_shorten_geogr_names(fixed_par_names_string),",",
-      paste(c("inflowscale"),"=", # ,"FOIcovar"
+      ifelse(flag_imm_scaling, paste(c("inflowscale"),"=", # ,"FOIcovar"
           c(scale_start_yr), # , !list_mcmc_loop$l_covar$block_covar
-          sep="",collapse=","),", ",
-      paste0("pre1975imm:",unique(unlist(assumed_imm_flow))), # ", ",
+          sep="",collapse=","),""), # ", ",
+      paste0("\npre1975imm:",unique(unlist(assumed_imm_flow))),
       ifelse(fast_emigr_pre2004_manual,
-              paste0("pre2004em=",fast_emigr_pre2004_scalefact),""),
+              paste0(",pre2004em=",fast_emigr_pre2004_scalefact),""),
       ifelse(fast_emigr_switch$truthval, # joint_par,
-              paste0("STemfrom",min(fast_emigr_switch$year),"scale",
+              paste0(",STemfrom",min(fast_emigr_switch$year),"scale",
                 fast_emigr_switch$scale_value),""),
       # ifelse(length(unique(joint_par$vect_infness))==1,
       #             ",inf_unif",",inf_agedep"),
@@ -3958,13 +3967,13 @@ fcn_joint_fit_caption_df_llh <- function(
               ethn=gsub("-Afr","\nAfr",
               gsub("_","-",names(list_cntr_spec_params))),
             LLH_val=round(unlist(lapply(names(list_cntr_spec_params),
-                                        function(xx) list_incid_age_tfrom_imm[[xx]]$LLH))))  %>%
+                          function(xx) list_incid_age_tfrom_imm[[xx]]$LLH))))  %>%
     mutate(LLH=paste0("LLH=",LLH_val,"\n","  foi=",
                   signif(unlist(list_fit_params$foi_cob),3)),
       !!sym(x_axis_var):=unique(unlist(list_incid_age_tfrom_imm$India$result[,x_axis_var]))[1],
            max_ETS_value=unlist(lapply(names(l_ets_plot),
-                                   function(x)
-                                     max( (l_ets_plot[[x]]$df_ets_plot %>%
+                          function(x)
+                              max( (l_ets_plot[[x]]$df_ets_plot %>%
                                             group_by(year,!!sym(x_axis_var)) %>%
                                             summarise(value=sum(value)))$value) )))
   l_joint_fit

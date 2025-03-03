@@ -59,7 +59,7 @@ plot(abs(diag(l_cntr_spec_params$India$K_emigr))[
 # SET MCMC params
 # LAST accepted iter from mcmc
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
-    niter=1e4,
+    niter=1e3,
     type=c("manual","last_mcmc")[2],
     df_mcmc = if (exists("df_mcmc_params")) {tail(df_mcmc_params,500)} else {NA},
     prior_means=setNames( c( 0.2,0.3, 0.3,  rep(1e-3,4),  rep(1e-3,4) ),
@@ -142,7 +142,7 @@ if (F){
 plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 4e3 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 190 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
 plot( (l_mcmc_loop$n_burn_in+1):nrow(df_mcmc_params),
       df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5)
@@ -237,7 +237,7 @@ fcn_caterpillar_plot(datafr_mcmc = df_mcmc_params,
                      plot_opts=list(show_LLH=F,
                                     geom_point=F,
                                     mean_norm=F,
-                                    log=F))
+                                    log=T))
 if (F) {
   paste0(l_mcmc_loop$full_path,"param_traces_caterpillar.pdf") %>%
     ggsave(width=33,height=16,units="cm")
@@ -266,7 +266,7 @@ if (F) {
 
 local({
   sel_var=c("LLH","foi")[2]
-  save_flag=T
+  save_flag=F
 p <- df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),] %>%
   select(contains(sel_var)) %>% 
   # row_number(var="n_it") %>% 
@@ -301,8 +301,7 @@ abline(h=c(0,23),col="red") #,ylim=c(0,1)  ,log="y"
 # correlations? scatter plots
 
 local({
-  log_flag=F
-  save_flag=F
+  log_flag=F; save_flag=T
   df_input <- with(l_mcmc_loop,
       df_mcmc_params[-(1:n_burn_in),fit_col_names] %>%
       setNames(fcn_shorten_geogr_names(your_string=fit_col_names)))
