@@ -2124,11 +2124,17 @@ run_joint_alg_dde_nonlin_model <- function(l_pop_params, model_type="dde") {
     
     # solve for steady state algebraically
     # list for algebr solver
-    l_alg_sol <- l_pop_params[c("n_age","cont_matr",
-                                "foi_cob", "foi_uk",
+    l_alg_sol <- l_pop_params[c("n_age",
+                                "d_age",
+                                "cont_matr",
+                                "foi_cob",
+                                "foi_uk",
                                 "vect_infness",
                                 "K_age_CoB",
-                                "k_recov","sigma_F","sigma_S","p_F","d_age")]
+                                "k_recov",
+                                "sigma_F",
+                                "sigma_S",
+                                "p_F")]
     l_alg_sol$birth_rate <- ann_births_from1950[imm_flow_sim_start_yr-agestr_data_start_yr+1]
     l_alg_sol$death_rate  <- c(m_CoB_deaths_by_age[imm_flow_sim_start_yr-agestr_data_start_yr+1,])
     
@@ -4428,7 +4434,7 @@ fcn_df_ETS_plot <- function(ETS_file_path,
     read_csv(ETS_file_path) %>%
   filter(!is.na(timesinceent) & !is.na(age) &
            grepl("Indian|Bangl|Black_Afr|Pakist",ethgrp) &
-      timesinceent <= max_t ) %>% #
+      timesinceent <= max_t_fromimmigr ) %>% #
   mutate(age_grp_num=floor(age/age_res),
          age_grp=paste0("[",age_grp_num*age_res,"-",
                   (age_grp_num+1)*age_res,")"),

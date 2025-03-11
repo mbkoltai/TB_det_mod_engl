@@ -256,7 +256,8 @@ joint_CoB_UK_params$var_types <- c("S", "Ls", "Lf","I","R")
   
   # SET FOI by CoBs
   if (any( grepl("foi", names(joint_CoB_UK_params$fixed_param_vals) ) )) {
-    joint_CoB_UK_params$fixed_param_vals$foi_cob <- as.list( rep(0.1,length(l_cntr_spec_params)) )
+    joint_CoB_UK_params$fixed_param_vals$foi_cob <- as.list(
+                      rep(0.1,length(l_cntr_spec_params)) )
     names(joint_CoB_UK_params$fixed_param_vals$foi_cob) <- names(l_cntr_spec_params)
   }
   
