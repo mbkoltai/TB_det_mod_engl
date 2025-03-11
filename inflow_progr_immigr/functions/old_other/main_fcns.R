@@ -44,7 +44,7 @@ parse_args <- function(args) {
 ### get size of objects larger than X Mb (memory) --------------
 fcn_objs_mem_use <- function(min_size){
   mem_use_df=round(data.frame(unlist(sapply(ls(envir=.GlobalEnv), 
-                                            function(n) object.size(get(n)), simplify = FALSE)))/1e6,1)
+                  function(n) object.size(get(n)), simplify = FALSE)))/1e6,1)
   colnames(mem_use_df)[1]<-"size (Mb)"
   mem_use_df[,"objs"]=rownames(mem_use_df)
   mem_use_df <- mem_use_df[order(mem_use_df$size,decreasing=T),]
@@ -91,9 +91,9 @@ assign_multi_var <- function(...) {
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-
 ### for plots with factors as x-axis, show every nth tick --------------
 show_every_nth <- function(n) { return(function(x) {x[c(TRUE, rep(FALSE, n - 1))]}) }
+
 # for graphs with factors x-axis
 # every_nth = function(n) { return(function(x) {x[c(TRUE, rep(FALSE, n - 1))]}) }
 
@@ -170,29 +170,18 @@ fetchGHdata <- function(repo, path,gh_account) {
   return(d)
 }
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-### get size of objects larger than X Mb (memory) --------------
-# fcn_objs_mem_use <- function(min_size){
-#   mem_use_df=round(data.frame(unlist(sapply(ls(envir=.GlobalEnv), 
-#                       function(n) object.size(get(n)), simplify = FALSE)))/1e6,1)
-#   colnames(mem_use_df)[1]<-"size (Mb)"
-#   mem_use_df[,"objs"]=rownames(mem_use_df)
-#   mem_use_df <- mem_use_df[order(mem_use_df$size,decreasing=T),]
-#   rownames(mem_use_df)<-c()
-#   mem_use_df[mem_use_df$size>min_size,c(2,1)]
-# }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### IBM input files --------------
-url_list <- paste0("https://raw.githubusercontent.com/tmp-org-tb/TB-IBM/main/DataFiles/",
-                   c("starting_pop_2011_L_6c.txt",
-                     "births_2011-2060_L_6c.txt",
-                     "mort_2011-2060_L_6c_Ext.txt",
-                     "EmmSurvModelParams_3v6c_ForIBM.txt",
-                     "JointAgeSexDistr_3v6c_ForIBM.txt",
-                     "ImmediateSettlement_6c_forIBM.txt",
-                     "immigs_2011-2060_L_6c.txt",
-                     "EmmRates_2011-2060_L_6c.txt"))
+# url_list <- paste0("https://raw.githubusercontent.com/tmp-org-tb/TB-IBM/main/DataFiles/",
+#                    c("starting_pop_2011_L_6c.txt",
+#                      "births_2011-2060_L_6c.txt",
+#                      "mort_2011-2060_L_6c_Ext.txt",
+#                      "EmmSurvModelParams_3v6c_ForIBM.txt",
+#                      "JointAgeSexDistr_3v6c_ForIBM.txt",
+#                      "ImmediateSettlement_6c_forIBM.txt",
+#                      "immigs_2011-2060_L_6c.txt",
+#                      "EmmRates_2011-2060_L_6c.txt"))
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -227,7 +216,8 @@ out_df
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### check if data file exists, if not, download --------------
 
-fcn_immigr_age_distrib <- function(source_name,urllist,folderpath,plot_flag,ons_dataframe) {
+fcn_immigr_age_distrib <- function(source_name,urllist,
+                      folderpath,plot_flag,ons_dataframe) {
 
 JointAgeSexDistr_3v6c_ForIBM <- fcn_readin_or_downloadgithub(
   url_path=urllist[grepl(source_name,urllist)],
@@ -263,17 +253,17 @@ JointAgeSexDistr <- JointAgeSexDistr_3v6c_ForIBM %>%
   group_by(Country,Visa,agegroup) %>% summarise(value=sum(value))
 
 # add age columns
-immigr_flows_agedistrib <- left_join(
-  JointAgeSexDistr %>% rename(age_share=value), # filter(Country %in% selected_group) %>% 
-  EmmSurvModelParams_3v6c_ForIBM %>% 
-    # filter(Country %in% selected_group) %>%
-    group_by(Country,EntryYear,Visa) %>% 
-    mutate(Value=ifelse(Value==(-1),NA,Value),bad_fit=any(is.na(Value))) %>%
-    group_by(Country,EntryYear,Visa) %>% 
-    summarise(p=Value[ParamIndex==0],I0=Value[ParamIndex==3],
+  immigr_flows_agedistrib <- left_join(
+      JointAgeSexDistr %>% rename(age_share=value), # filter(Country %in% selected_group) %>% 
+      EmmSurvModelParams_3v6c_ForIBM %>% 
+        # filter(Country %in% selected_group) %>%
+      group_by(Country,EntryYear,Visa) %>% 
+      mutate(Value=ifelse(Value==(-1),NA,Value),bad_fit=any(is.na(Value))) %>%
+      group_by(Country,EntryYear,Visa) %>% 
+      summarise(p=Value[ParamIndex==0],I0=Value[ParamIndex==3],
               longterm_imm=p*I0,shortterm_imm=(1-p)*I0) %>% # select(!I0) %>%
-    bind_cols(setNames(rep(list(0),n_age), unique(ons_dataframe$agegroup) ) )  %>% 
-    pivot_longer(cols = !!unique(ons_dataframe$agegroup),names_to="agegroup") %>% 
+      bind_cols(setNames(rep(list(0),n_age), unique(ons_dataframe$agegroup) ) )  %>% 
+      pivot_longer(cols = !!unique(ons_dataframe$agegroup),names_to="agegroup") %>% 
     select(!value) ) %>%
   mutate(longterm_imm=age_share*longterm_imm,shortterm_imm=age_share*shortterm_imm)
 
@@ -300,6 +290,17 @@ fun_recipr_contmatr <- function(C_m_full,
 }
 
 # ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+if (exists("standard_theme")) {
+  
+  if (is.null(joint_CoB_UK_params$standard_theme)) {
+  joint_CoB_UK_params$standard_theme <- standard_theme
+  } else { rm(standard_theme) }
+  
+}
+
+# rm(url_list)
+
+# ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # # function to reshape vector of state variables into dataframe demogr x agegroups  --------------
 # fcn_reshape_vect_age_demogr_df <- function(agegrp_vect,N_age,N_subgrp,input_vector) {
 # 
@@ -310,12 +311,14 @@ fun_recipr_contmatr <- function(C_m_full,
 #   rename(`UK-born`=X1,nonukborn_LT=X2,nonukborn_ST=X3)
 # }
 
-if (exists("standard_theme")) {
-  
-  if (is.null(joint_CoB_UK_params$standard_theme)) {
-  joint_CoB_UK_params$standard_theme <- standard_theme
-  } else { rm(standard_theme) }
-  
-}
-
-rm(url_list)
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### get size of objects larger than X Mb (memory) --------------
+# fcn_objs_mem_use <- function(min_size){
+#   mem_use_df=round(data.frame(unlist(sapply(ls(envir=.GlobalEnv), 
+#                       function(n) object.size(get(n)), simplify = FALSE)))/1e6,1)
+#   colnames(mem_use_df)[1]<-"size (Mb)"
+#   mem_use_df[,"objs"]=rownames(mem_use_df)
+#   mem_use_df <- mem_use_df[order(mem_use_df$size,decreasing=T),]
+#   rownames(mem_use_df)<-c()
+#   mem_use_df[mem_use_df$size>min_size,c(2,1)]
+# }

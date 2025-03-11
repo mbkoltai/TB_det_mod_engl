@@ -1,21 +1,23 @@
 # load functions
-if (!exists("parse_args")) { source("inflow_progr_immigr/functions/main_fcns.R") }
+# if (!exists("parse_args")) { source("inflow_progr_immigr/functions/main_fcns.R") }
 # package conflicts
-conflicted::conflict_prefer("select", "dplyr")
-conflicted::conflict_prefer("filter", "dplyr")
-conflicted::conflict_prefer("lag", "dplyr")
+# conflicted::conflict_prefer("select", "dplyr")
+# conflicted::conflict_prefer("filter", "dplyr")
+# conflicted::conflict_prefer("lag", "dplyr")
 
 source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 
 if (create_params_from_scratch) {
 l_cntr_spec_params <- list()
 names_cntr_spec_params <- c("cont_matr",
-                            "K_death","m_CoB_deaths_by_age",
+                            "K_death",
+                            "m_CoB_deaths_by_age",
                             "CoB_pop_dyn", # "CoB_pop_age_struct",
                             "ann_births_before_1950",
                             "ann_births_from_1950",
                             "m_inflow_total_volumes",
-                            "baseline_emigr_aggr", "immigr_agedistrib_aggr",
+                            "baseline_emigr_aggr",
+                            "immigr_agedistrib_aggr",
                             "K_emigr"   )
 
 # PARAMETER LIST
@@ -444,12 +446,14 @@ for (cntr_name in names(l_cntr_spec_params) ) {
     
     # fixed params
     joint_CoB_UK_params$all_adj_params <- all_adj_params
-    joint_CoB_UK_params$fixed_param_vals <- as.list(rep(1,length(setdiff(all_adj_params,fit_param_names))))
+    joint_CoB_UK_params$fixed_param_vals <- as.list(
+          rep(1,length(setdiff(all_adj_params,fit_param_names))))
     names(joint_CoB_UK_params$fixed_param_vals) <- setdiff(all_adj_params,fit_param_names)
       
     for (k_par in c("k_recov","slowprogr_baseval","k_TB_death")) {
     if (any(grepl(k_par,names(joint_CoB_UK_params$fixed_param_vals)))) {
-      joint_CoB_UK_params$fixed_param_vals[[k_par]]=c("k_recov"=1/2,"slowprogr_baseval"=1e-5,"k_TB_death"=0)[k_par]
+      joint_CoB_UK_params$fixed_param_vals[[k_par]]=c(
+        "k_recov"=1/2,"slowprogr_baseval"=1e-5,"k_TB_death"=0)[k_par]
     }
     }
   rm(k_par)

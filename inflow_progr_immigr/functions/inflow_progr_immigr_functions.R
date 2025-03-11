@@ -1,13 +1,284 @@
 # libraries
-# lapply(c("tidyverse","deSolve","zoo","nleqslv","matlib",
-#          "lhs","socialmixr","httr","tictoc","wpp2019"), library, character.only=T)
+### libraries --------------
+l_packs <- list()
+l_packs$packages <- c("tidyverse", "zoo", "tools",
+                      "deSolve", "nleqslv", "rootSolve",
+                      "matlib", "Matrix", "limSolve",
+                      "coda",
+                      "lhs", "socialmixr", "httr", "tictoc", "wpp2019", "tmvtnorm", "MASS")
+
+# Check and install missing packages
+l_packs$installed <- l_packs$packages %in% installed.packages()[, "Package"]
+if (any(!l_packs$installed)) {
+  install.packages(l_packs$packages[!l_packs$installed])
+}
+
+# Load the packages
+lapply(l_packs$packages, library, character.only = TRUE)
+rm(l_packs)
 
 # package conflicts
 conflicted::conflict_prefer("select", "dplyr")
 conflicted::conflict_prefer("filter", "dplyr")
 conflicted::conflict_prefer("lag", "dplyr")
 
+if (!exists("parse_args")) { 
+  parse_args <- function(args) {
+  # Split each argument at '=' and create a named list
+  arg_list <- strsplit(args, "=")
+  arg_names <- sapply(arg_list, `[`, 1)  # Get argument names
+  arg_vals <- sapply(arg_list, `[`, 2)   # Get argument values
+  
+  # Convert the values to numeric where possible, keeping names intact
+  numeric_args <- setNames(as.numeric(arg_vals), arg_names)
+  
+  return(numeric_args)
+}
+  }
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+###  download file from private github repo  --------------
+# gh_account <- 'your_account_here'
+# This function accepts two arguments — the name of the repo
+# and the path to the file of interest from the main
+# directory (including the filename)
+fetchGHdata <- function(repo, path,gh_account) {
+  # First you have to authenticate.
+  # Store a personal access token in .Renviron
+  # See 
+  # https://blog.exploratory.io/extract-data-from-private-github-repository-with-rest-api-db804fa43d84
+  auth <- authenticate(Sys.getenv("GITHUB_PAT"), "")
+  
+  # Seperate the filename from the directory
+  match <- regexpr("^(.*[\\/])", path)
+  if (match[1] > 0) {
+    dir <- path %>% substring(match[1], attr(match, "match.length"))
+    file <- path %>% substring(attr(match, "match.length") + 1, nchar(path))
+  } else {
+    dir <- ""
+    file <- path
+  }
+  
+  # To handle files larger than 1MB, use this trick:
+  # https://medium.com/@caludio/how-to-download-large-files-from-github-4863a2dbba3b
+  get_input <- paste("https://api.github.com/repos", gh_account, repo, "contents", dir, sep="/")
+  req_meta <- content(       GET( get_input, auth ) )
+  
+  print(get_input)
+  
+  entry <- req_meta %>% list.filter(name == file)
+  sha <- entry[1][[1]]$sha
+  # Grab contents, using sha as a reference
+  req_blob <- GET(
+    paste("https://api.github.com/repos", gh_account, repo, "git/blobs", sha, sep="/"), 
+    auth
+  )
+  
+  # Need to decode the contents, which are returned in base64
+  d <- content(req_blob)$content %>% base64_dec() %>% rawToChar()
+  
+  return(d)
+}
+
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### IBM input files --------------
+# url_list <- paste0("https://raw.githubusercontent.com/tmp-org-tb/TB-IBM/main/DataFiles/",
+#                    c("starting_pop_2011_L_6c.txt",
+#                      "births_2011-2060_L_6c.txt",
+#                      "mort_2011-2060_L_6c_Ext.txt",
+#                      "EmmSurvModelParams_3v6c_ForIBM.txt",
+#                      "JointAgeSexDistr_3v6c_ForIBM.txt",
+#                      "ImmediateSettlement_6c_forIBM.txt",
+#                      "immigs_2011-2060_L_6c.txt",
+#                      "EmmRates_2011-2060_L_6c.txt"))
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### check if data file exists, if not, download --------------
+
+fcn_readin_or_downloadgithub <- function(folder_path,
+                                    filename,
+                                    url_path) {
+  
+full_path <- paste0(folder_path,filename)
+  if (!file.exists(full_path)) {
+  message("File doesnt exist, downloading...")
+  response <- GET(url=url_path, 
+                  add_headers(Authorization=paste("Bearer", Sys.getenv("GITHUB_PAT"))))
+  writeBin(content(response, "raw"), "datafile.txt")
+  # Read the entire TSV file as lines + Find the row number containing "Data:"
+  all_lines <- read_lines("datafile.txt"); data_row <- grep("Data:", all_lines)
+  out_df <- read_tsv("datafile.txt", skip = data_row)
+  out_df <- out_df[-nrow(out_df),]
+  file.remove("datafile.txt")
+  # write
+  write_csv(out_df,full_path)
+} else {
+  message("File exists, reading in...")
+  out_df <- read_csv(full_path,show_col_types = F)
+  message("loaded IBM input file")
+}
+out_df
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### check if data file exists, if not, download --------------
+
+fcn_immigr_age_distrib <- function(source_name,urllist,
+                      folderpath,plot_flag,ons_dataframe) {
+
+JointAgeSexDistr_3v6c_ForIBM <- fcn_readin_or_downloadgithub(
+  url_path=urllist[grepl(source_name,urllist)],
+  folder_path=folderpath,
+  filename=paste0(source_name,".csv"))
+
+# probabilities to be understood *within* visa categories (they sum to 1)
+if (plot_flag){
+  JointAgeSexDistr_3v6c_ForIBM %>% 
+    group_by(Country,Visa,AgeGroupIndex) %>%
+    summarise(value=sum(Values)) %>%
+    mutate(agegrp=factor(
+      paste0((0:max(JointAgeSexDistr_3v6c_ForIBM$AgeGroupIndex))*5,"-",
+            (0:max(JointAgeSexDistr_3v6c_ForIBM$AgeGroupIndex))*5+4)[AgeGroupIndex+1],
+            levels=paste0((0:max(JointAgeSexDistr_3v6c_ForIBM$AgeGroupIndex))*5,"-",
+            (0:max(JointAgeSexDistr_3v6c_ForIBM$AgeGroupIndex))*5+4))) %>%
+ggplot(aes(x=agegrp,y=value)) + 
+    geom_bar(stat="identity") + facet_grid(Visa~Country,scales="free") +
+    xlab("") + ylab("proportion of popul") + 
+    scale_y_continuous(expand=expansion(mult=c(0,0.04))) +
+    standard_theme + theme_bw() + theme(axis.text.x=element_text(angle=90))
+}
+
+# aggregate into our age groups
+JointAgeSexDistr <- JointAgeSexDistr_3v6c_ForIBM %>% 
+  group_by(Country,Visa,AgeGroupIndex) %>%
+  summarise(value=sum(Values)) %>% 
+  mutate(agegrp_orig=paste0((0:max(JointAgeSexDistr_3v6c_ForIBM$AgeGroupIndex))*5,"-",
+    (0:max(JointAgeSexDistr_3v6c_ForIBM$AgeGroupIndex))*5+4)[AgeGroupIndex+1],
+         agegroup=unique(ons_dataframe$agegroup)[as.numeric(
+           cut(AgeGroupIndex,breaks=c(0,2,seq.int(4,14,by=2),
+    max(JointAgeSexDistr_3v6c_ForIBM$AgeGroupIndex)),include.lowest=T))]) %>%
+  group_by(Country,Visa,agegroup) %>% summarise(value=sum(value))
+
+# add age columns
+  immigr_flows_agedistrib <- left_join(
+      JointAgeSexDistr %>% rename(age_share=value), # filter(Country %in% selected_group) %>% 
+      EmmSurvModelParams_3v6c_ForIBM %>% 
+        # filter(Country %in% selected_group) %>%
+      group_by(Country,EntryYear,Visa) %>% 
+      mutate(Value=ifelse(Value==(-1),NA,Value),bad_fit=any(is.na(Value))) %>%
+      group_by(Country,EntryYear,Visa) %>% 
+      summarise(p=Value[ParamIndex==0],I0=Value[ParamIndex==3],
+              longterm_imm=p*I0,shortterm_imm=(1-p)*I0) %>% # select(!I0) %>%
+      bind_cols(setNames(rep(list(0),n_age), unique(ons_dataframe$agegroup) ) )  %>% 
+      pivot_longer(cols = !!unique(ons_dataframe$agegroup),names_to="agegroup") %>% 
+    select(!value) ) %>%
+  mutate(longterm_imm=age_share*longterm_imm,shortterm_imm=age_share*shortterm_imm)
+
+immigr_flows_agedistrib
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# funcn create reciprocal matrix  --------------
+fun_recipr_contmatr <- function(C_m_full,
+                                age_group_sizes){
+  
+  all_perms <- as.matrix(expand.grid(1:nrow(C_m_full), 1:nrow(C_m_full))) 
+  # permutations(n=nrow(C_m_full),r=2,repeats.allowed=T)
+  N_tot=sum(age_group_sizes)
+  C_m_full_symm=matrix(0,nrow=nrow(C_m_full),ncol=nrow(C_m_full))
+  
+  for (k in 1:nrow(all_perms)) { 
+    i=all_perms[k,1]; j=all_perms[k,2]
+    C_m_full_symm[i,j] = (C_m_full[i,j] + 
+                            C_m_full[j,i]*(age_group_sizes[j]/age_group_sizes[i]))/2
+  }
+  colnames(C_m_full_symm)=colnames(C_m_full); rownames(C_m_full_symm)=rownames(C_m_full) 
+  C_m_full_symm
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### get size of objects larger than X Mb (memory) --------------
+fcn_objs_mem_use <- function(min_size){
+  mem_use_df=round(data.frame(unlist(sapply(ls(envir=.GlobalEnv), 
+                  function(n) object.size(get(n)), simplify = FALSE)))/1e6,1)
+  colnames(mem_use_df)[1]<-"size (Mb)"
+  mem_use_df[,"objs"]=rownames(mem_use_df)
+  mem_use_df <- mem_use_df[order(mem_use_df$size,decreasing=T),]
+  rownames(mem_use_df)<-c()
+  mem_use_df[mem_use_df$size>min_size,c(2,1)]
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### for plots with factors as x-axis, show every nth tick --------------
+show_every_nth <- function(n) { return(function(x) {x[c(TRUE, rep(FALSE, n - 1))]}) }
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+###  standard plotting settings --------------
+if (is.null(joint_CoB_UK_params$standard_theme)) {
+  
+joint_CoB_UK_params$standard_theme <- theme( # for publ plots
+                        plot.title=element_text(hjust=0.5,size=22),
+                        axis.text.x=element_text(size=15,angle=90,vjust=1/2),
+                        axis.text.y=element_text(size=15),
+                        axis.title.x=element_text(size=20),
+                        axis.title.y=element_text(size=20),
+                        strip.text=element_text(size=22),
+                        legend.text=element_text(size=20),
+                        legend.title=element_text(size=22),
+                        text=element_text(family="sans"))
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+
+
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### multiple assignment --------------
+# use as: g(a,b,c) %=% c(1,2,3)
+'%=%' = function(l, r, ...) UseMethod('%=%')
+# Binary Operator
+'%=%.lbunch' = function(l, r, ...) {
+  Envir = as.environment(-1)
+  if (length(r) > length(l))
+    warning("RHS has more args than LHS. Only first", length(l), "used.")
+  if (length(l) > length(r))  {
+    warning("LHS has more args than RHS. RHS will be repeated.")
+    r <- extendToMatch(r, l)
+  }
+  for (II in 1:length(l)) {
+    do.call('<-', list(l[[II]], r[[II]]), envir=Envir)
+  }
+}
+
+extendToMatch <- function(source, destin) {
+  s <- length(source)
+  d <- length(destin)
+  # Assume that destin is a length when it is a single number and source is not
+  if(d==1 && s>1 && !is.null(as.numeric(destin)))
+    d <- destin
+  dif <- d - s
+  if (dif > 0) {
+    source <- rep(source, ceiling(d/s))[1:d]
+  }
+  return (source)
+}
+# Grouping the left hand side
+assign_multi_var <- function(...) {
+  List = as.list(substitute(list(...)))[-1L]
+  class(List) = 'lbunch'
+  return(List)
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # joint_CoB_UK_params
 # joint_CoB_UK_params$age_rep_struct=c(6,4,4,4,4,4,4,6)
@@ -70,32 +341,64 @@ fcn_linear_interp_matrix <- function(mat, n, type="zero") {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # add extra columns and rows to contact matrix  -----------
 
-fcn_add_extra_cols_cont_matr <- function(cont_matr,n_res) {
+fcn_add_extra_cols_cont_matr <- function(cont_matr,n_add) {
 # create extra columns (scale, because contactee group is getting smaller)
-repl_cols <- replicate(n_res+1,cont_matr[,ncol(cont_matr)+c(1-n_res,0)]/(n_res+1),simplify=F)
+repl_cols <- replicate(n_add+1,cont_matr[,ncol(cont_matr)+c(1-n_add,0)]/(n_add+1),simplify=F)
 # add extra columns (also replacing last col)
-dupl_col <- cbind(cont_matr[,-(ncol(cont_matr)+c(1-n_res,0))], do.call(cbind, repl_cols ) )
+dupl_col <- cbind(cont_matr[,-(ncol(cont_matr)+c(1-n_add,0))], do.call(cbind, repl_cols ) )
 # create extra rows (no need to scale bc we're splitting the *contactor* group... 
 # we'll assume contacts are the same)
-repl_rows <- replicate(n_res,dupl_col[(nrow(cont_matr)-1):nrow(cont_matr),],simplify=F)
+repl_rows <- replicate(n_add,dupl_col[(nrow(cont_matr)-1):nrow(cont_matr),],simplify=F)
 out_matr <- rbind(dupl_col,do.call(rbind,repl_rows) )
 return(out_matr)
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# # double the resolution of a contact matrix by duplicating and rescaling cells -----------
+# 
+# fcn_double_resol_cont_matrix <- function(input_matr) {
+# cont_matr <- matrix(0,nrow = 2*nrow(input_matr),ncol = 2*nrow(input_matr))
+# for (k_row in 1:nrow(input_matr)) {
+#   for (k_col in 1:ncol(input_matr)) {
+#     cont_matr[(1:2)+(k_row-1)*2,(1:2)+(k_col-1)*2] <- rep(input_matr[k_row,k_col],4)/2
+#   }
+# }
+# return(cont_matr)
+# }
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # increase the resolution of a contact matrix by duplicating and rescaling cells -----------
 
-fcn_double_resol_cont_matrix <- function(input_matr) {
-cont_matr <- matrix(0,nrow = 2*nrow(input_matr),ncol = 2*nrow(input_matr))
+fcn_incr_resol_cont_matrix <- function(input_matr,
+                                      n_x=2) {
+cont_matr <- matrix(0,nrow = n_x*nrow(input_matr),ncol = n_x*nrow(input_matr))
 for (k_row in 1:nrow(input_matr)) {
   for (k_col in 1:ncol(input_matr)) {
-    cont_matr[(1:2)+(k_row-1)*2,(1:2)+(k_col-1)*2] <- rep(input_matr[k_row,k_col],4)/2
+    cont_matr[(1:n_x)+(k_row-1)*n_x,(1:n_x)+(k_col-1)*n_x] <- rep(input_matr[k_row,k_col],n_x^2)/n_x
   }
 }
 return(cont_matr)
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# decrease resolutoin of contact matrix by merging cells ------------------
+
+fcn_decr_resol_cont_matr <- function(mm, n_merge) {
+# mm <- fcn_incr_resol_cont_matrix(contact_all$GBR,n_x = 5)
+mm_red <- matrix(NA,nrow=nrow(mm)/n_merge,ncol=nrow(mm)/n_merge)
+for (r_inds in  1:(nrow(mm)/n_merge)) {
+for (col_inds in  1:(nrow(mm)/n_merge)) {  
+  mm_red[r_inds,col_inds] <- mean(rowSums(mm[
+    lapply(seq.default(1,nrow(mm),n_merge), function(x) c(x,x+1))[[r_inds]],
+    lapply(seq.default(1,nrow(mm),n_merge), function(x) c(x,x+1))[[col_inds]]]))
+}
+}
+mm_red
+}
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # input a named numeric array, print names and values as string name=val... ------------------
 
@@ -506,6 +809,7 @@ fcn_load_mort_rates <- function(file_path_age_sex_pyramid,folder_path_surv_rates
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # convert solution of SEIR ODE system to dataframe
 
+if (F) {
 fcn_odesol_to_df <- function(ode_sol,n_age,varname) {
 # c("S","Ls","Lf","I","R")
 data.frame(ode_sol) %>% 
@@ -525,6 +829,7 @@ data.frame(ode_sol) %>%
   group_by(time,age) %>% 
   mutate(prop_pop=value/value[grepl("pop_size",vartype)]) 
   }
+}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -612,6 +917,7 @@ fcn_create_progr_vect_matr <- function(l_params,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### plot trend of total immigr -----------------------------------
 
+if (F) {
 fcn_plot_immigr_totals <- function(joint_pars,
                                    l_cntr_spec_pars,
                                    min_plot_year=NA,
@@ -652,12 +958,14 @@ fcn_plot_immigr_totals <- function(joint_pars,
   }
   
 }
+}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # SEIR ODE model for CoB ------------------
 # this with changing birth/death rate and optionally changing FoI
 
+if (F) {
 deriv_seir_CoB_ODE <- function(time, state_vars, parms) {
   with(parms,{
     # state variable indices stacked: [S;Ls;Lf;I]
@@ -701,6 +1009,7 @@ deriv_seir_CoB_ODE <- function(time, state_vars, parms) {
   })
 }
 
+}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -1055,6 +1364,8 @@ run_joint_ode_dde_model <- function(l_pop_params) {
 }
 
 }
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # generate mcmc arguments list from last accepted param set of last mcmc --------------
 fcn_lmcmc_from_last_acc_param_df_mcmc <- function(list_mcmc=NULL,
@@ -1648,7 +1959,8 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
       
       # RUN DDE
       if (model_type %in% "dde") {
-      dde_sol <- matrix(0,nrow = (1/t_step_CoB)*length(imm_flow_sim_start_yr:sim_end_yr), ncol=n_age*5)
+      dde_sol <- matrix(0,nrow = (1/t_step_CoB)*length(
+        imm_flow_sim_start_yr:sim_end_yr), ncol=n_age*5)
       dde_sol[1,] = sum(pop_struct_CoB_sim_start)*alg_sol/sum(alg_sol)
       
       # print(sigma_S)
@@ -1709,7 +2021,8 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
       
       # order of variables: 1) S_vect, 2) Ls_vect, 3) Lf_vect, I_vect, R_vect
       m_cob_pop_age_struct <- matrix(unlist(lapply(1:n_age, function(x) 
-                    rowSums(CoB_dyn_sol[,x+(0:4)*n_age]))),nrow=nrow(CoB_dyn_sol))
+                    rowSums(CoB_dyn_sol[,x+(0:4)*n_age]))),
+                    nrow=nrow(CoB_dyn_sol))
     
     # message(paste0(dim(m_cob_pop_age_struct),collapse = ","))
     
@@ -1726,13 +2039,13 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
     df_dom <- matrix(0,nrow=length(seq.default(imm_flow_sim_start_yr,
                                     sim_end_yr,by=t_step_uk)),ncol=2*n_dim )
     # vector of susceptibles
-    Sdom_vect = rep(0,n_dim )
-    
+    Sdom_vect = rep(0,n_dim)
+
     if (flag_init_cond) {
       # Ls, Lf
       df_dom[1,1:n_age] <- Ls_preval[1,]*init_cond
     }
-    
+
     # RUN
     for (t_k in 2:nrow(df_dom) ) {
       # message(t_k)
@@ -1814,7 +2127,8 @@ run_joint_alg_dde_nonlin_model <- function(l_pop_params, model_type="dde") {
     l_alg_sol <- l_pop_params[c("n_age","cont_matr",
                                 "foi_cob", "foi_uk",
                                 "vect_infness",
-                                "k_recov","sigma_F","sigma_S","p_F","d_age","K_age_CoB")]
+                                "K_age_CoB",
+                                "k_recov","sigma_F","sigma_S","p_F","d_age")]
     l_alg_sol$birth_rate <- ann_births_from1950[imm_flow_sim_start_yr-agestr_data_start_yr+1]
     l_alg_sol$death_rate  <- c(m_CoB_deaths_by_age[imm_flow_sim_start_yr-agestr_data_start_yr+1,])
     
@@ -1966,14 +2280,18 @@ run_joint_alg_dde_nonlin_model <- function(l_pop_params, model_type="dde") {
       # volume inflows: L_s, L_f
       # annual inflow
       t_round <- ceiling(t_k*t_step_uk)
-      inflow_Ls_volume <- c( m_inflow_total_volumes[t_round,]*Ls_preval[t_round,]*preval_scaling_matr[t_round,],
+      inflow_Ls_volume <- c( 
+        m_inflow_total_volumes[t_round,]*Ls_preval[t_round,]*preval_scaling_matr[t_round,],
                               rep(0,n_dim-n_age))
-      inflow_Lf_volume <- c( m_inflow_total_volumes[t_round,]*Lf_preval[t_round,]*preval_scaling_matr[t_round,],
+      inflow_Lf_volume <- c( 
+        m_inflow_total_volumes[t_round,]*Lf_preval[t_round,]*preval_scaling_matr[t_round,],
                               rep(0,n_dim-n_age))
-      inflow_S_volume <- c( m_inflow_total_volumes[t_round,]*S_preval[t_round,]*preval_scaling_matr[t_round,],
+      inflow_S_volume <- c( 
+        m_inflow_total_volumes[t_round,]*S_preval[t_round,]*preval_scaling_matr[t_round,],
                             rep(0,n_dim-n_age))
       # no I inflow
-      inflow_R_volume <- c( m_inflow_total_volumes[t_round,]*R_preval[t_round,]*preval_scaling_matr[t_round,],
+      inflow_R_volume <- c( 
+        m_inflow_total_volumes[t_round,]*R_preval[t_round,]*preval_scaling_matr[t_round,],
         rep(0,n_dim-n_age))
       
       # scale K_emigr for inflows before 2004 (we have no data there)
@@ -2099,6 +2417,7 @@ run_joint_alg_dde_nonlin_model <- function(l_pop_params, model_type="dde") {
 # run JOINT MODEL for a selected ethnic group ------ 
 # (no need to specify list explicitly)
 
+if (F) {
 fcn_single_run_joint_ode_dde_model <- function(fit_params,sel_eth,joint_pars,
                                                list_cntr_spec_pars,l_vect_foi) {
   
@@ -2144,6 +2463,7 @@ fcn_single_run_joint_ode_dde_model <- function(fit_params,sel_eth,joint_pars,
     flag_init_cond=joint_pars$init_cond,
     init_cond=list_cntr_spec_pars[[sel_eth]]$init_cond_1975)  )
   
+}
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -2202,8 +2522,8 @@ fcn_check_set_fast_emigr_matr <- function(joint_pars,l_cntr_spec) {
     
     for (k_ct in names(l_cntr_spec)) {
       k_em_vals <- with(joint_pars, unlist(lapply(1:length(age_rep_struct), function(x) 
-                        rep(-(1-l_cntr_spec[[k_ct]]$immigr_agedistrib_aggr$lt_prop^(1/fast_emigr_dur))[x],
-                        age_rep_struct[x]) )))
+                        rep(-(1-l_cntr_spec[[k_ct]]$immigr_agedistrib_aggr$lt_prop^(
+                          1/fast_emigr_dur))[x], age_rep_struct[x]) )))
       # ST emigration rates
       #  # diag(l_cntr_spec[[k_ct]]$K_emigr)[1:n_age],
       diag(l_cntr_spec[[k_ct]]$K_emigr)[
@@ -2371,7 +2691,7 @@ fcn_calc_log_llh <- function(list_sol,
   n_age <- default_params$n_age
   
   ets_data_yrs <- unique(list_ets$df_ets_plot$year)
-  tb_predict_data_yrs <- l_data$TB_predict$test_years
+  tb_predict_data_yrs <- l_prev_data$TB_predict$test_years
   sim_sel_yrs <- ets_data_yrs - default_params$agestr_data_start_yr
   
   # prevalence data
@@ -2436,6 +2756,7 @@ fcn_calc_log_llh <- function(list_sol,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # function to use metrop algorithm to get posterior probabilities
 
+if (F) {
 fcn_calc_joint_all_groups_LLH <- function(joint_params,
                                           list_cntr_spec_params,
                                           list_ets_all_cntrs,
@@ -2458,10 +2779,12 @@ fcn_calc_joint_all_groups_LLH <- function(joint_params,
   
   sum(unlist(lapply(names(xx), function(x_n) xx[[x_n]]$LLH)))
 }
+}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### CAP some params to avoid nonsensical values ------------------
 
+if (F) {
 fcn_cap_fit_pars <- function(joint_params,list_mcmc_loop,list_int_mcmc,slowprogr_max) {
   
   # p_F (cannot be <0 or >1)
@@ -2485,14 +2808,17 @@ fcn_cap_fit_pars <- function(joint_params,list_mcmc_loop,list_int_mcmc,slowprogr
       grepl("foi_cob",names(list_mcmc_loop$priors$param_upper_lims))]
   if ( any( foi_crit_T ) ) {
     
-    message( paste0("FOI too high: ",
-                   paste0(gsub("foi_cob.","",grep("foi", list_mcmc_loop$fit_col_names, value = TRUE)),
-                          collapse = ",") )  )
+    message(paste0("FOI too high: ",
+             paste0(gsub("foi_cob.","",
+               grep("foi", list_mcmc_loop$fit_col_names, value = TRUE)),
+                    collapse=",") )  )
     
     list_int_mcmc$proposedx[grep("foi_cob", names(list_int_mcmc$proposedx))][
       list_int_mcmc$proposedx[grep("foi_cob", names(list_int_mcmc$proposedx))] > 
-        list_mcmc_loop$priors$param_upper_lims[grepl("foi_cob",names(list_mcmc_loop$priors$param_upper_lims))] ] = 
-      list_mcmc_loop$priors$param_upper_lims[grepl("foi_cob",names(list_mcmc_loop$priors$param_upper_lims))]
+        list_mcmc_loop$priors$param_upper_lims[
+          grepl("foi_cob",names(list_mcmc_loop$priors$param_upper_lims))] ] = 
+      list_mcmc_loop$priors$param_upper_lims[
+        grepl("foi_cob",names(list_mcmc_loop$priors$param_upper_lims))]
   }
   
   # foi_exp_last_yrs
@@ -2522,6 +2848,7 @@ fcn_cap_fit_pars <- function(joint_params,list_mcmc_loop,list_int_mcmc,slowprogr
   
 }
 
+}
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -2906,8 +3233,8 @@ ggplot(aes(x=get(sel_var),y=value,group=1)) +
     ggtitle(label=paste0("LLH=",
                round(sum(unlist(lapply(names(list_cntr_spec_params),
                       function(xx) list_incid_age_tfrom_imm[[xx]]$LLH))))) ) +
-    labs(caption = paste0("fitted: ",l_caption$caption_str,",FOI:",fit_params$foi_opt, "\n", 
-          "default: ",
+    labs(caption = paste0("fitted: ",l_caption$caption_str,
+              ",FOI:",fit_params$foi_opt, "\n", "default: ",
           fcn_print_name_vals(x = joint_params$fixed_param_vals[] ) ) ) + 
     theme_bw() + plot_theme + 
     theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=10),
@@ -3152,12 +3479,14 @@ fcn_sample_poster_run_sims <- function(sample_size,
         "India"=as.numeric(list_post_sample$df_sel$foi_cob.India[k_par]),
         "Pakistan"=as.numeric(list_post_sample$df_sel$foi_cob.Pakistan[k_par]), 
         "Bangladesh"=as.numeric(list_post_sample$df_sel$foi_cob.Bangladesh[k_par]),
-        "Sub_Saharan_Africa"=as.numeric(list_post_sample$df_sel$foi_cob.Sub_Saharan_Africa[k_par]))),
+        "Sub_Saharan_Africa"=as.numeric(
+                list_post_sample$df_sel$foi_cob.Sub_Saharan_Africa[k_par]))),
         foi_uk=as.list(c(
         "India"=as.numeric(list_post_sample$df_sel$foi_uk.India[k_par]),
         "Pakistan"=as.numeric(list_post_sample$df_sel$foi_uk.Pakistan[k_par]), 
         "Bangladesh"=as.numeric(list_post_sample$df_sel$foi_uk.Bangladesh[k_par]),
-        "Sub_Saharan_Africa"=as.numeric(list_post_sample$df_sel$foi_uk.Sub_Saharan_Africa[k_par]))) ) )
+        "Sub_Saharan_Africa"=as.numeric(
+                list_post_sample$df_sel$foi_uk.Sub_Saharan_Africa[k_par]))) ) )
     
     # print("list: "); print((ll_post))
     
@@ -3265,7 +3594,8 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
                               gsub("Bangladesh","BGD",
                                 gsub("Pakistan","PAK",
                                   gsub("India","IND",subfold_name_pars)) ))
-    
+    subfold_name_pars <- gsub("foiuk.","uk",subfold_name_pars)
+      
   list_mcmc_loop$param_subfolder <- with(joint_par,
        paste0( c( paste( c(subfold_name_pars,
                           ifelse(flag_imm_scaling,"inflowscale","")),
@@ -4080,32 +4410,65 @@ fcn_trunc_ets_by_tsince_age <- function(type,n_t_since=NA,n_age=NA,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # shape ETS data ---------------------------
 
+
 # ETS_time_since_entry_aggr,,levels(incid_age_tfrom_imm$age)
-fcn_df_ETS_plot <- function(ETS_tsince_aggr,
-                            sel_eth,
-                            cob_params,
+fcn_df_ETS_plot <- function(ETS_file_path,
+                            sel_eth, # cob_params,
                             joint_params,
-                            age_resol_aggr) {
+                            n_age=NA,
+                            age_res=NA, 
+                            tse_res=NA) {
+  
+  if (is.na(age_res)) {age_res = joint_params$d_age }
+  if (is.na(tse_res)) {tse_res = joint_params$d_age }
+  if (is.na(n_age)) {n_age = with(joint_params,max_agelim/age_res) } 
+  
+  ETS_tsince_aggr <- with(joint_params,
+  # read_csv("data/ETS files/ETS_time_since_entry.csv") %>%
+    read_csv(ETS_file_path) %>%
+  filter(!is.na(timesinceent) & !is.na(age) &
+           grepl("Indian|Bangl|Black_Afr|Pakist",ethgrp) &
+      timesinceent <= max_t ) %>% #
+  mutate(age_grp_num=floor(age/age_res),
+         age_grp=paste0("[",age_grp_num*age_res,"-",
+                  (age_grp_num+1)*age_res,")"),
+         age_grp=ifelse(age_grp_num>=max_agelim/age_res-1,
+                         paste0(max_agelim-age_res,"+"),age_grp),
+         age_grp=reorder(age_grp,age_grp_num),
+         yr_since_imm=(floor(timesinceent/tse_res)+1)*tse_res,
+         # yr_since_imm=ifelse(yr_since_imm>60,60,yr_since_imm),
+         age_at_immigr=(floor(age/age_res)-
+                floor(timesinceent/age_res))*age_res,
+         age_at_immigr=ifelse(age_at_immigr>max_agelim-age_res,
+                              max_agelim-age_res,age_at_immigr))
+      )
   
   # age_levels
-  age_levels = with(joint_params,c(paste0("[",(0:(n_age/2-2))*age_resol*2,",",
-                                                  (1:(n_age/2-1))*age_resol*2,")"),
-                                   paste0(max_agelim-age_resol*2,"+")))
+  age_levels <- c(paste0("[",(0:(n_age-2))*age_res,",",(1:(n_age-1))*age_res,")"),
+                  paste0((45-1)*age_res,"+"))
+    
+    # c( paste0("[",(0:(n_age/2-2))*age_res*2,",",
+    # (1:(n_age/2-1))*age_res*2,")"),
+    # paste0(joint_params$max_agelim-age_res*2,"+")) # with(joint_params,)
   
   df_ets <- ETS_tsince_aggr %>% 
     select(!age) %>%
     filter(grepl(ifelse(grepl("Africa",sel_eth),"Africa",sel_eth),ethgrp)) %>% 
-    rename(age=age_grp5, n_t_5yr=yr_since_imm) %>%
+    rename(age=age_grp, n_t_5yr=yr_since_imm) %>%
     mutate(age=as.character(age),
            age=factor(gsub("-",",",age), levels=age_levels) ) %>%
     group_by(year,age,n_t_5yr) %>% 
     summarise(value=sum(n)) 
   
+  # print(age_levels)
+   
   df_ets <- df_ets %>% group_by(year) %>% 
-    complete(age=levels(df_ets$age),
-             n_t_5yr=seq.default(from=joint_params$fitting_age_res,
+    complete(age=age_levels,
+             n_t_5yr=seq.default(from=tse_res,
                                  to=joint_params$max_t,
-                                 by=joint_params$fitting_age_res))
+                                 by=tse_res))
+  
+  df_ets$age <- factor(df_ets$age,levels=age_levels) 
   
   # row indices
   ets_row_inds <- seq.default(
@@ -4116,13 +4479,15 @@ fcn_df_ETS_plot <- function(ETS_tsince_aggr,
   # ETS DATA in matrix format (has years 2006-2018)
   # in matrix form, for LLH calculation
   m_ets <- df_ets  %>% 
-    mutate(n_t_since_imm=n_t_5yr/age_resol_aggr) %>%
+    mutate(n_t_since_imm=n_t_5yr/tse_res) %>%
     arrange(year,n_t_since_imm,age) %>% ungroup() %>%
     select(!c(n_t_5yr)) %>%
     pivot_wider(names_from=age,names_sort=T) %>%
     complete(year,n_t_since_imm)
   
-  list("df_ets_plot"=df_ets,"ets_row_inds"=ets_row_inds,"matr_ets"=m_ets)
+  list("df_ets_plot"=df_ets,
+        "ets_row_inds"=ets_row_inds,
+        "matr_ets"=m_ets)
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -4200,7 +4565,8 @@ fcn_CoB_prevalence_plot <- function(list_joint_fit_captions,
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # annual change of popul in CoB
-
+if (F) {
+  
 deriv_pop_struct <- function(time, state_vars, pop_params) {
 # get params
   with(pop_params,{
@@ -4215,6 +4581,8 @@ deriv_pop_struct <- function(time, state_vars, pop_params) {
     dN_dt <- c(n_birth_year_n,rep(0,n_age-1)) + (1/d_age)*c(0,state_vars[1:(n_age-1)]) -
       (1/(d_age) + death_rates)*state_vars
     return(c(dN_dt)) })
+}
+
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###

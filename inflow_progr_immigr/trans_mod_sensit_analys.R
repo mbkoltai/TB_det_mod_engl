@@ -1,25 +1,26 @@
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-
-ETS_time_since_entry_imm
-l_data$l_ets_plot_multi_cntr$India$df_ets_plot
-
-unique(ETS_time_since_entry_imm$eth)
-
-xx <- ETS_time_since_entry_imm %>%
-  uncount(2,.id = "id") %>% 
-  mutate(n=n/2,
-         age_split=age+(1-id)*0.5+1,
-         age_br=ceiling(age_split/2.5)) %>%
-   group_by(year,eth,timesinceent,age_br) %>%
-   summarise(n=sum(n),
-            age=mean(unique(age))) %>%
-  mutate(n=ifelse(age %% 2==0,ceiling(n),floor(n))) %>%
-  arrange(eth,year,age_br,age,timesinceent,n) %>%
-  mutate(age=)
+# ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# 
+# ETS_time_since_entry_imm
+# l_data$l_ets_plot_multi_cntr$India$df_ets_plot
+# 
+# unique(ETS_time_since_entry_imm$eth)
+# 
+# xx <- ETS_time_since_entry_imm %>%
+#   uncount(2,.id = "id") %>% 
+#   mutate(n=n/2,
+#          age_split=age+(1-id)*0.5+1,
+#          age_br=ceiling(age_split/2.5)) %>%
+#    group_by(year,eth,timesinceent,age_br) %>%
+#    summarise(n=sum(n),
+#             age=mean(unique(age))) %>%
+#   mutate(n=ifelse(age %% 2==0,ceiling(n),floor(n))) %>%
+#   arrange(eth,year,age_br,age,timesinceent,n) %>%
+#   mutate(age=)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # plot ETS data (grouped into 5-yr brackets)
+
 local({
   sel_var=c("age","n_t_5yr")[2]; save_flag=T
 p_ets <- with(l_data,
@@ -190,8 +191,7 @@ p
 #   group_by(ethn,ROB,age_br) %>%
 #   summarise(value=sum(value)) )
 
-# l_data$l_ONS_data$ons_2021_ethn_age_ROB %>%
-#     filter(grepl("foreign",ROB) & grepl("India",Ethnicity))
+
   # l_data$l_ONS_data$ons_2021_ethn_age_ROB_yrly_res <- read_csv(
   # "data/demogr_migration_data/ONS_demographics/custom-filtered-2025-02-14T14_28_01Z.csv") %>%
 
@@ -245,16 +245,16 @@ p
 # census_population_data_by_age_groups_national %>%
 #   filter(Ethnicity %in% "All" & !(Age_Group %in% "All"))
 
-# EW_age_by_single_year <- read_csv(paste0("data/demogr_migration_data/ONS_demographics/",
-#         "TS007-2021-3-filtered-2025-01-23T17_56_40Z_age_by_single_year.csv")) %>%
-#   group_by(`Age (101 categories) Code`) %>%
-#   summarise(age=`Age (101 categories) Code`,value=Observation) %>%
-#   select(!`Age (101 categories) Code`) %>%
-#   mutate(age_cat=ifelse(age>=89,89,age)) %>%
-#   group_by(age_cat) %>%
-#   summarise(value=sum(value)) 
+# EW_age_by_single_year
 # 
-# l_data$l_ONS_data$EW_2021_2.5yr_age_res <- EW_age_by_single_year %>%
+# l_data$l_ONS_data$EW_2021_2.5yr_age_res <- read_csv(paste0("data/demogr_migration_data/ONS_demographics/",
+  # "TS007-2021-3-filtered-2025-01-23T17_56_40Z_age_by_single_year.csv")) %>%
+  # group_by(`Age (101 categories) Code`) %>%
+  # summarise(age=`Age (101 categories) Code`,value=Observation) %>%
+  # select(!`Age (101 categories) Code`) %>%
+  # mutate(age_cat=ifelse(age>=89,89,age)) %>%
+  # group_by(age_cat) %>%
+  # summarise(value=sum(value)) %>%
 #   uncount(2,.id="a") %>%
 #   mutate(value=value/2,
 #          age=age_cat+a*0.5,
@@ -489,11 +489,13 @@ ggplot(aes(x=timesinceent,y=n)) + facet_wrap(~eth,scales = "free") +
   theme_bw() + joint_CoB_UK_params$standard_themes
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # Migrant Journey visa expiry plot
 
 local({
-df_visa_exp_2022 <- read_csv(
-  "data/demogr_migration_data/MigrantJourney/2022_report/migrant-journey-detailed-datasets_MJ_D01.csv",
+  
+df_visa_exp_2023 <- read_csv(
+  "data/demogr_migration_data/MigrantJourney/2023_report/migrant-journey-detailed-datasets-2023.csv",
   skip=1) %>%
   filter(!is.na(Year)) %>% 
   filter(grepl("Sub-Saharan",Region) | 
@@ -506,51 +508,237 @@ df_visa_exp_2022 <- read_csv(
          status_year_end=ifelse(`Immigration Status at end of year` %in% "Expired",
            "Expired","Valid visa"),
          year=Year) %>%
-  group_by(year,year_issued,nationality,visa_cat_broad,status_year_end) %>% 
-  summarise(value=sum(Journeys)) %>% 
-  mutate(yr_from_issuance=year-year_issued) %>%
+  group_by(year,year_issued,nationality,
+          visa_cat_broad,status_year_end) %>%
+  summarise(value=sum(Journeys)) %>% # mutate(yr_from_issuance=year-year_issued) %>%
   filter(grepl("Valid",status_year_end) ) %>%
   group_by(year_issued,nationality,visa_cat_broad) %>%
-  mutate(value_perc_init=value/value[yr_from_issuance==0],
-         asympt_val=value_perc_init[year==max(year)],
-         value_perc_scaled=(value_perc_init-asympt_val)/(1-asympt_val),
-         diff_perc_scaled=lag(value_perc_scaled,order_by = year,n=1)-value_perc_scaled)
+  mutate(value_perc_init=value/value[year_issued==year],
+         # asympt_val=value_perc_init[year==max(year)],
+         # value_perc_scaled=(value_perc_init-asympt_val)/(1-asympt_val),
+         # diff_perc_scaled=lag(value_perc_scaled,order_by = year,n=1)-value_perc_scaled
+    )
 
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT valid visa time courses from their year of issuance
-# yr_colors <- colorRampPalette(c("blue","red"))(length(unique(df_visa_exp_2022$year)))
-sel_x_var <- c("year","yr_from_issuance")[1]
-sel_y_var <- c("value","value_perc_init","value_perc_scaled","diff_perc_scaled")[1]
+# yr_colors <- colorRampPalette(c("blue","red"))(length(unique(df_visa_exp_2023$year)))
 
-last_issue_yr <- 2014
-p <- df_visa_exp_2022 %>% 
+p <- with(list(sel_x_var=c("year","yr_from_issuance")[1],
+              sel_y_var="value", # _perc_init
+              last_issue_yr=2016), 
+  # c("value","value_perc_init","value_perc_scaled","diff_perc_scaled")[2]
+  df_visa_exp_2023 %>% 
   filter(year_issued<=last_issue_yr & 
-      !grepl("Asylum",visa_cat_broad) & 
+      !grepl("Reset|Asyl",visa_cat_broad) & 
       !grepl("Chin",nationality)) %>% 
-  mutate(nationality=gsub("Sub_Saharan_","Sub-Saharan-\n",nationality)) %>%
+  mutate(nationality=fcn_shorten_geogr_names(nationality)) %>%
 ggplot(aes(x=get(sel_x_var),y=get(sel_y_var),group=year_issued)) + # color=factor(year_issued),
-  facet_grid(visa_cat_broad~nationality,scales="free_y") + 
+  facet_grid(nationality~visa_cat_broad,scales="free_y") + 
   geom_line(alpha=2/3) + 
   geom_point(shape=21,alpha=1/3,size=1) +
   xlab(ifelse(grepl("year",sel_x_var),"",sel_x_var)) + 
   ylab(paste0("number of valid visas")) + #  (",gsub("value_perc_|value","",sel_y_var),")
   scale_x_continuous(expand=expansion(0.02,0.01)) + 
-  theme_bw() + joint_CoB_UK_params$standard_theme + theme(legend.position="top")
+  scale_y_log10() +
+  theme_bw() + joint_CoB_UK_params$standard_theme + 
+    theme(legend.position="top") )
 # scale_y_continuous(trans=ifelse(!grepl("value_perc",sel_y_var),'log10','identity')) +
   # labs(color="issued in") + # breaks=seq(2004,2020,2),
   # geom_hline(yintercept=ifelse(grepl("diff",sel_y_var),3/100,NA),linewidth=1/2) +
   # scale_color_manual(values=yr_colors,breaks=show_every_nth(n=4)) + 
   # guides(color=guide_legend(ncol=4)) +
 # SAVE
+if (F) {
 ggsave(paste0("output/demogr_migration_data_plots/migrant_journey/",
-              "valid_visas_SEP_",
-              ifelse(grepl("year",sel_x_var),"cal_year","yr_from_issue"),
-              gsub("value","",sel_y_var),".pdf"), 
+              "valid_visas_by_categ_yrissue",".pdf"), # "_perc_init",
   width=33,height=22,units="cm")
+  }
 p
 })
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# p_LT year by year of issue, years to asymptote (Eg. 0.9*p_LT)
+
+df_visa_exp_2023 %>% 
+  filter(year_issued<=2015 &       #  &
+      !grepl("Chin",nationality)) %>% 
+  # select(!c(value_perc_scaled,yr_from_issuance,
+  #           diff_perc_scaled,value_perc_init,asympt_val)) %>%
+  mutate(nationality=fcn_shorten_geogr_names(nationality)) %>%
+  group_by(nationality,year,year_issued) %>%
+  mutate(value_sum=sum(value)) %>%
+  pivot_longer(cols=c(value,value_sum),
+    names_to="visa_cat",values_to="value_all") %>%
+  mutate(visa_cat=ifelse(grepl("sum",visa_cat),"all",visa_cat_broad)) %>%
+  select(!visa_cat_broad) %>% distinct() %>% rename(value=value_all) %>%
+  distinct() %>% 
+  group_by(nationality,visa_cat,year_issued) %>%
+  mutate(value_perc_init=value/value[year==year_issued]) %>%
+  group_by(nationality,visa_cat,year_issued) %>%
+  summarise(p_LT=value_perc_init[year==max(year)]) %>%
+  filter(!grepl("Asylum",visa_cat)) %>%
+ggplot(aes(x=year_issued,y=p_LT)) + 
+  facet_grid(visa_cat~nationality) +
+  geom_line() + geom_point(shape=21) +
+  scale_y_continuous(limits=c(0,1)) +
+  theme_bw() + joint_CoB_UK_params$standard_theme
+if (F) {
+ggsave(paste0("output/demogr_migration_data_plots/migrant_journey/",
+              "pLT_by_visatype.pdf"), width=33,height=22,units="cm") 
+  }
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# relaxation time:
+# years to get to y_init - (y_init_y_final)*0.9
+
+df_visa_exp_2023 %>% 
+  filter(year_issued<=2015 & !grepl("Chin",nationality)) %>% 
+  mutate(nationality=fcn_shorten_geogr_names(nationality)) %>%
+  group_by(nationality,year,year_issued) %>%
+  mutate(value_sum=sum(value)) %>%
+  pivot_longer(cols=c(value,value_sum),
+    names_to="visa_cat",values_to="value_all") %>%
+  mutate(visa_cat=ifelse(grepl("sum",visa_cat),"all",visa_cat_broad)) %>%
+  select(!visa_cat_broad) %>% 
+  rename(value=value_all) %>% # distinct() %>% 
+  group_by(nationality,visa_cat,year_issued) %>%
+  mutate(value_perc_init=value/value[year==year_issued]) %>%
+  distinct() %>% 
+  group_by(nationality,visa_cat,year_issued) %>%
+  mutate(value_init=value[year==year_issued],
+        diff_val=value[year==year_issued]-value[year==max(year)],
+        thresh_90=value_init-0.9*diff_val,
+        thresh_95=value_init-0.95*diff_val) %>%
+  group_by(nationality,visa_cat,year_issued) %>%
+  summarise(adapt_dur90=min(year[value<thresh_90])-unique(year_issued),
+            adapt_dur95=min(year[value<thresh_95])-unique(year_issued)) %>%
+  filter(!grepl("Asylum",visa_cat)) %>%
+  pivot_longer(c(adapt_dur90,adapt_dur95)) %>%
+ggplot(aes(x=year_issued,y=value,color=name,group=name)) + 
+  facet_grid(visa_cat~nationality) +
+  geom_line() + geom_point(shape=21) +
+  scale_y_continuous(limits=c(0,NA)) +
+  theme_bw() + joint_CoB_UK_params$standard_theme
+if (F) {
+ggsave(paste0("output/demogr_migration_data_plots/migrant_journey/",
+    "relax_time_by_visatype.pdf"), width=33,height=22,units="cm")
+  }
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# derivation
+
+# local({
+#   ll <- list(p_LT=0.302,t_dur=15,c_dur=1.01)
+# 
+# plot(with(ll,
+#   with(list(alpha=-log((c_dur-1)*p_LT/(1-p_LT))/t_dur),
+#     with(list(beta=-log(p_LT+(1-p_LT)*exp(-alpha*t_dur))/t_dur),
+#           exp(-beta*0:15)) )),ylim=c(0,1),ylab="% staying",type="b")
+# 
+# lines(with(ll, p_LT +
+#   (1-p_LT)*exp(-(-log((c_dur-1)*p_LT/(1-p_LT))/t_dur)*(0:15) )),col="blue" )
+# 
+# with(ll, p_LT +
+#   (1-p_LT)*exp(-(-log((c_dur-1)*p_LT/(1-p_LT))/t_dur)*(0:15) ))
+# })
+# 
+# local({
+# ll <- list(p_LT=0.5,alpha=(-log(0.5))/6,beta=1/6,gamma=0.2, t=0:50)
+# plot(with(ll, exp(-(alpha/beta)*(1-exp(-beta*t)))),ylim=c(0,1))
+# lines(with(ll, p_LT + (1-p_LT)*exp(-gamma*t) ),col="blue")
+# })
+
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# if we approximate adaptation dynamics by:
+# x(t) = x0*exp( -(alpha/beta)*(1-exp(-beta*t)) )
+# then alpha/beta = -log(p_LT)
+# and
+# -(1/t_r)*log(1-log(0.1+0.9*p_LT)/log(p_LT))
+# where t_r=#yrs when x(t) reaches x0-(x0-p_LT)*0.9
+
+joint_CoB_UK_params$re_emigr_coeffs <- df_visa_exp_2023 %>% 
+  filter(year_issued<=2015 & !grepl("Chin",nationality)) %>% 
+  mutate(nationality=fcn_shorten_geogr_names(nationality)) %>%
+  group_by(nationality,year,year_issued) %>%
+  mutate(value_sum=sum(value)) %>%
+  pivot_longer(cols=c(value,value_sum),
+    names_to="visa_cat",values_to="value_all") %>%
+  mutate(visa_cat=ifelse(grepl("sum",visa_cat),"all",visa_cat_broad)) %>%
+  select(!visa_cat_broad) %>% 
+  rename(value=value_all) %>% # distinct() %>% 
+  group_by(nationality,visa_cat,year_issued) %>%
+  mutate(value_perc_init=value/value[year==year_issued]) %>%
+  distinct() %>% 
+  group_by(nationality,visa_cat,year_issued) %>%
+  mutate(value_init=value[year==year_issued],
+        diff_val=value[year==year_issued]-value[year==max(year)],
+        thresh_90=value_init-0.9*diff_val,
+        thresh_95=value_init-0.95*diff_val) %>%
+  group_by(nationality,visa_cat,year_issued) %>%
+  summarise(t90=min(year[value<thresh_90])-unique(year_issued),
+            t95=min(year[value<thresh_95])-unique(year_issued),
+            p_LT=value_perc_init[year==max(year)]) %>%
+  mutate(beta=(-(1/t90)*log(1-log(0.1+0.9*p_LT)/log(p_LT))),
+        alpha=-log(p_LT)*beta)
+# %>% write_csv(file = "output/demogr_migration_data_plots/migrant_journey/re_emigr_coeffs.csv")
+
+# calculate modelled values
+left_join(df_visa_exp_2023 %>% 
+  filter(year_issued<=2015 & !grepl("Chin",nationality)) %>% 
+  mutate(nationality=fcn_shorten_geogr_names(nationality)) %>%
+  group_by(nationality,year,year_issued) %>%
+  mutate(value_sum=sum(value)) %>%
+  pivot_longer(cols=c(value,value_sum),
+    names_to="visa_cat",values_to="value_all") %>%
+  mutate(visa_cat=ifelse(grepl("sum",visa_cat),"all",visa_cat_broad)) %>%
+  select(!visa_cat_broad) %>% 
+  rename(value=value_all) %>% # distinct() %>% 
+  group_by(nationality,visa_cat,year_issued) %>%
+  mutate(value_perc_init=value/value[year==year_issued]) %>%
+  distinct(), 
+  # join with
+  joint_CoB_UK_params$re_emigr_coeffs) %>%
+  mutate(x_t=exp(-(alpha/beta)*(1-exp(-beta*(year-year_issued))))) %>%
+  # pivot_longer(c(value_perc_init,x_t),values_to = "y_val") %>%
+  filter(!grepl("all|Asyl",visa_cat)) %>%
+ggplot(aes(x=year,group=year_issued)) + # ,y=y_val,color=name
+  facet_grid(visa_cat~nationality,scale="free_y") +
+  geom_line(aes(y=x_t)) + 
+  geom_point(aes(y=value_perc_init),color="red",shape=21,alpha=1/3) +
+  geom_line(aes(y=value_perc_init),color="red",alpha=1/3) +
+  theme_bw() + joint_CoB_UK_params$standard_theme
+# save
+ggsave(paste0("output/demogr_migration_data_plots/migrant_journey/",
+    "exp_fits_dynamic_coeffs.pdf"), width=33,height=22,units="cm")
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# ETS time resol 
+
+local({
+  sel_var=c("timesinceent","tse_2yr_br","tse_5yr_br")[3]
+ETS_time_since_entry_imm %>%
+  mutate(tse_2yr_br=ceiling((timesinceent+1)/2),
+         tse_5yr_br=ceiling((timesinceent+1)/5)) %>%
+  group_by(eth,year,!!sym(sel_var)) %>% # 
+  summarise(n=sum(n)) %>%
+  mutate(eth=fcn_shorten_geogr_names(eth)) %>%
+ggplot(aes(x=get(sel_var),y=n)) + # tse_2yr_br
+  facet_grid(eth~year,scale="free") +
+  geom_line() + geom_point(shape=21,alpha=1/3) +
+  xlab(sel_var) + 
+  theme_bw() + joint_CoB_UK_params$standard_theme
+# save
+ggsave(paste0("output/ETS_plots/n_case_by_tse_",
+  ifelse(grepl("tse",sel_var),gsub("_br|tse_","",sel_var),"1yr"),"_res.pdf"),
+  width=44,height=22,units="cm")
+})
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # proportion long-term migrants by visatype, age etc
 
@@ -1085,6 +1273,7 @@ if (F) {
 # positivity data from TB-predict
 l_PREDICT_data <- list()
 l_PREDICT_data$raw <- read_csv("data/TB_PREDICT_data/PREDICT_data_for_NG_2020-11-30_JET.csv")
+
 # columns:
 # ethnicity, countryofbirth, dateofentry, yearssinceentry,
 # tspot_result

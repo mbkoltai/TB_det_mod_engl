@@ -26,7 +26,7 @@
 #
 # or LOAD all params from saved files
 load(file="inflow_progr_immigr/inputs.Rdata")
-source("inflow_progr_immigr/functions/main_fcns.R")
+# source("inflow_progr_immigr/functions/main_fcns.R")
 source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -145,13 +145,29 @@ if (F) {
       ggsave(width=33,height=22,units="cm")
   }
 
+# ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# # # plot total numbers in ETS vs model, split by latent type
+
+# fcn_plot_all_eth_ets_model_yearly_total(
+#   list_model_incid = l_singlerun_params$l_incid_age_tfrom_imm,
+#   y_text_adj = 0.1,
+#   list_ets = l_data$l_ets_plot_multi_cntr, # l_ets_truncated
+#   fit_params = l_singlerun_params, joint_params=joint_CoB_UK_params,
+#   list_cntr_spec_params=l_cntr_spec_params)
+# # # SAVE
+# # if (F) {
+# #   paste0( l_singlerun_params$full_path,
+# #            "all_eth_totals_fit_Ltypes.png",collapse="") %>% 
+# #     ggsave(width=44,height=22,units="cm")
+# # }
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # TSE or age-groups separately, dynamics by year
 
 local({
   save_flag=F
-  sel_var=c("n_t_5yr","age")[1]
+  sel_var=c("n_t_5yr","age")[2]
   y_log=F
   
 p <- left_join(
@@ -210,7 +226,7 @@ if (save_flag) {
 
 local({
 k_var=c("age","n_t_5yr")[2]
-save_flag=T
+save_flag=F
 fcn_plot_tsince_age_Ltype(
   list_singlerun_params = l_singlerun_params,
   sel_var = k_var,
@@ -232,7 +248,7 @@ if (save_flag) {
 # LINE PLOT
 
 local({
-  sel_plot_var<-c("n_t_5yr","age")[1]; save_flag=T
+  sel_plot_var<-c("n_t_5yr","age")[2]; save_flag=F
 # PLOT case numbers for ALL ETHNs by years-since-entry
 fcn_plot_joint_fit(sel_var=sel_plot_var,
                    list_incid_age_tfrom_imm=l_singlerun_params$l_incid_age_tfrom_imm,
@@ -331,9 +347,9 @@ if (T) {
 # w/ vs w/o UK infections
 
 local({
-  sel_var=c("n_t_5yr","age")[1]
+  sel_var=c("n_t_5yr","age")[2]
   sel_yrs <- c(2006,2008,2010,2012:2018)
-  save_flag=F
+  save_flag=T
   
 p <- with(l_singlerun_params,
   lapply(1:length(l_comp), function(n_list_comp) 
@@ -388,7 +404,7 @@ p
 local({
   # sel_var_plot_x=c("age","n_t_5yr")[2]
   sel_var_plot_y=c("prop","n_inf")[2]
-  save_flag=F
+  save_flag=T
   
 df_plot <- lapply(c("age","n_t_5yr"), function(sel_var)
   with(l_singlerun_params, lapply(1:length(l_comp), function(n_list_comp)
@@ -448,7 +464,7 @@ p
 
 local({
   # sel_var_y=c("value_tot","value_imp_inf")[1]
-  save_flag <- c(csv=F,plot=F)
+  save_flag <- c(csv=T,plot=T)
   # all cases or only TSE < 5, 10..
   
   df_prop <- lapply(c(5,10,30,70), function(x_tse)
@@ -528,87 +544,13 @@ p
 
 })
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# plot model vs data by year-TSE, age on x-axis
-
-local({
-  save_flag=plot_flag=T
-  sel_eth=names(l_singlerun_params$l_incid_age_tfrom_imm)[1]
-  sel_yrs=c(2006,2010,2012,2014:2018)
-  sel_tse=c(5,10,15,20,25,(7:13)*5)
-  
-  df_ets_plot <- l_data$l_ets_plot_multi_cntr[[sel_eth]]$df_ets_plot %>%
-              mutate(n_t_5yr_aggr=ifelse(n_t_5yr>=65,65,n_t_5yr)) %>%
-              group_by(year,n_t_5yr_aggr,age) %>%
-              summarise(value=ifelse(all(is.na(value)),NA,sum(value,na.rm=T))) %>%
-              filter(year %in% sel_yrs & n_t_5yr_aggr %in% sel_tse)
-  
-  df_model_out <- with(l_singlerun_params, lapply(1:length(l_comp), function(n_list_comp) 
-              lapply(1:length(l_comp[[n_list_comp]]),
-         function(n_df) 
-           data.frame(l_comp[[n_list_comp]][[n_df]]$result,
-                      ethn=names(l_comp[[n_list_comp]])[n_df],
-                      fit_type=names(l_comp)[n_list_comp]) %>% 
-                  filter(year %in% 2006:2018) ) %>%
-    bind_rows() ) ) %>% bind_rows() %>%
-  group_by(year,n_t_5yr,age,ethn,fit_type) %>%
-  summarise(value=sum(value)) %>% 
-  mutate(fit_type=gsub("no_","no ",gsub("uk_foi","UK infections",fit_type)),
-        n_t_5yr_aggr=ifelse(n_t_5yr>=65,65,n_t_5yr)) %>%
-  group_by(year,n_t_5yr_aggr,age,ethn,fit_type) %>%
-  summarise(value=ifelse(all(is.na(value)),NA,sum(value,na.rm=T))) %>%
-  filter(grepl(sel_eth,ethn) & 
-      year %in% sel_yrs & n_t_5yr_aggr %in% sel_tse )
-  
-  df_llh <- left_join(
-    df_model_out,
-    df_ets_plot %>% rename(data=value)) %>%
-  mutate(LLH=dpois(x=data,lambda=value,log=T)) %>%
-  group_by(ethn,year,n_t_5yr_aggr,fit_type) %>% # 
-  summarise(LLH=ifelse(all(is.na(LLH)),NA,sum(LLH,na.rm=T)),
-            min_val=min(value), max_val=max(c(data,value),na.rm = T)) %>%
-    group_by(ethn,n_t_5yr_aggr) %>%
-    mutate(min_val=min(min_val)+2, max_val=0.9*max(max_val),
-           x_val=ifelse(grepl("no",fit_type),unique(df_ets_plot$age)[2],
-                              unique(df_ets_plot$age)[5]),
-           y_val=ifelse(grepl("no",fit_type),min_val,max_val))
-# 
-  print(head(df_llh))
-  
-# plot
-if (plot_flag) {
-p <- df_model_out %>%
-ggplot(aes(x=age,y=value)) +
-  geom_line(aes(group=fit_type,color=fit_type),linewidth=1) + # 
-  geom_point(data=df_ets_plot,alpha=1/2,size=2) +
-  geom_point(data=df_ets_plot %>% mutate(value=10),color=NA) +
-  geom_text(data=df_llh,show.legend=F,size=5,
-    aes(x=x_val,y=max_val,label=round(LLH),color=fit_type)) +
-  facet_grid(n_t_5yr_aggr~year,scales="free_y") +
-  scale_x_discrete(breaks=show_every_nth(n=3)) +
-  scale_color_manual(values = c("blue","darkorange")) +
-  xlab("") + ylab(paste0(sel_eth,": number of cases")) +
-  theme_bw() + joint_CoB_UK_params$standard_theme +
-  theme(legend.title=element_blank(),legend.position="top")
-  
-# SAVE
-  if (save_flag) {
-with(l_singlerun_params, paste0(full_path,
-  "foi_comp/n_case_year_TSE_",sel_eth,".pdf",collapse="")) %>%
-    ggsave(width=44,height=33,units="cm") }
-p
-}
-  
-})
-
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT LLH diff by year-eth, TSE on x-axis
 
 local({
   save_flag=T; plot_flag=T; flag_diff_plot=T
-  sel_var <- c("n_t_5yr","age")[2]
+  sel_var <- c("n_t_5yr","age")[1]
     
   df_model_out <- with(l_singlerun_params, 
     lapply(1:length(l_comp), function(n_list_comp) 
@@ -695,6 +637,80 @@ with(l_singlerun_params, paste0(full_path,
   "foi_comp/LLH_",ifelse(flag_diff_plot,"diff",""),
   "year_",sel_var,".pdf",collapse="")) %>%
     ggsave(width=44,height=22,units="cm") }
+p
+}
+
+})
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# plot model vs data by year-TSE, age on x-axis
+
+local({
+  save_flag=plot_flag=T
+  sel_eth=names(l_singlerun_params$l_incid_age_tfrom_imm)[1]
+  sel_yrs=c(2006,2010,2012,2014:2018)
+  sel_tse=c(5,10,15,20,25,(7:13)*5)
+  
+  df_ets_plot <- l_data$l_ets_plot_multi_cntr[[sel_eth]]$df_ets_plot %>%
+              mutate(n_t_5yr_aggr=ifelse(n_t_5yr>=65,65,n_t_5yr)) %>%
+              group_by(year,n_t_5yr_aggr,age) %>%
+              summarise(value=ifelse(all(is.na(value)),NA,sum(value,na.rm=T))) %>%
+              filter(year %in% sel_yrs & n_t_5yr_aggr %in% sel_tse)
+  
+  df_model_out <- with(l_singlerun_params, lapply(1:length(l_comp), function(n_list_comp) 
+              lapply(1:length(l_comp[[n_list_comp]]),
+         function(n_df) 
+           data.frame(l_comp[[n_list_comp]][[n_df]]$result,
+                      ethn=names(l_comp[[n_list_comp]])[n_df],
+                      fit_type=names(l_comp)[n_list_comp]) %>% 
+                  filter(year %in% 2006:2018) ) %>%
+    bind_rows() ) ) %>% bind_rows() %>%
+  group_by(year,n_t_5yr,age,ethn,fit_type) %>%
+  summarise(value=sum(value)) %>% 
+  mutate(fit_type=gsub("no_","no ",gsub("uk_foi","UK infections",fit_type)),
+        n_t_5yr_aggr=ifelse(n_t_5yr>=65,65,n_t_5yr)) %>%
+  group_by(year,n_t_5yr_aggr,age,ethn,fit_type) %>%
+  summarise(value=ifelse(all(is.na(value)),NA,sum(value,na.rm=T))) %>%
+  filter(grepl(sel_eth,ethn) & 
+      year %in% sel_yrs & n_t_5yr_aggr %in% sel_tse )
+  
+  df_llh <- left_join(
+    df_model_out,
+    df_ets_plot %>% rename(data=value)) %>%
+  mutate(LLH=dpois(x=data,lambda=value,log=T)) %>%
+  group_by(ethn,year,n_t_5yr_aggr,fit_type) %>% # 
+  summarise(LLH=ifelse(all(is.na(LLH)),NA,sum(LLH,na.rm=T)),
+            min_val=min(value), max_val=max(c(data,value),na.rm = T)) %>%
+    group_by(ethn,n_t_5yr_aggr) %>%
+    mutate(min_val=min(min_val)+2, max_val=0.9*max(max_val),
+           x_val=ifelse(grepl("no",fit_type),unique(df_ets_plot$age)[2],
+                              unique(df_ets_plot$age)[5]),
+           y_val=ifelse(grepl("no",fit_type),min_val,max_val))
+# 
+  print(head(df_llh))
+  
+# plot
+if (plot_flag) {
+p <- df_model_out %>%
+ggplot(aes(x=age,y=value)) +
+  geom_line(aes(group=fit_type,color=fit_type),linewidth=1) + # 
+  geom_point(data=df_ets_plot,alpha=1/2,size=2) +
+  geom_point(data=df_ets_plot %>% mutate(value=10),color=NA) +
+  geom_text(data=df_llh,show.legend=F,size=5,
+    aes(x=x_val,y=max_val,label=round(LLH),color=fit_type)) +
+  facet_grid(n_t_5yr_aggr~year,scales="free_y") +
+  scale_x_discrete(breaks=show_every_nth(n=3)) +
+  scale_color_manual(values = c("blue","darkorange")) +
+  xlab("") + ylab(paste0(sel_eth,": number of cases")) +
+  theme_bw() + joint_CoB_UK_params$standard_theme +
+  theme(legend.title=element_blank(),legend.position="top")
+  
+# SAVE
+  if (save_flag) {
+with(l_singlerun_params, paste0(full_path,
+  "foi_comp/n_case_year_TSE_",sel_eth,".pdf",collapse="")) %>%
+    ggsave(width=44,height=33,units="cm") }
 p
 }
   
@@ -918,14 +934,15 @@ l_data$l_ets_plot_multi_cntr$Sub_Saharan_Africa$matr_ets %>%
   pivot_wider(names_from = name) %>% relocate(`85+`,.after = last_col())
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-##########################
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # total_immigr inflow
-if (F) {
-  fcn_plot_immigr_totals(joint_pars = joint_CoB_UK_params,
-                         min_plot_year=1980,l_cntr_spec_pars=l_cntr_spec_params,
-                         flag_plot_return=T) # ,min_plot_year = 1980
-}
-
+# if (F) {
+#   fcn_plot_immigr_totals(joint_pars = joint_CoB_UK_params,
+#                          min_plot_year=1980,
+#                           l_cntr_spec_pars=l_cntr_spec_params,
+#                          flag_plot_return=T) # ,min_plot_year = 1980
+# }
+# 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # plot CoB dynamics (absolute numbers [millions])
 
@@ -1039,22 +1056,7 @@ ggplot(aes(x=year,y=value,)) + facet_wrap(~name,scales = "free_y") +
 #                                        joint_params = joint_CoB_UK_params,
 #                                        cntr_name = names(l_cntr_spec_params))
 # }
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# # plot total numbers in ETS vs model
-# if (F){
-# fcn_plot_all_eth_ets_model_yearly_total(
-#   list_model_incid = l_singlerun_params$l_incid_age_tfrom_imm,
-#   y_text_adj = 0.1,
-#   list_ets = l_data$l_ets_plot_multi_cntr, # l_ets_truncated
-#   fit_params = l_singlerun_params, joint_params=joint_CoB_UK_params,
-#   list_cntr_spec_params=l_cntr_spec_params)
-# # SAVE
-# if (F) {
-#   paste0( l_singlerun_params$full_path,
-#            "all_eth_totals_fit_Ltypes.png",collapse="") %>% 
-#     ggsave(width=44,height=22,units="cm")
-# }
-# }
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 
