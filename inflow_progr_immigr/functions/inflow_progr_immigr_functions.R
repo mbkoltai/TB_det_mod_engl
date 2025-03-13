@@ -767,7 +767,10 @@ fcn_ons_census_agegr_ethn <- function(ons_custom_data,
 # file_path_age_sex_pyramid <- "data/mortality/custom-filtered-2024-02-09T18 50 54Z.csv"
 # folder_path_surv_rates="data/mortality/"
 
-fcn_load_mort_rates <- function(file_path_age_sex_pyramid,folder_path_surv_rates,sel_eth) {
+fcn_load_mort_rates <- function(file_path_age_sex_pyramid,
+                                folder_path_surv_rates,
+                                start_age=1950,
+                                sel_eth) {
   
   # age-sex structure
   age_sex_pyramid <- read_csv(file_path_age_sex_pyramid) %>% 
@@ -796,11 +799,16 @@ fcn_load_mort_rates <- function(file_path_age_sex_pyramid,folder_path_surv_rates
     mutate(perc_change=(value-lead(value,n=1))/value) # 
   
   return(  left_join(
-    survival_rates %>% filter(year>=1980 & !is.na(perc_change)) %>% select(!value), 
-    age_sex_pyramid %>% group_by(age) %>% 
-      mutate(prop=value/sum(value),n=value) %>% select(!value) ) %>%
+    survival_rates %>% 
+      filter(year>=start_age & !is.na(perc_change)) %>% 
+      select(!value), 
+    age_sex_pyramid %>% 
+      group_by(age) %>% 
+      mutate(prop=value/sum(value),n=value) %>% 
+      select(!value) ) %>%
       group_by(year,age) %>%
-      summarise(rate_per_yr=sum(perc_change*prop),n=sum(n)) %>%
+      summarise(rate_per_yr=sum(perc_change*prop),
+                n=sum(n)) %>%
       filter(!is.na(rate_per_yr))     )
   
 }
@@ -2239,8 +2247,10 @@ run_joint_alg_dde_nonlin_model <- function(l_pop_params, model_type="dde") {
       }
       
       # order of variables: 1) S_vect, 2) Ls_vect, 3) Lf_vect, I_vect, R_vect
-      m_cob_pop_age_struct <- matrix(unlist(lapply(1:n_age, function(x) 
-                    rowSums(CoB_dyn_sol[,x+(0:4)*n_age]))),nrow=nrow(CoB_dyn_sol))
+      m_cob_pop_age_struct <- matrix(
+                    unlist(lapply(1:n_age, function(x) 
+                    rowSums(CoB_dyn_sol[,x+(0:4)*n_age]))),
+                    nrow=nrow(CoB_dyn_sol))
     
     # message(paste0(dim(m_cob_pop_age_struct),collapse = ","))
     
@@ -4427,7 +4437,7 @@ fcn_df_ETS_plot <- function(ETS_file_path,
   
   if (is.na(age_res)) {age_res = joint_params$d_age }
   if (is.na(tse_res)) {tse_res = joint_params$d_age }
-  if (is.na(n_age)) {n_age = with(joint_params,max_agelim/age_res) } 
+  if (is.na(n_age)) {n_age = with(joint_params,max_agelim/d_age) } 
   
   ETS_tsince_aggr <- with(joint_params,
   # read_csv("data/ETS files/ETS_time_since_entry.csv") %>%
@@ -4471,7 +4481,7 @@ fcn_df_ETS_plot <- function(ETS_file_path,
   df_ets <- df_ets %>% group_by(year) %>% 
     complete(age=age_levels,
              n_t_5yr=seq.default(from=tse_res,
-                                 to=joint_params$max_t,
+                                 to=joint_params$max_t_fromimmigr,
                                  by=tse_res))
   
   df_ets$age <- factor(df_ets$age,levels=age_levels) 

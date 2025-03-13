@@ -18,7 +18,7 @@ if (T) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # define list of parameters
-l_age_grads = with(joint_CoB_UK_params,unlist(lapply(1:(n_age/2), function(x) 
+l_age_grads <- with(joint_CoB_UK_params,unlist(lapply(1:(n_age/2), function(x) 
   list(c(((d_age*2)*(x-1)):(x*d_age*2))[1:ceiling(d_age)],
        c((d_age*2*(x-1)):(x*d_age*2))[ceiling(d_age):(d_age*2)]) ),recursive=F))
 
