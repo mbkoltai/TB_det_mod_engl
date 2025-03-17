@@ -1,18 +1,32 @@
 # create lists of params
 
 joint_params <- list()
+
+# plotting theme
+joint_params$standard_theme <- theme( # for publ plots
+                        plot.title=element_text(hjust=0.5,size=22),
+                        axis.text.x=element_text(size=15,angle=90,vjust=1/2),
+                        axis.text.y=element_text(size=15),
+                        axis.title.x=element_text(size=20),
+                        axis.title.y=element_text(size=20),
+                        strip.text=element_text(size=22),
+                        legend.text=element_text(size=20),
+                        legend.title=element_text(size=22),
+                        text=element_text(family="sans"))
+
   joint_params$CoB_pop_start_year <- 1881
   joint_params$agestr_data_start_yr <- 1950
   joint_params$sim_end_yr <- 2020
   # we have immigr data from 1975
   joint_params$imm_data_start_year <- 1975
+  joint_params$migr_journ_start_year <- 2004
   # this is when immigr inflows start in the model
   joint_params$imm_flow_sim_start_yr <- 1950
   joint_params$assumed_imm_flow <- list(
-    India="grad",
-    Pakistan="grad",
-    Bangladesh="grad",
-    Sub_Saharan_Africa="grad")
+                  India="grad",
+                  Pakistan="grad",
+                  Bangladesh="grad",
+                  Sub_Saharan_Africa="grad")
   
   # max time-since-entry for immigrants
   joint_params$max_t_fromimmigr <- with(joint_params,sim_end_yr-imm_flow_sim_start_yr)
@@ -731,15 +745,18 @@ ggplot(aes(x=year,y=rate_per_yr,group = age,color=age)) +
 # re-emigration rates
 
 # Migrant Journey data
-df_visa_exp_2023 <- read_csv(
+l_input$migr_journ <- lapply(names(list_cntr_spec_par), function(sel_eth)
+  read_csv(
   "data/demogr_migration_data/MigrantJourney/2023_report/migrant-journey-detailed-datasets-2023.csv",
   skip=1) %>%
   filter(!is.na(Year)) %>% 
   filter(grepl("Sub-Saharan",Region) | 
            Nationality %in% c("Bangladesh","India","Pakistan","China")) %>%
-  mutate(nationality=ifelse(grepl("Sub-Saharan",Region),"Sub_Saharan_Africa",Nationality)) %>% 
+  mutate(nationality=ifelse(grepl("Sub-Saharan",Region),
+                  "Sub_Saharan_Africa",Nationality)) %>% 
   mutate(visa_cat_broad=case_when(grepl("Dependant",`Initial leave type group`) ~ "Family",
                                   grepl("Safe and",`Initial leave type group`) ~ "Asylum",
+                                  grepl("Resettle",`Initial leave type group`) ~ "Asylum",
                                   .default = `Initial leave type group`),
          year_issued=as.numeric(`Year of initial leave`),
          status_year_end=ifelse(`Immigration Status at end of year` %in% "Expired",
@@ -750,13 +767,171 @@ df_visa_exp_2023 <- read_csv(
   summarise(value=sum(Journeys)) %>% # mutate(yr_from_issuance=year-year_issued) %>%
   filter(grepl("Valid",status_year_end) ) %>%
   group_by(year_issued,nationality,visa_cat_broad) %>%
-  mutate(value_perc_init=value/value[year_issued==year] )
+  mutate(value_init=value[year_issued==year],
+         value_perc_init=value/value[year_issued==year] ) %>%
+    filter(nationality %in% sel_eth)
+)
+names(l_input$migr_journ) <- names(list_cntr_spec_par)
 
   # asympt_val=value_perc_init[year==max(year)],
   # value_perc_scaled=(value_perc_init-asympt_val)/(1-asympt_val),
   # diff_perc_scaled=lag(value_perc_scaled,order_by = year,n=1)-value_perc_scaled
 
+# AGE DISTRIB OF INFLOWS
+l_input$immigr_agedistrib_aggr <- lapply(
+  names(list_cntr_spec_par), function(sel_eth) 
+  read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>%
+  group_by(Country,Visa,agegroup) %>%
+  filter(grepl(sel_eth,Country)) %>%
+  summarise(age_share=unique(age_share)) %>%
+  rowwise() %>%
+  mutate(age_min=as.numeric(gsub("\\+","",strsplit(agegroup,split="-")[[1]][1])),
+        age_max=as.numeric(strsplit(agegroup,split="-")[[1]][2])+1,
+        age_max=ifelse(is.na(age_max),joint_params$max_agelim,age_max),
+        t_dur=age_max-age_min) %>%
+  uncount(t_dur,.remove=FALSE) %>%
+  mutate(age_share=age_share/t_dur) %>%
+  group_by(agegroup,Country,Visa) %>%
+  mutate(age=row_number()+age_min,
+         age_br=ceiling(age/joint_params$d_age),
+         Visa=gsub("Agg","",Visa)) %>%
+  complete(age=seq(min(age),max(age),by=1)) %>%
+  group_by(Country,Visa,age_br) %>%
+  summarise(age_share=sum(age_share),
+            age=mean(age))  )
+names(l_input$immigr_agedistrib_aggr) <- names(list_cntr_spec_par)
+
+# combine `l_input$immigr_agedistrib_aggr` and `l_input$l_migr`
+# for age-strat inflows -> l_cntr_spec_params$India$m_inflow_total_volumes
+# unique(l_input$re_emigr_coeffs$India$year_issued)
+
+# 2004-2020 Migrant Journey
+if (F) {
+with(list(df_imm=l_input$migr_journ %>%
+  bind_rows() %>%
+  group_by(nationality,year_issued,visa_cat_broad) %>%
+  summarise(value_init=unique(value_init)) %>%
+  filter(year_issued<=2020) %>%
+  group_by(nationality,year_issued) %>%
+  mutate(prop=value_init/sum(value_init)) ),  
+df_imm %>%
+ggplot(aes(x=year_issued,y=prop)) + # value_init/1e3
+  facet_grid(nationality~visa_cat_broad,scale="free_y") +
+  geom_line() + geom_point(shape=21) +
+  geom_hline(data=df_imm %>% group_by(nationality,visa_cat_broad) %>%
+      summarise(value_init=sum(value_init)) %>% group_by(nationality) %>% 
+      mutate(prop_vis=value_init/sum(value_init)),aes(yintercept=prop_vis),col="blue",alpha=1/2) +
+  xlab("") + ylab("share of all visas") + # ylab("visas issued (thousand people)") + 
+  scale_y_continuous(limits=c(0,NA)) + 
+  theme_bw() + joint_params$standard_theme )
+if (F) {
+"output/demogr_migration_data_plots/migrant_journey/prop_visa_issued_by_type.pdf" %>% 
+      ggsave(width=40,height=30,units="cm") }
+}
+
+# plot compare Migr Journ to currently used inflows (that didnt have asylum)
+local({
+  sel_eth="Sub_Saharan_Africa"
+plot(1950:2020, rowSums(l_cntr_spec_params[[sel_eth]]$m_inflow_total_volumes),
+  type="b",ylab="visas issued",ylim=c(0,1e5))
+lines(2004:2020, (l_input$migr_journ[[sel_eth]] %>% 
+    filter(year_issued<=2020) %>%
+    group_by(year_issued,visa_cat_broad) %>% 
+    summarise(value_init=unique(value_init)) %>%
+    group_by(year_issued) %>%  
+    summarise(value_init=sum(value_init)))$value_init,col="red" )
+})
+
+# visa type proportions
+l_input$visa_type_proportions <- with(list(
+  df_prop=l_input$migr_journ %>%
+    bind_rows() %>%
+    group_by(nationality,year_issued,visa_cat_broad) %>%
+    summarise(value_init=unique(value_init)) %>%
+    filter(year_issued<=2020) %>%
+    group_by(nationality,year_issued) %>%
+    mutate(prop=value_init/sum(value_init)),
+  df_pre_MIGR_J=l_input$l_migr %>%
+    mutate(region=ifelse(grepl("SUB-SAHARAN",region),
+    "Sub_Saharan_Africa",region)) %>%
+    filter(year %in% with(joint_params,
+    imm_data_start_year:(migr_journ_start_year-1)) & 
+    region %in% names(list_cntr_spec_par)) %>%
+    group_by(year,region) %>%
+    summarise(value_all_visas=mean(value) ) ),
+  # join
+  left_join(
+  bind_rows(
+  expand.grid( nationality = unique(df_prop$nationality),
+  year_issued=joint_params$imm_data_start_year:min(l_input$migr_journ$India$year),
+  visa_cat_broad = unique(df_prop$visa_cat_broad)) %>%
+  left_join(df_prop %>% 
+            filter(year_issued == min(l_input$migr_journ$India$year)) %>% 
+            select(-c(year_issued,value_init)), 
+            by = c("nationality", "visa_cat_broad")) %>%
+  mutate(value_init=NA) %>%
+    rename(source_yr=year_issued.y,year_issued=year_issued.x),
+    df_prop) %>%
+  arrange(nationality,year_issued) %>%
+  rename(region=nationality,year=year_issued),
+  df_pre_MIGR_J) %>%
+  mutate(value_init=ifelse(is.na(value_init),value_all_visas*prop,value_init))
+)
+
+# l_input$visa_type_proportions %>% 
+#   group_by(region,year) %>% 
+#   summarise(value=sum(value_init,na.rm = T)) %>% 
+#   ggplot(aes(x=year,y=value/1e3,color=region)) + 
+#   facet_wrap(~region,scale="free_y") + 
+#   geom_line() + theme_bw()
+
+# join with age distrib
+l_input$inflow_total_volumes <- lapply(names(list_cntr_spec_par), 
+  function(sel_eth)
+    left_join(
+      l_input$visa_type_proportions %>% 
+        filter(region %in% sel_eth) %>% #  & visa_cat_broad %in% sel_visa
+        select(region,year,visa_cat_broad,value_init),
+    l_input$immigr_agedistrib_aggr[[sel_eth]] %>% 
+      rename(region=Country,visa_cat_broad=Visa) %>% 
+      select(!age) %>% 
+      pivot_wider(values_from=age_share,names_from=age_br), #  
+      by=c("region","visa_cat_broad") ) %>%
+      rename(value_tot_per_visa=value_init) %>%
+      pivot_longer(!c(region,year,visa_cat_broad,value_tot_per_visa),
+                names_to="age_br",values_to="age_share") %>%
+      mutate(value=value_tot_per_visa*age_share,
+        age_br=as.numeric(age_br))
+)
+names(l_input$inflow_total_volumes) <- names(list_cntr_spec_par)
+
+# l_input$inflow_total_volumes %>% bind_rows() %>%
+#   group_by(year,region) %>%
+#   summarise(value=sum(value,na.rm=T)) %>%
+# ggplot(aes(x=year,y=value)) + facet_wrap(~region,scale="free_y") +
+#   geom_line() + theme_bw()
+
+# load into list_cntr...
+for (sel_eth in names(l_input$inflow_total_volumes)) {
+list_cntr_spec_par[[sel_eth]]$m_inflow_total_volumes <- (
+  l_input$inflow_total_volume[[sel_eth]] %>%
+  group_by(year,age_br) %>%
+  summarise(value=sum(value,na.rm=T)) %>%
+  pivot_wider(names_from=age_br,values_from=value))[,-1] %>%
+  as.matrix()
+rm(sel_eth)
+}
+
+# for years before 1975 we have to assume as no data
+# pre-1975 inflow types
+list_cntr_spec_par <- fcn_append_pre1975yrs_to_m_inflow_total_volumes(
+    cntr_spec_par = list_cntr_spec_par,
+    joint_pars = joint_params)
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# RE-EMIGRATION RATES
+
 # if we approximate adaptation dynamics by:
 # x(t) = x0*exp( -(alpha/beta)*(1-exp(-beta*t)) )
 # then alpha/beta = -log(p_LT)
@@ -765,7 +940,7 @@ df_visa_exp_2023 <- read_csv(
 # where t_r=#yrs when x(t) reaches x0-(x0-p_LT)*0.9
 
 l_input$re_emigr_coeffs <- lapply(names(list_cntr_spec_par), function(sel_eth)
-df_visa_exp_2023 %>% 
+l_input$migr_journ %>% bind_rows() %>% 
   filter(year_issued<=2015 & grepl(sel_eth,nationality)) %>% 
   # mutate(nationality=fcn_shorten_geogr_names(nationality)) %>%
   group_by(nationality,year,year_issued) %>%
@@ -794,11 +969,62 @@ df_visa_exp_2023 %>%
 names(l_input$re_emigr_coeffs) <- names(list_cntr_spec_par)
 
 # %>% write_csv(file="output/demogr_migration_data_plots/migrant_journey/re_emigr_coeffs.csv")
+# unique(l_input$immigr_agedistrib_aggr$India$Visa)
+# names(list_cntr_spec_par)
+
+ll <- list()
+for (k_cntr in names(list_cntr_spec_par)) {
+for (k_visa in unique(l_input$immigr_agedistrib_aggr$India$Visa)) {
+m_coeff <- matrix(NA,nrow=with(joint_params,sim_end_yr-imm_flow_sim_start_yr+1),
+                     ncol=with(joint_params,n_age*max_t_fromimmigr/d_age))
+for (t_k in 1:with(joint_params,sim_end_yr-imm_flow_sim_start_yr+1)) {
+  t_yr <- joint_params$imm_flow_sim_start_yr+t_k-1
+  t_yr_eff <- with(joint_params, ifelse(t_yr<migr_journ_start_year,
+                    migr_journ_start_year,
+                    ifelse(t_yr>max(l_input$re_emigr_coeffs$India$year_issued),
+                            max(l_input$re_emigr_coeffs$India$year_issued),t_yr)))
+  m_coeff[t_k,] <- unlist(with(joint_params,
+    lapply((1:(max_t_fromimmigr/d_age)), function(tse)
+      with(list(df_par=l_input$re_emigr_coeffs$India %>%
+                    filter(visa_cat %in% "Family" & 
+                           year_issued %in% t_yr_eff)),
+    rep(df_par$alpha*exp(-df_par$beta*(tse*d_age-1)),n_age) )) ))
+    ll[[k_cntr]][[k_visa]] <- m_coeff
+    rm(t_k,t_yr,t_yr_eff)
+}
+print(paste0(k_cntr,": ",k_visa))
+}
+}
+rm(k_cntr,k_visa,m_coeff)
+
+# weighted average
+list_cntr_spec_par <- Map(function(x, cntr_name) {
+  x$K_emigr <- with(list(visa_prop=l_input$visa_type_proportions %>%
+  filter(region %in% cntr_name) %>%
+  ungroup() %>%
+  select(year,prop,visa_cat_broad) %>%
+  distinct() %>%
+  pivot_wider(values_from=prop,
+              names_from=visa_cat_broad)),
+    lapply( unique(l_input$immigr_agedistrib_aggr$India$Visa),
+      function(sel_visa)
+      sweep(ll[[cntr_name]][[sel_visa]],MARGIN=1,
+      STATS=c(rep(visa_prop[[sel_visa]][1], 
+              with(joint_params,imm_data_start_year-imm_flow_sim_start_yr)),
+                  visa_prop[[sel_visa]]),FUN="*"))
+    )
+  names(x$K_emigr) <- unique(l_input$immigr_agedistrib_aggr$India$Visa)
+  x$K_emigr$all <- Reduce(`+`, x$K_emigr)
+  # Assign based on country name
+  x
+}, list_cntr_spec_par, names(list_cntr_spec_par))
+
+rm(ll)
 
 if (F) {
 # calculate modelled values
 left_join(
-  df_visa_exp_2023 %>% 
+  l_input$migr_journ %>% bind_rows() %>% 
     filter(year_issued<=2015 & !grepl("Chin",nationality)) %>% 
     group_by(nationality,year,year_issued) %>%
     mutate(value_sum=sum(value)) %>%
@@ -825,44 +1051,17 @@ ggplot(aes(x=year,group=year_issued)) + # ,y=y_val,color=name
   theme_bw() + joint_CoB_UK_params$standard_theme
 }
 
-# age distribution of inflows
-# l_cntr_spec_params$India$immigr_agedistrib_aggr
-# immigr_agedistrib_aggr <- read_csv(
-#   "data/demogr_migration_data/immigr_flows_agedistrib.csv") %>%
-#   # filter(grepl(joint_CoB_UK_params$sel_eth_group,Country) & EntryYear<2020) %>%
-#   group_by(agegroup) %>% 
-#   summarise(lt=sum(longterm_imm,na.rm=T),
-#             st=sum(shortterm_imm,na.rm=T),
-#             total=st+lt, lt_prop=lt/total)
+# order cntr spec list elements by type and alphabet.ly
+list_cntr_spec_par <- lapply(list_cntr_spec_par, 
+  function(sublist) {
+      sublist[order(vapply(sublist, 
+                       function(x) if (is.list(x)) "list" else class(x)[1], 
+                       character(1)), names(sublist))] })
 
-# immigr_agedistrib_aggr %>% 
-#   mutate(value=age_share*I0) %>%
-#   select(Country,EntryYear,agegroup,age_share,Visa) %>%
-#   pivot_wider(values_from="age_share",names_from="EntryYear")
-
-l_input$immigr_agedistrib_aggr <- lapply(
-  names(list_cntr_spec_par), function(sel_eth) 
-  read_csv("data/demogr_migration_data/immigr_flows_agedistrib.csv") %>%
-# immigr_agedistrib_aggr %>%
-  group_by(Country,Visa,agegroup) %>%
-  filter(grepl(sel_eth,Country)) %>%
-  summarise(age_share=unique(age_share)) %>%
-  rowwise() %>%
-  mutate(age_min=as.numeric(gsub("\\+","",strsplit(agegroup,split="-")[[1]][1])),
-        age_max=as.numeric(strsplit(agegroup,split="-")[[1]][2])+1,
-        age_max=ifelse(is.na(age_max),joint_params$max_agelim,age_max),
-        t_dur=age_max-age_min) %>%
-  uncount(t_dur,.remove=FALSE) %>%
-  mutate(age_share=age_share/t_dur) %>%
-  group_by(agegroup,Country,Visa) %>%
-  mutate(age=row_number()+age_min,
-         age_br=ceiling(age/joint_params$d_age),
-         Visa=gsub("Agg","",Visa)) %>%
-  complete(age=seq(min(age),max(age),by=1)) %>%
-  group_by(Country,Visa,age_br) %>%
-  summarise(age_share=mean(age_share),
-            age=mean(age))  )
-names(l_input$immigr_agedistrib_aggr) <- names(list_cntr_spec_par)
-
-# combine `l_input$immigr_agedistrib_aggr` and `l_input$l_migr`
-# for age-strat inflows -> l_cntr_spec_params$India$m_inflow_total_volumes
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# put into one list
+list_params <- list("data"=l_input,
+                    "joint"=joint_params,
+                    "cntr_spec"=list_cntr_spec_par)
+rm(joint_params,list_cntr_spec_par,l_input)

@@ -219,19 +219,19 @@ show_every_nth <- function(n) { return(function(x) {x[c(TRUE, rep(FALSE, n - 1))
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ###  standard plotting settings --------------
-if (is.null(joint_CoB_UK_params$standard_theme)) {
-  
-joint_CoB_UK_params$standard_theme <- theme( # for publ plots
-                        plot.title=element_text(hjust=0.5,size=22),
-                        axis.text.x=element_text(size=15,angle=90,vjust=1/2),
-                        axis.text.y=element_text(size=15),
-                        axis.title.x=element_text(size=20),
-                        axis.title.y=element_text(size=20),
-                        strip.text=element_text(size=22),
-                        legend.text=element_text(size=20),
-                        legend.title=element_text(size=22),
-                        text=element_text(family="sans"))
-}
+# if (is.null(joint_CoB_UK_params$standard_theme)) {
+#   
+# joint_CoB_UK_params$standard_theme <- theme( # for publ plots
+#                         plot.title=element_text(hjust=0.5,size=22),
+#                         axis.text.x=element_text(size=15,angle=90,vjust=1/2),
+#                         axis.text.y=element_text(size=15),
+#                         axis.title.x=element_text(size=20),
+#                         axis.title.y=element_text(size=20),
+#                         strip.text=element_text(size=22),
+#                         legend.text=element_text(size=20),
+#                         legend.title=element_text(size=22),
+#                         text=element_text(family="sans"))
+# }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -316,11 +316,12 @@ fcn_matrix_to_df <- function(mat) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### take matrix, make first n rows increase linearly from 0 to value in (n+1)th row -------
+# (this is not appending rows, but rather rewriting the first (n-1) rows)
 
 fcn_linear_interp_matrix <- function(mat, n, type="zero") {
   
   result <- mat
-  target_values <- mat[n + 1, ]
+  target_values <- mat[n+1,]
   # Get the nth+1 row (target values)
   if (grepl("grad",type)) {
   # Create a matrix to hold the interpolated rows
@@ -338,6 +339,58 @@ fcn_linear_interp_matrix <- function(mat, n, type="zero") {
   return(result)
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# append years 1950-1974 to inflow matrices
+
+fcn_append_pre1975yrs_to_m_inflow_total_volumes <- function(
+    cntr_spec_par, 
+    joint_pars,
+    assumed_imm_flow=NA) {
+  
+  if (!is.list(assumed_imm_flow)) { assumed_imm_flow <- joint_pars$assumed_imm_flow }
+  
+if ( (!identical(lapply(cntr_spec_par, `[[`, "assumed_imm_flow"),
+      assumed_imm_flow)) | 
+    any(unlist(lapply(lapply(cntr_spec_par, `[[`, "m_inflow_total_volumes"), nrow)) < 
+        with(joint_pars,sim_end_yr-imm_flow_sim_start_yr)+1)
+  ) {
+  
+for (cntr_name in names(cntr_spec_par) ) {
+  
+  mat_inflow <- cntr_spec_par[[cntr_name]]$m_inflow_total_volumes
+  if (nrow(mat_inflow) == with(joint_pars,sim_end_yr-imm_flow_sim_start_yr+1)) {
+    print(paste0("inflow matrix already has years 1950-1974 imputed ", 
+                "but trend not consistent with global settings"))
+    # mat_inflow <- mat_inflow[-(1:with(joint_pars,imm_data_start_year-imm_flow_sim_start_yr)),]
+  } else {
+    
+    if (nrow(mat_inflow) == with(joint_pars,sim_end_yr-imm_data_start_year+1)) {
+            mat_inflow <- rbind( matrix(NA,
+                           nrow=with(joint_pars,imm_data_start_year-imm_flow_sim_start_yr),
+                           ncol=ncol(mat_inflow)),
+                           mat_inflow)} else { 
+                             print("number of rows incorrect, check")  }
+      }
+  
+  print("appending years 1950-1974")
+   cntr_spec_par[[cntr_name]]$m_inflow_total_volumes <- fcn_linear_interp_matrix(
+      mat=mat_inflow,
+      n=with(joint_pars,imm_data_start_year-imm_flow_sim_start_yr+1),
+      type=assumed_imm_flow[[cntr_name]] )
+   # name
+    cntr_spec_par[[cntr_name]]$assumed_imm_flow <- assumed_imm_flow[[cntr_name]]
+}
+
+} else {
+  print("inflow matrix already has years 1950-1974 imputed, consistent with global setting")
+}
+  
+  cntr_spec_par
+  
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # add extra columns and rows to contact matrix  -----------
 

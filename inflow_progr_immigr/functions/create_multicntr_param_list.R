@@ -119,7 +119,7 @@ for (sel_eth_group in c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")) {
   joint_CoB_UK_params$t_step_uk <- joint_CoB_UK_params$t_step_CoB
   
   for (k_multicntr_par in names_cntr_spec_params) {
-    l_cntr_spec_params[[joint_CoB_UK_params$sel_eth_group]] = 
+    l_cntr_spec_params[[joint_CoB_UK_params$sel_eth_group]] <- 
       joint_CoB_UK_params[names_cntr_spec_params]
   }
   
@@ -432,6 +432,7 @@ for (cntr_name in names(l_cntr_spec_params) ) {
 }
   
 }
+
 # variable types in CoB model
 # joint_CoB_UK_params$var_types <- c("S", "Ls", "Lf","I","R")  
 
