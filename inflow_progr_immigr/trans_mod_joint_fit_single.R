@@ -26,8 +26,8 @@
 #
 # or LOAD all params from saved files
 load(file="inflow_progr_immigr/inputs.Rdata")
-# source("inflow_progr_immigr/functions/main_fcns.R")
 source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
+source("inflow_progr_immigr/functions/create_param_lists.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 

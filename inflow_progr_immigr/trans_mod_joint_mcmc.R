@@ -32,6 +32,7 @@
 # or LOAD all params from saved files
 load(file="inflow_progr_immigr/inputs.Rdata")
 source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
+source("inflow_progr_immigr/functions/create_param_lists.R")
 # check inflow type
 map_chr(l_cntr_spec_params, pluck, "assumed_imm_flow")
 
@@ -44,13 +45,13 @@ map_chr(l_cntr_spec_params, pluck, "assumed_imm_flow")
 
 # check/adjust duration of fast emigr
 # joint_CoB_UK_params$fast_emigr_dur <- 7.5
-l_cntr_spec_params <- fcn_check_set_fast_emigr_matr(
-  joint_pars = joint_CoB_UK_params,
-  l_cntr_spec = l_cntr_spec_params)
-# PLOT
-plot(abs(diag(l_cntr_spec_params$India$K_emigr))[
-  1:with(joint_CoB_UK_params,3+n_age*(fast_emigr_dur/d_age))],
-  type="b",ylab="annual leaving rate")
+# l_cntr_spec_params <- fcn_check_set_fast_emigr_matr(
+#   joint_pars = joint_CoB_UK_params,
+#   l_cntr_spec = l_cntr_spec_params)
+# # PLOT
+# plot(abs(diag(l_cntr_spec_params$India$K_emigr))[
+#   1:with(joint_CoB_UK_params,3+n_age*(fast_emigr_dur/d_age))],
+#   type="b",ylab="annual leaving rate")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 

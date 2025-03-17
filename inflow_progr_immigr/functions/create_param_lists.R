@@ -60,7 +60,16 @@ joint_params$standard_theme <- theme( # for publ plots
         joint_params$fast_emigr_pre2004_scalefact <- 1/5
         joint_params$migr_journ_data_start_yr <- 2004
     }
-  joint_params$LT_emigr <- 2 # if set to 2 -> no LT emigration
+  # joint_params$LT_emigr <- 2 # if set to 2 -> no LT emigration
+  
+  # scaling emigration rates
+  joint_params$fast_emigr_switch$truthval <- F
+  if (joint_params$fast_emigr_switch) {
+  joint_params$fast_emigr_switch$year <- 2012:2018
+  joint_params$fast_emigr_switch$scale_value <- 2
+}
+
+  
   # DDE (discrete model) parameters
   joint_params$t_step_CoB <- 1/2
   joint_params$CoB_model_type <- c("ode","dde")[2]

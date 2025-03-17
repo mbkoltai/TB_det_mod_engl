@@ -1844,8 +1844,8 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     p_F=fit_params$p_F,
     sigma_S=fit_params$sigma_S_vals,
     sigma_F=fit_params$sigma_F,
-    diag_K_progr_fast=rep(-fit_params$sigma_S_vals,with(joint_pars,n_dim/n_age) ),
-    diag_K_progr_slow=rep(-fit_params$sigma_F,joint_pars$n_dim),
+    diag_K_progr_fast=rep(fit_params$sigma_S_vals,with(joint_pars,n_dim/n_age) ),
+    diag_K_progr_slow=rep(fit_params$sigma_F,joint_pars$n_dim),
     k_recov=fit_params$k_recov,
     k_recov_uk_scale=fit_params$k_recov_uk_scale,
     k_TB_death=fit_params$k_TB_death,
@@ -1860,8 +1860,8 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     cont_matr_uk=list_cntr_spec_pars[[sel_eth]]$cont_matr_uk, 
     m_CoB_deaths_by_age=list_cntr_spec_pars[[sel_eth]]$m_CoB_deaths_by_age,
     ann_births_from1950=list_cntr_spec_pars[[sel_eth]]$ann_births_from_1950,
-    diag_K_emigr=diag(list_cntr_spec_pars[[sel_eth]]$K_emigr),
-    diag_K_death=diag(list_cntr_spec_pars[[sel_eth]]$K_death),
+    K_emigr_coeffs=list_cntr_spec_pars[[sel_eth]]$K_emigr$all,
+    K_death_rates_uk=list_cntr_spec_pars[[sel_eth]]$K_death,
     # parameters for domestic (UK) pop
     m_inflow_total_volumes=list_cntr_spec_pars[[sel_eth]]$m_inflow_total_volumes,
     # use an initial value for 1975 in the UK?
@@ -2137,18 +2137,21 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
       } else { K_emigr_scalefact <- 1 }
       
       # use sparse matrices!
-      dLsdom_dt <- inflow_Ls_volume + as.numeric( K_age_sparse %*% Lsdom_vect + 
-                          (K_emigr_scalefact*diag_K_emigr + 
-                             diag_K_death + diag_K_progr_slow)*Lsdom_vect ) + 
+      dLsdom_dt <- inflow_Ls_volume + as.numeric( K_age_sparse %*% Lsdom_vect - 
+                          ( K_emigr_scalefact*K_emigr_coeffs[t_round,] + 
+                             rep(K_death_rates_uk[t_round,],n_dim/n_age) + 
+                              diag_K_progr_slow)*Lsdom_vect ) + 
                     (1-p_F)*foi_uk*C_M_inf_vect_rep*Sdom_vect
-      dLfdom_dt <- inflow_Lf_volume + as.numeric( K_age_sparse %*% Lfdom_vect + 
-                          (K_emigr_scalefact*diag_K_emigr + 
-                             diag_K_death + diag_K_progr_fast)*Lfdom_vect ) + 
+      dLfdom_dt <- inflow_Lf_volume + as.numeric( K_age_sparse %*% Lfdom_vect - 
+                          ( K_emigr_scalefact*K_emigr_coeffs[t_round,] + 
+                             rep(K_death_rates_uk[t_round,],n_dim/n_age) + 
+                              diag_K_progr_fast)*Lfdom_vect ) + 
                     p_F*foi_uk*C_M_inf_vect_rep*Sdom_vect
       # print(dim(Sdom_vect)); print(dim(K_age_sparse))
-      dSdom_dt <- inflow_S_volume + as.numeric( K_age_sparse %*% Sdom_vect + 
-                          (K_emigr_scalefact*diag_K_emigr + 
-                             diag_K_death - foi_uk*C_M_inf_vect_rep)*Sdom_vect )
+      dSdom_dt <- inflow_S_volume + as.numeric( K_age_sparse %*% Sdom_vect - 
+                          (K_emigr_scalefact*K_emigr_coeffs[t_round,] + 
+                             rep(K_death_rates_uk[t_round,],n_dim/n_age) + 
+                              foi_uk*C_M_inf_vect_rep)*Sdom_vect )
       
       # print(round(dLfdom_dt))
       # increment
@@ -2367,7 +2370,8 @@ run_joint_alg_dde_nonlin_model <- function(l_pop_params, model_type="dde") {
       if (fast_emigr_pre2004_manual) {
       K_emigr_scalefact <- ifelse(imm_flow_sim_start_yr+t_round<migr_journ_data_start_yr,
                                   fast_emigr_pre2004_scalefact,1)
-      } else { K_emigr_scalefact <-1 }
+      } else { K_emigr_scalefact <- 1 }
+      
       # scaling for selected years
       if (fast_emigr_switch$truthval) {
         if ( (imm_flow_sim_start_yr + t_round) %in% fast_emigr_switch$year) {
@@ -2397,30 +2401,31 @@ run_joint_alg_dde_nonlin_model <- function(l_pop_params, model_type="dde") {
       #   }
       
       # time derivs
-      dLsdom_dt <- inflow_Ls_volume + as.numeric( K_age_sparse %*% Lsdom_vect + 
-                          (K_emigr_scalefact*diag_K_emigr + 
-                             diag_K_death + diag_K_progr_slow)*Lsdom_vect ) + 
+      dLsdom_dt <- inflow_Ls_volume + as.numeric( K_age_sparse %*% Lsdom_vect -
+                          (K_emigr_scalefact*K_emigr_coeffs[t_round,] + 
+                             rep(K_death_rates_uk[t_round,],n_dim/n_age) + diag_K_progr_slow)*Lsdom_vect ) + 
                     (1-p_F)*foi_uk*Sdom_vect*lambda_vect
-      dLfdom_dt <- inflow_Lf_volume + as.numeric( K_age_sparse %*% Lfdom_vect + 
-                          (K_emigr_scalefact*diag_K_emigr + 
-                             diag_K_death + diag_K_progr_fast)*Lfdom_vect ) + 
+      dLfdom_dt <- inflow_Lf_volume + as.numeric( K_age_sparse %*% Lfdom_vect -
+                          (K_emigr_scalefact*K_emigr_coeffs[t_round,] + 
+                             rep(K_death_rates_uk[t_round,],n_dim/n_age) + diag_K_progr_fast)*Lfdom_vect ) + 
                     p_F*foi_uk*Sdom_vect*lambda_vect
       # S compartment
-      dSdom_dt <- inflow_S_volume + as.numeric( K_age_sparse %*% Sdom_vect + 
-                          (K_emigr_scalefact*diag_K_emigr + 
-                             diag_K_death - foi_uk*lambda_vect)*Sdom_vect )
+      dSdom_dt <- inflow_S_volume + as.numeric( K_age_sparse %*% Sdom_vect - 
+                          (K_emigr_scalefact*K_emigr_coeffs[t_round,] + 
+                             rep(K_death_rates_uk[t_round,],n_dim/n_age) + 
+                              foi_uk*lambda_vect)*Sdom_vect )
       # I compartment
-      dIdom_dt <- as.numeric( K_age_sparse %*% Idom_vect + 
-                          (K_emigr_scalefact*diag_K_emigr + 
-                             diag_K_death )*Idom_vect -
-                              diag_K_progr_fast*Lfdom_vect -
+      dIdom_dt <- as.numeric( K_age_sparse %*% Idom_vect - 
+                    ( K_emigr_scalefact*K_emigr_coeffs[t_round,] + 
+                        rep(K_death_rates_uk[t_round,],n_dim/n_age) )*Idom_vect +
+                              diag_K_progr_fast*Lfdom_vect +
                               diag_K_progr_slow*Lsdom_vect -
                               k_recov_uk_scale*k_recov*Idom_vect)
       # R compartment
-      dRdom_dt <- inflow_R_volume + as.numeric( K_age_sparse %*% Rdom_vect + 
-                          (K_emigr_scalefact*diag_K_emigr + 
-                             diag_K_death )*Rdom_vect + 
-                            k_recov_uk_scale*k_recov*Idom_vect )
+      dRdom_dt <- inflow_R_volume + as.numeric( K_age_sparse %*% Rdom_vect -
+                    (K_emigr_scalefact*K_emigr_coeffs[t_round,] + 
+                        rep(K_death_rates_uk[t_round,],n_dim/n_age) )*Rdom_vect + 
+                    k_recov_uk_scale*k_recov*Idom_vect )
       
       # print(round(dLfdom_dt))
       # increment
