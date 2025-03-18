@@ -90,7 +90,7 @@ joint_params$standard_theme <- theme( # for publ plots
   # ageing matrix for CoB
   joint_params$K_age_CoB <- matrix(0,joint_params$n_age,joint_params$n_age)
   diag(joint_params$K_age_CoB) <- (-1/joint_params$d_age)
-  diag(joint_params$K_age_CoB)[joint_params$n_age] <- 0
+  # diag(joint_params$K_age_CoB)[joint_params$n_age] <- 0
   joint_params$K_age_CoB[with(joint_params,cbind(1:n_age,1:n_age-1))] <- 1/joint_params$d_age  
   # ageing matrix for UK
   joint_params$K_age <- matrix(0,nrow=joint_params$n_dim,ncol=joint_params$n_dim)
@@ -150,10 +150,20 @@ l_input$l_ets_plot_multi_cntr  <- lapply(
     sel_eth = k_cntr, 
     joint_params = joint_params,
     age_res = 2, 
-    tse_res = 2) )
+    tse_res = 2) ) #  %>% rename(n_tse=n_t_5yr)
 
 names(l_input$l_ets_plot_multi_cntr) <- c("India","Pakistan",
                                           "Bangladesh","Sub_Saharan_Africa")
+
+# check plot
+# lapply(names(l_input$l_ets_plot_multi_cntr),
+#   function(x) l_input$l_ets_plot_multi_cntr[[x]]$df_ets_plot %>%
+#     mutate(country=x)) %>%
+#   bind_rows() %>%
+#   group_by(n_tse,country) %>%
+#   summarise(value=sum(value,na.rm=T)) %>%
+# ggplot(aes(x=n_tse,y=value,group=1)) + facet_wrap(~country) +
+#   geom_line() + theme_bw() + l_params$joint$standard_theme
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -699,6 +709,8 @@ list_cntr_spec_par[[sel_eth]]$m_CoB_deaths_by_age <- (left_join(
       rename(mort_rate=value),
     pp %>% select(country,year,sex,age_yr,value) %>%
       rename(pop_size=value) ) %>%
+    mutate(country=ifelse(grepl("Saharan",country),
+            grep("Sahar",names(list_cntr_spec_par),value=T),country)) %>%
   group_by(country,year,age_yr) %>%
   mutate(pop_prop=pop_size/sum(pop_size)) %>%
   summarise(mort_rate=sum(mort_rate*pop_prop),
