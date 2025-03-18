@@ -1351,80 +1351,80 @@ solve_algebr_CoB_lin <- function(state_vars, parms) {
 # RUN JOINT ODE+DDE MODEL for ONE ETHN GROUP ---------------------
 # CoB solved as an ODE, domestic dynamics as discrete system
 
-if (F) {
-run_joint_ode_dde_model <- function(l_pop_params) {
-  
-  # CoB dynamics from ODE
-  with(l_pop_params,{
-    # simulate CoB with ODE system
-    # order of variables: S_vect, Ls_vect, Lf_vect, I_vect, R_vect
-    # CoB_init_cond = 
-    y_init <- c( CoB_pop_dyn[1,]-n_init_infect,
-                 rep(0,n_age), rep(0,n_age), 
-                 rep(n_init_infect,n_age), rep(0,n_age))
-    # death rates
-    matr_death_rate_cob = rbind( matrix(rep(death_rate_1950,n_switch_yr),ncol=n_age,byrow=T), 
-                                 m_CoB_deaths_by_age)
-    # run ODE
-    ode_sol <- ode(y=y_init,
-                   times=1:(length(CoB_pop_start_year:sim_end_yr)-1), 
-                   func=deriv_seir_CoB_ODE, 
-                   parms=list(n_age=n_age, 
-                              d_age=d_age,
-                              foi_cob=foi_cob, 
-                              vect_foi=vect_foi,
-                              n_switch_yr=n_switch_yr,
-                              sigma_F=sigma_F,
-                              sigma_S=sigma_S,
-                              p_F=p_F,
-                              k_recov=k_recov,
-                              k_recov_uk_scale=k_recov_uk_scale,
-                              k_TB_death=k_TB_death,
-                              m_death_rates=matr_death_rate_cob,
-                              birth_rate=c(ann_births_before_1950,ann_births_from_1950),
-                              C_M=cont_matr) )
-    
-    # order of variables: 1) S_vect, 2) Ls_vect, 3) Lf_vect, I_vect, R_vect
-    inds_yr_dom <- (imm_flow_sim_start_yr-CoB_pop_start_year):nrow(ode_sol)
-    m_cob_pop_age_struct <- matrix(unlist(lapply(1:n_age, function(x) 
-      rowSums(ode_sol[,1+x+(0:4)*n_age]))),nrow=nrow(ode_sol))[inds_yr_dom,]
-    # prevalence matrices
-    Ls_preval = ode_sol[inds_yr_dom,1+n_age+(1:n_age)]/m_cob_pop_age_struct
-    Lf_preval = ode_sol[inds_yr_dom,1+2*n_age+(1:n_age)]/m_cob_pop_age_struct
-    
-    # output
-    df_dom = matrix(0,ncol=2*n_dim, 
-                    nrow=length(seq.default(imm_flow_sim_start_yr,sim_end_yr,by=t_step_uk)))
-    # message(dim(df_dom))
-    
-    if (flag_init_cond) {
-      # Ls, Lf
-      df_dom[1,1:n_age] <- Ls_preval[1,]*init_cond
-    }
-    
-    # RUN discrete time-step model for England (Cntr of immigration/arrival)
-    for (t_k in 2:nrow(df_dom) ) {
-      # t_val <- floor(t_k/(1/t_step))
-      # print(t_val)
-      # domestic model: country of arrival
-      Lsdom_vect <- df_dom[t_k-1,(1:n_dim)]
-      Lfdom_vect <- df_dom[t_k-1,(1:n_dim)+n_dim]
-      # volume inflows: L_s, L_f
-      total_inflow_t <- t_step_uk*c(m_inflow_total_volumes[t_k,])
-      inflow_Ls_volume <- c(total_inflow_t*Ls_preval[t_k,],rep(0,n_dim-n_age))
-      inflow_Lf_volume <- c(total_inflow_t*Lf_preval[t_k,],rep(0,n_dim-n_age))
-      dLsdom_dt <- inflow_Ls_volume + c((K_progr_slow+K_age+K_emigr+K_death) %*% Lsdom_vect)
-      dLfdom_dt <- inflow_Lf_volume + c((K_progr_fast+K_age+K_emigr+K_death) %*% Lfdom_vect) 
-      
-      # increment
-      df_dom[t_k,] <- df_dom[t_k-1,] + t_step_uk*c(dLsdom_dt,dLfdom_dt)
-    }
-    
-    list("ode_sol"=ode_sol,"df_dom"=df_dom)
-  })
-}
-
-}
+# if (F) {
+# run_joint_ode_dde_model <- function(l_pop_params) {
+#   
+#   # CoB dynamics from ODE
+#   with(l_pop_params,{
+#     # simulate CoB with ODE system
+#     # order of variables: S_vect, Ls_vect, Lf_vect, I_vect, R_vect
+#     # CoB_init_cond = 
+#     y_init <- c( CoB_pop_dyn[1,]-n_init_infect,
+#                  rep(0,n_age), rep(0,n_age), 
+#                  rep(n_init_infect,n_age), rep(0,n_age))
+#     # death rates
+#     matr_death_rate_cob = rbind( matrix(rep(death_rate_1950,n_switch_yr),ncol=n_age,byrow=T), 
+#                                  m_CoB_deaths_by_age)
+#     # run ODE
+#     ode_sol <- ode(y=y_init,
+#                    times=1:(length(CoB_pop_start_year:sim_end_yr)-1), 
+#                    func=deriv_seir_CoB_ODE, 
+#                    parms=list(n_age=n_age, 
+#                               d_age=d_age,
+#                               foi_cob=foi_cob, 
+#                               vect_foi=vect_foi,
+#                               n_switch_yr=n_switch_yr,
+#                               sigma_F=sigma_F,
+#                               sigma_S=sigma_S,
+#                               p_F=p_F,
+#                               k_recov=k_recov,
+#                               k_recov_uk_scale=k_recov_uk_scale,
+#                               k_TB_death=k_TB_death,
+#                               m_death_rates=matr_death_rate_cob,
+#                               birth_rate=c(ann_births_before_1950,ann_births_from_1950),
+#                               C_M=cont_matr) )
+#     
+#     # order of variables: 1) S_vect, 2) Ls_vect, 3) Lf_vect, I_vect, R_vect
+#     inds_yr_dom <- (imm_flow_sim_start_yr-CoB_pop_start_year):nrow(ode_sol)
+#     m_cob_pop_age_struct <- matrix(unlist(lapply(1:n_age, function(x) 
+#       rowSums(ode_sol[,1+x+(0:4)*n_age]))),nrow=nrow(ode_sol))[inds_yr_dom,]
+#     # prevalence matrices
+#     Ls_preval = ode_sol[inds_yr_dom,1+n_age+(1:n_age)]/m_cob_pop_age_struct
+#     Lf_preval = ode_sol[inds_yr_dom,1+2*n_age+(1:n_age)]/m_cob_pop_age_struct
+#     
+#     # output
+#     df_dom = matrix(0,ncol=2*n_dim, 
+#                     nrow=length(seq.default(imm_flow_sim_start_yr,sim_end_yr,by=t_step_uk)))
+#     # message(dim(df_dom))
+#     
+#     if (flag_init_cond) {
+#       # Ls, Lf
+#       df_dom[1,1:n_age] <- Ls_preval[1,]*init_cond
+#     }
+#     
+#     # RUN discrete time-step model for England (Cntr of immigration/arrival)
+#     for (t_k in 2:nrow(df_dom) ) {
+#       # t_val <- floor(t_k/(1/t_step))
+#       # print(t_val)
+#       # domestic model: country of arrival
+#       Lsdom_vect <- df_dom[t_k-1,(1:n_dim)]
+#       Lfdom_vect <- df_dom[t_k-1,(1:n_dim)+n_dim]
+#       # volume inflows: L_s, L_f
+#       total_inflow_t <- t_step_uk*c(m_inflow_total_volumes[t_k,])
+#       inflow_Ls_volume <- c(total_inflow_t*Ls_preval[t_k,],rep(0,n_dim-n_age))
+#       inflow_Lf_volume <- c(total_inflow_t*Lf_preval[t_k,],rep(0,n_dim-n_age))
+#       dLsdom_dt <- inflow_Ls_volume + c((K_progr_slow+K_age+K_emigr+K_death) %*% Lsdom_vect)
+#       dLfdom_dt <- inflow_Lf_volume + c((K_progr_fast+K_age+K_emigr+K_death) %*% Lfdom_vect) 
+#       
+#       # increment
+#       df_dom[t_k,] <- df_dom[t_k-1,] + t_step_uk*c(dLsdom_dt,dLfdom_dt)
+#     }
+#     
+#     list("ode_sol"=ode_sol,"df_dom"=df_dom)
+#   })
+# }
+# 
+# }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -1854,8 +1854,8 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     foi_uk=fit_params$foi_uk[[sel_eth]],
     # country-specific demogr/FOI params
     scaling_fact_initguess=joint_pars$scaling_fact_initguess,
-    pop_struct_CoB_sim_start=list_cntr_spec_pars[[sel_eth]]$CoB_pop_dyn[
-      with(joint_pars,imm_flow_sim_start_yr-CoB_pop_start_year)+1,],
+    pop_struct_CoB_sim_start=list_cntr_spec_pars[[sel_eth]]$pop_struct_CoB_sim_start,
+    # CoB_pop_dyn[with(joint_pars,imm_flow_sim_start_yr-CoB_pop_start_year)+1,]
     cont_matr=list_cntr_spec_pars[[sel_eth]]$cont_matr,
     cont_matr_uk=list_cntr_spec_pars[[sel_eth]]$cont_matr_uk, 
     m_CoB_deaths_by_age=list_cntr_spec_pars[[sel_eth]]$m_CoB_deaths_by_age,
@@ -2229,12 +2229,12 @@ run_joint_alg_dde_nonlin_model <- function(l_pop_params, model_type="dde") {
       # message("solve as ODE bc algebr solver failed")
       # print(round(alg_sol)) }
     }
-    # print(matrix(alg_sol,ncol=5))
+    # print(colSums(matrix(alg_sol,ncol=5))/1e6)
     
     if (any(alg_sol[(n_age+1):length(alg_sol)]>0)) {
 
-      inds_to_rem <- 1:((imm_flow_sim_start_yr-agestr_data_start_yr)+1)
       if (imm_flow_sim_start_yr>agestr_data_start_yr) {
+        inds_to_rem <- 1:((imm_flow_sim_start_yr-agestr_data_start_yr)+1)
         m_cob_death_subset <- m_CoB_deaths_by_age[-inds_to_rem,]
         ann_births_subset <- ann_births_from1950[-inds_to_rem]
       } else {
@@ -2244,10 +2244,10 @@ run_joint_alg_dde_nonlin_model <- function(l_pop_params, model_type="dde") {
       
       # RUN DDE
       if (model_type %in% "dde") {
-      dde_sol <- matrix(0,nrow = (1/t_step_CoB)*length(imm_flow_sim_start_yr:sim_end_yr), ncol=n_age*5)
-      dde_sol[1,] = sum(pop_struct_CoB_sim_start)*alg_sol/sum(alg_sol)
-      
-      # print(sigma_S)
+      dde_sol <- matrix(0,nrow=(1/t_step_CoB)*length(imm_flow_sim_start_yr:sim_end_yr),
+                          ncol=n_age*5)
+      dde_sol[1,] <- sum(pop_struct_CoB_sim_start)*alg_sol/sum(alg_sol)
+      # print(round(dde_sol[1,]/1e6,3))
       
       for (t_k in 2:nrow(dde_sol) ) {
         deriv_dde <- dde_seir_CoB_linear( # dde_seir_CoB
@@ -2499,54 +2499,54 @@ run_joint_alg_dde_nonlin_model <- function(l_pop_params, model_type="dde") {
 # run JOINT MODEL for a selected ethnic group ------ 
 # (no need to specify list explicitly)
 
-if (F) {
-fcn_single_run_joint_ode_dde_model <- function(fit_params,sel_eth,joint_pars,
-                                               list_cntr_spec_pars,l_vect_foi) {
-  
-  run_joint_ode_dde_model(l_pop_params=list(
-    # universal params
-    t_step_uk=1,
-    n_dim=joint_pars$n_dim,
-    d_age=joint_pars$d_age,
-    n_age=joint_pars$n_age,
-    k_TB_death=joint_pars$k_TB_death,
-    CoB_pop_start_year=joint_pars$CoB_pop_start_year,
-    sim_end_yr=joint_pars$sim_end_yr,
-    imm_flow_sim_start_yr=joint_pars$imm_flow_sim_start_yr,
-    n_switch_yr=joint_pars$n_switch_yr,
-    n_init_infect=1e3,
-    K_age=joint_pars$K_age,
-    # country-INDEPENDENT fitting params
-    p_F=fit_params$p_F,
-    sigma_S=fcn_create_progr_vect_matr(l_params=fit_params,
-                                       default_params=joint_pars)$sigma_S_vals,
-    sigma_F=fit_params$sigma_F,
-    k_recov=fit_params$k_recov,
-    k_recov_uk_scale=fit_params$k_recov_uk_scale,
-    # country-SPECIFIC fitting (FOI) params
-    foi_cob=fit_params$foi_cob[[sel_eth]],
-    vect_foi=l_vect_foi,
-    # country-specific demogr/FOI params
-    cont_matr=list_cntr_spec_pars[[sel_eth]]$cont_matr, 
-    death_rate_1950=list_cntr_spec_pars[[sel_eth]]$death_rate_1950,
-    K_death=list_cntr_spec_pars[[sel_eth]]$K_death,
-    m_CoB_deaths_by_age=list_cntr_spec_pars[[sel_eth]]$m_CoB_deaths_by_age,
-    ann_births_before_1950=list_cntr_spec_pars[[sel_eth]]$ann_births_before_1950,
-    ann_births_from_1950=list_cntr_spec_pars[[sel_eth]]$ann_births_from_1950,
-    m_inflow_total_volumes=list_cntr_spec_pars[[sel_eth]]$m_inflow_total_volumes,
-    CoB_pop_dyn=list_cntr_spec_pars[[sel_eth]]$CoB_pop_dyn,
-    K_emigr=list_cntr_spec_pars[[sel_eth]]$K_emigr,
-    # functions of fitting params
-    K_progr_slow=fcn_create_progr_vect_matr(l_params = fit_params,
-                                default_params=joint_pars)$K_progr_slow,
-    K_progr_fast=fcn_create_progr_vect_matr(l_params = fit_params,
-                                default_params = joint_pars)$K_progr_fast,
-    # use an initial value for 1975 in the UK?
-    flag_init_cond=joint_pars$init_cond,
-    init_cond=list_cntr_spec_pars[[sel_eth]]$init_cond_1975)  )
-  
-}
-}
+# if (F) {
+# fcn_single_run_joint_ode_dde_model <- function(fit_params,sel_eth,joint_pars,
+#                                                list_cntr_spec_pars,l_vect_foi) {
+#   
+#   run_joint_ode_dde_model(l_pop_params=list(
+#     # universal params
+#     t_step_uk=1,
+#     n_dim=joint_pars$n_dim,
+#     d_age=joint_pars$d_age,
+#     n_age=joint_pars$n_age,
+#     k_TB_death=joint_pars$k_TB_death,
+#     CoB_pop_start_year=joint_pars$CoB_pop_start_year,
+#     sim_end_yr=joint_pars$sim_end_yr,
+#     imm_flow_sim_start_yr=joint_pars$imm_flow_sim_start_yr,
+#     n_switch_yr=joint_pars$n_switch_yr,
+#     n_init_infect=1e3,
+#     K_age=joint_pars$K_age,
+#     # country-INDEPENDENT fitting params
+#     p_F=fit_params$p_F,
+#     sigma_S=fcn_create_progr_vect_matr(l_params=fit_params,
+#                                        default_params=joint_pars)$sigma_S_vals,
+#     sigma_F=fit_params$sigma_F,
+#     k_recov=fit_params$k_recov,
+#     k_recov_uk_scale=fit_params$k_recov_uk_scale,
+#     # country-SPECIFIC fitting (FOI) params
+#     foi_cob=fit_params$foi_cob[[sel_eth]],
+#     vect_foi=l_vect_foi,
+#     # country-specific demogr/FOI params
+#     cont_matr=list_cntr_spec_pars[[sel_eth]]$cont_matr, 
+#     death_rate_1950=list_cntr_spec_pars[[sel_eth]]$death_rate_1950,
+#     K_death=list_cntr_spec_pars[[sel_eth]]$K_death,
+#     m_CoB_deaths_by_age=list_cntr_spec_pars[[sel_eth]]$m_CoB_deaths_by_age,
+#     ann_births_before_1950=list_cntr_spec_pars[[sel_eth]]$ann_births_before_1950,
+#     ann_births_from_1950=list_cntr_spec_pars[[sel_eth]]$ann_births_from_1950,
+#     m_inflow_total_volumes=list_cntr_spec_pars[[sel_eth]]$m_inflow_total_volumes,
+#     CoB_pop_dyn=list_cntr_spec_pars[[sel_eth]]$CoB_pop_dyn,
+#     K_emigr=list_cntr_spec_pars[[sel_eth]]$K_emigr,
+#     # functions of fitting params
+#     K_progr_slow=fcn_create_progr_vect_matr(l_params = fit_params,
+#                                 default_params=joint_pars)$K_progr_slow,
+#     K_progr_fast=fcn_create_progr_vect_matr(l_params = fit_params,
+#                                 default_params = joint_pars)$K_progr_fast,
+#     # use an initial value for 1975 in the UK?
+#     flag_init_cond=joint_pars$init_cond,
+#     init_cond=list_cntr_spec_pars[[sel_eth]]$init_cond_1975)  )
+#   
+# }
+# }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###

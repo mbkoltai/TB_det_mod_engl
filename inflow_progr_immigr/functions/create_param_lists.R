@@ -93,8 +93,8 @@ joint_params$standard_theme <- theme( # for publ plots
   diag(joint_params$K_age_CoB)[joint_params$n_age] <- 0
   joint_params$K_age_CoB[with(joint_params,cbind(1:n_age,1:n_age-1))] <- 1/joint_params$d_age  
   # ageing matrix for UK
-  joint_params$K_age <- matrix(0,nrow = joint_params$n_dim, ncol=joint_params$n_dim)
-  diag(joint_params$K_age) <- -1/joint_params$d_age
+  joint_params$K_age <- matrix(0,nrow=joint_params$n_dim,ncol=joint_params$n_dim)
+  diag(joint_params$K_age) <- (-1/joint_params$d_age)
   for (k_age in 2:joint_params$n_age) {
     for (k_tse in 2:with(joint_params,n_dim/n_age)) {
       joint_params$K_age[(k_tse-1)*joint_params$n_age+k_age,
@@ -721,7 +721,37 @@ list_cntr_spec_par[[sel_eth]]$m_CoB_deaths_by_age <- (left_join(
 rm(sel_eth)
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# population in 1950
+
+# Map(function(x_target,x_source) {
+#   x_target$new_par <- x_source 
+#   x_target}, list_target,
+#   lapply(names(list_target),
+#     function(x) list_source %>%
+#       filter(... %in% x) )
+#   )
+
+list_cntr_spec_par <- Map(function(lst, val) { 
+  lst$pop_struct_CoB_sim_start <- val
+  lst
+  }, list_cntr_spec_par, lapply(names(list_cntr_spec_par), function(x_cntr) 
+  (pp %>%
+  filter(year %in% joint_params$agestr_data_start_yr) %>%
+  mutate(age_yr=ifelse(age_yr>joint_params$max_agelim,
+                      joint_params$max_agelim,age_yr),
+        country=ifelse(grepl("Saharan",country),
+            grep("Sahar",names(list_cntr_spec_par),value=T),country) ) %>%
+  group_by(country,age_yr) %>%
+  summarise(value=sum(value)) %>%
+  mutate(age_br=ceiling(age_yr/joint_params$d_age)) %>%
+  group_by(country,age_br) %>%
+  summarise(value=sum(value)) %>%
+    filter(country %in% x_cntr))$value*1e3 ) )
+
 rm(mm,pp,mxF,mxM,popF,popM)
+
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -1035,7 +1065,7 @@ list_cntr_spec_par <- Map(function(x, cntr_name) {
                   visa_prop[[sel_visa]]),FUN="*"))
     )
   names(x$K_emigr) <- unique(l_input$immigr_agedistrib_aggr$India$Visa)
-  x$K_emigr$all <- Reduce(`+`, x$K_emigr)
+  x$K_emigr$all <- Reduce(`+`,x$K_emigr)
   # Assign based on country name
   x
 }, list_cntr_spec_par, names(list_cntr_spec_par))
