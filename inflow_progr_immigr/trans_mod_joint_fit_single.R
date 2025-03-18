@@ -34,17 +34,17 @@ source("inflow_progr_immigr/functions/create_param_lists.R")
 
 # assign fitting params manually
 # if (F) {
-  # l_singlerun_params <- fcn_add_caption_l_fit_param(
-  #   joint_pars = joint_CoB_UK_params,
-  #   list_fit_param = create_named_fit_param_list(
-  #     par_vals = c(
-  #       0.26,0.26, # "p_F", "sigma_F",
-  #       1e-6, 0.43, # "slowprogr_baseval", "slow_progr_expdep"
-  #       0.5, 0,  # k_recov, k_TB_death
-  #       c(0.00028,0.00029,0.00028,7.9e-05), # FoI_UK
-  #       c(8e-04,0.00088,0.00056,0.0016) ), # FoI_CoB,
-  #     par_names = joint_CoB_UK_params$all_adj_params,
-  #     cntr_names=names(l_cntr_spec_params)) )
+# l_singlerun_params <- fcn_add_caption_l_fit_param(
+#     joint_pars = l_params$joint,
+#     list_fit_param = create_named_fit_param_list(
+#       par_vals = c(
+#         0.26,0.26, # "p_F", "sigma_F",
+#         1e-6, 0.43, # "slowprogr_baseval", "slow_progr_expdep"
+#         0.5, 0,  # k_recov, k_TB_death
+#         c(0.0003,0.0003,0.0003,8e-5), # FoI_UK
+#         c(8e-04,0.0009,0.0006,0.002) ), # FoI_CoB,
+#       par_names = l_params$joint$all_adj_params,
+#       cntr_names=names(l_params$cntr_spec) ) )
 # }
 
 # assign fitting params from MCMC sampling (mean of last n / sel range rows)...
@@ -64,19 +64,14 @@ if (F) {
 #   ymin + (1-ymin)*((max(xval)^k+x_half^k)/max(xval)^k)*(xval^k)/(xval^k+x_half^k))
 # }
 
-# for how long does ST emigration rate apply?
-# check if matrices consistent w/ scalar in joint...
-l_cntr_spec_params <- fcn_check_set_fast_emigr_matr(
-                            joint_pars = joint_CoB_UK_params,
-                            l_cntr_spec = l_cntr_spec_params)
 
 # !!!!!!!!!! RUN SIMUL !!!!!!!!!!!!!!!
 tic()
 l_singlerun_params$l_incid_age_tfrom_imm <- fcn_calc_joint_params_all_groups(
-  joint_params=joint_CoB_UK_params,
+  joint_params=l_params$joint,
   fit_params=l_singlerun_params,
-  list_cntr_spec_params=l_cntr_spec_params,
-  list_data=l_data, # l_ets_truncated, 
+  list_cntr_spec_params=l_params$cntr_spec,
+  list_data=l_params$data, # l_ets_truncated, 
   flag_reshape=T,
   nonlin_flag=T)
 toc()

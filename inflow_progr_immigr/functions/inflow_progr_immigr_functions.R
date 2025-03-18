@@ -1873,8 +1873,9 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
   
   # RUN
   if (nonlin_flag) {
-    run_joint_alg_dde_nonlin_model(l_pop_params=ll_pop_params,
-                            model_type=joint_pars$CoB_model_type)
+    run_joint_alg_dde_nonlin_model(
+                        l_pop_params=ll_pop_params,
+                        model_type=joint_pars$CoB_model_type)
   } else {
     run_joint_alg_dde_model(l_pop_params=ll_pop_params,
                                   model_type=joint_pars$CoB_model_type)
@@ -2308,7 +2309,7 @@ run_joint_alg_dde_nonlin_model <- function(l_pop_params, model_type="dde") {
                     rowSums(CoB_dyn_sol[,x+(0:4)*n_age]))),
                     nrow=nrow(CoB_dyn_sol))
     
-    # message(paste0(dim(m_cob_pop_age_struct),collapse = ","))
+    # print(tail(m_cob_pop_age_struct,1))
     
     # cont matr in the UK
     C_M_inf_vect_rep <-  rep(c(cont_matr_uk %*% (rep(1,n_age)*vect_infness)),n_dim/n_age)
@@ -2337,6 +2338,7 @@ run_joint_alg_dde_nonlin_model <- function(l_pop_params, model_type="dde") {
     Idom_vect = rep(0,n_dim )
     # vector recovered
     Rdom_vect = rep(0,n_dim )
+    # print(length(Idom_vect))
     
     if (flag_init_cond) {
       # Ls, Lf
@@ -2349,12 +2351,15 @@ run_joint_alg_dde_nonlin_model <- function(l_pop_params, model_type="dde") {
       
       Lsdom_vect <- df_dom[t_k-1,(1:n_dim)]
       Lfdom_vect <- df_dom[t_k-1,(1:n_dim)+n_dim]
+      
       # volume inflows: L_s, L_f
       # annual inflow
       t_round <- ceiling(t_k*t_step_uk)
       inflow_Ls_volume <- c( 
         m_inflow_total_volumes[t_round,]*Ls_preval[t_round,]*preval_scaling_matr[t_round,],
                               rep(0,n_dim-n_age))
+      # print(inflow_Ls_volume[1:5])
+      
       inflow_Lf_volume <- c( 
         m_inflow_total_volumes[t_round,]*Lf_preval[t_round,]*preval_scaling_matr[t_round,],
                               rep(0,n_dim-n_age))
@@ -2415,6 +2420,9 @@ run_joint_alg_dde_nonlin_model <- function(l_pop_params, model_type="dde") {
                              rep(K_death_rates_uk[t_round,],n_dim/n_age) + 
                               foi_uk*lambda_vect)*Sdom_vect )
       # I compartment
+      # print(t_k)
+      # print((dSdom_dt[1:5]))
+      # print(dim(Sdom_vect))
       dIdom_dt <- as.numeric( K_age_sparse %*% Idom_vect - 
                     ( K_emigr_scalefact*K_emigr_coeffs[t_round,] + 
                         rep(K_death_rates_uk[t_round,],n_dim/n_age) )*Idom_vect +

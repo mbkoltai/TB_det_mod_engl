@@ -72,10 +72,12 @@ joint_params$standard_theme <- theme( # for publ plots
   
   # DDE (discrete model) parameters
   joint_params$t_step_CoB <- 1/2
+  joint_params$t_step_uk <- 1/4
   joint_params$CoB_model_type <- c("ode","dde")[2]
   # init guesses when solving CoB SEIR model algebraically
   joint_params$scaling_fact_initguess <- c(1,1/2,1/5,1/4,1/3)
   joint_params$var_types <- c("S","Ls","Lf","I","R")
+  joint_params$flag_init_cond <- F
   
   # variable infectiousness by age (uniform by default)
   joint_params$vect_infness <- list(
@@ -85,11 +87,21 @@ joint_params$standard_theme <- theme( # for publ plots
          ymin + (1-ymin)*((max(xval)^k+x_half^k)/max(xval)^k)*(xval^k)/(xval^k+x_half^k))
   )[[1]]
 
-  # ageing matrix
+  # ageing matrix for CoB
   joint_params$K_age_CoB <- matrix(0,joint_params$n_age,joint_params$n_age)
   diag(joint_params$K_age_CoB) <- (-1/joint_params$d_age)
   diag(joint_params$K_age_CoB)[joint_params$n_age] <- 0
   joint_params$K_age_CoB[with(joint_params,cbind(1:n_age,1:n_age-1))] <- 1/joint_params$d_age  
+  # ageing matrix for UK
+  joint_params$K_age <- matrix(0,nrow = joint_params$n_dim, ncol=joint_params$n_dim)
+  diag(joint_params$K_age) <- -1/joint_params$d_age
+  for (k_age in 2:joint_params$n_age) {
+    for (k_tse in 2:with(joint_params,n_dim/n_age)) {
+      joint_params$K_age[(k_tse-1)*joint_params$n_age+k_age,
+                          (k_tse-1-1)*joint_params$n_age+(k_age-1)] <- 1/joint_params$d_age
+    }
+  }
+  rm(k_age,k_tse)
   
   ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
   # fixed and fitting params
