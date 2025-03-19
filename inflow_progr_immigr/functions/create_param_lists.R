@@ -12,7 +12,7 @@ joint_params$standard_theme <- theme( # for publ plots
                         strip.text=element_text(size=22),
                         legend.text=element_text(size=20),
                         legend.title=element_text(size=22),
-                        text=element_text(family="sans"))
+                        text=element_text(family="sans") )
 
   joint_params$CoB_pop_start_year <- 1881
   joint_params$agestr_data_start_yr <- 1950
@@ -149,8 +149,8 @@ l_input$l_ets_plot_multi_cntr  <- lapply(
     ETS_file_path = "data/ETS files/ETS_time_since_entry.csv",
     sel_eth = k_cntr, 
     joint_params = joint_params,
-    age_res = 2, 
-    tse_res = 2) ) #  %>% rename(n_tse=n_t_5yr)
+    age_res=2,
+    tse_res=2) ) #  %>% rename(n_tse=n_t_5yr)
 
 names(l_input$l_ets_plot_multi_cntr) <- c("India","Pakistan",
                                           "Bangladesh","Sub_Saharan_Africa")
@@ -1123,8 +1123,10 @@ list_cntr_spec_par <- lapply(list_cntr_spec_par,
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# put into one list
-list_params <- list("data"=l_input,
-                    "joint"=joint_params,
-                    "cntr_spec"=list_cntr_spec_par)
+# put everything into a single list
+
+l_params <- list("data"=l_input,
+                 "joint"=joint_params,
+                 "cntr_spec"=list_cntr_spec_par)
+
 rm(joint_params,list_cntr_spec_par,l_input)

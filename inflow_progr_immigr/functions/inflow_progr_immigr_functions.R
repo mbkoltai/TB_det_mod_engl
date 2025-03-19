@@ -2566,38 +2566,57 @@ run_joint_alg_dde_nonlin_model <- function(l_pop_params, model_type="dde") {
 
 fcn_matrix_to_df_incid_age_tfrom_imm <- function(model_output,
                                                  default_params,
+                                                 age_levels,
                                                  new_params)  {
   
-  age_upp_lim <- default_params$max_agelim
-  age_res <- default_params$d_age
-  
-  model_output %>% data.frame() %>% 
-    mutate(time=row_number(), # *joint_params$t_step_uk,
-           year=time+default_params$imm_flow_sim_start_yr-1) %>%
-    pivot_longer(!c(time,year)) %>% # 
-    mutate(var_num=as.numeric(gsub("X","",name)) - 
-             ifelse(as.numeric(gsub("X","",name)) <= default_params$n_dim,0,1)*default_params$n_dim,
-           n_t_imm=ceiling(var_num/(default_params$n_age))*age_res,
-           agegroup=var_num %% (age_upp_lim/age_res),
-           agegroup=ifelse(agegroup==0,age_upp_lim/age_res,agegroup),
-           age_val=agegroup*age_res,
-           n_tse=ceiling(n_t_imm/age_res)*age_res,
-           age_br=ceiling(age_val/age_res),
-           L_type=ifelse(as.numeric(
-             gsub("X","",name))<=default_params$n_dim,"L_s","L_f"),
-           # convert prevalence to incidence - consider time steps too!!
-           value=ifelse(as.numeric(gsub("X","",name))<=default_params$n_dim,
-                        value*new_params$sigma_S[agegroup],
-                        value*new_params$sigma_F)) %>%
-    relocate(value,.after=last_col() ) %>%
-    group_by(time,year,n_tse,age_br,L_type) %>%
-    summarise(value=sum(value)) %>%
-    mutate(age=paste0("[",(age_br-1)*age_res,",",age_br*age_res,")"),
-           age_br=ifelse(age_br>(age_upp_lim/age_res-1),age_upp_lim/age_res,age_br),
-           age=ifelse(age_br>=age_upp_lim/age_res,paste0(age_upp_lim-age_res,"+"),age),
-           age=factor(age,levels=unique(age)))
+  with(default_params, lapply(1:2, function(n)
+matrix(c(t(model_output[,seq_len(ncol(model_output)/2)*c(1,-1)[n] ])),
+      ncol=l_params$joint$n_age,byrow=T) %>%
+  data.frame() %>%
+  mutate(n_tse=rep(1:(n_dim/n_age),max_t_fromimmigr+1),
+         L_type=grep("L",var_types,value=T)[n],
+         time=rep(0:(max_t_fromimmigr),each=n_dim/n_age),
+         year=time+imm_flow_sim_start_yr) ) %>% 
+      bind_rows() ) %>%
+  pivot_longer(!c(n_tse,L_type,time,year),names_to = "age_br") %>%
+  mutate(age_br=as.numeric(gsub("X","",age_br))) %>%
+  rename(preval=value) %>%
+  mutate(age_br=as.numeric(gsub("X","",age_br)),
+        age=factor(age_levels[age_br],levels=age_levels),
+        value=ifelse(grepl("Ls",L_type),
+                        preval*new_params$sigma_S[age_br],
+                        preval*new_params$sigma_F) )
   
 }
+
+
+  # age_upp_lim <- default_params$max_agelim
+  # age_res <- default_params$d_age
+  # model_output %>% data.frame() %>% 
+  #   mutate(time=row_number(), # *joint_params$t_step_uk,
+  #          year=time+default_params$imm_flow_sim_start_yr-1) %>%
+  #   pivot_longer(!c(time,year)) %>% # 
+  #   mutate(var_num=as.numeric(gsub("X","",name)) - 
+  #            ifelse(as.numeric(gsub("X","",name)) <= default_params$n_dim,0,1)*default_params$n_dim,
+  #          n_t_imm=ceiling(var_num/(default_params$n_age))*age_res,
+  #          agegroup=var_num %% (age_upp_lim/age_res),
+  #          agegroup=ifelse(agegroup==0,age_upp_lim/age_res,agegroup),
+  #          age_val=agegroup*age_res,
+  #          n_tse=ceiling(n_t_imm/age_res)*age_res,
+  #          age_br=ceiling(age_val/age_res),
+  #          L_type=ifelse(as.numeric(
+  #            gsub("X","",name))<=default_params$n_dim,"L_s","L_f"),
+  #          # convert prevalence to incidence - consider time steps too!!
+  #          value=ifelse(as.numeric(gsub("X","",name))<=default_params$n_dim,
+  #                       value*new_params$sigma_S[agegroup],
+  #                       value*new_params$sigma_F)) %>%
+  #   relocate(value,.after=last_col() ) %>%
+  #   group_by(time,year,n_tse,age_br,L_type) %>%
+  #   summarise(value=sum(value)) %>%
+  #   mutate(age=paste0("[",(age_br-1)*age_res,",",age_br*age_res,")"),
+  #          age_br=ifelse(age_br>(age_upp_lim/age_res-1),age_upp_lim/age_res,age_br),
+  #          age=ifelse(age_br>=age_upp_lim/age_res,paste0(age_upp_lim-age_res,"+"),age),
+  #          age=factor(age,levels=unique(age)))
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -2686,11 +2705,6 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
     
   fit_params <- c(fit_params[joint_params$fit_param_names],
                   joint_params$fixed_param_vals) 
-  
-  # reassign progr matrices
-  # fit_params <- fcn_create_progr_vect_matr(l_params = fit_params,
-  #                                          default_params = joint_params)
-  
   # RUN
   list_incid_age_tfrom_imm <- list()
   
@@ -2730,29 +2744,26 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
     list_incid_age_tfrom_imm[[sel_eth_group]][["result"]] <- fcn_matrix_to_df_incid_age_tfrom_imm(
       model_output=list_sols$df_dom,
       default_params = joint_params,
-      new_params = list(sigma_S=fit_params$slowprogr_baseval*exp(
-                            fit_params$slow_progr_expdep*(
-                                  0:(joint_params$n_age-1))),
-                          sigma_F=fit_params$sigma_F) )
+      age_levels=levels(list_ets_all_cntrs[[sel_eth_group]]$df_ets_plot$age),
+      new_params = with(fit_params,list(sigma_S=slowprogr_baseval*exp(
+                            slow_progr_expdep*(0:(joint_params$n_age-1)) ),
+                          sigma_F=sigma_F)) )
     } else {
       list_incid_age_tfrom_imm[[sel_eth_group]][["result"]]=list_sols$df_dom
             }
     
-    ########################## 
+    ### ### ### ### ### ### ### ### ###
     
-      # message(paste0(signif(fit_params$sigma_S_vals,2),collapse=","))
-      
-      # print(dim(list_sols$CoB_dyn_sol))
-      
+    # CALCULATE LIKELIHOOD
     list_incid_age_tfrom_imm[[sel_eth_group]][["LLH"]] <- fcn_calc_log_llh(
       list_sol = list_sols,
       list_ets = list_ets_all_cntrs[[sel_eth_group]],
       l_prev_data = list_data$TB_predict,
       default_params=joint_params,
-      new_params = list(sigma_S=fit_params$slowprogr_baseval*exp(
-                            fit_params$slow_progr_expdep*(0:(joint_params$n_age-1))),
-                        sigma_F=fit_params$sigma_F,
-                        sel_eth_group=sel_eth_group ) )
+      new_params = with(fit_params,list(sigma_S=slowprogr_baseval*exp(
+                            slow_progr_expdep*(0:(joint_params$n_age-1))),
+                        sigma_F=sigma_F,
+                        sel_eth_group=sel_eth_group )) )
     
     } else {
       # if initial state was 0 infections
@@ -2767,14 +2778,6 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
   
 }
 
-
-    # if (model_type %in% "ode") {
-    # list_sols <- fcn_single_run_joint_ode_dde_model(fit_params = fit_params,
-    #                                                 sel_eth = sel_eth_group,
-    #                                                 joint_pars = joint_params,
-    #                                                 list_cntr_spec_pars = list_cntr_spec_params,
-    #                                                 l_vect_foi = NA )
-    # } else {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -3345,7 +3348,8 @@ ggplot(aes(x=get(sel_var),y=value,group=1)) +
           strip.text=element_text(size=13))
 
 if (log_flag) {p <- p + scale_y_log10()} 
-if (grepl("age",sel_var)) { p <- p + scale_x_discrete(breaks=show_every_nth(n=2)) } # 
+if (grepl("age",sel_var)) { 
+  p <- p + scale_x_discrete(breaks=show_every_nth(n=5)) }
 
 print(p)
 
@@ -3631,12 +3635,10 @@ fcn_reshape_modeloutput_matrix <- function(model_output,
   # columns are: 1->36 age groups of given time since entry
    # L_s -> convert to incidence
   mm_incid <- sweep(
-    matrix(t(
-      mm[,1:(param_list$n_dim)]),
-                 ncol=param_list$n_age,byrow=T),2,
+    matrix(t( mm[,1:param_list$n_dim]),
+          ncol=param_list$n_age,byrow=T),2,
           param_list$sigma_S,"*") +
-    matrix(t(
-      mm[,(1:(param_list$n_dim))+param_list$n_dim]), # L_f
+    matrix(t( mm[,(1:(param_list$n_dim))+param_list$n_dim]), # L_f
            ncol=param_list$n_age,byrow=T)*param_list$sigma_F
   
   # # add up in 5-yr age brackets
@@ -4275,6 +4277,7 @@ fcn_plot_single_ethn_fit_tsince_age <- function(
   df_dom_reshaped <- fcn_matrix_to_df_incid_age_tfrom_imm(
     model_output = df_incid$df_dom,
     default_params = default_params,
+    age_levels=levels(list_ets_all_cntrs[[sel_eth_group]]$df_ets_plot$age),
     new_params = list(sigma_S=fcn_create_progr_vect_matr(l_params=fit_params,
                  default_params=default_params)$sigma_S_vals,
                       sigma_F=fit_params$sigma_F))
@@ -4558,19 +4561,15 @@ fcn_df_ETS_plot <- function(ETS_file_path,
             yr_since_imm<joint_params$max_t_fromimmigr ) %>% 
     mutate(n_tse=yr_since_imm/tse_res ) %>%
     rename(age=age_grp) %>%
-    mutate(age=as.character(age),
-           age=factor(gsub("-",",",age), levels=age_levels) ) %>%
+    mutate( age=as.character(age),
+            age=factor(gsub("-",",",age), levels=age_levels) ) %>%
     group_by(year,age,n_tse) %>% 
-    summarise(value=sum(n))
-    
-  
-  # print(age_levels)
-   
-  df_ets <- df_ets %>% group_by(year) %>% 
+    summarise(value=sum(n)) %>% 
+    group_by(year) %>% 
     complete(age=age_levels,
-             n_tse=c(1:(joint_params$max_t_fromimmigr/tse_res)))
-  
-  df_ets$age <- factor(df_ets$age,levels=age_levels) 
+             n_tse=c(1:(joint_params$max_t_fromimmigr/tse_res)) ) %>%
+    mutate(age=factor(age,levels=age_levels),
+           age_br=as.numeric(age) )
   
   # row indices
   ets_row_inds <- seq.default(
@@ -4580,11 +4579,11 @@ fcn_df_ETS_plot <- function(ETS_file_path,
   
   # ETS DATA in matrix format (has years 2006-2018)
   # in matrix form, for LLH calculation
-  m_ets <- df_ets  %>% 
-    # mutate(n_tse=n_tse/tse_res) %>%
-    arrange(year,n_tse,age) %>% ungroup() %>%
-    # select(!c(n_tse)) %>%
-    pivot_wider(names_from=age,names_sort=T) %>%
+  m_ets <- df_ets  %>% # mutate(n_tse=n_tse/tse_res) %>%
+    arrange(year,n_tse,age) %>% 
+    ungroup() %>%
+    select(!age) %>%
+    pivot_wider(names_from=age_br,names_sort=T) %>%
     complete(year,n_tse)
   
   list("df_ets_plot"=df_ets,
