@@ -70,21 +70,9 @@ toc()
 
 ### ### ### ### ### ### ### ### ### ### ### ### 
 # run with and without FoI in the UK
-for (k_nm in c("uk_foi","no_uk_foi")) {
-  if (is.null(l_singlerun_params$l_comp)) {l_singlerun_params$l_comp <- list() }
-  if (grepl("no",k_nm)) {
-    ll <- l_singlerun_params; ll$foi_uk <- lapply(l_singlerun_params$foi_uk, "*", 0)
-    } else { ll <- l_singlerun_params }
-  
-  l_singlerun_params$l_comp[[k_nm]] <- fcn_calc_joint_params_all_groups(
-    joint_params=l_params$joint,
-    fit_params=ll,
-    list_cntr_spec_params=l_params$cntr_spec,
-    list_data=l_params$data, 
-    flag_reshape=T,
-    nonlin_flag=T)
-  rm(ll,k_nm)
-}
+l_singlerun_params$l_comp <- fcn_simul_comp_uk_foi(joint_pars=l_params$joint, 
+                                list_cntr_spec=l_params$cntr_spec,
+                                list_single_run=l_singlerun_params)
 
 ########################## ########################## ##########################
 ########################## ########################## ##########################
@@ -132,85 +120,15 @@ if (F) {
       ggsave(width=33,height=22,units="cm")
   }
 
-# ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# # # plot total numbers in ETS vs model, split by latent type
-
-# fcn_plot_all_eth_ets_model_yearly_total(
-#   list_model_incid = l_singlerun_params$l_incid_age_tfrom_imm,
-#   y_text_adj = 0.1,
-#   list_ets = l_params$data$l_ets_plot_multi_cntr, # l_ets_truncated
-#   fit_params = l_singlerun_params, joint_params=l_params$joint,
-#   list_cntr_spec_params=l_params$cntr_spec)
-# # # SAVE
-# # if (F) {
-# #   paste0( l_singlerun_params$full_path,
-# #            "all_eth_totals_fit_Ltypes.png",collapse="") %>% 
-# #     ggsave(width=44,height=22,units="cm")
-# # }
-
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # TSE or age-groups separately, dynamics by year
 
-local({
-  save_flag=F; y_log=F
-  sel_var=c("n_tse","age")[1]
-  
-df_plot <- left_join(
-lapply(names(l_params$data$l_ets_plot_multi_cntr), 
-  function(x) l_singlerun_params$l_incid_age_tfrom_imm[[x]]$result %>% 
-    filter(year %in% 2006:2018) %>% 
-    mutate(eth=x) ) %>%
-    bind_rows() %>% 
-    rename(simulated=value), 
-lapply(names(l_params$data$l_ets_plot_multi_cntr), 
-  function(x) l_params$data$l_ets_plot_multi_cntr[[x]]$df_ets_plot %>%
-  mutate(eth=x)  ) %>% 
-  bind_rows() %>% 
-  rename(data=value)  )
-  
-  if (grepl("age",sel_var)) {
-  df_plot <- df_plot %>% 
-    mutate(age=ifelse(age_br<=8,"<16",as.character(age)),
-          age=ifelse(age_br>=35,"70+",age),
-          age=factor(age,levels=unique(age))) } else {
-  df_plot <- df_plot %>% mutate(n_tse=ifelse(n_tse>30,30,n_tse)) 
-  }
-  
-p <- df_plot %>%
-  group_by(year,!!sym(sel_var),eth) %>% 
-  summarise(simulated=sum(simulated,na.rm=T),
-            data=sum(data,na.rm=T) ) %>% 
-  mutate(eth=fcn_shorten_geogr_names(eth)) %>%
-  mutate(n_panel=ceiling(as.numeric(!!sym(sel_var))/5),
-        n_sel_var=as.numeric(!!sym(sel_var)) ) %>%
-  filter(n_sel_var<=15) %>%
-ggplot(aes(x=year)) + 
-  facet_grid(eth~get(sel_var),scale="free_y") + 
-  geom_line(aes(y=simulated )) + # ,color=get(sel_var),group=get(sel_var)
-  geom_point(aes(y=data),color="red",alpha=1/2,size=3) +
-  geom_line(aes(y=data),color="red",linewidth=1/2,alpha=1/2,linetype="dashed") + 
-  xlab("") + ylab("case number") + 
-  labs(caption = with(l_params$joint, 
-        paste0(fcn_print_hier_list(
-    l_singlerun_params[fit_param_names]),
-    ifelse(fast_emigr_switch$truthval,
-      paste0("STemScaleBy",fast_emigr_switch$scale_value,
-        "from",min(fast_emigr_switch$year)),"") ) ) )  +
-  ggtitle(paste0(ifelse(grepl("age",sel_var),sel_var,"TSE")," ->")) +
-  scale_x_continuous(breaks=seq.default(2006,2018,4)) +
-  theme_bw() + l_params$joint$standard_theme
-if (y_log) {p <- p + scale_y_log10()} else {
-    p <- p + scale_y_continuous(limits=c(0,NA)) }
-
-if (save_flag) {
-  paste0(l_singlerun_params$full_path,"n_case_year_",
-          ifelse(grepl("n_t",sel_var),"TSE",sel_var),
-          "_sim_ETS",ifelse(y_log,"_log",""),".pdf") %>% 
-      ggsave(width=48,height=20,units="cm")
-}
- p 
-})
+fcn_plot_dyn_panels_age_tse(sel_var = c("n_tse","age")[1],
+  list_single_run = l_singlerun_params,
+  list_params = l_params,
+  sel_var_plot_max = 12,
+  save_flag = F)
 
 
 ########################## ########################## ##########################
@@ -241,7 +159,7 @@ if (save_flag) {
 # LINE PLOT
 
 local({
-  sel_plot_var<-c("n_tse","age")[1]; save_flag=T
+  sel_plot_var<-c("n_tse","age")[1]; save_flag=F
 # PLOT case numbers for ALL ETHNs by years-since-entry
 fcn_plot_joint_fit(sel_var=sel_plot_var,
                    list_incid_age_tfrom_imm=l_singlerun_params$l_incid_age_tfrom_imm,
@@ -708,6 +626,23 @@ p
 }
   
 })
+
+# ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# # # plot total numbers in ETS vs model, split by latent type
+
+# fcn_plot_all_eth_ets_model_yearly_total(
+#   list_model_incid = l_singlerun_params$l_incid_age_tfrom_imm,
+#   y_text_adj = 0.1,
+#   list_ets = l_params$data$l_ets_plot_multi_cntr, # l_ets_truncated
+#   fit_params = l_singlerun_params, joint_params=l_params$joint,
+#   list_cntr_spec_params=l_params$cntr_spec)
+# # # SAVE
+# # if (F) {
+# #   paste0( l_singlerun_params$full_path,
+# #            "all_eth_totals_fit_Ltypes.png",collapse="") %>% 
+# #     ggsave(width=44,height=22,units="cm")
+# # }
+
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###

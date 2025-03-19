@@ -2173,6 +2173,30 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# RUN SIMUL for all groups, with and w/o UK force of inf ---------------------
+
+fcn_simul_comp_uk_foi <- function(joint_pars, list_cntr_spec, list_single_run) {
+l_comp <- list()
+for (k_nm in c("uk_foi","no_uk_foi")) {
+  
+  if (grepl("no",k_nm)) {
+    ll <- list_single_run; ll$foi_uk <- lapply(list_single_run$foi_uk, "*", 0)
+    } else { ll <- list_single_run }
+  
+  l_comp[[k_nm]] <- fcn_calc_joint_params_all_groups(
+    joint_params=joint_pars,
+    fit_params=ll,
+    list_cntr_spec_params=list_cntr_spec,
+    list_data=l_params$data, 
+    flag_reshape=T,
+    nonlin_flag=joint_pars$uk_nonlin_flag)
+
+}
+
+l_comp
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN JOINT ALGEBR+DDE MODEL for ONE ETHN GROUP ---------------------
 # CoB solved algebraically at t=0 (which can be 1950 or 1975), then as DDE
 # Domestic (England) dynamics as DDE
