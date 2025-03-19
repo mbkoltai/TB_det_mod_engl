@@ -21,7 +21,7 @@
 # }
 
 # LOAD data inputs
-# save(l_params$data,l_cntr_spec_params,l_params$joint,ETS_time_since_entry_imm,
+# save(l_params$data,l_params$cntr_spec,l_params$joint,ETS_time_since_entry_imm,
 #        file="inflow_progr_immigr/inputs.Rdata")
 #
 # or LOAD all params from saved files
@@ -33,37 +33,29 @@ source("inflow_progr_immigr/functions/create_param_lists.R")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 
 # assign fitting params manually
-# if (F) {
-# l_singlerun_params <- fcn_add_caption_l_fit_param(
-#     joint_pars = l_params$joint,
-#     list_fit_param = create_named_fit_param_list(
-#       par_vals = c(
-#         0.26,0.26, # "p_F", "sigma_F",
-#         1e-6, 0.25, # "slowprogr_baseval", "slow_progr_expdep"
-#         0.5, 0,  # k_recov, k_TB_death
-#         c(0.0003,0.0003,0.0003,8e-5), # FoI_UK
-#         c(8e-04,0.0009,0.0006,0.002) ), # FoI_CoB,
-#       par_names = l_params$joint$all_adj_params,
-#       cntr_names=names(l_params$cntr_spec) ) )
-# }
+if (F) {
+l_singlerun_params <- fcn_add_caption_l_fit_param(
+    joint_pars = l_params$joint,
+    list_fit_param = create_named_fit_param_list(
+      par_vals = c(
+        0.217,0.214, # "p_F", "sigma_F",
+        1e-6, 0.341, # "slowprogr_baseval", "slow_progr_expdep"
+        0.5, 0,  # k_recov, k_TB_death
+        c(0.0119,0.00673,0.00298,0.00167), # FoI_UK
+        c(0.000538,0.000868,0.000666,0.000903) ), # FoI_CoB,
+      par_names = l_params$joint$all_adj_params,
+      cntr_names=names(l_params$cntr_spec) ) )
+}
 
 # assign fitting params from MCMC sampling (mean of last n / sel range rows)...
 if (F) {
   l_singlerun_params <- fcn_assign_single_paramvect_from_mcmc(
     datafr_mcmc = df_mcmc_params, # %>% mutate(across(contains("uk"), ~ 0)), 
     joint_param = l_params$joint,
-    cntr_names = names(l_cntr_spec_params),
+    cntr_names = names(l_params$cntr_spec),
     sel_opt=list("type"=c("last_n","range")[1],
                   "n_sel"=20))
 }
-
-# age-dependent infectiousness
-# if (!hasName(l_params$joint,"vect_infness")) {
-# l_params$joint$vect_infness <- with(list(
-#   xval=0:(l_params$joint$n_age-1), ymin=1/20,x_half=8,k=4), 
-#   ymin + (1-ymin)*((max(xval)^k+x_half^k)/max(xval)^k)*(xval^k)/(xval^k+x_half^k))
-# }
-
 
 # !!!!!!!!!! RUN SIMUL !!!!!!!!!!!!!!!
 tic()
@@ -148,7 +140,7 @@ if (F) {
 #   y_text_adj = 0.1,
 #   list_ets = l_params$data$l_ets_plot_multi_cntr, # l_ets_truncated
 #   fit_params = l_singlerun_params, joint_params=l_params$joint,
-#   list_cntr_spec_params=l_cntr_spec_params)
+#   list_cntr_spec_params=l_params$cntr_spec)
 # # # SAVE
 # # if (F) {
 # #   paste0( l_singlerun_params$full_path,
@@ -162,7 +154,7 @@ if (F) {
 
 local({
   save_flag=F; y_log=F
-  sel_var=c("n_tse","age")[2]
+  sel_var=c("n_tse","age")[1]
   
 df_plot <- left_join(
 lapply(names(l_params$data$l_ets_plot_multi_cntr), 
@@ -190,12 +182,14 @@ p <- df_plot %>%
   summarise(simulated=sum(simulated,na.rm=T),
             data=sum(data,na.rm=T) ) %>% 
   mutate(eth=fcn_shorten_geogr_names(eth)) %>%
-  mutate(n_panel=ceiling(as.numeric(!!sym(sel_var))/5)) %>%
+  mutate(n_panel=ceiling(as.numeric(!!sym(sel_var))/5),
+        n_sel_var=as.numeric(!!sym(sel_var)) ) %>%
+  filter(n_sel_var<=15) %>%
 ggplot(aes(x=year)) + 
   facet_grid(eth~get(sel_var),scale="free_y") + 
   geom_line(aes(y=simulated )) + # ,color=get(sel_var),group=get(sel_var)
-  geom_point(aes(y=data),color="red",alpha=1/2,size=3) + # color=get(sel_var),group=get(sel_var)
-  geom_line(aes(y=data),color="red",linewidth=1/2,alpha=1/2,linetype="dashed") + # color=get(sel_var)),
+  geom_point(aes(y=data),color="red",alpha=1/2,size=3) +
+  geom_line(aes(y=data),color="red",linewidth=1/2,alpha=1/2,linetype="dashed") + 
   xlab("") + ylab("case number") + 
   labs(caption = with(l_params$joint, 
         paste0(fcn_print_hier_list(
@@ -231,16 +225,16 @@ if (save_flag) {
 # BARPLOT of TSE/AGE, fill by latent type
 
 local({
-k_var=c("age","n_tse")[2]; save_flag=F
+k_var=c("age","n_tse")[1]; save_flag=T
 
 fcn_plot_tsince_age_Ltype(
   list_singlerun_params = l_singlerun_params,
   sel_var = k_var,
   l_ets_data = l_params$data$l_ets_plot_multi_cntr,
-  cntr_names = names(l_cntr_spec_params),
+  cntr_names = names(l_params$cntr_spec),
   plot_opts = list(point_alpha_val=1/3,
     standard_theme=l_params$joint$standard_theme,
-    int_size=1) )
+    int_size=1/3) )
 
 if (save_flag) {
   paste0( l_singlerun_params$full_path,
@@ -263,7 +257,7 @@ fcn_plot_joint_fit(sel_var=sel_plot_var,
                    geomtext_yval=0.7,
                    hjust_val = -0.2,
                    list_ets_data=l_params$data$l_ets_plot_multi_cntr, # l_ets_truncated 
-                   list_cntr_spec_params=l_cntr_spec_params,
+                   list_cntr_spec_params=l_params$cntr_spec,
                    log_flag=F)
 # SAVE
 if (save_flag) {
@@ -288,7 +282,7 @@ l_singlerun_params$l_incid_age_tfrom_imm$l_sol <- fcn_single_run_joint_alg_dde_m
   sel_eth = l_singlerun_params$l_joint_fit_captions$x_sel,
   fit_params = l_singlerun_params[l_params$joint$all_adj_params],
   joint_pars = l_params$joint,
-  list_cntr_spec_pars = l_cntr_spec_params)
+  list_cntr_spec_pars = l_params$cntr_spec)
 toc()
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -872,7 +866,7 @@ if (F) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # single calc using `run_joint_alg_dde_model()`
 
-# l_singlerun_params$l_joint_fit_captions$x_sel <- names(l_cntr_spec_params)[4]
+# l_singlerun_params$l_joint_fit_captions$x_sel <- names(l_params$cntr_spec)[4]
 
 ll_params = list(
     # universal params
@@ -897,31 +891,31 @@ ll_params = list(
     foi_cob=l_singlerun_params$foi_cob[[l_singlerun_params$l_joint_fit_captions$x_sel]],
     # country-specific demogr/FOI params
     scaling_fact_initguess=l_params$joint$scaling_fact_initguess,
-    pop_struct_1975=l_cntr_spec_params[[l_singlerun_params$l_joint_fit_captions$x_sel]]$CoB_pop_dyn[
+    pop_struct_1975=l_params$cntr_spec[[l_singlerun_params$l_joint_fit_captions$x_sel]]$CoB_pop_dyn[
       with(l_params$joint,data_start_year-sim_start_yr)+1,],
-    contact_matr=l_cntr_spec_params[[
+    contact_matr=l_params$cntr_spec[[
       l_singlerun_params$l_joint_fit_captions$x_sel]]$cont_matr, 
-    m_CoB_deaths_by_age=l_cntr_spec_params[[
+    m_CoB_deaths_by_age=l_params$cntr_spec[[
       l_singlerun_params$l_joint_fit_captions$x_sel]]$m_CoB_deaths_by_age,
-    ann_births_from1950=l_cntr_spec_params[[
+    ann_births_from1950=l_params$cntr_spec[[
       l_singlerun_params$l_joint_fit_captions$x_sel]]$ann_births,
     # parameters for domestic (UK) pop
-    m_inflow_total_volumes=l_cntr_spec_params[[
+    m_inflow_total_volumes=l_params$cntr_spec[[
       l_singlerun_params$l_joint_fit_captions$x_sel]]$m_inflow_total_volumes )
 # sparse matrices
 ll_params$K_sum_fast <- Matrix(fcn_create_progr_vect_matr(l_params = l_singlerun_params,
                       default_params=l_params$joint)$K_progr_fast + 
                        l_params$joint$K_age + 
-                       l_cntr_spec_params[[
+                       l_params$cntr_spec[[
                           l_singlerun_params$l_joint_fit_captions$x_sel]]$K_emigr + 
-                       l_cntr_spec_params[[
+                       l_params$cntr_spec[[
                           l_singlerun_params$l_joint_fit_captions$x_sel]]$K_death ,sparse=T)
 ll_params$K_sum_slow <- Matrix(fcn_create_progr_vect_matr(
                        l_params = l_singlerun_params,
                         default_params=l_params$joint)$K_progr_slow + 
                         l_params$joint$K_age + 
-          l_cntr_spec_params[[l_singlerun_params$l_joint_fit_captions$x_sel]]$K_emigr + 
-          l_cntr_spec_params[[l_singlerun_params$l_joint_fit_captions$x_sel]]$K_death ,sparse=T)
+          l_params$cntr_spec[[l_singlerun_params$l_joint_fit_captions$x_sel]]$K_emigr + 
+          l_params$cntr_spec[[l_singlerun_params$l_joint_fit_captions$x_sel]]$K_death ,sparse=T)
 # RUN
 # l_singlerun_params$l_joint_fit_captions$x_sel
 tic(); xx=run_joint_alg_dde_model(l_pop_params = ll_params); toc()
@@ -945,7 +939,7 @@ l_params$data$l_ets_plot_multi_cntr$Sub_Saharan_Africa$matr_ets %>%
 # if (F) {
 #   fcn_plot_immigr_totals(joint_pars = l_params$joint,
 #                          min_plot_year=1980,
-#                           l_cntr_spec_pars=l_cntr_spec_params,
+#                           l_cntr_spec_pars=l_params$cntr_spec,
 #                          flag_plot_return=T) # ,min_plot_year = 1980
 # }
 # 
@@ -1023,20 +1017,20 @@ ggplot(aes(x=year,y=value,)) + facet_wrap(~name,scales = "free_y") +
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # interpolate inflow data
-# interpolated_matrix <- with(l_cntr_spec_params$India, 
+# interpolated_matrix <- with(l_params$cntr_spec$India, 
 #                             matrix(NA, nrow=nrow(m_inflow_total_volumes)/l_params$joint$t_step_uk,
 #                                        ncol=ncol(m_inflow_total_volumes)))
 # 
 # # Perform the interpolation for each column
-# for (i in 1:nrow(l_cntr_spec_params$India$m_inflow_total_volumes)) {
+# for (i in 1:nrow(l_params$cntr_spec$India$m_inflow_total_volumes)) {
 #   interpolated_matrix[i/l_params$joint$t_step_uk+c(-1,0),] <- matrix(
-#             rep(l_cntr_spec_params$India$m_inflow_total_volumes[i,],1/l_params$joint$t_step_uk),
+#             rep(l_params$cntr_spec$India$m_inflow_total_volumes[i,],1/l_params$joint$t_step_uk),
 #                   nrow=1/l_params$joint$t_step_uk)*l_params$joint$t_step_uk
 # }
 # 
 # # check
 # plot((1:nrow(interpolated_matrix))/2,rowSums(interpolated_matrix),type = "b")
-# lines(rowSums(l_cntr_spec_params$India$m_inflow_total_volumes)/2,col="blue",type="p",cex=2)
+# lines(rowSums(l_params$cntr_spec$India$m_inflow_total_volumes)/2,col="blue",type="p",cex=2)
 # abline(v = 51)
 #
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -1048,7 +1042,7 @@ ggplot(aes(x=year,y=value,)) + facet_wrap(~name,scales = "free_y") +
 #                    foi_cob.IND=0.123,foi_cob.PAK=0.144,foi_cob.BAN=0.199,foi_cob.SSA=0.353)
 #   l_singlerun_params<-list(); names(l_singlerun_params) <- l_params$joint$fit_param_names
 #   l_singlerun_params$foi_cob <- list()
-#   l_singlerun_params$foi_cob[names(l_cntr_spec_params)] <- with(l_params$joint, 
+#   l_singlerun_params$foi_cob[names(l_params$cntr_spec)] <- with(l_params$joint, 
 #                     input_array[length(fit_param_names):(length(fit_param_names)+3)])
 #   l_singlerun_params[with(l_params$joint,
 #      fit_param_names[1:(length(fit_param_names)-1)])] <- with(l_params$joint,
@@ -1060,7 +1054,7 @@ ggplot(aes(x=year,y=value,)) + facet_wrap(~name,scales = "free_y") +
 # if (F) {
 #   fcn_assign_single_paramvect_from_LHS(df_lhs = lhs_partable, sel_type = "max",
 #                                        joint_params = l_params$joint,
-#                                        cntr_name = names(l_cntr_spec_params))
+#                                        cntr_name = names(l_params$cntr_spec))
 # }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -1072,3 +1066,11 @@ ggplot(aes(x=year,y=value,)) + facet_wrap(~name,scales = "free_y") +
 #                       type="age",n_age=20,
 #                       list_ets=l_params$data$l_ets_plot_multi_cntr)
 # }
+
+# age-dependent infectiousness
+# if (!hasName(l_params$joint,"vect_infness")) {
+# l_params$joint$vect_infness <- with(list(
+#   xval=0:(l_params$joint$n_age-1), ymin=1/20,x_half=8,k=4), 
+#   ymin + (1-ymin)*((max(xval)^k+x_half^k)/max(xval)^k)*(xval^k)/(xval^k+x_half^k))
+# }
+

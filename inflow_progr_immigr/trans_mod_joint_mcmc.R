@@ -1,10 +1,10 @@
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # Country specific parameters that do not change with fitting parameters 
-# stored in `l_cntr_spec_params`: 
+# stored in `l_params$cntr_spec`: 
 # "cont_matr", "K_death", "m_CoB_deaths_by_age", "CoB_pop_dyn", "birth_rate_pre1950",
 # "ann_births", "m_inflow_total_volumes", "K_emigr"
 
-# load country-specific params into the list `l_cntr_spec_params`
+# load country-specific params into the list `l_params$cntr_spec`
 # should we use an initial condition for 1975?
 # should census data of 1981 be adjusted by subtracting 1975-1980 immigration
 # if (F) {
@@ -26,32 +26,12 @@
 # }
 
 # LOAD data inputs
-# save(l_data,l_cntr_spec_params,joint_CoB_UK_params,ETS_time_since_entry_imm,
-#        file="inflow_progr_immigr/inputs.Rdata")
-#
 # or LOAD all params from saved files
-load(file="inflow_progr_immigr/inputs.Rdata")
+load(file="inflow_progr_immigr/l_params.Rdata")
 source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 source("inflow_progr_immigr/functions/create_param_lists.R")
 # check inflow type
-map_chr(l_cntr_spec_params, pluck, "assumed_imm_flow")
-
-### ### ### ### ### ### ### ### ### ### ### ### 
-# # variable infectiousness by age
-# joint_CoB_UK_params$vect_infness <- with(list(
-#   xval=0:(joint_CoB_UK_params$n_age-1), ymin=1/20,x_half=8,k=4),
-#   ymin + (1-ymin)*((max(xval)^k+x_half^k)/max(xval)^k)*(xval^k)/(xval^k+x_half^k))
-
-
-# check/adjust duration of fast emigr
-# joint_CoB_UK_params$fast_emigr_dur <- 7.5
-# l_cntr_spec_params <- fcn_check_set_fast_emigr_matr(
-#   joint_pars = joint_CoB_UK_params,
-#   l_cntr_spec = l_cntr_spec_params)
-# # PLOT
-# plot(abs(diag(l_cntr_spec_params$India$K_emigr))[
-#   1:with(joint_CoB_UK_params,3+n_age*(fast_emigr_dur/d_age))],
-#   type="b",ylab="annual leaving rate")
+map_chr(l_params$cntr_spec, pluck, "assumed_imm_flow")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -62,16 +42,18 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     niter=1e3,
     type=c("manual","last_mcmc")[2],
     df_mcmc = if (exists("df_mcmc_params")) {tail(df_mcmc_params,500)} else {NA},
-    prior_means=setNames( c( 0.2,0.3, 0.3,  rep(1e-3,4),  rep(1e-3,4) ),
-                          unlist(lapply(joint_CoB_UK_params$fit_param_names,
+    prior_means=setNames( c( 0.22,0.21, 0.3,
+                          c(0.012,0.0067,0.003,0.0017), # foi_UK
+                          c(5.4,8.7,6.7,9)/1e4 ), # foi_CoB
+                          unlist(lapply(l_params$joint$fit_param_names,
                             function(x) if (grepl("foi_cob|foi_uk",x)) {rep(x,4)} else {x}) ) ),
     # setNames( colMeans(tail(df_mcmc_params[,l_mcmc_loop$fit_col_names],200)),
-    #        unlist(lapply(joint_CoB_UK_params$fit_param_names,
+    #        unlist(lapply(l_params$joint$fit_param_names,
     #        function(x) if (grepl("foi_cob|foi_uk",x)) {rep(x,4)} else {x}) ) ),
-    # as.numeric(unlist(l_singlerun_params[joint_CoB_UK_params$fit_param_names])),
-    joint_params = joint_CoB_UK_params,
+    # as.numeric(unlist(l_singlerun_params[l_params$joint$fit_param_names])),
+    joint_params = l_params$joint,
     folder_path = "output/inflow_progr_immigr/mcmc/", # transmission_model/joint_fits/
-    cntr_names = names(l_cntr_spec_params),
+    cntr_names = names(l_params$cntr_spec),
     upper_lim_pars = c("p_F"=1,"slow_progr_expdep"=0.5), # 
     lower_lim_pars = NA,
     unif_distr_max=c("foi_cob"=1,"foi_uk"=1,"p_F"=1,"slow_progr_expdep"=1,"sigma_F"=1),
@@ -93,15 +75,15 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN THE LOOP
-# linear or nonlin uk model? joint_CoB_UK_params$uk_nonlin_flag
+# linear or nonlin uk model? l_params$joint$uk_nonlin_flag
 tic()
 df_mcmc_params <- fcn_run_mcmc(
                    # df_prev=df_mcmc_params, # NULL, # 
                    list_mcmc_params = l_mcmc_loop, # contains run length too
-                   joint_params = joint_CoB_UK_params,
+                   joint_params = l_params$joint,
                    # !!!! FULL DATASET OR TRUNCATED?
-                   list_data=l_data,
-                   list_cntr_spec=l_cntr_spec_params,
+                   list_data=l_params$data,
+                   list_cntr_spec=l_params$cntr_spec,
                    print_freq_every_nth = c(1,10), # show every nth acc / rejected parsets
                    print_flags_acc_rej=c(T,T),
                    rtmv_alg_type="rejection")
@@ -115,7 +97,7 @@ if (T) {
   fcn_mcmc_filename(
       foldername = l_mcmc_loop$folder_path,
       list_mcmc_loop=l_mcmc_loop,
-      joint_pars=joint_CoB_UK_params,
+      joint_pars=l_params$joint,
       filetype="csv") %>%
     write_csv(x=df_mcmc_params )
 }
@@ -151,11 +133,11 @@ with(l_mcmc_loop, plot( (n_burn_in+1):nrow(df_mcmc_params),
 l_mcmc_loop <- fcn_appendto_l_mcmc_loop(
                     list_mcmc_loop = l_mcmc_loop,
                     df_mcmc_results = df_mcmc_params,
-                    joint_par=joint_CoB_UK_params)
+                    joint_par=l_params$joint)
 # ESS plot
 fcn_plot_ess(df_mcmc = df_mcmc_params,
               list_mcmc = l_mcmc_loop,
-  joint_params = joint_CoB_UK_params)
+  joint_params = l_params$joint)
 if (F) {
 paste0(l_mcmc_loop$full_path,"ESS_plot.pdf") %>%
     ggsave(width=33,height=16,units="cm") 
@@ -165,7 +147,7 @@ paste0(l_mcmc_loop$full_path,"ESS_plot.pdf") %>%
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # autocorrelation plot
 fcn_plot_autocorr_mcmc(l_mcmc=l_mcmc_loop,
-              joint_params=joint_CoB_UK_params)
+              joint_params=l_params$joint)
 # SAVE
 if (F) {
   paste0(l_mcmc_loop$full_path,"autocorr.pdf") %>%
@@ -190,8 +172,8 @@ if (F) {
 
 fcn_caterpillar_plot(datafr_mcmc = df_mcmc_params,
                      list_mcmc = l_mcmc_loop,
-                     joint_params = joint_CoB_UK_params,
-                     cntr_names = names(l_cntr_spec_params),
+                     joint_params = l_params$joint,
+                     cntr_names = names(l_params$cntr_spec),
                      plot_opts=list(show_LLH=F,
                                     geom_point=F,
                                     mean_norm=F,
@@ -211,7 +193,7 @@ lapply(list(1:4,5:8), function(x) with(l_mcmc_loop,
 fcn_plot_mcmc_posterior_histogr(
         datafr_mcmc=df_mcmc_params, #  %>% select(!foi_uk.Sub_Saharan_Africa)
         list_mcmc=l_mcmc_loop,
-        joint_params=joint_CoB_UK_params,
+        joint_params=l_params$joint,
         x_log=F)
 
 if (F) {
@@ -237,7 +219,7 @@ ggplot(aes(x=n_it,y=value,group=1)) +
   labs(caption=gsub("(foi_(cob|uk)\\.IND)", "\n\\1", l_mcmc_loop$param_caption, perl=T)) +
   geom_line(alpha=2/3,linewidth=1/4) + # geom_point(shape=21,alpha=1/3) +
   scale_y_log10() +
-  theme_bw() + joint_CoB_UK_params$standard_theme
+  theme_bw() + l_params$joint$standard_theme
 print(p)
 if (save_flag) {
   paste0(l_mcmc_loop$full_path,sel_var,"_trace.pdf") %>%
@@ -283,17 +265,17 @@ local({
 l_mcmc_loop$l_post_sample_results <- fcn_sample_poster_run_sims(
   df_mcmc = df_mcmc_params,
   sample_size = 10, 
-  joint_pars=joint_CoB_UK_params,
+  joint_pars=l_params$joint,
   list_mcmc_loop = l_mcmc_loop,
-  list_cntr_spec_params = l_cntr_spec_params,
-  list_data = l_data )
+  list_cntr_spec_params = l_params$cntr_spec,
+  list_data = l_params$data )
 
 # PLOT by TIME SINCE ENTRY (facets by year, x-axis t since entry)
 fcn_plot_multiple_joint_fits(sel_var="n_t_5yr",
                              list_mcmc_loop=l_mcmc_loop,
-                             list_cntr_spec_params=l_cntr_spec_params,
-                             joint_params=joint_CoB_UK_params,
-                             list_ets_data=l_data$l_ets_plot_multi_cntr, 
+                             list_cntr_spec_params=l_params$cntr_spec,
+                             joint_params=l_params$joint,
+                             list_ets_data=l_params$data$l_ets_plot_multi_cntr, 
                              llh_label_y=0.9,flag_xlab="yrs-since-entry",
                              hjust_val=0.12,geomtext_size=4) # flag_log_y=F,flag_ets_line=T
 
@@ -308,9 +290,9 @@ if (F) {
 
 fcn_plot_multiple_joint_fits(sel_var="age",
                              list_mcmc_loop=l_mcmc_loop,
-                             list_cntr_spec_params=l_cntr_spec_params,
-                             joint_params=joint_CoB_UK_params,
-                             list_ets_data=l_data$l_ets_plot_multi_cntr, 
+                             list_cntr_spec_params=l_params$cntr_spec,
+                             joint_params=l_params$joint,
+                             list_ets_data=l_params$data$l_ets_plot_multi_cntr, 
                              llh_label_y=1)
 # SAVE
 if (F) {
@@ -318,45 +300,48 @@ if (F) {
     ggsave(width=36,height=26,units="cm")
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by year & Age (facets by age, x-axis year)
 # fcn_plot_multiple_joint_fits(list_post_sample_results = l_mcmc_loop$l_post_sample_results,
-#                              list_ets_data=l_data$l_ets_plot_multi_cntr,
-#                              joint_params=joint_CoB_UK_params,
+#                              list_ets_data=l_params$data$l_ets_plot_multi_cntr,
+#                              joint_params=l_params$joint,
 #                              llh_label_y=0.9,hjust_val=0.05,
 #                              sel_var="age", x_var="year",
 #                              facet_2nd_var="age",k_age=13,
 #                              flag_ets_line=T,flag_aggreg_age=T,
 #                              list_mcmc_loop=l_mcmc_loop,
-#                              list_cntr_spec_params=l_cntr_spec_params)
+#                              list_cntr_spec_params=l_params$cntr_spec)
 # # SAVE
 # if (F) {
 #   paste0(l_mcmc_loop$full_path,"sampling_from_post_YEAR_AGE.png",collapse="") %>%
 #   ggsave(width=33,height=16,units="cm")
 # }
 
-
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # TRUNCATE DATA?
 # remove cases with t_since_entr > n_t_since*5 yrs
-if (F){
-  l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type="age", 
-                                          n_age = 10, # n_t_since=3,
-                                          list_ets=l_data$l_ets_plot_multi_cntr)
-}
+# if (F){
+#   l_ets_truncated <- fcn_trunc_ets_by_tsince_age(type="age", 
+#                                           n_age = 10, # n_t_since=3,
+#                                           list_ets=l_params$data$l_ets_plot_multi_cntr)
+# }
 
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT by year & Age (facets by age, x-axis year)
 # fcn_plot_multiple_joint_fits(
 #                     list_post_sample_results = l_mcmc_loop$l_post_sample_results,
-#                     list_ets_data=l_data$l_ets_plot_multi_cntr,
+#                     list_ets_data=l_params$data$l_ets_plot_multi_cntr,
 #                     sel_var="n_t_5yr", x_var="year",
 #                     llh_label_y=1,hjust_val = -0.1,
 #                     facet_2nd_var="n_t_5yr",# flag_aggreg_age = T,k_age = 13,
 #                     flag_ets_line=T, 
 #                     list_mcmc_loop=l_mcmc_loop,
-#                     list_cntr_spec_params=l_cntr_spec_params,
-#                     plot_theme=joint_CoB_UK_params$standard_theme)
+#                     list_cntr_spec_params=l_params$cntr_spec,
+#                     plot_theme=l_params$joint$standard_theme)
 # # SAVE
 # if (F) {
 #   paste0(l_mcmc_loop$full_path, "sampling_from_post_YEAR_TSINCE.png",collapse="") %>%
@@ -365,24 +350,24 @@ if (F){
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### plot immigr inflow
-if (F) {
-fcn_plot_immigr_totals(joint_pars=joint_CoB_UK_params,
-                       l_cntr_spec_pars=l_cntr_spec_params,
-                       flag_plot_return=T)
-
-# SAVE
-if (F) {
-  ggsave(paste0(l_mcmc_loop$folder_path,"immigr_flows.png"),
-         width=33,height=22,units="cm")
-}
-}
+# if (F) {
+# fcn_plot_immigr_totals(joint_pars=l_params$joint,
+#                        l_cntr_spec_pars=l_params$cntr_spec,
+#                        flag_plot_return=T)
+# 
+# # SAVE
+# if (F) {
+#   ggsave(paste0(l_mcmc_loop$folder_path,"immigr_flows.png"),
+#          width=33,height=22,units="cm")
+# }
+# }
 
 
 # # heatmap plot
 # if (F) {
 # fcn_create_all_variable_pairs(
 #   df = df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),] %>% 
-#     select(contains(c(joint_CoB_UK_params$fit_param_names,"LLH_sum"))),
+#     select(contains(c(l_params$joint$fit_param_names,"LLH_sum"))),
 #   index_cols="LLH_sum") %>%
 #   mutate(LLH_scaled=scale(LLH_sum)) %>%
 # ggplot(aes(x=var1, y=var2, color=LLH_sum)) +
@@ -393,3 +378,20 @@ if (F) {
 #   paste0(l_mcmc_loop$full_path,"LLH_heatmap_parampairs.png") %>%
 #     ggsave(width=33,height=16,units="cm") }
 # }
+
+### ### ### ### ### ### ### ### ### ### ### ### 
+# # variable infectiousness by age
+# l_params$joint$vect_infness <- with(list(
+#   xval=0:(l_params$joint$n_age-1), ymin=1/20,x_half=8,k=4),
+#   ymin + (1-ymin)*((max(xval)^k+x_half^k)/max(xval)^k)*(xval^k)/(xval^k+x_half^k))
+
+
+# check/adjust duration of fast emigr
+# l_params$joint$fast_emigr_dur <- 7.5
+# l_params$cntr_spec <- fcn_check_set_fast_emigr_matr(
+#   joint_pars = l_params$joint,
+#   l_cntr_spec = l_params$cntr_spec)
+# # PLOT
+# plot(abs(diag(l_params$cntr_spec$India$K_emigr))[
+#   1:with(l_params$joint,3+n_age*(fast_emigr_dur/d_age))],
+#   type="b",ylab="annual leaving rate")

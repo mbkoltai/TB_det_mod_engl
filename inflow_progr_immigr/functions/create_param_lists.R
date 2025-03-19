@@ -62,13 +62,12 @@ joint_params$standard_theme <- theme( # for publ plots
     }
   # joint_params$LT_emigr <- 2 # if set to 2 -> no LT emigration
   
-  # scaling emigration rates
-  joint_params$fast_emigr_switch$truthval <- F
-  if (joint_params$fast_emigr_switch) {
+# scaling emigration rates
+joint_params$fast_emigr_switch$truthval <- F
+if (joint_params$fast_emigr_switch$truthval) {
   joint_params$fast_emigr_switch$year <- 2012:2018
   joint_params$fast_emigr_switch$scale_value <- 2
 }
-
   
   # DDE (discrete model) parameters
   joint_params$t_step_CoB <- 1/2
@@ -1130,3 +1129,6 @@ l_params <- list("data"=l_input,
                  "cntr_spec"=list_cntr_spec_par)
 
 rm(joint_params,list_cntr_spec_par,l_input)
+
+# shld infections be nonlin generated in the UK
+l_params$joint$uk_nonlin_flag=T

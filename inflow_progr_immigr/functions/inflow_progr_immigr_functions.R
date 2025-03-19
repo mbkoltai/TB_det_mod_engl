@@ -2863,30 +2863,30 @@ fcn_calc_log_llh <- function(list_sol,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # function to use metrop algorithm to get posterior probabilities
 
-if (F) {
-fcn_calc_joint_all_groups_LLH <- function(joint_params,
-                                          list_cntr_spec_params,
-                                          list_ets_all_cntrs,
-                                          fit_params_array,
-                                          names_fit_params_array,
-                                          flag_reshape=F) {
-  
-  names(fit_params_array) <- names_fit_params_array
-  ll = c( fit_params_array[setdiff(names_fit_params_array,names(list_cntr_spec_params))],
-          foi_cob=list(fit_params_array[names(list_cntr_spec_params)]) )
-  ll$foi_cob = as.list(ll$foi_cob)
-  
-  # CALC
-  xx = fcn_calc_joint_params_all_groups(
-    joint_params=joint_params,
-    fit_params=ll,
-    list_cntr_spec_params=list_cntr_spec_params,
-    list_ets_all_cntrs=list_ets_all_cntrs,
-    flag_reshape=F)
-  
-  sum(unlist(lapply(names(xx), function(x_n) xx[[x_n]]$LLH)))
-}
-}
+# if (F) {
+# fcn_calc_joint_all_groups_LLH <- function(joint_params,
+#                                           list_cntr_spec_params,
+#                                           list_ets_all_cntrs,
+#                                           fit_params_array,
+#                                           names_fit_params_array,
+#                                           flag_reshape=F) {
+#   
+#   names(fit_params_array) <- names_fit_params_array
+#   ll = c( fit_params_array[setdiff(names_fit_params_array,names(list_cntr_spec_params))],
+#           foi_cob=list(fit_params_array[names(list_cntr_spec_params)]) )
+#   ll$foi_cob = as.list(ll$foi_cob)
+#   
+#   # CALC
+#   xx = fcn_calc_joint_params_all_groups(
+#     joint_params=joint_params,
+#     fit_params=ll,
+#     list_cntr_spec_params=list_cntr_spec_params,
+#     list_ets_all_cntrs=list_ets_all_cntrs,
+#     flag_reshape=F)
+#   
+#   sum(unlist(lapply(names(xx), function(x_n) xx[[x_n]]$LLH)))
+# }
+# }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### CAP some params to avoid nonsensical values ------------------
@@ -3800,7 +3800,7 @@ fcn_run_mcmc <- function(df_prev=NULL,
                          # niter, l_adapt,
                          print_freq_every_nth,
                          print_flags_acc_rej,
-                         neg_val_cutoff=-1e-3,
+                         neg_val_cutoff=-1e-2,
                          print_rounding=3,
                          rtmv_alg_type=c("gibbs","rejection")[1]) {
   
