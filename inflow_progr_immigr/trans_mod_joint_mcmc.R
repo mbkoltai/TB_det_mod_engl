@@ -40,9 +40,9 @@ map_chr(l_params$cntr_spec, pluck, "assumed_imm_flow")
 # LAST accepted iter from mcmc
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     niter=1e3,
-    type=c("manual","last_mcmc")[2],
+    type=c("manual","last_mcmc")[1],
     df_mcmc = if (exists("df_mcmc_params")) {tail(df_mcmc_params,500)} else {NA},
-    prior_means=setNames( c( 0.22,0.21, 0.3,
+    prior_means=setNames( c( 0.22,0.21, # 0.3,
                           c(0.012,0.0067,0.003,0.0017), # foi_UK
                           c(5.4,8.7,6.7,9)/1e4 ), # foi_CoB
                           unlist(lapply(l_params$joint$fit_param_names,
@@ -54,9 +54,9 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     joint_params = l_params$joint,
     folder_path = "output/inflow_progr_immigr/mcmc/", # transmission_model/joint_fits/
     cntr_names = names(l_params$cntr_spec),
-    upper_lim_pars = c("p_F"=1,"slow_progr_expdep"=0.5), # 
+    upper_lim_pars = c("p_F"=1), # ,"slow_progr_expdep"=0.5
     lower_lim_pars = NA,
-    unif_distr_max=c("foi_cob"=1,"foi_uk"=1,"p_F"=1,"slow_progr_expdep"=1,"sigma_F"=1),
+    unif_distr_max=c("foi_cob"=1,"foi_uk"=1,"p_F"=1,"sigma_F"=1), # "slow_progr_expdep"=1,
     l_step_size=list(sd_scale=1,rel_step_size_scalar=1e-2),
     # COVAR matrix
     l_covar=list(covar_use_flag=T,

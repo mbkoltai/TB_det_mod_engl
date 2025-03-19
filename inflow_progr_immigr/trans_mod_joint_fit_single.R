@@ -213,13 +213,6 @@ if (save_flag) {
 })
 
 
-# print(df_plot %>%
-#   group_by(year,!!sym(sel_var),eth) %>% 
-#   summarise(simulated=sum(simulated,na.rm=T),
-#             data=sum(data,na.rm=T) ) %>% 
-#   mutate(eth=fcn_shorten_geogr_names(eth)))
-
-
 ########################## ########################## ##########################
 ########################## ########################## ##########################
 # BARPLOT of TSE/AGE, fill by latent type
