@@ -3292,6 +3292,86 @@ p <- df_plot %>%
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# PLOT JOINT FIT dynamics by year, panels are AGE or TSE -------------------
+
+fcn_plot_dyn_panels_age_tse <- function(
+    sel_var,
+    list_single_run,
+    list_params,
+    sel_var_plot_max=NA,
+    y_log=F,
+    save_flag=F) {
+  
+# local({
+  # save_flag=F; y_log=F; sel_var_plot_max=12
+  # sel_var=c("n_tse","age")[1]
+  
+  if (is.na(sel_var_plot_max)) { 
+    sel_var_plot_max <- max(as.numeric(
+      list_single_run$l_incid_age_tfrom_imm$India$result[[sel_var]])) }
+  
+df_plot <- left_join(
+lapply(names(list_params$data$l_ets_plot_multi_cntr), 
+  function(x) list_single_run$l_incid_age_tfrom_imm[[x]]$result %>% 
+    filter(year %in% 2006:2018) %>% 
+    mutate(eth=x) ) %>%
+    bind_rows() %>% 
+    rename(simulated=value), 
+lapply(names(list_params$data$l_ets_plot_multi_cntr), 
+  function(x) list_params$data$l_ets_plot_multi_cntr[[x]]$df_ets_plot %>%
+  mutate(eth=x)  ) %>% 
+  bind_rows() %>% 
+  rename(data=value)  )
+  
+  if (grepl("age",sel_var)) {
+  df_plot <- df_plot %>% 
+    mutate(age=ifelse(age_br<=8,"<16",as.character(age)),
+          age=ifelse(age_br>=35,"70+",age),
+          age=factor(age,levels=unique(age))) } else {
+  df_plot <- df_plot %>% mutate(n_tse=ifelse(n_tse>30,30,n_tse)) 
+  }
+  
+p <- df_plot %>%
+  group_by(year,!!sym(sel_var),eth) %>% 
+  summarise(simulated=sum(simulated,na.rm=T),
+            data=sum(data,na.rm=T) ) %>% 
+  mutate(eth=fcn_shorten_geogr_names(eth)) %>%
+  mutate(n_sel_var=as.numeric(!!sym(sel_var)) ) %>%
+  #n_panel=ceiling(as.numeric(!!sym(sel_var))/5),
+  filter(n_sel_var<=sel_var_plot_max) %>%
+ggplot(aes(x=year)) + 
+  facet_grid(eth~get(sel_var),scale="free_y") + 
+  geom_line(aes(y=simulated )) + # ,color=get(sel_var),group=get(sel_var)
+  geom_point(aes(y=data),color="red",alpha=1/2,size=3) +
+  geom_line(aes(y=data),color="red",linewidth=1/2,alpha=1/2,linetype="dashed") + 
+  xlab("") + ylab("case number") + 
+  labs(caption = with(list_params$joint, 
+        paste0(fcn_print_hier_list(
+    list_single_run[fit_param_names]),
+    ifelse(fast_emigr_switch$truthval,
+      paste0("STemScaleBy",fast_emigr_switch$scale_value,
+        "from",min(fast_emigr_switch$year)),"") ) ) )  +
+  ggtitle(paste0(ifelse(grepl("age",sel_var),sel_var,"TSE")," -> (LLH=",
+          round(sum(unlist(lapply(
+            list_single_run$l_incid_age_tfrom_imm,`[[`,"LLH")))),")")) +
+  scale_x_continuous(breaks=seq.default(2006,2018,4)) +
+  theme_bw() + list_params$joint$standard_theme
+if (y_log) {p <- p + scale_y_log10()} else {
+    p <- p + scale_y_continuous(limits=c(0,NA)) }
+
+if (save_flag) {
+  paste0(list_single_run$full_path,"n_case_year_",
+          ifelse(grepl("n_t",sel_var),"TSE",sel_var),
+          "_sim_ETS",ifelse(y_log,"_log",""),".pdf") %>% 
+      ggsave(width=48,height=20,units="cm")
+}
+ p 
+# })
+
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # PLOT A JOINT FIT by selected variable -------------------
 
 fcn_plot_joint_fit <- function(sel_var,
