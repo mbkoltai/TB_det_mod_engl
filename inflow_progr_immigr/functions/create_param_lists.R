@@ -27,6 +27,8 @@ joint_params$standard_theme <- theme( # for publ plots
                   Pakistan="grad",
                   Bangladesh="grad",
                   Sub_Saharan_Africa="grad")
+  # if CoB model needs to be solved as ODE, max runtime
+  joint_params$t_max_ODE <- 200
   
   # max time-since-entry for immigrants
   joint_params$max_t_fromimmigr <- with(joint_params,sim_end_yr-imm_flow_sim_start_yr)
@@ -1131,4 +1133,4 @@ l_params <- list("data"=l_input,
 rm(joint_params,list_cntr_spec_par,l_input)
 
 # shld infections be nonlin generated in the UK
-l_params$joint$uk_nonlin_flag=T
+l_params$joint$nonlin_flag <- list(CoB=T,UK=T)

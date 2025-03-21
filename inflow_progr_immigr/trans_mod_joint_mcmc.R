@@ -40,28 +40,29 @@ map_chr(l_params$cntr_spec, pluck, "assumed_imm_flow")
 # LAST accepted iter from mcmc
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     niter=1e3,
-    type=c("manual","last_mcmc")[1],
-    df_mcmc = if (exists("df_mcmc_params")) {tail(df_mcmc_params,500)} else {NA},
-    prior_means=setNames( c( 0.22,0.21, # 0.3,
-                          c(0.012,0.0067,0.003,0.0017), # foi_UK
-                          c(5.4,8.7,6.7,9)/1e4 ), # foi_CoB
+    type=c("manual","last_mcmc")[2],
+    df_mcmc = if (is.null(l_mcmc_loop$df_mcmc_params)) {tail(l_mcmc_loop$df_mcmc_params,500)} else {NA},
+    prior_means=setNames( c( 0.25,0.25, 0.2,
+                          rep(1e-3,4), # foi_UK
+                          rep(1e-2,4) ), # foi_CoB
                           unlist(lapply(l_params$joint$fit_param_names,
                             function(x) if (grepl("foi_cob|foi_uk",x)) {rep(x,4)} else {x}) ) ),
-    # setNames( colMeans(tail(df_mcmc_params[,l_mcmc_loop$fit_col_names],200)),
+    # setNames( colMeans(tail(l_mcmc_loop$df_mcmc_params[,l_mcmc_loop$fit_col_names],200)),
     #        unlist(lapply(l_params$joint$fit_param_names,
     #        function(x) if (grepl("foi_cob|foi_uk",x)) {rep(x,4)} else {x}) ) ),
     # as.numeric(unlist(l_singlerun_params[l_params$joint$fit_param_names])),
     joint_params = l_params$joint,
     folder_path = "output/inflow_progr_immigr/mcmc/", # transmission_model/joint_fits/
     cntr_names = names(l_params$cntr_spec),
-    upper_lim_pars = c("p_F"=1), # ,"slow_progr_expdep"=0.5
+    upper_lim_pars = c("p_F"=1,"slow_progr_expdep"=0.36), # 
     lower_lim_pars = NA,
-    unif_distr_max=c("foi_cob"=1,"foi_uk"=1,"p_F"=1,"sigma_F"=1), # "slow_progr_expdep"=1,
-    l_step_size=list(sd_scale=1,rel_step_size_scalar=1e-2),
+    unif_distr_max=c("foi_cob"=1,"foi_uk"=1,"p_F"=1,"sigma_F"=1,"slow_progr_expdep"=1), # 
+    l_step_size=list(sd_scale=1,
+                    rel_step_size_scalar=1e-4),
     # COVAR matrix
     l_covar=list(covar_use_flag=T,
                  block_covar=F,
-                 covar_start=50, 
+                 covar_start=15, 
                  covar_def_weight=0.25, # covar_range=2, 
                  min_eig_val=1e-8, use_trunc_distrib=T),
   # ADAPTIVE step size
@@ -77,8 +78,8 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
 # RUN THE LOOP
 # linear or nonlin uk model? l_params$joint$uk_nonlin_flag
 tic()
-df_mcmc_params <- fcn_run_mcmc(
-                   # df_prev=df_mcmc_params, # NULL, # 
+l_mcmc_loop$df_mcmc_params <- fcn_run_mcmc(
+                   # df_prev=l_mcmc_loop$df_mcmc_params, # NULL, # 
                    list_mcmc_params = l_mcmc_loop, # contains run length too
                    joint_params = l_params$joint,
                    # !!!! FULL DATASET OR TRUNCATED?
@@ -99,7 +100,7 @@ if (T) {
       list_mcmc_loop=l_mcmc_loop,
       joint_pars=l_params$joint,
       filetype="csv") %>%
-    write_csv(x=df_mcmc_params )
+    write_csv(x=l_mcmc_loop$df_mcmc_params )
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -121,21 +122,21 @@ if (F){
 # EVALUATE MCMC results ---------------
 
 # trace LLH of accepted parsets
-plot(df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
+plot(l_mcmc_loop$df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 3300 # ; dev.off() # round(0.2*nrow(df_mcmc_params))
-with(l_mcmc_loop, plot( (n_burn_in+1):nrow(df_mcmc_params),
-      df_mcmc_params[-(1:n_burn_in),]$post_LLH,
+l_mcmc_loop$n_burn_in <- 3300 # ; dev.off() # round(0.2*nrow(l_mcmc_loop$df_mcmc_params))
+with(l_mcmc_loop, plot( (n_burn_in+1):nrow(l_mcmc_loop$df_mcmc_params),
+      l_mcmc_loop$df_mcmc_params[-(1:n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5))
 # abline(v=l_mcmc_loop$n_burn_in,col="red")
 # mean of accepted params, folder names...
 l_mcmc_loop <- fcn_appendto_l_mcmc_loop(
                     list_mcmc_loop = l_mcmc_loop,
-                    df_mcmc_results = df_mcmc_params,
+                    df_mcmc_results = l_mcmc_loop$df_mcmc_params,
                     joint_par=l_params$joint)
 # ESS plot
-fcn_plot_ess(df_mcmc = df_mcmc_params,
+fcn_plot_ess(df_mcmc = l_mcmc_loop$df_mcmc_params,
               list_mcmc = l_mcmc_loop,
   joint_params = l_params$joint)
 if (F) {
@@ -160,8 +161,8 @@ if (F) {
 if (F) {
   pdf(paste0(l_mcmc_loop$full_path,"mcmc_thread_llh.pdf"),
       width=33,height=23) # ,res = 100,units="cm"
-  with(l_mcmc_loop,plot( c(NA,(n_burn_in+1):nrow(df_mcmc_params)),
-    c(NA,df_mcmc_params$post_LLH[-(1:n_burn_in)]),
+  with(l_mcmc_loop,plot( c(NA,(n_burn_in+1):nrow(l_mcmc_loop$df_mcmc_params)),
+    c(NA,l_mcmc_loop$df_mcmc_params$post_LLH[-(1:n_burn_in)]),
     type="b",ylab="logLLH", xlab="n iter"))
   # cex=1,cex.axis=3, cex.lab=4, cex.main=5,
   dev.off()
@@ -170,7 +171,7 @@ if (F) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # caterpillar plot ---------------
 
-fcn_caterpillar_plot(datafr_mcmc = df_mcmc_params,
+fcn_caterpillar_plot(datafr_mcmc = l_mcmc_loop$df_mcmc_params,
                      list_mcmc = l_mcmc_loop,
                      joint_params = l_params$joint,
                      cntr_names = names(l_params$cntr_spec),
@@ -185,13 +186,13 @@ if (F) {
 
 # FoIs: UK/CoB ratio (not meaningful if UK is nonlin, but CoB is not)
 lapply(list(1:4,5:8), function(x) with(l_mcmc_loop, 
-  colMeans(df_mcmc_params[-(1:n_burn_in),] %>%
+  colMeans(l_mcmc_loop$df_mcmc_params[-(1:n_burn_in),] %>%
       select(contains("foi")) )[x])) |> (\(x) x[[2]] / x[[1]])()
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # histograms of parameters  ---------------
 fcn_plot_mcmc_posterior_histogr(
-        datafr_mcmc=df_mcmc_params, #  %>% select(!foi_uk.Sub_Saharan_Africa)
+        datafr_mcmc=l_mcmc_loop$df_mcmc_params, #  %>% select(!foi_uk.Sub_Saharan_Africa)
         list_mcmc=l_mcmc_loop,
         joint_params=l_params$joint,
         x_log=F)
@@ -207,7 +208,7 @@ if (F) {
 local({
   sel_var=c("LLH","foi")[2]
   save_flag=T
-p <- df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),] %>%
+p <- l_mcmc_loop$df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),] %>%
   select(contains(sel_var)) %>% 
   # row_number(var="n_it") %>% 
   mutate(n_it=as.numeric(row_number())) %>%
@@ -231,7 +232,7 @@ if (save_flag) {
 if (F) {
 # png(paste0(l_mcmc_loop$full_path,"/accept_rate.pdf"),
 #     width=33,height=23,units="cm",res = 100)
-plot(100*(1:nrow(df_mcmc_params))/df_mcmc_params$n_it,
+plot(100*(1:nrow(l_mcmc_loop$df_mcmc_params))/l_mcmc_loop$df_mcmc_params$n_it,
     ylab="cumul accept %",cex=1/4,type="l",ylim=c(0,50))
 abline(h=c(0,23),col="red") #,ylim=c(0,1)  ,log="y"
 # dev.off()
@@ -243,7 +244,7 @@ abline(h=c(0,23),col="red") #,ylim=c(0,1)  ,log="y"
 local({
   log_flag=F; save_flag=T
   df_input <- with(l_mcmc_loop,
-      df_mcmc_params[-(1:n_burn_in),fit_col_names] %>%
+      l_mcmc_loop$df_mcmc_params[-(1:n_burn_in),fit_col_names] %>%
       setNames(fcn_shorten_geogr_names(your_string=fit_col_names)))
   if (log_flag) { df_input <- log(df_input)}
   ifelse(loadedNamespaces() %in% "psych", "",  library(psych) )
@@ -263,7 +264,7 @@ local({
 
 # sample from posterior distrib
 l_mcmc_loop$l_post_sample_results <- fcn_sample_poster_run_sims(
-  df_mcmc = df_mcmc_params,
+  df_mcmc = l_mcmc_loop$df_mcmc_params,
   sample_size = 10, 
   joint_pars=l_params$joint,
   list_mcmc_loop = l_mcmc_loop,
@@ -366,7 +367,7 @@ if (F) {
 # # heatmap plot
 # if (F) {
 # fcn_create_all_variable_pairs(
-#   df = df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),] %>% 
+#   df = l_mcmc_loop$df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),] %>% 
 #     select(contains(c(l_params$joint$fit_param_names,"LLH_sum"))),
 #   index_cols="LLH_sum") %>%
 #   mutate(LLH_scaled=scale(LLH_sum)) %>%
