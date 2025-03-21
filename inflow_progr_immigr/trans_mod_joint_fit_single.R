@@ -65,7 +65,7 @@ l_singlerun_params$l_incid_age_tfrom_imm <- fcn_calc_joint_params_all_groups(
   joint_params=l_params$joint,
   fit_params=l_singlerun_params,
   list_cntr_spec_params=l_params$cntr_spec,
-  list_data=l_params$data, # l_ets_truncated, 
+  list_data=l_params$data, # l_ets_truncated,
   flag_reshape=T,
   nonlin_flag=list(CoB=T,UK=T))
 toc()
@@ -108,6 +108,12 @@ fcn_plot_dyn_panels_age_tse(
   save_flag=F)
 
 ########################## ########################## ##########################
+# plot prevalence in CoB for given years
+
+fcn_plot_preval_dyn(
+  list_par = l_params, 
+  fit_params = l_singlerun_params[l_params$joint$all_adj_params])
+
 ########################## ########################## ##########################
 # BARPLOT of TSE/AGE, fill by latent type
 

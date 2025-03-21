@@ -909,68 +909,6 @@ data.frame(ode_sol) %>%
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# functions to create params and ODE system
-
-# # create matrices for ageing and disease progression
-# fcn_params_list_create <- function(max_age,max_t_fromimmigr,age_bracket_size,
-#   tot_imm,
-#   emigr_rate,
-#   fast_rate_dur,
-#   death_rates,
-#   sigma_S_vect,sigma_F,
-#   last_yr, # 
-#   emigr_data_startyear,
-#   imm_data_start_year) {
-#   
-#   # dimensions
-#   n_age_compartm <- length(seq.default(from=0,to=max_age,by=age_bracket_size))-1
-#   n_timefromimmigr_compartm <- length(seq.default(from=0,
-#                                                   to=max_t_fromimmigr,by=age_bracket_size))-1
-#   message(n_timefromimmigr_compartm)
-#   n_dim <- n_age_compartm*n_timefromimmigr_compartm
-#   delta_vect <- rep( c(rep(1/age_bracket_size,n_age_compartm-1),0),
-#                      n_timefromimmigr_compartm)
-#   
-#   K_age = matrix(0,n_dim,n_dim); K_progr_slow=K_age; K_progr_fast=K_age
-#   K_emigr=K_age; K_death=K_age
-#   for (k_age_targ in 2:n_age_compartm) {
-#     for (k_t_imm_targ in 2:n_timefromimmigr_compartm) {
-#       linear_ind_targ <- (k_t_imm_targ-1)*n_age_compartm + k_age_targ
-#       linear_ind_source <- (k_t_imm_targ-2)*n_age_compartm + k_age_targ-1
-#       K_age[linear_ind_targ,linear_ind_source] <- 1/age_bracket_size
-#     }
-#   }
-#   diag(K_age) = (-delta_vect)
-#   # print(K_age)
-#   diag(K_progr_slow) <- -rep(sigma_S_vect,n_timefromimmigr_compartm)
-#   diag(K_progr_fast) <- -rep(rep(sigma_F,n_age_compartm),n_timefromimmigr_compartm)
-#   # emigration rates: a slow rate applying to everyone staying >5yrs
-#   diag(K_emigr) = -rep(emigr_rate$slow, n_timefromimmigr_compartm)
-#   # FAST rate applying for ppl <5 OR 10 yrs in the country
-#   inds_fast_emigr <- 1:(n_age_compartm*(fast_rate_dur/age_bracket_size) )
-#   diag(K_emigr)[inds_fast_emigr] = -rep(emigr_rate$fast, fast_rate_dur/age_bracket_size )
-#   # message(n_timefromimmigr_compartm)
-#   message(paste0("Kdeath dim: ",dim(K_death)))
-#   diag(K_death) = -rep(death_rates,n_timefromimmigr_compartm)
-#   # inflow_vect=matrix(0,nrow = n_dim,ncol=1),
-#   
-#   
-#   return(list(K_age=K_age,
-#               K_progr_slow=K_progr_slow,K_progr_fast=K_progr_fast,
-#               K_emigr=K_emigr,K_death=K_death,
-#               max_t=max_t_fromimmigr, 
-#               tot_imm=tot_imm,
-#               n_age=n_age_compartm,
-#               n_dim=n_dim,
-#               last_yr=last_yr,
-#               fast_emigr_dur=fast_rate_dur,
-#               age_resol=age_bracket_size,
-#               t_emigr_data_start=emigr_data_startyear-imm_data_start_year,
-#               imm_data_start_year=imm_data_start_year) )
-# }
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### create the progression vector (sigma_F/sigma_S and matrices from scalars
 
 fcn_create_progr_vect_matr <- function(l_params,
@@ -2280,12 +2218,14 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
       
       # time derivs
       dLsdom_dt <- inflow_Ls_volume + as.numeric( K_age_sparse %*% Lsdom_vect -
-                          (K_emigr_scalefact*K_emigr_coeffs[t_round,] + 
-                             rep(K_death_rates_uk[t_round,],n_dim/n_age) + diag_K_progr_slow)*Lsdom_vect ) + 
+                          ( K_emigr_scalefact*K_emigr_coeffs[t_round,] + 
+                             rep(K_death_rates_uk[t_round,],n_dim/n_age) + 
+                              diag_K_progr_slow )*Lsdom_vect ) + 
                     (1-p_F)*new_inf_vector
       dLfdom_dt <- inflow_Lf_volume + as.numeric( K_age_sparse %*% Lfdom_vect -
                           (K_emigr_scalefact*K_emigr_coeffs[t_round,] + 
-                             rep(K_death_rates_uk[t_round,],n_dim/n_age) + diag_K_progr_fast)*Lfdom_vect ) + 
+                             rep(K_death_rates_uk[t_round,],n_dim/n_age) + 
+                              diag_K_progr_fast)*Lfdom_vect ) + 
                     p_F*new_inf_vector
       # S compartment
       dSdom_dt <- inflow_S_volume + as.numeric( K_age_sparse %*% Sdom_vect - 
@@ -3179,6 +3119,51 @@ ggplot(aes(x=year)) +
   }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# plot prevalence dynamics --------------
+
+fcn_plot_preval_dyn <- function(x_sel=NA,
+                                list_par,
+                                fit_params, # l_singlerun_params[list_par$joint$all_adj_params]
+                                sel_years=c(1950,1970,1990,2010,2020),
+                                nonlin_flag=NA) {
+ 
+  if (all(unlist(lapply(nonlin_flag, is.na)))) { nonlin_flag <- list_par$joint$nonlin_flag }
+  if (is.na(x_sel)) {x_sel <- list_par$joint$cntr_names }
+
+xx <- list()
+for (k_sel in x_sel) {
+tic()
+xx[[k_sel]] <- fcn_single_run_joint_alg_dde_model(
+        sel_eth = k_sel,
+        fit_params = fit_params,
+        joint_pars = list_par$joint,
+        list_cntr_spec_pars = list_par$cntr_spec,
+        nonlin_flag=nonlin_flag)$CoB_dyn_sol
+toc()
+}
+
+lapply(names(xx), function(matr_sel) lapply(1:5, function(x) {
+  splits <- fcn_split_matrix_vert(mat=xx[[matr_sel]],
+                                  n_split=list_par$joint$n_age)
+  (splits[[x]]/Reduce("+", splits)) %>% data.frame() %>%
+    mutate(varname=list_par$joint$var_types[[x]],
+          year=list_par$joint$imm_flow_sim_start_yr:list_par$joint$sim_end_yr,
+          eth=matr_sel)} ) ) %>%
+  bind_rows() %>%
+  filter(year %in% sel_years) %>% # sel_years
+  pivot_longer(!c(year,varname,eth),names_to="age") %>%
+  mutate(age=as.numeric(gsub("X","",age)),
+         varname=factor(varname,
+                    levels=list_par$joint$var_types),
+    eth=fcn_shorten_geogr_names(your_string = eth)) %>%
+ggplot(aes(x=age,y=value,color=year,group=year)) + 
+  facet_grid(eth~varname,scales="free_y") + # 
+  geom_line() + 
+  theme_bw() + list_par$joint$standard_theme
+
+}
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # PLOT JOINT FIT dynamics by year, panels are AGE or TSE -------------------
 
@@ -4686,24 +4671,88 @@ fcn_CoB_prevalence_plot <- function(list_joint_fit_captions,
 
 # DEACTIVATED/UNCALLED functions
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# functions to create params and ODE system
+
+# # create matrices for ageing and disease progression
+# fcn_params_list_create <- function(max_age,max_t_fromimmigr,age_bracket_size,
+#   tot_imm,
+#   emigr_rate,
+#   fast_rate_dur,
+#   death_rates,
+#   sigma_S_vect,sigma_F,
+#   last_yr, # 
+#   emigr_data_startyear,
+#   imm_data_start_year) {
+#   
+#   # dimensions
+#   n_age_compartm <- length(seq.default(from=0,to=max_age,by=age_bracket_size))-1
+#   n_timefromimmigr_compartm <- length(seq.default(from=0,
+#                                                   to=max_t_fromimmigr,by=age_bracket_size))-1
+#   message(n_timefromimmigr_compartm)
+#   n_dim <- n_age_compartm*n_timefromimmigr_compartm
+#   delta_vect <- rep( c(rep(1/age_bracket_size,n_age_compartm-1),0),
+#                      n_timefromimmigr_compartm)
+#   
+#   K_age = matrix(0,n_dim,n_dim); K_progr_slow=K_age; K_progr_fast=K_age
+#   K_emigr=K_age; K_death=K_age
+#   for (k_age_targ in 2:n_age_compartm) {
+#     for (k_t_imm_targ in 2:n_timefromimmigr_compartm) {
+#       linear_ind_targ <- (k_t_imm_targ-1)*n_age_compartm + k_age_targ
+#       linear_ind_source <- (k_t_imm_targ-2)*n_age_compartm + k_age_targ-1
+#       K_age[linear_ind_targ,linear_ind_source] <- 1/age_bracket_size
+#     }
+#   }
+#   diag(K_age) = (-delta_vect)
+#   # print(K_age)
+#   diag(K_progr_slow) <- -rep(sigma_S_vect,n_timefromimmigr_compartm)
+#   diag(K_progr_fast) <- -rep(rep(sigma_F,n_age_compartm),n_timefromimmigr_compartm)
+#   # emigration rates: a slow rate applying to everyone staying >5yrs
+#   diag(K_emigr) = -rep(emigr_rate$slow, n_timefromimmigr_compartm)
+#   # FAST rate applying for ppl <5 OR 10 yrs in the country
+#   inds_fast_emigr <- 1:(n_age_compartm*(fast_rate_dur/age_bracket_size) )
+#   diag(K_emigr)[inds_fast_emigr] = -rep(emigr_rate$fast, fast_rate_dur/age_bracket_size )
+#   # message(n_timefromimmigr_compartm)
+#   message(paste0("Kdeath dim: ",dim(K_death)))
+#   diag(K_death) = -rep(death_rates,n_timefromimmigr_compartm)
+#   # inflow_vect=matrix(0,nrow = n_dim,ncol=1),
+#   
+#   
+#   return(list(K_age=K_age,
+#               K_progr_slow=K_progr_slow,K_progr_fast=K_progr_fast,
+#               K_emigr=K_emigr,K_death=K_death,
+#               max_t=max_t_fromimmigr, 
+#               tot_imm=tot_imm,
+#               n_age=n_age_compartm,
+#               n_dim=n_dim,
+#               last_yr=last_yr,
+#               fast_emigr_dur=fast_rate_dur,
+#               age_resol=age_bracket_size,
+#               t_emigr_data_start=emigr_data_startyear-imm_data_start_year,
+#               imm_data_start_year=imm_data_start_year) )
+# }
+
+
+
 # set init cond for joint model ----------------------
-if (F){
-fcn_init_cond_joint_sol <- function(cob_params,joint_params,m_cob_pop,num_init_infect) {
-  t_max <- with(cob_params,
-                length(CoB_pop_start_year:sim_end_yr) )*(1/joint_params$t_step_uk)
-  joint_sol <- matrix(0,ncol=joint_params$n_age*4 + 
-                        joint_params$n_dim*2,nrow=t_max)
-  
-  # init cond (assuming no latents in the UK at t=0 (in 1975) )
-  for (k in 1:(1/joint_params$t_step_uk) ) {
-    # susceptibles
-    joint_sol[k,1:joint_params$n_age] <- round(m_cob_pop[1,])
-    # infections
-    joint_sol[k,(1:joint_params$n_age)+3*joint_params$n_age] <- num_init_infect 
-  }
-  joint_sol
-}
-}
+# if (F){
+# fcn_init_cond_joint_sol <- function(cob_params,joint_params,m_cob_pop,num_init_infect) {
+#   t_max <- with(cob_params,
+#                 length(CoB_pop_start_year:sim_end_yr) )*(1/joint_params$t_step_uk)
+#   joint_sol <- matrix(0,ncol=joint_params$n_age*4 + 
+#                         joint_params$n_dim*2,nrow=t_max)
+#   
+#   # init cond (assuming no latents in the UK at t=0 (in 1975) )
+#   for (k in 1:(1/joint_params$t_step_uk) ) {
+#     # susceptibles
+#     joint_sol[k,1:joint_params$n_age] <- round(m_cob_pop[1,])
+#     # infections
+#     joint_sol[k,(1:joint_params$n_age)+3*joint_params$n_age] <- num_init_infect 
+#   }
+#   joint_sol
+# }
+# }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -4755,144 +4804,144 @@ fcn_init_cond_joint_sol <- function(cob_params,joint_params,m_cob_pop,num_init_i
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # assign best LLH iter from LHS to a single param vector (stored as a list)
 
-if (F) {
-  
-fcn_assign_single_paramvect_from_LHS <- function(df_lhs,sel_type="max",row_num_manual=NA,
-                                                 joint_params,cntr_name) {
-  
-  list_fit_param <- list()
-  if (grepl("max",sel_type)) {
-    k_sel_lhs <- as.numeric(
-      (df_lhs %>% rownames_to_column() %>% filter(if_all(contains("LLH"), ~ . !=0)) %>% 
-         filter(LLH_sum==max(LLH_sum,na.rm=T)) )$rowname ) } else {
-           k_sel_lhs <- row_num_manual
-         }
-  df_sel_lhs <- df_lhs[k_sel_lhs,]
-  list_fit_param <- as.list(df_sel_lhs[,joint_params$fit_param_names[1:5]])
-  list_fit_param$foi_cob <- as.list( df_sel_lhs[,paste0("foi_cob.",cntr_names)] )
-  names(list_fit_param$foi_cob) <- gsub("foi_cob.","",cntr_names)
-  # rm(list = c("df_sel_lhs","k_sel_lhs")); 
-  print(signif(unlist(list_fit_param),3))
-  
-  list_fit_param <- fcn_add_caption_l_fit_param(
-    list_fit_param = list_fit_param,
-    joint_pars = joint_param)
-  
-  return(list_fit_param)
-}
-}
+# if (F) {
+#   
+# fcn_assign_single_paramvect_from_LHS <- function(df_lhs,sel_type="max",row_num_manual=NA,
+#                                                  joint_params,cntr_name) {
+#   
+#   list_fit_param <- list()
+#   if (grepl("max",sel_type)) {
+#     k_sel_lhs <- as.numeric(
+#       (df_lhs %>% rownames_to_column() %>% filter(if_all(contains("LLH"), ~ . !=0)) %>% 
+#          filter(LLH_sum==max(LLH_sum,na.rm=T)) )$rowname ) } else {
+#            k_sel_lhs <- row_num_manual
+#          }
+#   df_sel_lhs <- df_lhs[k_sel_lhs,]
+#   list_fit_param <- as.list(df_sel_lhs[,joint_params$fit_param_names[1:5]])
+#   list_fit_param$foi_cob <- as.list( df_sel_lhs[,paste0("foi_cob.",cntr_names)] )
+#   names(list_fit_param$foi_cob) <- gsub("foi_cob.","",cntr_names)
+#   # rm(list = c("df_sel_lhs","k_sel_lhs")); 
+#   print(signif(unlist(list_fit_param),3))
+#   
+#   list_fit_param <- fcn_add_caption_l_fit_param(
+#     list_fit_param = list_fit_param,
+#     joint_pars = joint_param)
+#   
+#   return(list_fit_param)
+# }
+# }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 
-if (F) {
-fcn_sigmaS_vals <- function(baseval,slow_progr_expdep,n_age,slow_progr_age) {
-  baseval*exp((0:(n_age-1))*slow_progr_expdep)
-}
-}
+# if (F) {
+# fcn_sigmaS_vals <- function(baseval,slow_progr_expdep,n_age,slow_progr_age) {
+#   baseval*exp((0:(n_age-1))*slow_progr_expdep)
+# }
+# }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### incident cases from slow progression for an immigrant of ENTRY age 'a', after time 't ----
 
-if (F){
-  
-fcn_incid_ann_cases_t <- function(
-    Ls_t0,
-                      age_imm,
-                      agedep_slow,
-                      sigma_S,
-                      t_since_imm,
-                      t_window) {
-  
-  return(Ls_t0*(
-    exp( -(exp(age_imm*agedep_slow)*sigma_S/agedep_slow)*(exp(agedep_slow*(t_since_imm-t_window))) ) - 
-      exp( -(exp(age_imm*agedep_slow)*sigma_S/agedep_slow)*(exp(agedep_slow*t_since_imm)) ) ))
-}
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-### function to calc modeled incidence by simple expon model & calculate LLH ------------------
-
-fcn_exp_mod_LLH <- function(fit_array,
-                            names_fit_array,
-                            cntr_names,
-                            ets_data,
-                            joint_params,
-                            fixed_pars,
-                            type_out="LLH") {
-  
-  year_range = min(joint_params$all_immigr_sources$year):max(ets_data$year)
-  
-  # create list
-  list_exp_model <- fcn_exp_mod_paramlist_from_array(fit_array=fit_array,
-                                                     year_range = year_range,
-                                                     names_fit_array=names_fit_array,
-                                                     cntr_names=cntr_names)
-  
-  # print(sapply(list_exp_model,length))
-  # calculate
-  # tic()
-
-  x_out <- left_join(ets_data,
-                     list_exp_model[names(list_exp_model)[sapply(list_exp_model, length)>1]] %>% 
-                       bind_rows(.id="name") %>% 
-                       pivot_longer(!name,names_to="eth") %>%
-                       group_by(name,eth) %>%
-                       mutate(year_index=row_number()) %>%
-                       pivot_wider(names_from = name) ,
-                     by=c("eth","year_index")) %>%
-    ungroup() %>%
-    mutate(max_Lf=fixed_pars$max_Lf*exp(-foi_coeff*ifelse(
-                          year_entry-foi_decl_start_yr<0,0,year_entry-foi_decl_start_yr) ),
-           max_Ls=fixed_pars$max_Ls*exp(-foi_coeff*ifelse(
-                          year_entry-foi_decl_start_yr<0,0,year_entry-foi_decl_start_yr))) %>%
-    mutate(
-      model_Ls_preval=max_Ls*dbeta(x=(1/2+age_entry)/(fixed_pars$Ls_age_scale*joint_params$max_agelim),
-                                   shape1=betadistr_Ls_alpha,
-                                   shape2=betadistr_Ls_beta), 
-      model_Lf_preval=max_Lf*dbeta(x=(1/2+age_entry)/(fixed_pars$Lf_age_scale*joint_params$max_agelim),
-                                   shape1=betadistr_Lf_alpha,
-                                   shape2=betadistr_Lf_beta),
-           modeled_cases=imm_vol*(
-             fcn_incid_ann_cases_t(Ls_t0=model_Ls_preval,
-                                   age_imm=age_entry,
-                                   agedep_slow=list_exp_model$slow_progr_expdep,
-                                   sigma_S = list_exp_model$slowprogr_baseval,
-                                   t_since_imm = timesinceent, t_window = 1) + 
-                      model_Lf_preval*exp(-list_exp_model$sigma_F*timesinceent)*(
-                        exp(list_exp_model$sigma_F)-1) ),
-           log_LLH=dpois(x=n,lambda=modeled_cases,log=T) )
-
-if (grepl("LLH|llh",type_out)) {
-    return(sum((x_out %>% group_by(eth) %>% summarise(log_LLH=sum(log_LLH)))$log_LLH) )
-  } else {
-    return(x_out)
-  }
-  
-}
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-### create list from array (Exp model) ------------------
-
-fcn_exp_mod_paramlist_from_array <- function(fit_array,
-                                             names_fit_array,
-                                             cntr_names,
-                                             year_range) {
-  
-  list_exp_model <- as.list(unique(gsub("[0-9]","",names_fit_array)))
-  names(list_exp_model) <- unique(gsub("[0-9]","",names_fit_array))
-  # print(names(list_exp_model))
-  # assign parameters to list
-  for (k_name in names(list_exp_model) ) {
-    if (sum(grepl(k_name,names_fit_array))>1) {
-      list_exp_model[[k_name]] <- lapply(fit_array[grepl(k_name,names_fit_array)], 
-                                         function(x) rep(x, length(year_range)))
-      names(list_exp_model[[k_name]]) <- cntr_names
-    } else {
-      list_exp_model[[k_name]] <- fit_array[grepl(k_name,names_fit_array)]
-    }
-  }
-  list_exp_model
-}
+# if (F){
+#   
+# fcn_incid_ann_cases_t <- function(
+#     Ls_t0,
+#                       age_imm,
+#                       agedep_slow,
+#                       sigma_S,
+#                       t_since_imm,
+#                       t_window) {
+#   
+#   return(Ls_t0*(
+#     exp( -(exp(age_imm*agedep_slow)*sigma_S/agedep_slow)*(exp(agedep_slow*(t_since_imm-t_window))) ) - 
+#       exp( -(exp(age_imm*agedep_slow)*sigma_S/agedep_slow)*(exp(agedep_slow*t_since_imm)) ) ))
+# }
+# 
+# ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# ### function to calc modeled incidence by simple expon model & calculate LLH ------------------
+# 
+# fcn_exp_mod_LLH <- function(fit_array,
+#                             names_fit_array,
+#                             cntr_names,
+#                             ets_data,
+#                             joint_params,
+#                             fixed_pars,
+#                             type_out="LLH") {
+#   
+#   year_range = min(joint_params$all_immigr_sources$year):max(ets_data$year)
+#   
+#   # create list
+#   list_exp_model <- fcn_exp_mod_paramlist_from_array(fit_array=fit_array,
+#                                                      year_range = year_range,
+#                                                      names_fit_array=names_fit_array,
+#                                                      cntr_names=cntr_names)
+#   
+#   # print(sapply(list_exp_model,length))
+#   # calculate
+#   # tic()
+# 
+#   x_out <- left_join(ets_data,
+#                      list_exp_model[names(list_exp_model)[sapply(list_exp_model, length)>1]] %>% 
+#                        bind_rows(.id="name") %>% 
+#                        pivot_longer(!name,names_to="eth") %>%
+#                        group_by(name,eth) %>%
+#                        mutate(year_index=row_number()) %>%
+#                        pivot_wider(names_from = name) ,
+#                      by=c("eth","year_index")) %>%
+#     ungroup() %>%
+#     mutate(max_Lf=fixed_pars$max_Lf*exp(-foi_coeff*ifelse(
+#                           year_entry-foi_decl_start_yr<0,0,year_entry-foi_decl_start_yr) ),
+#            max_Ls=fixed_pars$max_Ls*exp(-foi_coeff*ifelse(
+#                           year_entry-foi_decl_start_yr<0,0,year_entry-foi_decl_start_yr))) %>%
+#     mutate(
+#       model_Ls_preval=max_Ls*dbeta(x=(1/2+age_entry)/(fixed_pars$Ls_age_scale*joint_params$max_agelim),
+#                                    shape1=betadistr_Ls_alpha,
+#                                    shape2=betadistr_Ls_beta), 
+#       model_Lf_preval=max_Lf*dbeta(x=(1/2+age_entry)/(fixed_pars$Lf_age_scale*joint_params$max_agelim),
+#                                    shape1=betadistr_Lf_alpha,
+#                                    shape2=betadistr_Lf_beta),
+#            modeled_cases=imm_vol*(
+#              fcn_incid_ann_cases_t(Ls_t0=model_Ls_preval,
+#                                    age_imm=age_entry,
+#                                    agedep_slow=list_exp_model$slow_progr_expdep,
+#                                    sigma_S = list_exp_model$slowprogr_baseval,
+#                                    t_since_imm = timesinceent, t_window = 1) + 
+#                       model_Lf_preval*exp(-list_exp_model$sigma_F*timesinceent)*(
+#                         exp(list_exp_model$sigma_F)-1) ),
+#            log_LLH=dpois(x=n,lambda=modeled_cases,log=T) )
+# 
+# if (grepl("LLH|llh",type_out)) {
+#     return(sum((x_out %>% group_by(eth) %>% summarise(log_LLH=sum(log_LLH)))$log_LLH) )
+#   } else {
+#     return(x_out)
+#   }
+#   
+# }
+# 
+# ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# ### create list from array (Exp model) ------------------
+# 
+# fcn_exp_mod_paramlist_from_array <- function(fit_array,
+#                                              names_fit_array,
+#                                              cntr_names,
+#                                              year_range) {
+#   
+#   list_exp_model <- as.list(unique(gsub("[0-9]","",names_fit_array)))
+#   names(list_exp_model) <- unique(gsub("[0-9]","",names_fit_array))
+#   # print(names(list_exp_model))
+#   # assign parameters to list
+#   for (k_name in names(list_exp_model) ) {
+#     if (sum(grepl(k_name,names_fit_array))>1) {
+#       list_exp_model[[k_name]] <- lapply(fit_array[grepl(k_name,names_fit_array)], 
+#                                          function(x) rep(x, length(year_range)))
+#       names(list_exp_model[[k_name]]) <- cntr_names
+#     } else {
+#       list_exp_model[[k_name]] <- fit_array[grepl(k_name,names_fit_array)]
+#     }
+#   }
+#   list_exp_model
+# }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### create dataframe from list -----------------------

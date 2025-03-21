@@ -2,6 +2,8 @@
 
 joint_params <- list()
 
+# name of cntrs
+joint_params$cntr_names <- c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")
 # plotting theme
 joint_params$standard_theme <- theme( # for publ plots
                         plot.title=element_text(hjust=0.5,size=22),
@@ -145,7 +147,7 @@ if (joint_params$fast_emigr_switch$truthval) {
 # ETS data
 l_input <- list()
 l_input$l_ets_plot_multi_cntr  <- lapply(
-    c("India","Pakistan","Bangladesh","Sub_Saharan_Africa"), function(k_cntr)
+    joint_params$cntr_names, function(k_cntr)
   fcn_df_ETS_plot(
     ETS_file_path = "data/ETS files/ETS_time_since_entry.csv",
     sel_eth = k_cntr, 
