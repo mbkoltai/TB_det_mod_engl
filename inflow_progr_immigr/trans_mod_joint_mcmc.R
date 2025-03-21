@@ -44,7 +44,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     df_mcmc = if (is.null(l_mcmc_loop$df_mcmc_params)) {tail(l_mcmc_loop$df_mcmc_params,500)} else {NA},
     prior_means=setNames( c( 0.25,0.25, 0.2,
                           rep(1e-3,4), # foi_UK
-                          rep(1e-2,4) ), # foi_CoB
+                          rep(1e-1,4) ), # foi_CoB
                           unlist(lapply(l_params$joint$fit_param_names,
                             function(x) if (grepl("foi_cob|foi_uk",x)) {rep(x,4)} else {x}) ) ),
     # setNames( colMeans(tail(l_mcmc_loop$df_mcmc_params[,l_mcmc_loop$fit_col_names],200)),
