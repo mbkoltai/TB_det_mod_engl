@@ -25,7 +25,7 @@
 #        file="inflow_progr_immigr/inputs.Rdata")
 #
 # or LOAD all params from saved files
-load(file="inflow_progr_immigr/inputs.Rdata")
+load(file="inflow_progr_immigr/l_params.Rdata")
 source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 source("inflow_progr_immigr/functions/create_param_lists.R")
 
@@ -37,12 +37,12 @@ if (F) {
 l_singlerun_params <- fcn_add_caption_l_fit_param(
     joint_pars = l_params$joint,
     list_fit_param = create_named_fit_param_list(
-      par_vals = c(
-        0.365,0.0574, # "p_F", "sigma_F",
-        1e-6, 0.3, # "slowprogr_baseval", "slow_progr_expdep"
-        0.5, 0,  # k_recov, k_TB_death
-        c(0.00151,0.00689,0.0322,0.0403), # FoI_UK
-        c(0.117,0.102,0.0911,0.112) ), # FoI_CoB,
+      par_vals = with(l_params$joint$fixed_param_vals,c(
+        0.3,0.2, # "p_F", "sigma_F",
+        slowprogr_baseval, 0.2, # "slowprogr_baseval", "slow_progr_expdep"
+        k_recov, k_TB_death,  # 
+        c(0.01,0.01,0.01,0.01), # FoI_UK
+        c(0.1,0.1,0.1,0.1) ) ), # FoI_CoB,
       par_names = l_params$joint$all_adj_params,
       cntr_names=names(l_params$cntr_spec) ) )
 }
@@ -50,12 +50,13 @@ l_singlerun_params <- fcn_add_caption_l_fit_param(
 # assign fitting params from MCMC sampling (mean of last n / sel range rows)...
 if (F) {
   l_singlerun_params <- fcn_assign_single_paramvect_from_mcmc(
-    datafr_mcmc = l_mcmc_loop$df_mcmc_params, # %>% mutate(across(contains("uk"), ~ 0)), 
+    datafr_mcmc = l_mcmc_loop$df_mcmc_params, 
     joint_param = l_params$joint,
     cntr_names = names(l_params$cntr_spec),
     sel_opt=list("type"=c("last_n","range")[1],
                   "n_sel"=20))
 }
+# %>% mutate(across(contains("uk"), ~ 0)), 
 
 ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### 

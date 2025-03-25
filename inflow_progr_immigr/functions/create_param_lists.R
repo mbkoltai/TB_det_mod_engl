@@ -172,46 +172,22 @@ names(l_input$l_ets_plot_multi_cntr) <- c("India","Pakistan",
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # ONS data
 
-# aggregate
-l_input$l_ONS_data = list()
-l_input$l_ONS_data$ons_2021_ethn_age_ROB <- fcn_ons_census_agegr_ethn(ons_custom_data=read_csv(
-  "data/demogr_migration_data/ONS_demographics/custom-filtered-2024-01-15T22 02 47Z.csv"),
-  sel_ethn_grps_ins_code = c("African: African","Bangladeshi",
-                             "Chinese","Indian","Pakistani","White"),
-  extra_cols="") %>%
-  group_by(Ethnicity,ROB,agegroup) %>%
-  summarise(value=sum(Observation))
-
 # mapping for IBM input files
 joint_params$data_col_dict <- read_csv(
   "data/demogr_migration_data/IBM/reformat_txt_to_csv/data_col_dict.csv",
                           show_col_types=F)
-# age_cutpoints <- as.numeric(gsub(".*?([0-9]+).*", "\\1",
-#       unique(l_input$l_ONS_data$ons_2021_ethn_age_ROB$agegroup))[-1])
 
-# read in 2011 ONS data
-l_input$l_ONS_data$ons_2011_ethn_age_ROB <- left_join(
-  fcn_readin_or_downloadgithub(url_path = url_list[1],
-                               folder_path="data/demogr_migration_data/IBM/reformat_txt_to_csv/",
-                               filename="starting_pop_2011_L_6c.csv"),
-  joint_params$data_col_dict %>% filter(name %in% "ROB") %>% 
-    select(num_value,meaning) %>% rename(ROB=num_value)) %>% 
-  select(!ROB) %>% rename(ROB=meaning) %>%
-  mutate(age_grp=cut(Age,breaks=c(0,as.numeric(gsub(".*?([0-9]+).*", "\\1",
-                  unique(l_input$l_ONS_data$ons_2021_ethn_age_ROB$agegroup))[-1]),121),right=F),
-         agegroup=unique(l_input$l_ONS_data$ons_2021_ethn_age_ROB$agegroup)[as.numeric(age_grp)]) %>%
-  group_by(Ethnicity,ROB,agegroup) %>% summarise(value=sum(Value)) %>%
-  mutate(Ethnicity=gsub("_","-",Ethnicity))
-# ROB=paste0(ifelse(grepl("Non",ROB),"foreign",ROB),"-born"),
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # ONS 2021 data by year of arrival
 
-l_input$l_ONS_data$ons_2021_ethn_age_ROB_yrarriv <- fcn_ons_census_agegr_ethn(
+if (F) {
+l_input$l_ONS_data$ons_2021_ethn_age_yrarriv <- fcn_ons_census_agegr_ethn(
   ons_custom_data=read_csv(
   "data/demogr_migration_data/ONS_demographics/custom-filtered-2024-01-17T15 55 27Z.csv"),
-  sel_ethn_grps_ins_code = c("African: African","Bangladeshi",
-                             "Chinese","Indian","Pakistani","White"),
+  sel_ethn_grps_ins_code = c("African: African",
+                             "Bangladeshi",
+                             "Indian","Pakistani","White"),
   extra_cols = "Year of arrival in the UK (11 categories)") %>%
   filter(!(grepl("Born|Does not",`Year of arrival in the UK (11 categories)`) | 
              grepl("UK-born",ROB)) ) %>%
@@ -229,54 +205,87 @@ l_input$l_ONS_data$ons_2021_ethn_age_ROB_yrarriv <- fcn_ons_census_agegr_ethn(
          yrs_since_arr_min=ifelse(yrs_since_arr_min==50,51,yrs_since_arr_min),
          yrs_since_arr_bracket=paste0(yrs_since_arr_min,"-",yrs_since_arr_max),
          yrs_since_arr_bracket=reorder(yrs_since_arr_bracket,yrs_since_arr_min))
+}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# ons_2021_ethn_age_ROB_yrly_res
-
-# l_input$l_ONS_data$ons_2021_ethn_age_ROB_yrly_res <- 
-
-# ons_2021_ethn_age_ROB_2.5yr_res
-# if (F) {
-l_input$l_ONS_data$ons_2021_ethn_age_ROB_2yr_res <- read_csv(
-  # with(l_input$l_ONS_data,
-    "data/demogr_migration_data/ONS_demographics/custom-filtered-2025-02-14T14_28_01Z.csv") %>% 
-  select(!contains("Code")) %>%
-  filter(grepl("outside",`Country of birth (UK) (3 categories)`) &
-           grepl("India|Bang|Pakis|African: African",
-                 `Ethnic group (20 categories)`)) %>%
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# 2021 census age res
+l_input$l_ONS_data$ons_2021_ethn_age <- read_csv(
+  "data/demogr_migration_data/ONS_demographics/custom-filtered-2025-03-25T17_18_56Z.csv") %>%
   rename(ethn=`Ethnic group (20 categories)`,
-         age=`Age (91 categories)`,
-         ROB=`Country of birth (UK) (3 categories)`,
-         value=Observation) %>%
-  mutate(ROB="foreign-born",
-         age=as.numeric(factor(age,levels=unique(age))),
-         ethn=case_when(grepl("India",ethn) ~ "India",
-                        grepl("Bangl",ethn) ~ "Bangladesh",
-                        grepl("Africa",ethn) ~ "Sub_Saharan_Africa",
-                        grepl("Pak",ethn) ~ "Pakistan" )) %>%
-  mutate(age=ifelse(age>joint_params$max_agelim,joint_params$max_agelim,age) ) %>%
-  group_by(ethn,ROB,age) %>%
-  summarise(value=sum(value)) %>%
-  mutate(age_br=ceiling(age/2)) %>%
-  group_by(ethn,ROB,age_br) %>%
-  summarise(value=sum(value)) %>%
-  mutate(age=age_br*2)
+        age=`Age (91 categories)`,
+        COB=`Country of birth (UK) (3 categories)`,
+        value=Observation) %>%
+  select(ethn,age,COB,value) %>%
+  mutate(ethn=case_when(grepl("White",ethn) ~ "White",
+                               grepl("Bangl",ethn) ~ "Bangladesh",
+                               grepl("Indian",ethn) ~ "India",
+                               grepl("Pakistani",ethn) ~ "Pakistan",
+                               grepl("African: African",ethn) ~ 
+                                    grep(pattern="Afric",joint_params$cntr_names,value=T),
+                               .default = ethn ) ) %>%
+  filter(ethn %in% joint_params$cntr_names & grepl("outside",COB)) %>%
+  mutate(age=ifelse(grepl("under",age),
+            as.numeric(str_extract(age,"\\d+"))-1,
+            as.numeric(str_extract(age, "\\d+")) ),
+    age=ifelse(age>=joint_params$max_agelim,joint_params$max_agelim-1,age),
+    year=2021 ) %>% 
+  group_by(ethn,age,year) %>%
+  summarise(value=sum(value))
 
-# ons data age structure
-if (F) {
-l_input$l_ONS_data$ons_ethn_age_res <- with(l_input$l_ONS_data,
-      bind_rows(ons_2011_ethn_age_ROB %>% mutate(year=2011),
-                ons_2021_ethn_age_ROB %>% mutate(year=2021))) %>%
-  filter(grepl("Ban|India|Pakis|Africa",Ethnicity) &
-           grepl("foreign",ROB)) %>%
-  uncount(2) %>%  # Duplicate each row, creating two rows for each agegroup
-  group_by(Ethnicity,year,agegroup) %>%
-  mutate(value=value/2,  # Split the value column in half
-         agegroup_plus=paste0(agegroup, "_",row_number())) %>%
-  group_by(Ethnicity,year) %>%
-  mutate(age_num=row_number(),
-         prop_pop=value/sum(value))
-}
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# 2011 census
+l_input$l_ONS_data$ons_2011_ethn_age <- read_csv(
+  "data/demogr_migration_data/ONS_demographics/2011census/CoB_age_detailed_4265481622532287.csv",
+  skip=10,n_max=22) %>% select(!contains("All categ")) %>%
+  filter(!grepl("All categ",Age)) %>%
+  rename(age=Age) %>%
+  pivot_longer(!age) %>%
+  mutate(age=factor(age,levels=unique(age)),
+         ethn=case_when(
+            grepl("India",name) ~ "India",
+            grepl("Bangl",name) ~ "Bangladesh",
+            grepl("Pakist",name) ~ "Pakistan",
+            grepl("Africa",name) ~ grep("Africa",joint_params$cntr_names,value=T)) ) %>%
+  group_by(ethn,age) %>%
+  summarise(value_tot_age_gr=sum(value)) %>%
+  mutate(age_min=as.numeric(str_extract(as.character(age), "\\d+")),  # Extract first number
+    age_max=as.numeric(str_extract(as.character(age),"(\\d+)$")) + 1,  # Extract last number and add 1
+    age_max=ifelse(str_detect(as.character(age),"and over"), NA, age_max),  # Handle "85 and over"
+    age_dur=ifelse(is.na(age_max),5,age_max-age_min)) %>%
+  uncount(age_dur,.remove = F) %>%  # Expand rows by number of years
+  rename(age_group=age) %>%
+  group_by(ethn,age_group) %>%
+  mutate(age=age_min+row_number()-1) %>%
+  left_join(l_input$l_ONS_data$ons_2021_ethn_age %>% 
+            rename(value2021=value) %>% select(!year)) %>%
+  group_by(ethn,age_group) %>%
+  mutate(prop_in_agegr_2021=value2021/sum(value2021)) %>%
+  ungroup() %>%
+  # distribute numbers equally except for last group
+  mutate(value=ifelse(age==joint_params$max_agelim-1,value_tot_age_gr*prop_in_agegr_2021,
+                          value_tot_age_gr/age_dur),
+         year=2011)
+  
+# bind to one datafr
+l_input$l_ONS_data$ons_2011_2021_eth_age <- with(l_input$l_ONS_data,
+  bind_rows(
+    ons_2011_ethn_age,
+    ons_2021_ethn_age
+    ) ) %>%
+  mutate(age_br=ceiling((age+1)/joint_params$d_age),
+         age_br=ifelse(age_br>joint_params$n_age,joint_params$n_age,age_br)  ) %>%
+  group_by(ethn,year,age_br) %>% # ,ROB
+  summarise(value=sum(value)) %>%
+  ungroup() %>%
+  mutate(age=age_br*joint_params$d_age)
+
+# PLOT
+# l_input$l_ONS_data$ons_2011_2021_eth_age  %>% 
+#   ggplot(aes(x=age,y=value,group=year,color=factor(year))) + facet_wrap(~ethn) + 
+#   geom_line() + theme_bw()
+
+# l_input$l_ONS_data[c("ons_2011_ethn_age","ons_2021_ethn_age")] <- NULL
 
 # EW_age_by_single_year (entire EW popul)
 l_input$l_ONS_data$EW_2021_2yr_age_res <- with(joint_params, 
@@ -293,6 +302,8 @@ l_input$l_ONS_data$EW_2021_2yr_age_res <- with(joint_params,
   group_by(age_br) %>%
   summarise(value=sum(value)) %>%
   mutate(age=age_br*d_age) )
+
+
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -376,13 +387,13 @@ l_input$TB_predict$df_eth_age_2yr <- l_input$TB_predict$df_aggreg_eth_age %>%
           age=age_bracket*joint_params$d_age,
     ethnicity=case_when(
       grepl("Africa",ethnicity) ~ grep(pattern="Afric",
-                      unique(l_input$l_ONS_data$ons_2021_ethn_age_ROB_2yr_res$ethn),value=T),
+                      unique(l_input$l_ONS_data$ons_2021_ethn_age$ethn),value=T),
       grepl("India",ethnicity) ~ grep(pattern="India",
-                      unique(l_input$l_ONS_data$ons_2021_ethn_age_ROB_2yr_res$ethn),value=T),
+                      unique(l_input$l_ONS_data$ons_2021_ethn_age$ethn),value=T),
       grepl("Pak",ethnicity) ~ grep(pattern="Pak",
-                      unique(l_input$l_ONS_data$ons_2021_ethn_age_ROB_2yr_res$ethn),value=T),
+                      unique(l_input$l_ONS_data$ons_2021_ethn_age$ethn),value=T),
       grepl("Bangl",ethnicity) ~ grep(pattern="Bangl",
-                      unique(l_input$l_ONS_data$ons_2021_ethn_age_ROB_2yr_res$ethn),value=T) ))
+                      unique(l_input$l_ONS_data$ons_2021_ethn_age$ethn),value=T) ))
 
 # with(l_data$TB_predict$df_eth_age_2.5yr,plot(age[grepl("Ind",ethnicity)],
 #   prop_pos[grepl("Ind",ethnicity)],type="b",ylim=c(0,1),ylab="prop posit",xlim=c(0,100)) )
@@ -426,10 +437,10 @@ l_input$l_cont_matr$UK_per_cap <- with(l_input, t(t(l_cont_matr$UK)/
               l_ONS_data$EW_2021_2yr_age_res$value ))
 # multiply by ethnic populs (scaled by ratio of totals)
 l_input$l_cont_matr$immigrs <- with(l_input, 
-  lapply(unique(l_ONS_data$ons_2021_ethn_age_ROB_2yr_res$ethn), function(x)
-  t(t(l_cont_matr$UK_per_cap)*(l_ONS_data$ons_2021_ethn_age_ROB_2yr_res %>% 
+  lapply(unique(l_ONS_data$ons_2021_ethn_age$ethn), function(x)
+  t(t(l_cont_matr$UK_per_cap)*(l_ONS_data$ons_2021_ethn_age %>% 
     filter(grepl(x,ethn)))$value)*sum(l_ONS_data$EW_2021_2yr_age_res$value)/
-            sum( (l_ONS_data$ons_2021_ethn_age_ROB_2yr_res %>% 
+            sum( (l_ONS_data$ons_2021_ethn_age %>% 
                 filter(grepl(x,ethn)))$value)  )  )
 names(l_input$l_cont_matr$immigrs) <- names(l_cntr_spec_params)
 
@@ -569,7 +580,7 @@ rm(contact_all)
 data(popF,popM)
 
 l_data$cob_hist_pop <- lapply(
-  unique(l_input$l_ONS_data$ons_2021_ethn_age_ROB_2yr_res$ethn), function(sel_eth)
+  unique(l_input$l_ONS_data$ons_2021_ethn_age$ethn), function(sel_eth)
   left_join(
     popF %>%
       filter(grepl("India|Bangl|Pakist|Sub-Sahara",name)) %>%
@@ -595,7 +606,7 @@ l_data$cob_hist_pop <- lapply(
   filter(country %in% ifelse(grepl("Africa",sel_eth),"Sub-Saharan Africa",sel_eth))
 )
 names(l_data$cob_hist_pop) <- unique(
-  l_input$l_ONS_data$ons_2021_ethn_age_ROB_2yr_res$ethn)
+  l_input$l_ONS_data$ons_2021_ethn_age$ethn)
 rm(list=c("popF","popM"))
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -603,7 +614,7 @@ rm(list=c("popF","popM"))
 # historical birth rate
 
 l_data$cob_birth_rate_per1e3 <- lapply(
-  unique(l_input$l_ONS_data$ons_2021_ethn_age_ROB_2yr_res$ethn), function(sel_eth)
+  unique(l_input$l_ONS_data$ons_2021_ethn_age$ethn), function(sel_eth)
   read_csv(
   "data/demogr_migration_data/crude-birth-rate.csv") %>%
   # filter(grepl("India|Bangl|Pakist|Nigeria",country)) %>%
@@ -614,7 +625,7 @@ l_data$cob_birth_rate_per1e3 <- lapply(
          value=`Birth rate - Sex: all - Age: all - Variant: estimates`) ) 
   # mutate(year=as.numeric(year)))
 names(l_data$cob_birth_rate_per1e3) <- unique(
-  l_input$l_ONS_data$ons_2021_ethn_age_ROB_2yr_res$ethn)
+  l_input$l_ONS_data$ons_2021_ethn_age$ethn)
 
 # assign to list_cntr_spec_par
 for (k_eth in names(list_cntr_spec_par)) {
@@ -1136,3 +1147,55 @@ rm(joint_params,list_cntr_spec_par,l_input)
 
 # shld infections be nonlin generated in the UK
 l_params$joint$nonlin_flag <- list(CoB=T,UK=T)
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# aggregate
+# l_input$l_ONS_data = list()
+# l_input$l_ONS_data$ons_2021_ethn_age <- fcn_ons_census_agegr_ethn(ons_custom_data=read_csv(
+#   "data/demogr_migration_data/ONS_demographics/custom-filtered-2024-01-15T22 02 47Z.csv"),
+#   sel_ethn_grps_ins_code = c("African: African","Bangladeshi",
+#                              "Chinese","Indian","Pakistani","White"),
+#   extra_cols="") %>%
+#   group_by(Ethnicity,ROB,agegroup) %>%
+#   summarise(value=sum(Observation))
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# ons data age structure
+# if (F) {
+# l_input$l_ONS_data$ons_ethn_age_res <- with(l_input$l_ONS_data,
+#       bind_rows(ons_2011_ethn_age_ROB %>% mutate(year=2011),
+#                 ons_2021_ethn_age %>% mutate(year=2021))) %>%
+#   filter(grepl("Ban|India|Pakis|Africa",Ethnicity) &
+#            grepl("foreign",ROB)) %>%
+#   uncount(2) %>%  # Duplicate each row, creating two rows for each agegroup
+#   group_by(Ethnicity,year,agegroup) %>%
+#   mutate(value=value/2,  # Split the value column in half
+#          agegroup_plus=paste0(agegroup, "_",row_number())) %>%
+#   group_by(Ethnicity,year) %>%
+#   mutate(age_num=row_number(),
+#          prop_pop=value/sum(value))
+# }
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# ons 2011 data (old, this is from simulation)
+  # left_join(
+  # fcn_readin_or_downloadgithub(url_path = url_list[1],
+  #                              folder_path="data/demogr_migration_data/IBM/reformat_txt_to_csv/",
+  #                              filename="starting_pop_2011_L_6c.csv"),
+  # joint_params$data_col_dict %>% 
+  #   filter(name %in% "ROB") %>% 
+  #   select(num_value,meaning) %>% 
+  #   rename(ROB=num_value)) %>% 
+  # select(!ROB) %>% 
+  # rename(ROB=meaning,ethn=Ethnicity,age=Age,value=Value) %>%
+  # filter(grepl("foreign",ROB) & ethn %in% joint_params$cntr_names) %>%
+  # group_by(ethn,age) %>%
+  # summarise(value=sum(value)) %>%
+  # mutate(age=ifelse(age>joint_params$max_agelim,joint_params$max_agelim,age) ) %>%
+  # group_by(ethn,age) %>%
+  # summarise(value=sum(value)) %>%
+  # mutate(age_br=ceiling((age+1)/joint_params$d_age)) %>%
+  # group_by(ethn,age_br) %>% # ,ROB
+  # summarise(value=sum(value)) %>%
+  # mutate(age=age_br*joint_params$d_age,year=2011)

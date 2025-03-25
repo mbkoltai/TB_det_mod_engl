@@ -2429,62 +2429,62 @@ matrix(c(t(model_output[,seq_len(ncol(model_output)/2)*c(1,-1)[n] ])),
 # check if fast emigr duration in joint_params and 
 # emigration matrices in l_cntr.. are consistent
 
-fcn_check_set_fast_emigr_matr <- function(joint_pars,l_cntr_spec) {
-  
-  
-  if ( with(joint_pars,fast_emigr_dur/d_age !=
-            (min(which(diag(l_cntr_spec$India$K_emigr)==0))-1)/n_age) ) {
-    
-    print("current: ")
-    print(with(joint_pars, c(fast_emigr_dur/d_age,
-               (min(which(diag(l_cntr_spec$India$K_emigr)==0))-1)/n_age)*d_age))
-    
-    for (k_ct in names(l_cntr_spec)) {
-      k_em_vals <- with(joint_pars, unlist(lapply(1:length(age_rep_struct), function(x) 
-                        rep(-(1-l_cntr_spec[[k_ct]]$immigr_agedistrib_aggr$lt_prop^(
-                          1/fast_emigr_dur))[x], age_rep_struct[x]) )))
-      # ST emigration rates
-      #  # diag(l_cntr_spec[[k_ct]]$K_emigr)[1:n_age],
-      diag(l_cntr_spec[[k_ct]]$K_emigr)[
-        with(joint_pars,
-             seq_len(n_age*fast_emigr_dur/d_age))] <- with(joint_pars,
-               rep(k_em_vals, fast_emigr_dur/d_age) ) 
-      # 0s for years after
-      diag(l_cntr_spec[[k_ct]]$K_emigr)[
-        with(joint_pars,setdiff(seq_len(n_dim),
-                                seq_len(n_age*fast_emigr_dur/d_age)) )] <- 0
-    }
-    
-    print("new: ")
-    print(with(joint_pars, c(fast_emigr_dur/d_age,
-               (min(which(diag(l_cntr_spec$India$K_emigr)==0))-1)/n_age)*d_age))
-    
-  } else {
-    print("duration settings consistent:")
-    
-    for (k_ct in names(l_cntr_spec)) {
-      k_em_vals <- with(joint_pars, unlist(lapply(1:length(age_rep_struct), function(x) 
-    rep(-(1-l_cntr_spec[[k_ct]]$immigr_agedistrib_aggr$lt_prop^(1/fast_emigr_dur))[x], 
-      age_rep_struct[x]) )) )
-      if (!identical(with(joint_pars,
-               rep(k_em_vals, fast_emigr_dur/d_age) ) , 
-                  diag(l_cntr_spec[[k_ct]]$K_emigr)[
-        with(joint_pars,
-             seq_len(n_age*fast_emigr_dur/d_age))])) {
-    print("rates not consistent w/ ST emigr duration - adjusting...")
-      diag(l_cntr_spec[[k_ct]]$K_emigr)[
-        with(joint_pars,
-             seq_len(n_age*fast_emigr_dur/d_age))] <- with(joint_pars,
-               rep(k_em_vals, fast_emigr_dur/d_age) ) 
-      } else { 
-        print("rates consistent w/ ST emigr duration") }
-    }
-    
-    print(with(joint_pars, c(fast_emigr_dur/d_age,
-               (min(which(diag(l_cntr_spec$India$K_emigr)==0))-1)/n_age)*d_age))
-  }
-  l_cntr_spec
-}
+# fcn_check_set_fast_emigr_matr <- function(joint_pars,l_cntr_spec) {
+#   
+#   
+#   if ( with(joint_pars,fast_emigr_dur/d_age !=
+#             (min(which(diag(l_cntr_spec$India$K_emigr)==0))-1)/n_age) ) {
+#     
+#     print("current: ")
+#     print(with(joint_pars, c(fast_emigr_dur/d_age,
+#                (min(which(diag(l_cntr_spec$India$K_emigr)==0))-1)/n_age)*d_age))
+#     
+#     for (k_ct in names(l_cntr_spec)) {
+#       k_em_vals <- with(joint_pars, unlist(lapply(1:length(age_rep_struct), function(x) 
+#                         rep(-(1-l_cntr_spec[[k_ct]]$immigr_agedistrib_aggr$lt_prop^(
+#                           1/fast_emigr_dur))[x], age_rep_struct[x]) )))
+#       # ST emigration rates
+#       #  # diag(l_cntr_spec[[k_ct]]$K_emigr)[1:n_age],
+#       diag(l_cntr_spec[[k_ct]]$K_emigr)[
+#         with(joint_pars,
+#              seq_len(n_age*fast_emigr_dur/d_age))] <- with(joint_pars,
+#                rep(k_em_vals, fast_emigr_dur/d_age) ) 
+#       # 0s for years after
+#       diag(l_cntr_spec[[k_ct]]$K_emigr)[
+#         with(joint_pars,setdiff(seq_len(n_dim),
+#                                 seq_len(n_age*fast_emigr_dur/d_age)) )] <- 0
+#     }
+#     
+#     print("new: ")
+#     print(with(joint_pars, c(fast_emigr_dur/d_age,
+#                (min(which(diag(l_cntr_spec$India$K_emigr)==0))-1)/n_age)*d_age))
+#     
+#   } else {
+#     print("duration settings consistent:")
+#     
+#     for (k_ct in names(l_cntr_spec)) {
+#       k_em_vals <- with(joint_pars, unlist(lapply(1:length(age_rep_struct), function(x) 
+#     rep(-(1-l_cntr_spec[[k_ct]]$immigr_agedistrib_aggr$lt_prop^(1/fast_emigr_dur))[x], 
+#       age_rep_struct[x]) )) )
+#       if (!identical(with(joint_pars,
+#                rep(k_em_vals, fast_emigr_dur/d_age) ) , 
+#                   diag(l_cntr_spec[[k_ct]]$K_emigr)[
+#         with(joint_pars,
+#              seq_len(n_age*fast_emigr_dur/d_age))])) {
+#     print("rates not consistent w/ ST emigr duration - adjusting...")
+#       diag(l_cntr_spec[[k_ct]]$K_emigr)[
+#         with(joint_pars,
+#              seq_len(n_age*fast_emigr_dur/d_age))] <- with(joint_pars,
+#                rep(k_em_vals, fast_emigr_dur/d_age) ) 
+#       } else { 
+#         print("rates consistent w/ ST emigr duration") }
+#     }
+#     
+#     print(with(joint_pars, c(fast_emigr_dur/d_age,
+#                (min(which(diag(l_cntr_spec$India$K_emigr)==0))-1)/n_age)*d_age))
+#   }
+#   l_cntr_spec
+# }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # RUN simuls for all ethnic groups ---------------------
@@ -2812,7 +2812,7 @@ fcn_mcmc_filename <- function(foldername,
                           fast_emigr_switch$scale_value),"")),"_",
                 # ifelse(length(unique(joint_pars$vect_infness))==1,
                 #   "infUnif",",infAgedep"),"_",
-                paste0("tSTem",joint_pars$fast_emigr_dur),
+                # paste0("tSTem",joint_pars$fast_emigr_dur),
     ".",filetype))
   
   return(full_filename)
@@ -3683,22 +3683,23 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
   list_mcmc_loop$param_subfolder <- with(joint_par,
        paste0( c( paste( c(subfold_name_pars,
                           ifelse(flag_imm_scaling,"inflowscale","")),
-                        c(list_mcmc_loop$acc_params_signif, # [1:k_fit_pars_name]
-                          ifelse(flag_imm_scaling,scale_start_yr,"")),
+                        # c(list_mcmc_loop$acc_params_signif, # [1:k_fit_pars_name]
+                        #   ifelse(flag_imm_scaling,scale_start_yr,"") ),
                        sep="",collapse=","), # "_",
          with(joint_par,gsub("r_baseval|_","",
            lapply(grep("recov|death",names(fixed_param_vals),value=T,invert=T),
              function(x) paste0(x,fixed_param_vals[[x]]) )),",",
                  ifelse(list_mcmc_loop$l_covar$block_covar,"noFOIcovar","FOIcovar"),",",
                  paste0("pre1975imm",unique(unlist(joint_par$assumed_imm_flow))),
-                 (ifelse(fast_emigr_pre2004_manual, # joint_par,
-                        paste0(",pre2004em",fast_emigr_pre2004_scalefact),"")),
+                 # (ifelse(fast_emigr_pre2004_manual, # joint_par,
+                 #        paste0(",pre2004em",fast_emigr_pre2004_scalefact),"")),
                 (ifelse(fast_emigr_switch$truthval, # joint_par,
                         paste0(",STemfrom",min(fast_emigr_switch$year),"scale",
                           fast_emigr_switch$scale_value),"")) ),
                 # ifelse(length(unique(joint_par$vect_infness))==1,
                 #   ",inf_unif",",inf_agedep"),
-                paste0(",t_STem",joint_par$fast_emigr_dur) ),
+                # paste0(",t_STem",joint_par$fast_emigr_dur) 
+         ),
                collapse="") )
 
   # parameter caption
@@ -3723,7 +3724,7 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
                 fast_emigr_switch$scale_value),""),
       # ifelse(length(unique(joint_par$vect_infness))==1,
       #             ",inf_unif",",inf_agedep"),
-      paste0(",t_STem=",fast_emigr_dur) # joint_par,
+      # paste0(",t_STem=",fast_emigr_dur) # joint_par,
       )
       )
   
@@ -4603,14 +4604,6 @@ fcn_CoB_prevalence_plot <- function(list_joint_fit_captions,
       ggtitle(paste0(sel_eth," latent inf. prevalence % by age")) +
       theme_bw() + joint_params$standard_theme
     
-    # par(mfrow=c(1,2))
-    # plot( (1:joint_params$n_age)*joint_params$d_age, l_preval_t_end[[1]],
-    #       xlab="Age",ylab="% L_s",type="b",
-    #       ylim=c(0,lapply(l_preval_t_end,max)[[1]]*1.05))
-    # plot( (1:joint_params$n_age)*joint_params$d_age,l_preval_t_end[[2]],
-    #       col="blue",type="b",ylab="% L_f (blue), I",
-    #       ylim=c(0,lapply(l_preval_t_end, max)[[2]]*1.05),xlab="age"); abline(v=plot_params$val_abline)
-    
     # dev.off()
   } else {
     # prevalence dynamics  
@@ -4641,6 +4634,16 @@ fcn_CoB_prevalence_plot <- function(list_joint_fit_captions,
     }
 }
 
+
+ 
+    # par(mfrow=c(1,2))
+    # plot( (1:joint_params$n_age)*joint_params$d_age, l_preval_t_end[[1]],
+    #       xlab="Age",ylab="% L_s",type="b",
+    #       ylim=c(0,lapply(l_preval_t_end,max)[[1]]*1.05))
+    # plot( (1:joint_params$n_age)*joint_params$d_age,l_preval_t_end[[2]],
+    #       col="blue",type="b",ylab="% L_f (blue), I",
+    #       ylim=c(0,lapply(l_preval_t_end, max)[[2]]*1.05),xlab="age"); abline(v=plot_params$val_abline)
+   
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # annual change of popul in CoB
@@ -4946,16 +4949,16 @@ fcn_CoB_prevalence_plot <- function(list_joint_fit_captions,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### create dataframe from list -----------------------
 
-fcn_exp_model_list_to_df <- function(list_exp_model) {
-  list_exp_model[names(list_exp_model)[sapply(list_exp_model, length)>1]] %>% 
-    bind_rows(.id="name") %>% 
-    pivot_longer(!name,names_to="eth") %>%
-    group_by(name,eth) %>%
-    mutate(year_index=row_number()) %>%
-    pivot_wider(names_from=name)
-}
+# fcn_exp_model_list_to_df <- function(list_exp_model) {
+#   list_exp_model[names(list_exp_model)[sapply(list_exp_model, length)>1]] %>% 
+#     bind_rows(.id="name") %>% 
+#     pivot_longer(!name,names_to="eth") %>%
+#     group_by(name,eth) %>%
+#     mutate(year_index=row_number()) %>%
+#     pivot_wider(names_from=name)
+# }
 
-} # end of if gate to NOT create these functions
+# } # end of if gate to NOT create these functions
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### MCMC for simple expon model (where age distrib of prevalence ~ beta distrib) ------------------
