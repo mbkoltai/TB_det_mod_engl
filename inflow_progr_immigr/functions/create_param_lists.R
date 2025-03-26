@@ -1148,6 +1148,10 @@ rm(joint_params,list_cntr_spec_par,l_input)
 # shld infections be nonlin generated in the UK
 l_params$joint$nonlin_flag <- list(CoB=T,UK=T)
 
+# census years 
+l_params$joint$census_years <- c(2011,2021)
+l_params$joint$LLH_age_struct <- T
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # aggregate

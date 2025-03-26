@@ -42,7 +42,7 @@ l_singlerun_params <- fcn_add_caption_l_fit_param(
         slowprogr_baseval, 0.2, # "slowprogr_baseval", "slow_progr_expdep"
         k_recov, k_TB_death,  # 
         c(0.01,0.01,0.01,0.01), # FoI_UK
-        c(0.1,0.1,0.1,0.1) ) ), # FoI_CoB,
+        c(0.1,0.1,0.085,0.1) ) ), # FoI_CoB,
       par_names = l_params$joint$all_adj_params,
       cntr_names=names(l_params$cntr_spec) ) )
 }
@@ -106,7 +106,7 @@ fcn_plot_dyn_panels_age_tse(
   list_single_run=l_singlerun_params,
   list_params=l_params,
   sel_var_plot_max=12,
-  save_flag=F)
+  save_flag=T)
 
 ########################## ########################## ##########################
 # plot prevalence in CoB for given years
@@ -114,6 +114,40 @@ fcn_plot_dyn_panels_age_tse(
 fcn_plot_preval_dyn(
   list_par = l_params, 
   fit_params = l_singlerun_params[l_params$joint$all_adj_params])
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# demographics: entire immigr population age struct
+
+tic()
+l_singlerun_params$df_tot_pop <- lapply(l_params$joint$cntr_names, function(sel_eth) 
+  fcn_single_run_joint_alg_dde_model(
+  sel_eth = sel_eth,
+  fit_params = l_singlerun_params[l_params$joint$all_adj_params],
+  joint_pars = l_params$joint,
+  list_cntr_spec_pars = l_params$cntr_spec)$df_tot_pop )
+toc()
+names(l_singlerun_params$df_tot_pop) <- l_params$joint$cntr_names
+
+with(list(df_data=l_params$data$l_ONS_data$ons_2011_2021_eth_age %>%
+  filter(year %in% c(2011,2021)) %>% mutate(type="data")),
+lapply(names(l_singlerun_params$df_tot_pop), function(x) 
+    l_singlerun_params$df_tot_pop[[x]] %>% data.frame() %>% 
+    mutate(year=c(2011,2021),ethn=x)) %>%
+  bind_rows() %>%
+  pivot_longer(!c(year,ethn),names_to = "age") %>%
+  mutate(age=2*as.numeric(gsub("X","",age)),
+        type="simul") %>%
+ggplot(aes(x=age,y=value,color=factor(year),group=year)) + 
+  facet_wrap(~ethn,scale="free_y") + 
+  geom_line(linewidth=1) + labs(color="year") +
+  geom_point(data=df_data) + geom_line(data=df_data,linetype="dashed",alpha=1/2) +
+  theme_bw() + l_params$joint$standard_theme
+)
+
+# "output/inflow_progr_immigr/manual_fits/demogr/pop_age_distr_census_yrs.pdf" %>% 
+# ggsave(width=44,height=22,units="cm")
+
 
 ########################## ########################## ##########################
 # BARPLOT of TSE/AGE, fill by latent type

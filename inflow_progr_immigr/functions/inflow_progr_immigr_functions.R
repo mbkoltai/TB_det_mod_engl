@@ -1788,7 +1788,9 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
                                                fit_params,
                                                list_cntr_spec_pars,
                                                l_vect_foi,
-                                               nonlin_flag) {
+                                               nonlin_flag=NA) {
+  
+  if (all(is.na(unlist(nonlin_flag)))) {nonlin_flag <- joint_pars$nonlin_flag}
   
   fit_params$sigma_S_vals <- fit_params$slowprogr_baseval*exp(
                   fit_params$slow_progr_expdep*(0:(joint_pars$n_age-1)))
@@ -1846,7 +1848,9 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     # solve linear or nonlinear version of model
     nonlin_flag=nonlin_flag,
     var_types=joint_pars$var_types,
-    n_init_infect=joint_pars$n_init_infect
+    n_init_infect=joint_pars$n_init_infect,
+    LLH_age_struct=joint_pars$LLH_age_struct,
+    census_years=joint_pars$census_years
     )
   # sparse matrices
   ll_pop_params$K_age_sparse <- Matrix(joint_pars$K_age,sparse=T)
@@ -2132,13 +2136,8 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
                                     sim_end_yr,by=t_step_uk)),
                         ncol=2*n_dim )
     # vector of susceptibles
-    Sdom_vect = rep(0,n_dim )
-    # vector of infectious ppl: in 1950 assume it's the same preval as CoB
-    Idom_vect = rep(0,n_dim )
-    # vector recovered
-    Rdom_vect = rep(0,n_dim )
-    # print(length(Idom_vect))
-    
+    Sdom_vect=Idom_vect=Rdom_vect=Lsdom_vect=Lfdom_vect <- rep(0,n_dim)
+
     if (flag_init_cond) {
       # Ls, Lf
       df_dom[1,1:n_age] <- Ls_preval[1,]*init_cond
@@ -2146,12 +2145,18 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
     
     # print(dim(K_age_sparse %*% Idom_vect))
     # print(round(rowSums(m_inflow_total_volumes)))
+    if (LLH_age_struct) {
+      df_tot_pop <- matrix(0,ncol=n_age,nrow=2) # length(census_years)/t_step_uk
+      census_t_steps <- c( (census_years[1]-imm_flow_sim_start_yr)/t_step_uk-1, 
+                          nrow(df_dom))
+      # print(paste0("census_t_steps: ",census_t_steps))
+    t_pop_cnt <- 0 } else {
+      df_tot_pop <- NA
+    }
     
     # RUN
     for (t_k in 2:nrow(df_dom) ) {
-      Lsdom_vect <- df_dom[t_k-1,(1:n_dim)]
-      Lfdom_vect <- df_dom[t_k-1,(1:n_dim)+n_dim]
-      
+
       # volume inflows: L_s, L_f
       # annual inflow
       t_round <- ceiling(t_k*t_step_uk)
@@ -2205,7 +2210,15 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
        # new_infects <- foi_cob*S_vect*(cont_matr %*% (vect_infness*rep(1,n_age)))
       }
       
-      
+      # store total popul
+      if (LLH_age_struct) {
+        # 2011 2nd quarter, 2020 last quarter
+       if (t_k %in% census_t_steps ) {
+         # print(paste0("t_k: ",t_k)); print(paste0("t_round: ",t_round))
+         t_pop_cnt <- t_pop_cnt+1
+         df_tot_pop[t_pop_cnt,] <- N_dom
+       }
+      }
       
       # if (t_k<=10) {
       #   print("S"); print(round(sum(Sdom_vect)))
@@ -2251,8 +2264,11 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
       
       # print(round(dLfdom_dt))
       # increment
-      df_dom[t_k,] <- df_dom[t_k-1,] + t_step_uk*c(dLsdom_dt,dLfdom_dt)
       Sdom_vect <- Sdom_vect + t_step_uk*c(dSdom_dt)
+      Lsdom_vect <- Lsdom_vect + t_step_uk*c(dLsdom_dt)
+      Lfdom_vect <- Lfdom_vect + t_step_uk*c(dLfdom_dt)
+      df_dom[t_k,] <- df_dom[t_k-1,] + t_step_uk*c(dLsdom_dt,dLfdom_dt)
+      
       if (nonlin_flag$UK) {
       Idom_vect <- Idom_vect + t_step_uk*c(dIdom_dt)
       Rdom_vect <- Rdom_vect + t_step_uk*c(dRdom_dt) 
@@ -2265,7 +2281,8 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
     
     # OUTPUT
     list("CoB_dyn_sol"=CoB_dyn_sol,
-         "df_dom"=df_dom[seq.default(1,nrow(df_dom),1/t_step_uk),] )
+         "df_dom"=df_dom[seq.default(1,nrow(df_dom),1/t_step_uk),],
+          "df_tot_pop"=df_tot_pop)
     } else {
       list("CoB_dyn_sol"=NA, "df_dom"=NA )
     } # R0>1
@@ -2581,6 +2598,8 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
     }
     
     }   # END of LOOP
+  
+  # list_incid_age_tfrom_imm$nonlin_flag <- nonlin_flag
   
   list_incid_age_tfrom_imm
   
@@ -4130,6 +4149,8 @@ fcn_assign_single_paramvect_from_mcmc <- function(datafr_mcmc,
   list_fit_param <- fcn_add_caption_l_fit_param(
     list_fit_param = list_fit_param,
     joint_pars = joint_param)
+  # nonlin_flag <- 
+  list_fit_param$nonlin_flag <- joint_param$nonlin_flag
   
   return(list_fit_param)
 }
@@ -4198,21 +4219,20 @@ fcn_ets_reshape_plot <- function(sel_plot_var,
 
 fcn_add_caption_l_fit_param <- function(list_fit_param,
                                         joint_pars) {
-  # ,foi_opt="const"
   
   foi_opt <- joint_pars$l_foi_estimates$type
   
-  par_edit_names <- gsub("_","",
-                gsub("Sub_Saharan_Africa","SSAfr",
-                     gsub("Bangladesh","BGD", 
-                          gsub("Pakistan","PAK", 
-                               gsub("India","IND", 
+  par_edit_names <- fcn_shorten_geogr_names(gsub("_","",
                                     gsub("foi.cob.","cob_",
                                       gsub("foi.uk.","uk_", 
-                         names(unlist(list_fit_param[joint_pars$all_adj_params])) ))))) ) )
-  
-  
-  
+                         names(unlist(list_fit_param[joint_pars$all_adj_params])) 
+                                        ) ) ))
+
+                # gsub("Sub_Saharan_Africa","SSAfr",
+                #      gsub("Bangladesh","BGD", 
+                #           gsub("Pakistan","PAK", 
+                #                gsub("India","IND", 
+
    list_fit_param$l_joint_fit_captions$par_names <- paste0( 
     paste0(par_edit_names,
            signif(unlist(list_fit_param[joint_pars$all_adj_params]),2)),collapse="_")
@@ -4232,6 +4252,7 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
                                   # list_fit_param$foi_opt,"/",
                                   gsub("\n","_",list_fit_param$l_joint_fit_captions$par_names),"/"),
                                   collapse="")
+  list_fit_param$nonlin_flag <- joint_pars$nonlin_flag
   
   return(list_fit_param)
 }
