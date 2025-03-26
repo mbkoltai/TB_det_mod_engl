@@ -67,9 +67,9 @@ joint_params$standard_theme <- theme( # for publ plots
   # joint_params$LT_emigr <- 2 # if set to 2 -> no LT emigration
   
 # scaling emigration rates
-joint_params$fast_emigr_switch$truthval <- F
+joint_params$fast_emigr_switch$truthval <- T
 if (joint_params$fast_emigr_switch$truthval) {
-  joint_params$fast_emigr_switch$year <- 2012:2018
+  joint_params$fast_emigr_switch$year <- 2000:2010
   joint_params$fast_emigr_switch$scale_value <- 2
 }
   

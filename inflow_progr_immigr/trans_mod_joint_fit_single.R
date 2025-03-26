@@ -37,8 +37,8 @@ if (F) {
 l_singlerun_params <- fcn_add_caption_l_fit_param(
     joint_pars = l_params$joint,
     list_fit_param = create_named_fit_param_list(
-      par_vals = with(l_params$joint$fixed_param_vals,c(
-        0.3,0.2, # "p_F", "sigma_F",
+      par_vals = with(l_params$joint$fixed_param_vals,
+      c(0.3,0.2, # "p_F", "sigma_F",
         slowprogr_baseval, 0.2, # "slowprogr_baseval", "slow_progr_expdep"
         k_recov, k_TB_death,  # 
         c(0.01,0.01,0.01,0.01), # FoI_UK

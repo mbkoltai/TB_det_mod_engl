@@ -2192,10 +2192,11 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
       
       # scaling for selected years
       if (fast_emigr_switch$truthval) {
-        if ( (imm_flow_sim_start_yr + t_round) %in% fast_emigr_switch$year) {
+        if ( (imm_flow_sim_start_yr + t_round-1) %in% fast_emigr_switch$year) {
             K_emigr_scalefact <- fast_emigr_switch$scale_value
-      # print(paste0("imm_flow_sim_start_yr + t_round:",imm_flow_sim_start_yr + t_round))
-      # print(paste0("fast_emigr_switch$scale_value:",fast_emigr_switch$scale_value))
+            
+      # print(paste0("t_round:",t_round,"t_k: ", t_k))
+      # print(paste0("fast_emigr_switch$scale_value:",K_emigr_scalefact))
             } else { K_emigr_scalefact <- 1 }
       } else { K_emigr_scalefact <- 1 }
       
@@ -2399,7 +2400,7 @@ fcn_matrix_to_df_incid_age_tfrom_imm <- function(model_output,
   
   with(default_params, lapply(1:2, function(n)
 matrix(c(t(model_output[,seq_len(ncol(model_output)/2)*c(1,-1)[n] ])),
-      ncol=l_params$joint$n_age,byrow=T) %>%
+      ncol=default_params$n_age,byrow=T) %>%
   data.frame() %>%
   mutate(n_tse=rep(1:(n_dim/n_age),max_t_fromimmigr+1),
          L_type=grep("L",var_types,value=T)[n],
@@ -3119,11 +3120,11 @@ p <- df_plot %>%
 fcn_plot_time_trend_allcases <- function(list_par,list_singlerun) {
 
   data_years <- unique(list_par$data$l_ets_plot_multi_cntr$India$df_ets_plot$year)
-  caption_text <- with(list_par$joint,
-          paste0(fcn_print_hier_list(list_singlerun[fit_param_names]),
-            ifelse(fast_emigr_switch$truthval,
-          paste0("STemScaleBy",fast_emigr_switch$scale_value,
-                "from",min(fast_emigr_switch$year)),"")))
+  # caption_text <- with(list_par$joint,
+  #         paste0(fcn_print_hier_list(list_singlerun[fit_param_names]),
+  #           ifelse(fast_emigr_switch$truthval,
+  #         paste0("STemScaleBy",fast_emigr_switch$scale_value,
+  #               "from",min(fast_emigr_switch$year)),"")))
   
   
   left_join(
@@ -3146,7 +3147,7 @@ ggplot(aes(x=year)) +
   geom_point(aes(y=data),color="red",alpha=1/2,size=3) + 
   geom_line(aes(y=data),color="red",linewidth=1/2,alpha=1/2,linetype="dashed") + 
   xlab("") + ylab("case number") + 
-  labs(caption = caption_text ) +
+  labs(caption = list_singlerun$fit_par_caption ) +
   ggtitle(label=paste0("LLH=",
     sum(round(unlist(lapply(list_singlerun$l_incid_age_tfrom_imm,`[[`,"LLH")) )) ), 
           subtitle=fcn_print_hier_list(hier_list=lapply(
@@ -3256,12 +3257,7 @@ ggplot(aes(x=year)) +
   geom_point(aes(y=data),color="red",alpha=1/2,size=1.5) +
   geom_line(aes(y=data),color="red",linewidth=1/2,alpha=1/2,linetype="dashed") + 
   xlab("") + ylab("case number") + 
-  labs(caption = with(list_params$joint, 
-        paste0(fcn_print_hier_list(
-    list_single_run[fit_param_names]),
-    ifelse(fast_emigr_switch$truthval,
-      paste0("STemScaleBy",fast_emigr_switch$scale_value,
-        "from",min(fast_emigr_switch$year)),"") ) ) )  +
+  labs(caption = list_single_run$fit_par_caption )  +
   ggtitle(label = ifelse(grepl("age",sel_var),sel_var,"TSE ->"),
           subtitle= paste0( "LLH=",
           round(sum(unlist(lapply(
@@ -4168,7 +4164,6 @@ fcn_assign_single_paramvect_from_mcmc <- function(datafr_mcmc,
   list_fit_param <- fcn_add_caption_l_fit_param(
     list_fit_param = list_fit_param,
     joint_pars = joint_param)
-  # nonlin_flag <- 
   list_fit_param$nonlin_flag <- joint_param$nonlin_flag
   
   return(list_fit_param)
@@ -4241,20 +4236,25 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
   
   foi_opt <- joint_pars$l_foi_estimates$type
   
-  par_edit_names <- fcn_shorten_geogr_names(gsub("_","",
-                                    gsub("foi.cob.","cob_",
-                                      gsub("foi.uk.","uk_", 
-                         names(unlist(list_fit_param[joint_pars$all_adj_params])) 
-                                        ) ) ))
+  par_edit_names <- gsub("_","", gsub("foi.cob.","cob_",
+                                 gsub("foi.uk.","uk_", 
+          fcn_shorten_geogr_names(names(unlist(list_fit_param[joint_pars$all_adj_params]))) ) ) )
+  
    list_fit_param$fit_par_caption <- paste0( 
     paste0(par_edit_names,"=",
-           signif(unlist(list_fit_param[joint_pars$all_adj_params]),2)),collapse="_")
+           signif(unlist(list_fit_param[joint_pars$all_adj_params]),2)),
+            collapse="_")
   
    list_fit_param$fit_par_caption <- sub( "_(uk[^_]*?)_", "\n\\1_", 
      sub("_(cob[^_]*?)_", "\n\\1_", 
     list_fit_param$fit_par_caption, perl=TRUE) )
   
    list_fit_param$fit_par_caption <- gsub("_",",",list_fit_param$fit_par_caption)
+   if (joint_pars$fast_emigr_switch$truthval) {
+     list_fit_param$fit_par_caption <- paste0(list_fit_param$fit_par_caption,
+       "\nem. rate ",joint_pars$fast_emigr_switch$scale_value,"x, ",
+       paste0(range(joint_pars$fast_emigr_switch$year),collapse="-"))
+   }
   # print(list_fit_param$fit_par_caption)
   
   list_fit_param$fit_par_caption <- gsub("slow_progr|slowprogr","slow",
@@ -4300,7 +4300,7 @@ lapply(names(df_tot_pop), function(x)
 ggplot(aes(x=age,y=value,color=factor(year),group=year)) + 
   facet_wrap(~ethn,scale="free_y") + 
   geom_line(linewidth=1) + 
-  labs(color="year",caption = list_single_run$l_joint_fit_captions$par_names) +
+  labs(color="year",caption = list_single_run$fit_par_caption) +
   geom_point(data=df_data) + geom_line(data=df_data,linetype="dashed",alpha=1/2) +
   theme_bw() + joint_pars$standard_theme )
 
