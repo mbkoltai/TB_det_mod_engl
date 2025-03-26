@@ -93,7 +93,7 @@ fcn_plot_time_trend_allcases(
   list_singlerun=l_singlerun_params)
 
 if (F) {
-    paste0(l_singlerun_params$full_path,"n_case_all_sim_ETS.pdf") %>% # sel_eth,
+    paste0(l_singlerun_params$full_path,"n_case_all_sim_ETS.pdf") %>%
       ggsave(width=33,height=22,units="cm")
   }
 
@@ -106,7 +106,7 @@ fcn_plot_dyn_panels_age_tse(
   list_single_run=l_singlerun_params,
   list_params=l_params,
   sel_var_plot_max=12,
-  save_flag=T)
+  save_flag=F)
 
 ########################## ########################## ##########################
 # plot prevalence in CoB for given years
@@ -136,8 +136,7 @@ lapply(names(l_singlerun_params$df_tot_pop), function(x)
     mutate(year=c(2011,2021),ethn=x)) %>%
   bind_rows() %>%
   pivot_longer(!c(year,ethn),names_to = "age") %>%
-  mutate(age=2*as.numeric(gsub("X","",age)),
-        type="simul") %>%
+  mutate(age=2*as.numeric(gsub("X","",age)),type="simul") %>%
 ggplot(aes(x=age,y=value,color=factor(year),group=year)) + 
   facet_wrap(~ethn,scale="free_y") + 
   geom_line(linewidth=1) + labs(color="year") +

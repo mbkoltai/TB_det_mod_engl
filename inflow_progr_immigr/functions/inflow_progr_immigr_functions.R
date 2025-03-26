@@ -2583,8 +2583,8 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
     list_incid_age_tfrom_imm[[sel_eth_group]][["LLH"]] <- fcn_calc_log_llh(
       list_sol = list_sols,
       list_ets = list_ets_all_cntrs[[sel_eth_group]],
-      l_prev_data = list_data$TB_predict,
-      default_params=joint_params,
+      list_data = list_data, # l_prev_data # TB_predict
+      joint_pars=joint_params,
       new_params = with(fit_params,list(sigma_S=slowprogr_baseval*exp(
                             slow_progr_expdep*(0:(joint_params$n_age-1))),
                         sigma_F=sigma_F,
@@ -2612,15 +2612,16 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
 
 fcn_calc_log_llh <- function(list_sol,
                              list_ets,
-                             l_prev_data,
-                             default_params,
+                             list_data,
+                             joint_pars, # ,
                              new_params) {
   # print(new_params$sigma_S)
-  n_age <- default_params$n_age
+  n_age <- joint_pars$n_age
   
+  l_prev_data <- list_data$TB_predict
   ets_data_yrs <- unique(list_ets$df_ets_plot$year)
   tb_predict_data_yrs <- l_prev_data$TB_predict$test_years
-  sim_sel_yrs <- ets_data_yrs - default_params$agestr_data_start_yr
+  sim_sel_yrs <- ets_data_yrs - joint_pars$agestr_data_start_yr
   
   # prevalence data
   prev_data <- l_prev_data[[grep("(?=.*yr)(?=.*df)",names(l_prev_data),perl=T)]] %>% 
@@ -2653,8 +2654,8 @@ fcn_calc_log_llh <- function(list_sol,
   
   matrix_model <- fcn_reshape_modeloutput_matrix(
     model_output=list_sol$df_dom, 
-    param_list=list( n_dim=default_params$n_dim, 
-                     n_age=default_params$n_age,
+    param_list=list( n_dim=joint_pars$n_dim, 
+                     n_age=joint_pars$n_age,
                      sigma_S=new_params$sigma_S,
                      sigma_F=new_params$sigma_F),
     row_inds=list_ets$ets_row_inds)
@@ -2664,20 +2665,29 @@ fcn_calc_log_llh <- function(list_sol,
   # LIKELIHOOD CALCULATION
   ets_array <- c(as.matrix(
     ( list_ets$matr_ets %>% 
-        filter(n_tse <= default_params$max_t_fromimmigr/default_params$d_age))[,-(1:2)] ) )
+        filter(n_tse <= joint_pars$max_t_fromimmigr/joint_pars$d_age))[,-(1:2)] ) )
   # some cells in the data are NA, these shld be removed
   valid_inds <- !is.na(ets_array) & c(matrix_model)!=0
   if (sum(valid_inds,na.rm = T)>0) {
-  LOG_LLH_VAL = dpois(x=ets_array[valid_inds], lambda=c(matrix_model)[valid_inds], log=T)
+  LOG_LLH_VAL = dpois(x=ets_array[valid_inds], 
+                      lambda=c(matrix_model)[valid_inds], log=T)
   } else {LOG_LLH_VAL = NA}
   } else {
     LOG_LLH_VAL = NA 
   }
   
+  if (joint_pars$LLH_age_struct) {
+    LLH_pop_age_struct <- dpois(
+          x=round( (list_data$l_ONS_data$ons_2011_2021_eth_age %>% 
+                  filter(ethn %in% new_params$sel_eth_group) )$value),
+          lambda=c(t(list_sol$df_tot_pop)),log=T)
+  }
+  
   # print(sum(LOG_LLH_VAL)) #  print(LLH_preval_dbinom)
-  return(sum(LOG_LLH_VAL) + LLH_preval_dbinom)
+  return( sum(LOG_LLH_VAL) + LLH_preval_dbinom + sum(LLH_pop_age_struct) )
 
 }
+
 
 # sum(LOG_LLH_VAL[!is.infinite(LOG_LLH_VAL)],na.rm=T)
 # print( which(!valid_inds) )
