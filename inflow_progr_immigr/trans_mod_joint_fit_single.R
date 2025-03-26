@@ -68,7 +68,8 @@ l_singlerun_params$l_incid_age_tfrom_imm <- fcn_calc_joint_params_all_groups(
   list_cntr_spec_params=l_params$cntr_spec,
   list_data=l_params$data, # l_ets_truncated,
   flag_reshape=T,
-  nonlin_flag=list(CoB=T,UK=T))
+  nonlin_flag=list(CoB=T,UK=T),
+  LLH_age_struct=list(calc=T,LLH=F))
 toc()
 
 ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -119,30 +120,10 @@ fcn_plot_preval_dyn(
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # demographics: entire immigr population age struct
 
-tic()
-l_singlerun_params$df_tot_pop <- lapply(l_params$joint$cntr_names, function(sel_eth) 
-  fcn_single_run_joint_alg_dde_model(
-  sel_eth = sel_eth,
-  fit_params = l_singlerun_params[l_params$joint$all_adj_params],
-  joint_pars = l_params$joint,
-  list_cntr_spec_pars = l_params$cntr_spec)$df_tot_pop )
-toc()
-names(l_singlerun_params$df_tot_pop) <- l_params$joint$cntr_names
-
-with(list(df_data=l_params$data$l_ONS_data$ons_2011_2021_eth_age %>%
-  filter(year %in% c(2011,2021)) %>% mutate(type="data")),
-lapply(names(l_singlerun_params$df_tot_pop), function(x) 
-    l_singlerun_params$df_tot_pop[[x]] %>% data.frame() %>% 
-    mutate(year=c(2011,2021),ethn=x)) %>%
-  bind_rows() %>%
-  pivot_longer(!c(year,ethn),names_to = "age") %>%
-  mutate(age=2*as.numeric(gsub("X","",age)),type="simul") %>%
-ggplot(aes(x=age,y=value,color=factor(year),group=year)) + 
-  facet_wrap(~ethn,scale="free_y") + 
-  geom_line(linewidth=1) + labs(color="year") +
-  geom_point(data=df_data) + geom_line(data=df_data,linetype="dashed",alpha=1/2) +
-  theme_bw() + l_params$joint$standard_theme
-)
+l_singlerun_params$df_tot_pop <- fcn_calc_plot_age_distr_census(
+                      list_single_run = l_singlerun_params,
+                      joint_pars = l_params$joint,
+                      l_ONS_data = l_params$data$l_ONS_data)
 
 # "output/inflow_progr_immigr/manual_fits/demogr/pop_age_distr_census_yrs.pdf" %>% 
 # ggsave(width=44,height=22,units="cm")

@@ -1946,8 +1946,14 @@ fcn_calc_agespec_prev_comp_model <- function(df_input,row_inds=NULL,n_comp,n_age
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN SIMUL for all groups, with and w/o UK force of inf ---------------------
 
-fcn_simul_comp_uk_foi <- function(joint_pars, list_cntr_spec, list_single_run) {
-l_comp <- list()
+fcn_simul_comp_uk_foi <- function(joint_pars, 
+                              list_cntr_spec,
+                              list_single_run,
+                              nonlin_flag=NA) {
+
+  if (all(is.na(unlist(nonlin_flag)) )) { nonlin_flag <- joint_params$nonlin_flag }
+  
+  l_comp <- list()
 for (k_nm in c("uk_foi","no_uk_foi")) {
   
   if (grepl("no",k_nm)) {
@@ -1961,8 +1967,7 @@ for (k_nm in c("uk_foi","no_uk_foi")) {
     fit_params=ll,
     list_cntr_spec_params=list_cntr_spec,
     list_data=l_params$data, 
-    flag_reshape=T,
-    nonlin_flag=joint_pars$nonlin_flag)
+    flag_reshape=T) # joint_pars$nonlin_flag
   
 }
 
@@ -2145,7 +2150,7 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
     
     # print(dim(K_age_sparse %*% Idom_vect))
     # print(round(rowSums(m_inflow_total_volumes)))
-    if (LLH_age_struct) {
+    if (LLH_age_struct$calc) {
       df_tot_pop <- matrix(0,ncol=n_age,nrow=2) # length(census_years)/t_step_uk
       census_t_steps <- c( (census_years[1]-imm_flow_sim_start_yr)/t_step_uk-1, 
                           nrow(df_dom))
@@ -2211,7 +2216,7 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
       }
       
       # store total popul
-      if (LLH_age_struct) {
+      if (LLH_age_struct$calc) {
         # 2011 2nd quarter, 2020 last quarter
        if (t_k %in% census_t_steps ) {
          # print(paste0("t_k: ",t_k)); print(paste0("t_round: ",t_round))
@@ -2514,9 +2519,11 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
                                              list_cntr_spec_params,
                                              list_data,
                                              flag_reshape,
-                                             nonlin_flag=NA) {
+                                             nonlin_flag=NA,
+                                             LLH_age_struct) {
   
-  if (all(unlist(lapply(nonlin_flag, is.na)))) { nonlin_flag <- joint_params$nonlin_flag }
+  if (all(is.na(unlist(nonlin_flag)) )) { nonlin_flag <- joint_params$nonlin_flag }
+  if (all(is.na(unlist(LLH_age_struct)) )) { LLH_age_struct <- joint_params$LLH_age_struct }
   
   if (is.na(model_type)) { model_type=joint_params$CoB_model_type }
   list_ets_all_cntrs <- list_data$l_ets_plot_multi_cntr
@@ -2588,7 +2595,8 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
       new_params = with(fit_params,list(sigma_S=slowprogr_baseval*exp(
                             slow_progr_expdep*(0:(joint_params$n_age-1))),
                         sigma_F=sigma_F,
-                        sel_eth_group=sel_eth_group )) )
+                        sel_eth_group=sel_eth_group )),
+      LLH_age_struct=LLH_age_struct)
     
     } else {
       # if initial state was 0 infections
@@ -2614,7 +2622,8 @@ fcn_calc_log_llh <- function(list_sol,
                              list_ets,
                              list_data,
                              joint_pars, # ,
-                             new_params) {
+                             new_params,
+                             LLH_age_struct=NA) {
   # print(new_params$sigma_S)
   n_age <- joint_pars$n_age
   
@@ -2676,12 +2685,12 @@ fcn_calc_log_llh <- function(list_sol,
     LOG_LLH_VAL = NA 
   }
   
-  if (joint_pars$LLH_age_struct) {
+  if (with(LLH_age_struct,LLH & calc)) {
     LLH_pop_age_struct <- dpois(
           x=round( (list_data$l_ONS_data$ons_2011_2021_eth_age %>% 
                   filter(ethn %in% new_params$sel_eth_group) )$value),
           lambda=c(t(list_sol$df_tot_pop)),log=T)
-  }
+  } else { LLH_pop_age_struct <- 0 }
   
   # print(sum(LOG_LLH_VAL)) #  print(LLH_preval_dbinom)
   return( sum(LOG_LLH_VAL) + LLH_preval_dbinom + sum(LLH_pop_age_struct) )
@@ -3378,7 +3387,7 @@ fcn_plot_tsince_age_Ltype <- function(
   if (is.na(sel_yrs)) {sel_yrs <- unique(l_ets_data$year)}
   
   l_incid_age_tfrom_imm <- list_singlerun_params$l_incid_age_tfrom_imm[cntr_names]
-  par_names <- list_singlerun_params$l_joint_fit_captions$par_names
+  par_names <- list_singlerun_params$fit_par_caption
   age_levels <- levels(l_incid_age_tfrom_imm$India$result$age)
   
   df_ets <- lapply(cntr_names, function(x) 
@@ -3606,7 +3615,7 @@ fcn_sample_poster_run_sims <- function(sample_size,
     # print("list: "); print((ll_post))
     
     # run simul
-    list_post_sample$l_incid_age_tfrom_imm = fcn_calc_joint_params_all_groups(
+    list_post_sample$l_incid_age_tfrom_imm <- fcn_calc_joint_params_all_groups(
       joint_params=joint_pars,
       fit_params=ll_post,
       model_type=list_mcmc_loop$CoB_model_type,
@@ -3973,8 +3982,8 @@ fcn_run_mcmc <- function(df_prev=NULL,
       model_type=joint_params$CoB_model_type,
       list_cntr_spec_params=list_cntr_spec,
       list_data=list_data,
-      flag_reshape=F,
-      nonlin_flag = joint_params$nonlin_flag )
+      flag_reshape=F) 
+    # ,nonlin_flag = joint_params$nonlin_flag 
     
     # print(l_int_mcmc$l_incid_age_tfrom_imm$India$result[1:3,1:33])
     # print(unlist(lapply(l_int_mcmc$l_incid_age_tfrom_imm, `[[`, "LLH")))
@@ -4237,30 +4246,25 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
                                       gsub("foi.uk.","uk_", 
                          names(unlist(list_fit_param[joint_pars$all_adj_params])) 
                                         ) ) ))
-
-                # gsub("Sub_Saharan_Africa","SSAfr",
-                #      gsub("Bangladesh","BGD", 
-                #           gsub("Pakistan","PAK", 
-                #                gsub("India","IND", 
-
-   list_fit_param$l_joint_fit_captions$par_names <- paste0( 
-    paste0(par_edit_names,
+   list_fit_param$fit_par_caption <- paste0( 
+    paste0(par_edit_names,"=",
            signif(unlist(list_fit_param[joint_pars$all_adj_params]),2)),collapse="_")
   
-   list_fit_param$l_joint_fit_captions$par_names <- sub( "_(uk[^_]*?)_", "\n\\1_", 
+   list_fit_param$fit_par_caption <- sub( "_(uk[^_]*?)_", "\n\\1_", 
      sub("_(cob[^_]*?)_", "\n\\1_", 
-    list_fit_param$l_joint_fit_captions$par_names, perl=TRUE) )
+    list_fit_param$fit_par_caption, perl=TRUE) )
   
-  # print(list_fit_param$l_joint_fit_captions$par_names)
+   list_fit_param$fit_par_caption <- gsub("_",",",list_fit_param$fit_par_caption)
+  # print(list_fit_param$fit_par_caption)
   
-  list_fit_param$l_joint_fit_captions$par_names <- gsub("slow_progr|slowprogr","slow",
-                       list_fit_param$l_joint_fit_captions$par_names)
+  list_fit_param$fit_par_caption <- gsub("slow_progr|slowprogr","slow",
+                       list_fit_param$fit_par_caption)
     
   # list_fit_param$l_joint_fit_captions$log_flag=F
   list_fit_param$foi_opt = foi_opt
   list_fit_param$full_path <- paste0(c("output/inflow_progr_immigr/manual_fits/", # foi_
                                   # list_fit_param$foi_opt,"/",
-                                  gsub("\n","_",list_fit_param$l_joint_fit_captions$par_names),"/"),
+                        gsub(",","_",gsub("=","",gsub("\n","_",list_fit_param$fit_par_caption),"/"))),
                                   collapse="")
   list_fit_param$nonlin_flag <- joint_pars$nonlin_flag
   
@@ -4268,6 +4272,45 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### calc and plot fit for age structure of foreign born groups ------------------------
+
+fcn_calc_plot_age_distr_census <- function(list_single_run,
+                                          joint_pars,
+                                          l_ONS_data) {
+
+tic()
+df_tot_pop <- lapply(joint_pars$cntr_names, function(sel_eth) 
+  fcn_single_run_joint_alg_dde_model(
+  sel_eth = sel_eth,
+  fit_params = list_single_run[joint_pars$all_adj_params],
+  joint_pars = joint_pars,
+  list_cntr_spec_pars = l_params$cntr_spec)$df_tot_pop )
+toc()
+names(df_tot_pop) <- joint_pars$cntr_names
+
+p <- with(list(df_data=l_ONS_data$ons_2011_2021_eth_age %>%
+  filter(year %in% c(2011,2021)) %>% mutate(type="data")),
+lapply(names(df_tot_pop), function(x) 
+    df_tot_pop[[x]] %>% data.frame() %>% 
+    mutate(year=c(2011,2021),ethn=x)) %>%
+  bind_rows() %>%
+  pivot_longer(!c(year,ethn),names_to = "age") %>%
+  mutate(age=2*as.numeric(gsub("X","",age)),type="simul") %>%
+ggplot(aes(x=age,y=value,color=factor(year),group=year)) + 
+  facet_wrap(~ethn,scale="free_y") + 
+  geom_line(linewidth=1) + 
+  labs(color="year",caption = list_single_run$l_joint_fit_captions$par_names) +
+  geom_point(data=df_data) + geom_line(data=df_data,linetype="dashed",alpha=1/2) +
+  theme_bw() + joint_pars$standard_theme )
+
+print(p)
+
+return(df_tot_pop)
+
+}
+
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### plot fit for selected ethnic group ------------------------
 
