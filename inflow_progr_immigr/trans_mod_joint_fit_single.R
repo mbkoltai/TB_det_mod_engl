@@ -1,9 +1,6 @@
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# should we use an initial condition for first year of UK simul?
-# if (!exists("l_params$joint")) {
-#   # should census data of 1981 be adjusted by subtracting 1975-1980 immigration
-#   flag_init_cond=F; flag_init_cond_corr=F
+#
 #   all_adj_params <- c("p_F",             # 1
 #                     "sigma_F",           # 2
 #                     "slowprogr_baseval", # 3
@@ -15,19 +12,14 @@
 #                     )
 #   fit_param_names <- grep("p_F|sigma|slow|foi",all_adj_params,value=T) # |foi
 # 
-# # load all params and data (from scratch or save values)
-# create_params_from_scratch=F
-# source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
-# }
 
-# LOAD data inputs
-# save(l_params$data,l_params$cntr_spec,l_params$joint,ETS_time_since_entry_imm,
-#        file="inflow_progr_immigr/inputs.Rdata")
-#
-# or LOAD all params from saved files
+# LOAD all params from saved files
 load(file="inflow_progr_immigr/l_params.Rdata")
 source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
+# generate params again
+if (F) {
 source("inflow_progr_immigr/functions/create_param_lists.R")
+}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -106,18 +98,19 @@ fcn_plot_dyn_panels_age_tse(
   sel_var=c("n_tse","age")[1],
   list_single_run=l_singlerun_params,
   list_params=l_params,
-  sel_var_plot_max=12,
+  sel_var_plot_max=14,
   save_flag=F)
 
-########################## ########################## ##########################
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # plot prevalence in CoB for given years
 
 fcn_plot_preval_dyn(
-  list_par = l_params, 
-  fit_params = l_singlerun_params[l_params$joint$all_adj_params])
+  list_par = l_params,
+  list_single_run = l_singlerun_params)
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # demographics: entire immigr population age struct
 
 l_singlerun_params$df_tot_pop <- fcn_calc_plot_age_distr_census(
@@ -125,7 +118,7 @@ l_singlerun_params$df_tot_pop <- fcn_calc_plot_age_distr_census(
                       joint_pars = l_params$joint,
                       l_ONS_data = l_params$data$l_ONS_data)
 
-# "output/inflow_progr_immigr/manual_fits/demogr/pop_age_distr_census_yrs.pdf" %>% 
+# "output/inflow_progr_immigr/manual_fits/demogr/pop_age_distr_census_yrs_3xemigr_1995_2018.pdf" %>%
 # ggsave(width=44,height=22,units="cm")
 
 

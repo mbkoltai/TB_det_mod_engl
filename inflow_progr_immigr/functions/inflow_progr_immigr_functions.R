@@ -3163,10 +3163,11 @@ ggplot(aes(x=year)) +
 
 fcn_plot_preval_dyn <- function(x_sel=NA,
                                 list_par,
-                                fit_params, # l_singlerun_params[list_par$joint$all_adj_params]
+                                list_single_run, # l_singlerun_params[list_par$joint$all_adj_params]
                                 sel_years=c(1950,1970,1990,2010,2020),
                                 nonlin_flag=NA) {
  
+  fit_params <- list_single_run[list_par$joint$all_adj_params]
   if (all(unlist(lapply(nonlin_flag, is.na)))) { nonlin_flag <- list_par$joint$nonlin_flag }
   if (is.na(x_sel)) {x_sel <- list_par$joint$cntr_names }
 
@@ -3192,7 +3193,7 @@ lapply(names(xx), function(matr_sel) lapply(1:5, function(x) {
   bind_rows() %>%
   filter(year %in% sel_years) %>% # sel_years
   pivot_longer(!c(year,varname,eth),names_to="age") %>%
-  mutate(age=as.numeric(gsub("X","",age)),
+  mutate(age=as.numeric(gsub("X","",age))*list_par$joint$d_age,
          varname=factor(varname,
                     levels=list_par$joint$var_types),
     eth=fcn_shorten_geogr_names(your_string = eth)) %>%
@@ -4300,8 +4301,10 @@ lapply(names(df_tot_pop), function(x)
 ggplot(aes(x=age,y=value,color=factor(year),group=year)) + 
   facet_wrap(~ethn,scale="free_y") + 
   geom_line(linewidth=1) + 
-  labs(color="year",caption = list_single_run$fit_par_caption) +
-  geom_point(data=df_data) + geom_line(data=df_data,linetype="dashed",alpha=1/2) +
+  labs(color="year",caption=list_single_run$fit_par_caption) +
+  geom_point(data=df_data) + 
+  geom_line(data=df_data,linetype="dashed",alpha=1/2) +
+  scale_x_continuous(breaks=(1:9)*10) +
   theme_bw() + joint_pars$standard_theme )
 
 print(p)
