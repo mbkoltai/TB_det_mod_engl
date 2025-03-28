@@ -1816,8 +1816,10 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     migr_journ_data_start_yr=joint_pars$migr_journ_data_start_yr,
     fast_emigr_pre2004_manual=joint_pars$fast_emigr_pre2004_manual,
     fast_emigr_pre2004_scalefact=joint_pars$fast_emigr_pre2004_scalefact,
-    # scaling switching on later
+    # background emigration
     backgr_emig=joint_pars$backgr_emig,
+    # scaling immigration flows
+    flag_imm_scaling=joint_pars$flag_imm_scaling,
     # country-INDEPENDENT fitting params
     p_F=fit_params$p_F,
     sigma_S=fit_params$sigma_S_vals,
@@ -1839,7 +1841,8 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     m_CoB_deaths_by_age=list_cntr_spec_pars[[sel_eth]]$m_CoB_deaths_by_age,
     ann_births_from1950=list_cntr_spec_pars[[sel_eth]]$ann_births_from_1950,
     K_emigr_coeffs=list_cntr_spec_pars[[sel_eth]]$K_emigr$all,
-    K_emigr_baseline_const=list_cntr_spec_pars[[sel_eth]]$K_emigr_baseline,
+    K_emigr_backgr=list_cntr_spec_pars[[sel_eth]]$K_emigr_baseline,
+    immigr_scaling_const_val=list_cntr_spec_pars[[sel_eth]]$immigr_scaling,
     K_death_rates_uk=list_cntr_spec_pars[[sel_eth]]$K_death,
     # parameters for domestic (UK) pop
     m_inflow_total_volumes=list_cntr_spec_pars[[sel_eth]]$m_inflow_total_volumes,
@@ -2166,42 +2169,55 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
       # volume inflows: L_s, L_f
       # annual inflow
       t_round <- ceiling(t_k*t_step_uk)
+      
+      
+      ### ### ### ### 
+      # INFLOWS
+      
+      # scaling up immigr flows
+      if (flag_imm_scaling$truthval) {
+        if ( (imm_flow_sim_start_yr+t_round-1) >= flag_imm_scaling$start_yr) {
+          immigr_scaling_vect <- immigr_scaling_const_val
+          
+        } else {
+          immigr_scaling_vect <- 1
+        }
+      } else {
+        immigr_scaling_vect <- 1
+      }
+      
+      # S
+      inflow_S_volume <- c(
+        m_inflow_total_volumes[t_round,]*S_preval[t_round,]*immigr_scaling_vect*preval_scaling_matr[t_round,],
+                            rep(0,n_dim-n_age))
       # Ls
       inflow_Ls_volume <- c(
-        m_inflow_total_volumes[t_round,]*Ls_preval[t_round,]*preval_scaling_matr[t_round,],
+        m_inflow_total_volumes[t_round,]*Ls_preval[t_round,]*immigr_scaling_vect*preval_scaling_matr[t_round,],
                               rep(0,n_dim-n_age))
       # Lf
       inflow_Lf_volume <- c( 
-        m_inflow_total_volumes[t_round,]*Lf_preval[t_round,]*preval_scaling_matr[t_round,],
+        m_inflow_total_volumes[t_round,]*Lf_preval[t_round,]*immigr_scaling_vect*preval_scaling_matr[t_round,],
                               rep(0,n_dim-n_age))
-      # S
-      inflow_S_volume <- c(
-        m_inflow_total_volumes[t_round,]*S_preval[t_round,]*preval_scaling_matr[t_round,],
-                            rep(0,n_dim-n_age))
+      
       if (nonlin_flag$UK) {
-      # no I inflow
+      # R inflow (I inflow cannot enter bc of symptoms)
       inflow_R_volume <- c( 
-        m_inflow_total_volumes[t_round,]*R_preval[t_round,]*preval_scaling_matr[t_round,],
+        m_inflow_total_volumes[t_round,]*R_preval[t_round,]*immigr_scaling_vect*preval_scaling_matr[t_round,],
         rep(0,n_dim-n_age))
       }
-      
-      # scale K_emigr for inflows before 2004 (we have no data there)
-      # if (fast_emigr_pre2004_manual) {
-      # K_emigr_baseline <- ifelse(imm_flow_sim_start_yr+t_round<migr_journ_data_start_yr,
-      #                             fast_emigr_pre2004_scalefact,1)
-      # } else { K_emigr_baseline <- 1 }
       
       # scaling for selected years
       if (backgr_emig$truthval) {
         if ( (imm_flow_sim_start_yr + t_round-1) %in% backgr_emig$year) {
-        K_emigr_baseline <- K_emigr_baseline_const
+        K_emigr_baseline <- K_emigr_backgr
 
       # print(paste0("t_round:",t_round,"t_k: ", t_k))
       # print(paste0("backgr_emig$scale_value:",K_emigr_baseline))
         } else { 
         K_emigr_baseline <- 0 }
       } else { 
-        K_emigr_baseline <- 0 }
+        K_emigr_baseline <- 0 
+        }
       
       # use sparse matrices!
       if (nonlin_flag$UK) {
@@ -2845,11 +2861,12 @@ fcn_mcmc_filename <- function(foldername,
                  geogr_name_map[x],x) )) ),
                         signif(unlist(priors$means),digits=2))), collapse="_" ), "_",
     # other parameters
-    paste0(paste0(
+    paste0(
+      paste0(
       gsub("_|r_baseval","",names(joint_pars$fixed_param_vals)),
     unlist(joint_pars$fixed_param_vals)),collapse=","),
-         ifelse(joint_pars$flag_imm_scaling,
-                paste0("inflowscale",joint_pars$scale_start_yr),
+         ifelse(joint_pars$flag_imm_scaling$truthval,
+                paste0("inflowscale",joint_pars$flag_imm_scaling$start_yr),
                 ""), "_",
     ifelse(list_mcmc_loop$l_covar$block_covar,
       "noFOIcovar","FOIcovar"),"_",
@@ -2858,13 +2875,16 @@ fcn_mcmc_filename <- function(foldername,
                  #        paste0(",pre2004em",fast_emigr_pre2004_scalefact),"")),"_",
                 with(joint_pars, ifelse(backgr_emig$truthval,
                         backgr_em_string ,"")),  "_",
-                # ifelse(length(unique(joint_pars$vect_infness))==1,
-                #   "infUnif",",infAgedep"),"_",
-                # paste0("tSTem",joint_pars$fast_emigr_dur),
-    ".",filetype))
+                with(joint_pars,ifelse(flag_imm_scaling$truthval,
+                  paste0("imm.scale",flag_imm_scaling$start_yr),
+                  "")), ".",filetype))
   
   return(full_filename)
 }
+
+# ifelse(length(unique(joint_pars$vect_infness))==1,
+#   "infUnif",",infAgedep"),"_",
+# paste0("tSTem",joint_pars$fast_emigr_dur),
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -3739,24 +3759,22 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
     
   list_mcmc_loop$param_subfolder <- with(joint_par,
        paste0( c( paste( c(subfold_name_pars,
-                          ifelse(flag_imm_scaling,"inflowscale","")),
-                        # c(list_mcmc_loop$acc_params_signif, # [1:k_fit_pars_name]
-                        #   ifelse(flag_imm_scaling,scale_start_yr,"") ),
-                       sep="",collapse=","), # "_",
+                  ifelse(flag_imm_scaling$truthval,
+                    paste0("imm.scale ",flag_imm_scaling$start_yr,"-"),"") 
+                      ), sep="",collapse=","),
          with(joint_par,gsub("r_baseval|_","",
            lapply(grep("recov|death",names(fixed_param_vals),value=T,invert=T),
              function(x) paste0(x,fixed_param_vals[[x]]) )),",",
                  ifelse(list_mcmc_loop$l_covar$block_covar,"noFOIcovar","FOIcovar"),",",
                  paste0("pre1975imm",unique(unlist(joint_par$assumed_imm_flow))),
-                 # (ifelse(fast_emigr_pre2004_manual, # joint_par,
-                 #        paste0(",pre2004em",fast_emigr_pre2004_scalefact),"")),
-                ifelse(backgr_emig$truthval,backgr_em_string,"") ),
-                # ifelse(length(unique(joint_par$vect_infness))==1,
-                #   ",inf_unif",",inf_agedep"),
-                # paste0(",t_STem",joint_par$fast_emigr_dur) 
-         ),
+                ifelse(backgr_emig$truthval,backgr_em_string,""),
+                ifelse(flag_imm_scaling$truthval,
+                  paste0("imm.scale",flag_imm_scaling$start_yr),"") ) ),
                collapse="") )
 
+  # (ifelse(fast_emigr_pre2004_manual, # joint_par,
+  #        paste0(",pre2004em",fast_emigr_pre2004_scalefact),"")),
+  
   # parameter caption
   fixed_par_names_string <- fcn_print_name_vals(signif(unlist(list_mcmc_loop$fixed_param_vals),3))
   
@@ -3774,16 +3792,11 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
            c(fcn_shorten_geogr_names(list_mcmc_loop$fit_col_names)),"=",
            list_mcmc_loop$acc_params_signif, sep="",collapse=","), 
       "\n", "default: ", 
-        fcn_shorten_geogr_names(fixed_par_names_string),",",
-      ifelse(flag_imm_scaling, paste(c("inflowscale"),"=", # ,"FOIcovar"
-          c(scale_start_yr), # , !list_mcmc_loop$l_covar$block_covar
-          sep="",collapse=","),""), # ", ",
-      paste0("\npre1975imm:",unique(unlist(assumed_imm_flow))),
-      ifelse(fast_emigr_pre2004_manual,
-              paste0(",pre2004em=",fast_emigr_pre2004_scalefact),""),
-      ifelse(backgr_emig$truthval, # joint_par,
-              backgr_em_string ,""),
-      )
+      fcn_shorten_geogr_names(fixed_par_names_string),",",
+      paste0("\npre1975imm:",unique(unlist(assumed_imm_flow))),"\n",
+      ifelse(backgr_emig$truthval,backgr_em_string ,""),"\n",
+      ifelse(flag_imm_scaling$truthval,
+            paste0("imm.scale ",flag_imm_scaling$start_yr,"-"),"") )
       )
   
   list_mcmc_loop$param_caption <- gsub("foi.cob","foi_cob",list_mcmc_loop$param_caption)
@@ -3794,6 +3807,12 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
   
   return(list_mcmc_loop)
 }
+
+                # ifelse(length(unique(joint_par$vect_infness))==1,
+                #   ",inf_unif",",inf_agedep"),
+                # paste0(",t_STem",joint_par$fast_emigr_dur) 
+      # ifelse(fast_emigr_pre2004_manual,
+      #         paste0(",pre2004em=",fast_emigr_pre2004_scalefact),""),
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -4279,7 +4298,7 @@ fcn_assign_backgr_em_rates <- function(list_cntr_spec,
 fcn_assign_immigr_scaling <- function(list_cntr_spec,joint_pars) {
 list_cntr_spec <- lapply(
     names(list_cntr_spec), function(x) {
-    if (joint_pars$flag_imm_scaling) {
+    if (joint_pars$flag_imm_scaling$truthval) {
       list_cntr_spec[[x]]$immigr_scaling <- l_params$data$immigr_scaling[[x]] } else {
       list_cntr_spec[[x]]$immigr_scaling <- 1
     }
@@ -4312,6 +4331,7 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
     list_fit_param$fit_par_caption, perl=TRUE) )
   
    list_fit_param$fit_par_caption <- gsub("_",",",list_fit_param$fit_par_caption)
+   
    if (joint_pars$backgr_emig$truthval) {
      backgr_em_string <- with(joint_pars,
        paste0("backgr. em. ", 
@@ -4319,11 +4339,16 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
                 fcn_shorten_geogr_names(fcn_print_name_vals(
                 unlist(lapply(list_pars$cntr_spec, function(x) x$K_emigr_baseline)),
                 btwn_name_val="",btwn_vars=","))) )
-     
-     list_fit_param$fit_par_caption <- paste0(list_fit_param$fit_par_caption,
-                          "\n",backgr_em_string)
+     list_fit_param$fit_par_caption <- paste0(
+       list_fit_param$fit_par_caption,"\n",backgr_em_string)
    }
-  # print(list_fit_param$fit_par_caption)
+   
+   if (joint_pars$flag_imm_scaling$truthval) {
+     list_fit_param$fit_par_caption <- paste0(
+       list_fit_param$fit_par_caption,"\n",
+       ifelse(joint_pars$flag_imm_scaling$truthval,
+         paste0("imm.scale ",joint_pars$flag_imm_scaling$start_yr,"-"),""))
+     }
   
   list_fit_param$fit_par_caption <- gsub("slow_progr|slowprogr","slow",
                        list_fit_param$fit_par_caption)
@@ -4586,8 +4611,8 @@ fcn_joint_fit_caption_df_llh <- function(
     paste0(names(list_fit_params_caption),"=",
               signif(unlist(list_fit_params_caption),digits=2),
               collapse=","),     ",",
-    ifelse(joint_params$flag_imm_scaling,"scalefrom","noinflowscale"),
-    ifelse(joint_params$flag_imm_scaling,joint_params$scale_start_yr,""), 
+    with(joint_params, ifelse(flag_imm_scaling$truthval,
+      paste0("imm.scale ",flag_imm_scaling$start_yr,"-"),"")), 
     "\n",
     "FoI_uk: ", paste0(  fcn_shorten_geogr_names(names(list_fit_params$foi_uk)),"=",
               signif(unlist(list_fit_params$foi_uk),digits=2),

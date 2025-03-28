@@ -45,10 +45,10 @@ joint_params$standard_theme <- theme( # for publ plots
   # joint_params$fitting_age_res <- 2
   joint_params$n_init_infect <- 1e3
   # scale up to account for immigr from other countries?
-  joint_params$flag_imm_scaling <- F
+  joint_params$flag_imm_scaling$truthval <- F
   if (joint_params$flag_imm_scaling) {
     
-  joint_params$scale_start_yr <- 2000 
+  joint_params$flag_imm_scaling$start_yr <- 2000
   # load data
   l_input$immigr_scaling <- lapply(joint_params$cntr_names, function(x)
     (read_csv(
@@ -58,8 +58,8 @@ joint_params$standard_theme <- theme( # for publ plots
     filter(Ethnicity %in% joint_params$cntr_names) %>%
     rowwise() %>%
     mutate(
-    age_min = case_when( str_detect(agegroup, "under") ~ 0,  # "Aged 14 years and under" -> min = 0
-      TRUE ~ as.numeric(str_extract(agegroup, "\\d+"))    ),   # Extract first number
+    age_min = case_when(str_detect(agegroup,"under") ~ 0,  # "Aged 14 years and under" -> min = 0
+      TRUE ~ as.numeric(str_extract(agegroup, "\\d+")) ),   # Extract first number
     age_max = case_when(
       str_detect(agegroup,"over") ~ 90,  # "Aged 75 years and over" -> max = 90
       str_detect(agegroup,"under") ~ 15,
