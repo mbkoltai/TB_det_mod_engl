@@ -1817,7 +1817,7 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     fast_emigr_pre2004_manual=joint_pars$fast_emigr_pre2004_manual,
     fast_emigr_pre2004_scalefact=joint_pars$fast_emigr_pre2004_scalefact,
     # scaling switching on later
-    fast_emigr_switch=joint_pars$fast_emigr_switch,
+    backgr_emig=joint_pars$backgr_emig,
     # country-INDEPENDENT fitting params
     p_F=fit_params$p_F,
     sigma_S=fit_params$sigma_S_vals,
@@ -1839,6 +1839,7 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     m_CoB_deaths_by_age=list_cntr_spec_pars[[sel_eth]]$m_CoB_deaths_by_age,
     ann_births_from1950=list_cntr_spec_pars[[sel_eth]]$ann_births_from_1950,
     K_emigr_coeffs=list_cntr_spec_pars[[sel_eth]]$K_emigr$all,
+    K_emigr_baseline_const=list_cntr_spec_pars[[sel_eth]]$K_emigr_baseline,
     K_death_rates_uk=list_cntr_spec_pars[[sel_eth]]$K_death,
     # parameters for domestic (UK) pop
     m_inflow_total_volumes=list_cntr_spec_pars[[sel_eth]]$m_inflow_total_volumes,
@@ -1951,7 +1952,7 @@ fcn_simul_comp_uk_foi <- function(joint_pars,
                               list_single_run,
                               nonlin_flag=NA) {
 
-  if (all(is.na(unlist(nonlin_flag)) )) { nonlin_flag <- joint_params$nonlin_flag }
+  if (all(is.na(unlist(nonlin_flag)) )) { nonlin_flag <- joint_pars$nonlin_flag }
   
   l_comp <- list()
 for (k_nm in c("uk_foi","no_uk_foi")) {
@@ -2185,20 +2186,22 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
       }
       
       # scale K_emigr for inflows before 2004 (we have no data there)
-      if (fast_emigr_pre2004_manual) {
-      K_emigr_scalefact <- ifelse(imm_flow_sim_start_yr+t_round<migr_journ_data_start_yr,
-                                  fast_emigr_pre2004_scalefact,1)
-      } else { K_emigr_scalefact <- 1 }
+      # if (fast_emigr_pre2004_manual) {
+      # K_emigr_baseline <- ifelse(imm_flow_sim_start_yr+t_round<migr_journ_data_start_yr,
+      #                             fast_emigr_pre2004_scalefact,1)
+      # } else { K_emigr_baseline <- 1 }
       
       # scaling for selected years
-      if (fast_emigr_switch$truthval) {
-        if ( (imm_flow_sim_start_yr + t_round-1) %in% fast_emigr_switch$year) {
-            K_emigr_scalefact <- fast_emigr_switch$scale_value
-            
+      if (backgr_emig$truthval) {
+        if ( (imm_flow_sim_start_yr + t_round-1) %in% backgr_emig$year) {
+        K_emigr_baseline <- K_emigr_baseline_const
+
       # print(paste0("t_round:",t_round,"t_k: ", t_k))
-      # print(paste0("fast_emigr_switch$scale_value:",K_emigr_scalefact))
-            } else { K_emigr_scalefact <- 1 }
-      } else { K_emigr_scalefact <- 1 }
+      # print(paste0("backgr_emig$scale_value:",K_emigr_baseline))
+        } else { 
+        K_emigr_baseline <- 0 }
+      } else { 
+        K_emigr_baseline <- 0 }
       
       # use sparse matrices!
       if (nonlin_flag$UK) {
@@ -2237,18 +2240,18 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
       
       # time derivs
       dLsdom_dt <- inflow_Ls_volume + as.numeric( K_age_sparse %*% Lsdom_vect -
-                          ( K_emigr_scalefact*K_emigr_coeffs[t_round,] + 
+                          ( K_emigr_baseline + K_emigr_coeffs[t_round,] + 
                              rep(K_death_rates_uk[t_round,],n_dim/n_age) + 
                               diag_K_progr_slow )*Lsdom_vect ) + 
                     (1-p_F)*new_inf_vector
       dLfdom_dt <- inflow_Lf_volume + as.numeric( K_age_sparse %*% Lfdom_vect -
-                          (K_emigr_scalefact*K_emigr_coeffs[t_round,] + 
+                          (K_emigr_baseline + K_emigr_coeffs[t_round,] + 
                              rep(K_death_rates_uk[t_round,],n_dim/n_age) + 
                               diag_K_progr_fast)*Lfdom_vect ) + 
                     p_F*new_inf_vector
       # S compartment
       dSdom_dt <- inflow_S_volume + as.numeric( K_age_sparse %*% Sdom_vect - 
-                          (K_emigr_scalefact*K_emigr_coeffs[t_round,] + 
+                          (K_emigr_baseline + K_emigr_coeffs[t_round,] + 
                              rep(K_death_rates_uk[t_round,],n_dim/n_age))*Sdom_vect -
                             new_inf_vector)
       
@@ -2256,14 +2259,14 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
       # I compartment
       # print(t_k); print(length(Idom_vect)); print(sum(Idom_vect))
       dIdom_dt <- as.numeric( K_age_sparse %*% Idom_vect - 
-                    ( K_emigr_scalefact*K_emigr_coeffs[t_round,] + 
+                    ( K_emigr_baseline + K_emigr_coeffs[t_round,] + 
                         rep(K_death_rates_uk[t_round,],n_dim/n_age) )*Idom_vect +
                               diag_K_progr_fast*Lfdom_vect +
                               diag_K_progr_slow*Lsdom_vect -
                               k_recov_uk_scale*k_recov*Idom_vect)
       # R compartment
       dRdom_dt <- inflow_R_volume + as.numeric( K_age_sparse %*% Rdom_vect -
-                    (K_emigr_scalefact*K_emigr_coeffs[t_round,] + 
+                    (K_emigr_baseline + K_emigr_coeffs[t_round,] + 
                         rep(K_death_rates_uk[t_round,],n_dim/n_age) )*Rdom_vect + 
                     k_recov_uk_scale*k_recov*Idom_vect )
       }
@@ -2521,7 +2524,7 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
                                              list_data,
                                              flag_reshape,
                                              nonlin_flag=NA,
-                                             LLH_age_struct) {
+                                             LLH_age_struct=NA) {
   
   if (all(is.na(unlist(nonlin_flag)) )) { nonlin_flag <- joint_params$nonlin_flag }
   if (all(is.na(unlist(LLH_age_struct)) )) { LLH_age_struct <- joint_params$LLH_age_struct }
@@ -2810,7 +2813,7 @@ fcn_cap_fit_pars <- function(joint_params,list_mcmc_loop,list_int_mcmc,slowprogr
 
 fcn_mcmc_filename <- function(foldername,
                                  list_mcmc_loop,
-                                 joint_pars,
+                                 list_pars,
                                  list_foi_estimates=NA,
                                  filetype) {
   
@@ -2824,6 +2827,13 @@ fcn_mcmc_filename <- function(foldername,
                 names(priors$means$foi_cob),  
                 names(list_mcmc_loop$priors$means$foi_uk)))
   # print(all_par_names)
+  joint_pars <- list_pars$joint
+  
+  backgr_em_string <- with(joint_pars, paste0(",backgr. em. ", 
+            paste0(range(backgr_emig$year),collapse="-")," ",
+                fcn_shorten_geogr_names(fcn_print_name_vals(
+                unlist(lapply(list_pars$cntr_spec, function(x) x$K_emigr_baseline)),
+                btwn_name_val="",btwn_vars=","))) )
   
   full_filename <- with(list_mcmc_loop,
     paste0( foldername, # foldername,"foi_",foi_sel_opt,
@@ -2844,11 +2854,10 @@ fcn_mcmc_filename <- function(foldername,
     ifelse(list_mcmc_loop$l_covar$block_covar,
       "noFOIcovar","FOIcovar"),"_",
                  paste0("pre1975imm",unique(unlist(joint_pars$assumed_imm_flow))),
-                 with(joint_pars,ifelse(fast_emigr_pre2004_manual,
-                        paste0(",pre2004em",fast_emigr_pre2004_scalefact),"")),"_",
-                with(joint_pars,ifelse(fast_emigr_switch$truthval,
-                        paste0(",STemfrom",min(fast_emigr_switch$year),"scale",
-                          fast_emigr_switch$scale_value),"")),"_",
+                 # with(joint_pars,ifelse(fast_emigr_pre2004_manual,
+                 #        paste0(",pre2004em",fast_emigr_pre2004_scalefact),"")),"_",
+                with(joint_pars, ifelse(backgr_emig$truthval,
+                        backgr_em_string ,"")),  "_",
                 # ifelse(length(unique(joint_pars$vect_infness))==1,
                 #   "infUnif",",infAgedep"),"_",
                 # paste0("tSTem",joint_pars$fast_emigr_dur),
@@ -3117,28 +3126,24 @@ p <- df_plot %>%
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # PLOT JOINT FIT dynamics of total case number -------------------
 
-fcn_plot_time_trend_allcases <- function(list_par,list_singlerun) {
+fcn_plot_time_trend_allcases <- function(
+                                list_par,
+                                list_singlerun) {
 
   data_years <- unique(list_par$data$l_ets_plot_multi_cntr$India$df_ets_plot$year)
-  # caption_text <- with(list_par$joint,
-  #         paste0(fcn_print_hier_list(list_singlerun[fit_param_names]),
-  #           ifelse(fast_emigr_switch$truthval,
-  #         paste0("STemScaleBy",fast_emigr_switch$scale_value,
-  #               "from",min(fast_emigr_switch$year)),"")))
-  
   
   left_join(
-lapply(names(list_par$data$l_ets_plot_multi_cntr), 
-  function(x) list_singlerun$l_incid_age_tfrom_imm[[x]]$result %>% 
+  lapply(names(list_par$data$l_ets_plot_multi_cntr), 
+    function(x) list_singlerun$l_incid_age_tfrom_imm[[x]]$result %>% 
+      group_by(year) %>% 
+      summarise(eth=x,value=sum(value,na.rm=T)) %>% 
+      filter(year %in% data_years)) %>% 
+      bind_rows() %>% rename(simulated=value), 
+  lapply(names(list_par$data$l_ets_plot_multi_cntr), 
+    function(x) list_par$data$l_ets_plot_multi_cntr[[x]]$df_ets_plot %>% 
     group_by(year) %>% 
-    summarise(eth=x,value=sum(value,na.rm=T)) %>% 
-    filter(year %in% data_years)) %>% 
-    bind_rows() %>% rename(simulated=value), 
-lapply(names(list_par$data$l_ets_plot_multi_cntr), 
-  function(x) list_par$data$l_ets_plot_multi_cntr[[x]]$df_ets_plot %>% 
-  group_by(year) %>% 
-  summarise(eth=x,value=sum(value,na.rm=T))) %>% 
-  bind_rows() %>% rename(data=value)  
+    summarise(eth=x,value=sum(value,na.rm=T))) %>% 
+    bind_rows() %>% rename(data=value)  
     ) %>% # left_join end
   # mutate(ratio_modelist_par=simulated/data) %>%
 ggplot(aes(x=year)) + 
@@ -3150,8 +3155,10 @@ ggplot(aes(x=year)) +
   labs(caption = list_singlerun$fit_par_caption ) +
   ggtitle(label=paste0("LLH=",
     sum(round(unlist(lapply(list_singlerun$l_incid_age_tfrom_imm,`[[`,"LLH")) )) ), 
-          subtitle=fcn_print_hier_list(hier_list=lapply(
-                  list_singlerun$l_incid_age_tfrom_imm,`[[`,"LLH"),n_signif=5) ) +
+          subtitle=fcn_shorten_geogr_names(
+                    fcn_print_hier_list(hier_list=lapply(
+                      list_singlerun$l_incid_age_tfrom_imm,`[[`,"LLH"),
+                      n_signif=5)) ) +
   scale_x_continuous(breaks=seq.default(2006,2018,2)) +
   scale_y_continuous(limits=c(0,NA)) +
   theme_bw() + list_par$joint$standard_theme
@@ -3259,12 +3266,20 @@ ggplot(aes(x=year)) +
   geom_line(aes(y=data),color="red",linewidth=1/2,alpha=1/2,linetype="dashed") + 
   xlab("") + ylab("case number") + 
   labs(caption = list_single_run$fit_par_caption )  +
-  ggtitle(label = ifelse(grepl("age",sel_var),sel_var,"TSE ->"),
-          subtitle= paste0( "LLH=",
-          round(sum(unlist(lapply(
-            list_single_run$l_incid_age_tfrom_imm,`[[`,"LLH")))) ) ) +
+  ggtitle(label=ifelse(grepl("age",sel_var),sel_var,
+                  paste0("TSE (",list_params$joint$d_age,"-yr brackets)")),
+          subtitle=with(list(llh_vals=unlist(
+                lapply(list_single_run$l_incid_age_tfrom_imm, `[[`, "LLH"))), 
+                paste0(fcn_shorten_geogr_names(
+                      fcn_print_name_vals(x=round(llh_vals))),
+                      ", Σ=", round(sum(llh_vals))) ) ) +
   scale_x_continuous(breaks=seq.default(2006,2018,4)) +
   theme_bw() + list_params$joint$standard_theme
+
+      # paste0( "LLH=",
+      #    round(sum(unlist(lapply(
+      #      list_single_run$l_incid_age_tfrom_imm,`[[`,"LLH")))) ) 
+
 if (y_log) {p <- p + scale_y_log10()} else {
     p <- p + scale_y_continuous(limits=c(0,NA)) }
 
@@ -3715,6 +3730,13 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
                                   gsub("India","IND",subfold_name_pars)) ))
     subfold_name_pars <- gsub("foiuk.","uk",subfold_name_pars)
       
+    backgr_em_string <- with(joint_par,
+      paste0(",backgr. em. ",
+            paste0(range(backgr_emig$year),collapse="-")," ",
+                fcn_shorten_geogr_names(fcn_print_name_vals(
+                unlist(lapply(list_pars$cntr_spec, function(x) x$K_emigr_baseline)),
+                btwn_name_val="",btwn_vars=","))) )
+    
   list_mcmc_loop$param_subfolder <- with(joint_par,
        paste0( c( paste( c(subfold_name_pars,
                           ifelse(flag_imm_scaling,"inflowscale","")),
@@ -3728,9 +3750,7 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
                  paste0("pre1975imm",unique(unlist(joint_par$assumed_imm_flow))),
                  # (ifelse(fast_emigr_pre2004_manual, # joint_par,
                  #        paste0(",pre2004em",fast_emigr_pre2004_scalefact),"")),
-                (ifelse(fast_emigr_switch$truthval, # joint_par,
-                        paste0(",STemfrom",min(fast_emigr_switch$year),"scale",
-                          fast_emigr_switch$scale_value),"")) ),
+                ifelse(backgr_emig$truthval,backgr_em_string,"") ),
                 # ifelse(length(unique(joint_par$vect_infness))==1,
                 #   ",inf_unif",",inf_agedep"),
                 # paste0(",t_STem",joint_par$fast_emigr_dur) 
@@ -3739,6 +3759,13 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
 
   # parameter caption
   fixed_par_names_string <- fcn_print_name_vals(signif(unlist(list_mcmc_loop$fixed_param_vals),3))
+  
+  backgr_em_string <- with(joint_par, 
+    paste0(",backgr. em. ", 
+            paste0(range(backgr_emig$year),collapse="-")," ",
+                fcn_shorten_geogr_names(fcn_print_name_vals(
+                unlist(lapply(list_pars$cntr_spec, function(x) x$K_emigr_baseline)),
+                btwn_name_val="",btwn_vars=","))) )
   
   list_mcmc_loop$param_caption <- with(
     joint_par, 
@@ -3754,12 +3781,8 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
       paste0("\npre1975imm:",unique(unlist(assumed_imm_flow))),
       ifelse(fast_emigr_pre2004_manual,
               paste0(",pre2004em=",fast_emigr_pre2004_scalefact),""),
-      ifelse(fast_emigr_switch$truthval, # joint_par,
-              paste0(",STemfrom",min(fast_emigr_switch$year),"scale",
-                fast_emigr_switch$scale_value),""),
-      # ifelse(length(unique(joint_par$vect_infness))==1,
-      #             ",inf_unif",",inf_agedep"),
-      # paste0(",t_STem=",fast_emigr_dur) # joint_par,
+      ifelse(backgr_emig$truthval, # joint_par,
+              backgr_em_string ,""),
       )
       )
   
@@ -4230,11 +4253,49 @@ fcn_ets_reshape_plot <- function(sel_plot_var,
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### assign backgr emigr rates ------------------------
+
+  # c("India"=1e-3,
+  #   "Pakistan"=1e-3,
+  #   "Bangladesh"=1e-3,
+  #   "Sub_Saharan_Africa"=1e-3)
+
+fcn_assign_backgr_em_rates <- function(list_cntr_spec,
+                                      em_rate_vals) {
+  cntr_names <- names(list_cntr_spec)
+  list_cntr_spec <- lapply(
+    names(list_cntr_spec), function(x) {
+    list_cntr_spec[[x]]$K_emigr_baseline <- em_rate_vals[[x]];
+    list_cntr_spec[[x]] })
+    names(list_cntr_spec) <- cntr_names
+    
+    list_cntr_spec
+    }
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### assign immigr scaling ------------------------
+
+fcn_assign_immigr_scaling <- function(list_cntr_spec,joint_pars) {
+list_cntr_spec <- lapply(
+    names(list_cntr_spec), function(x) {
+    if (joint_pars$flag_imm_scaling) {
+      list_cntr_spec[[x]]$immigr_scaling <- l_params$data$immigr_scaling[[x]] } else {
+      list_cntr_spec[[x]]$immigr_scaling <- 1
+    }
+    list_cntr_spec[[x]] })
+  names(list_cntr_spec) <- joint_pars$cntr_names
+  list_cntr_spec
+  }
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### add caption string to l_fit_params ------------------------
 
 fcn_add_caption_l_fit_param <- function(list_fit_param,
-                                        joint_pars) {
+                                        list_pars) {
   
+  joint_pars <- list_pars$joint
   foi_opt <- joint_pars$l_foi_estimates$type
   
   par_edit_names <- gsub("_","", gsub("foi.cob.","cob_",
@@ -4251,10 +4312,16 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
     list_fit_param$fit_par_caption, perl=TRUE) )
   
    list_fit_param$fit_par_caption <- gsub("_",",",list_fit_param$fit_par_caption)
-   if (joint_pars$fast_emigr_switch$truthval) {
+   if (joint_pars$backgr_emig$truthval) {
+     backgr_em_string <- with(joint_pars,
+       paste0("backgr. em. ", 
+            paste0(range(backgr_emig$year),collapse="-")," ",
+                fcn_shorten_geogr_names(fcn_print_name_vals(
+                unlist(lapply(list_pars$cntr_spec, function(x) x$K_emigr_baseline)),
+                btwn_name_val="",btwn_vars=","))) )
+     
      list_fit_param$fit_par_caption <- paste0(list_fit_param$fit_par_caption,
-       "\nem. rate ",joint_pars$fast_emigr_switch$scale_value,"x, ",
-       paste0(range(joint_pars$fast_emigr_switch$year),collapse="-"))
+                          "\n",backgr_em_string)
    }
   # print(list_fit_param$fit_par_caption)
   
@@ -4277,19 +4344,23 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
 ### calc and plot fit for age structure of foreign born groups ------------------------
 
 fcn_calc_plot_age_distr_census <- function(list_single_run,
-                                          joint_pars,
-                                          l_ONS_data) {
+                                          list_pars,
+                                          l_ONS_data=NA,
+                                          plot_flag=F) {
 
+  if (all(is.na(l_ONS_data))) {l_ONS_data <- list_pars$data$l_ONS_data}
+  
 tic()
-df_tot_pop <- lapply(joint_pars$cntr_names, function(sel_eth) 
+df_tot_pop <- lapply(list_pars$joint$cntr_names, function(sel_eth) 
   fcn_single_run_joint_alg_dde_model(
   sel_eth = sel_eth,
-  fit_params = list_single_run[joint_pars$all_adj_params],
-  joint_pars = joint_pars,
-  list_cntr_spec_pars = l_params$cntr_spec)$df_tot_pop )
+  fit_params = list_single_run[list_pars$joint$all_adj_params],
+  joint_pars = list_pars$joint,
+  list_cntr_spec_pars = list_pars$cntr_spec)$df_tot_pop )
 toc()
-names(df_tot_pop) <- joint_pars$cntr_names
-
+names(df_tot_pop) <- list_pars$joint$cntr_names
+# joint_pars
+if (plot_flag) {
 p <- with(list(df_data=l_ONS_data$ons_2011_2021_eth_age %>%
   filter(year %in% c(2011,2021)) %>% mutate(type="data")),
 lapply(names(df_tot_pop), function(x) 
@@ -4301,13 +4372,14 @@ lapply(names(df_tot_pop), function(x)
 ggplot(aes(x=age,y=value,color=factor(year),group=year)) + 
   facet_wrap(~ethn,scale="free_y") + 
   geom_line(linewidth=1) + 
-  labs(color="year",caption=list_single_run$fit_par_caption) +
   geom_point(data=df_data) + 
   geom_line(data=df_data,linetype="dashed",alpha=1/2) +
   scale_x_continuous(breaks=(1:9)*10) +
-  theme_bw() + joint_pars$standard_theme )
+  labs(color="year",caption=list_single_run$fit_par_caption) +
+  theme_bw() + list_pars$joint$standard_theme )
 
 print(p)
+}
 
 return(df_tot_pop)
 

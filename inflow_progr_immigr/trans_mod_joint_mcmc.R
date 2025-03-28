@@ -98,7 +98,7 @@ if (T) {
   fcn_mcmc_filename(
       foldername = l_mcmc_loop$folder_path,
       list_mcmc_loop=l_mcmc_loop,
-      joint_pars=l_params$joint,
+      list_pars=l_params,
       filetype="csv") %>%
     write_csv(x=l_mcmc_loop$df_mcmc_params )
 }

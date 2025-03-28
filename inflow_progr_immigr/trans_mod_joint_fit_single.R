@@ -27,14 +27,14 @@ source("inflow_progr_immigr/functions/create_param_lists.R")
 # assign fitting params manually
 if (F) {
 l_singlerun_params <- fcn_add_caption_l_fit_param(
-    joint_pars = l_params$joint,
+    list_pars = l_params,
     list_fit_param = create_named_fit_param_list(
       par_vals = with(l_params$joint$fixed_param_vals,
       c(0.3,0.2, # "p_F", "sigma_F",
         slowprogr_baseval, 0.2, # "slowprogr_baseval", "slow_progr_expdep"
         k_recov, k_TB_death,  # 
         c(0.01,0.01,0.01,0.01), # FoI_UK
-        c(0.1,0.1,0.085,0.1) ) ), # FoI_CoB,
+        c(0.1,0.1,0.085,0.1)*1.2 ) ), # FoI_CoB,
       par_names = l_params$joint$all_adj_params,
       cntr_names=names(l_params$cntr_spec) ) )
 }
@@ -106,8 +106,8 @@ fcn_plot_dyn_panels_age_tse(
 # plot prevalence in CoB for given years
 
 fcn_plot_preval_dyn(
-  list_par = l_params,
-  list_single_run = l_singlerun_params)
+  list_par=l_params,
+  list_single_run=l_singlerun_params)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -116,10 +116,14 @@ fcn_plot_preval_dyn(
 l_singlerun_params$df_tot_pop <- fcn_calc_plot_age_distr_census(
                       list_single_run = l_singlerun_params,
                       joint_pars = l_params$joint,
-                      l_ONS_data = l_params$data$l_ONS_data)
+                      l_ONS_data = l_params$data$l_ONS_data,
+                      plot_flag=T)
 
-# "output/inflow_progr_immigr/manual_fits/demogr/pop_age_distr_census_yrs_3xemigr_1995_2018.pdf" %>%
-# ggsave(width=44,height=22,units="cm")
+# paste0("output/inflow_progr_immigr/manual_fits/demogr/pop_age_distr_",
+#       fcn_shorten_geogr_names(fcn_print_name_vals(
+#           unlist(lapply(l_params$cntr_spec, function(x)
+#           x$K_emigr_baseline)),btwn_name_val="",btwn_vars="," )),".pdf") %>%
+#    ggsave(width=44,height=22,units="cm")
 
 
 ########################## ########################## ##########################
@@ -187,8 +191,9 @@ toc()
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # prevalence for all variables
 lapply(1:5, function(x) {
-  splits <- fcn_split_matrix_vert(mat=l_singlerun_params$l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol,
-                          n_split=l_params$joint$n_age)
+  splits <- fcn_split_matrix_vert(
+    mat=l_singlerun_params$l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol,
+    n_split=l_params$joint$n_age)
   (splits[[x]]/Reduce("+", splits)) %>% data.frame() %>%
     mutate(varname=l_params$joint$var_types[[x]],year=1950:2020)} ) %>%
   bind_rows() %>%
@@ -262,7 +267,7 @@ if (T) {
 # w/ vs w/o UK infections
 
 local({
-  sel_var=c("n_tse","age")[2]
+  sel_var=c("n_tse","age")[1]
   sel_yrs <- c(2006,2008,2010,2012:2018)
   save_flag=F
   
@@ -292,12 +297,7 @@ ggplot(aes(x=get(sel_var),y=value)) +
         filter(year %in% sel_yrs),
       color="black",alpha=1/2) +
     xlab(ifelse(grepl("age",sel_var),sel_var,"t-since-entry")) + ylab("# cases") + 
-    labs(caption = with(l_params$joint,
-          paste0(fcn_print_hier_list( # ",\nfast emigr dur=",fast_emigr_dur,
-            l_singlerun_params[fit_param_names]),",\n",
-    ifelse(fast_emigr_switch$truthval,
-      paste0("STemScaleBy",fast_emigr_switch$scale_value,
-            "from",min(fast_emigr_switch$year)),"")) ) ) +
+    labs(caption = l_singlerun_params$fit_par_caption ) +
     theme_bw() + l_params$joint$standard_theme + 
     theme(legend.position="top",legend.title=element_blank())
 if (grepl("age",sel_var)) { p <- p + scale_x_discrete(breaks=show_every_nth(n=6))}
@@ -418,12 +418,7 @@ ggplot(aes(x=year,y=prop_uk_acq,group = n_tse,color=factor(n_tse))) +
   labs(color="") + # scale_y_log10() +
   # ggtitle("proportion of UK-acquired (of total)") +
   xlab("") + ylab("proportion of UK-acquired cases") + # ratio/
-  labs(caption = with(l_params$joint,
-    paste0(fcn_print_hier_list(
-          l_singlerun_params[fit_param_names]),
-    ifelse(fast_emigr_switch$truthval,
-      paste0("STemScaleBy",fast_emigr_switch$scale_value,
-        "from",min(fast_emigr_switch$year)),""))) ) +
+  labs(caption = l_singlerun_params$fit_par_caption ) +
   theme_bw() + l_params$joint$standard_theme + 
   theme(legend.position="top")
 # SAVE
@@ -431,6 +426,13 @@ if (save_flag[["plot"]]) {
   with(l_singlerun_params, 
        paste0(full_path,"foi_comp/","uk_inf_prop_tot.pdf",collapse="")) %>%
     ggsave(width=44,height=22,units="cm") }
+
+# with(l_params$joint,
+#     paste0(fcn_print_hier_list(
+#           l_singlerun_params[fit_param_names]),
+#     ifelse(backgr_emig$truthval,
+#       paste0("STemScaleBy",backgr_emig$scale_value,
+#         "from",min(backgr_emig$year)),"")))
 
 # SAVE csv
 # by ethnicity
@@ -463,7 +465,7 @@ p
 # PLOT LLH diff by year-eth, TSE on x-axis
 
 local({
-  save_flag=T; plot_flag=T; flag_diff_plot=T
+  save_flag=F; plot_flag=T; flag_diff_plot=T
   sel_var <- c("n_tse","age")[2]
 
   df_llh <- left_join(

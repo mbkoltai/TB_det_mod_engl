@@ -46,8 +46,38 @@ joint_params$standard_theme <- theme( # for publ plots
   joint_params$n_init_infect <- 1e3
   # scale up to account for immigr from other countries?
   joint_params$flag_imm_scaling <- F
-  if (joint_params$flag_imm_scaling) { joint_params$scale_start_yr <- 2000 }
-  joint_params$age_rep_struct <- c(6,rep(4,6),6)
+  if (joint_params$flag_imm_scaling) {
+    
+  joint_params$scale_start_yr <- 2000 
+  # load data
+  l_input$immigr_scaling <- lapply(joint_params$cntr_names, function(x)
+    (read_csv(
+      file="data/demogr_migration_data/immigr_other_cntrs_scaling.csv") %>%
+    mutate(Ethnicity=ifelse(grepl("Sahara",Ethnicity),
+                grep("Sahara",joint_params$cntr_names,value=T),Ethnicity)) %>%
+    filter(Ethnicity %in% joint_params$cntr_names) %>%
+    rowwise() %>%
+    mutate(
+    age_min = case_when( str_detect(agegroup, "under") ~ 0,  # "Aged 14 years and under" -> min = 0
+      TRUE ~ as.numeric(str_extract(agegroup, "\\d+"))    ),   # Extract first number
+    age_max = case_when(
+      str_detect(agegroup,"over") ~ 90,  # "Aged 75 years and over" -> max = 90
+      str_detect(agegroup,"under") ~ 15,
+      TRUE ~ as.numeric(unlist(str_extract_all(agegroup,"\\d+"))[2])+1)) %>% # Extract 2nd number 
+    uncount(weights=age_max-age_min) %>%
+    group_by(Ethnicity,agegroup) %>%
+    mutate(age=seq(from=unique(age_min),by=1,length.out=n())) %>%
+    ungroup() %>%
+    mutate(age_br=ceiling((age+1)/2)) %>%
+    group_by(Ethnicity,age_br) %>%
+    summarise(value=mean(scaling_fact)) %>%
+      filter(Ethnicity %in% x))$value )
+  
+  names(l_input$immigr_scaling) <- joint_params$cntr_names
+    message("scaling up immigration numbers (bc of immigr. from other countries)")
+
+  }
+  # joint_params$age_rep_struct <- c(6,rep(4,6),6)
   # years after immigration during which there is fast emigration
   # joint_params$fast_emigr_dur <- 7.5
   
@@ -59,19 +89,12 @@ joint_params$standard_theme <- theme( # for publ plots
     Bangladesh="grad", # "grad_buildup"
     Sub_Saharan_Africa="grad")
   
-  joint_params$fast_emigr_pre2004_manual <- F
-  if (joint_params$fast_emigr_pre2004_manual) {
-        joint_params$fast_emigr_pre2004_scalefact <- 1/5
-        joint_params$migr_journ_data_start_yr <- 2004
-    }
+  # joint_params$fast_emigr_pre2004_manual <- F
+  # if (joint_params$fast_emigr_pre2004_manual) {
+  #       joint_params$fast_emigr_pre2004_scalefact <- 1/5
+  #       joint_params$migr_journ_data_start_yr <- 2004
+  #   }
   # joint_params$LT_emigr <- 2 # if set to 2 -> no LT emigration
-  
-# scaling emigration rates
-joint_params$fast_emigr_switch$truthval <- T
-if (joint_params$fast_emigr_switch$truthval) {
-  joint_params$fast_emigr_switch$year <- 2000:2010
-  joint_params$fast_emigr_switch$scale_value <- 2
-}
   
   # DDE (discrete model) parameters
   joint_params$t_step_CoB <- 1/2
@@ -166,7 +189,7 @@ names(l_input$l_ets_plot_multi_cntr) <- c("India","Pakistan",
 #   group_by(n_tse,country) %>%
 #   summarise(value=sum(value,na.rm=T)) %>%
 # ggplot(aes(x=n_tse,y=value,group=1)) + facet_wrap(~country) +
-#   geom_line() + theme_bw() + l_params$joint$standard_theme
+#   geom_line() + theme_bw() + joint_params$standard_theme
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -442,7 +465,7 @@ l_input$l_cont_matr$immigrs <- with(l_input,
     filter(grepl(x,ethn)))$value)*sum(l_ONS_data$EW_2021_2yr_age_res$value)/
             sum( (l_ONS_data$ons_2021_ethn_age %>% 
                 filter(grepl(x,ethn)))$value)  )  )
-names(l_input$l_cont_matr$immigrs) <- names(l_cntr_spec_params)
+names(l_input$l_cont_matr$immigrs) <- joint_params$cntr_names
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -533,7 +556,7 @@ if (F) {
   mutate(region=gsub("_","-",ifelse(grepl("SUB-SAHARAN",region),
           "Sub_Saharan_Africa",region)),
         source_type=ifelse(grepl("IPS",name),"IPS",name)) %>%
-  filter(region %in% gsub("_","-",names(l_cntr_spec_params))) %>%
+  filter(region %in% gsub("_","-",joint_params$cntr_names)) %>%
   mutate(source_type=gsub("MigrantJ","Migrant Journey",source_type)) %>%
 ggplot(aes(x=year,y=value/1e3,color=source_type,group=name)) + # 
     facet_wrap(~region,scales="free") + geom_line() + geom_point() + 
@@ -718,6 +741,7 @@ mm <- bind_rows(mxF %>%
 
 # dim(l_cntr_spec_params$India$m_CoB_deaths_by_age) # 71 36
 for (sel_eth in names(list_cntr_spec_par)) {
+
 list_cntr_spec_par[[sel_eth]]$m_CoB_deaths_by_age <- (left_join(
     mm %>% select(country,year,sex,age_yr,value) %>%
       rename(mort_rate=value),
@@ -748,6 +772,12 @@ rm(sel_eth)
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# scaling up immigration flows to account for immigr of given
+# ethnicity from countries other than main country
+
+  list_cntr_spec_par <- fcn_assign_immigr_scaling(list_cntr_spec = list_cntr_spec_par,
+                            joint_pars = joint_params)
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # population in 1950
 
@@ -909,7 +939,7 @@ if (F) {
 # plot compare Migr Journ to currently used inflows (that didnt have asylum)
 local({
   sel_eth="Sub_Saharan_Africa"
-plot(1950:2020, rowSums(l_cntr_spec_params[[sel_eth]]$m_inflow_total_volumes),
+plot(1950:2020, rowSums(list_cntr_spec_par[[sel_eth]]$m_inflow_total_volumes),
   type="b",ylab="visas issued",ylim=c(0,1e5))
 lines(2004:2020, (l_input$migr_journ[[sel_eth]] %>% 
     filter(year_issued<=2020) %>%
@@ -1058,12 +1088,12 @@ for (t_k in 1:with(joint_params,sim_end_yr-imm_flow_sim_start_yr+1)) {
   t_yr <- joint_params$imm_flow_sim_start_yr+t_k-1
   t_yr_eff <- with(joint_params, ifelse(t_yr<migr_journ_start_year,
                     migr_journ_start_year,
-                    ifelse(t_yr>max(l_input$re_emigr_coeffs$India$year_issued),
-                            max(l_input$re_emigr_coeffs$India$year_issued),t_yr)))
+                    ifelse(t_yr>max(l_input$re_emigr_coeffs[[k_cntr]]$year_issued),
+                            max(l_input$re_emigr_coeffs[[k_cntr]]$year_issued),t_yr)))
   m_coeff[t_k,] <- unlist(with(joint_params,
     lapply((1:(max_t_fromimmigr/d_age)), function(tse)
-      with(list(df_par=l_input$re_emigr_coeffs$India %>%
-                    filter(visa_cat %in% "Family" & 
+      with(list(df_par=l_input$re_emigr_coeffs[[k_cntr]] %>%
+                    filter(visa_cat %in% k_visa & 
                            year_issued %in% t_yr_eff)),
     rep(df_par$alpha*exp(-df_par$beta*(tse*d_age-1)),n_age) )) ))
     ll[[k_cntr]][[k_visa]] <- m_coeff
@@ -1128,6 +1158,16 @@ ggplot(aes(x=year,group=year_issued)) + # ,y=y_val,color=name
   theme_bw() + joint_CoB_UK_params$standard_theme
 }
 
+# adding backgr emigration rates
+joint_params$backgr_emig$truthval <- T
+if (joint_params$backgr_emig$truthval) {
+  joint_params$backgr_emig$year <- 2000:2010
+  list_cntr_spec_par <- fcn_assign_backgr_em_rates(
+              list_cntr_spec=list_cntr_spec_par,
+              em_rate_vals=c("India"=1e-3, "Pakistan"=1e-3,
+                            "Bangladesh"=1e-3,"Sub_Saharan_Africa"=1e-3))
+}
+
 # order cntr spec list elements by type and alphabet.ly
 list_cntr_spec_par <- lapply(list_cntr_spec_par, 
   function(sublist) {
@@ -1146,11 +1186,11 @@ l_params <- list("data"=l_input,
 rm(joint_params,list_cntr_spec_par,l_input)
 
 # shld infections be nonlin generated in the UK
-l_params$joint$nonlin_flag <- list(CoB=T,UK=T)
+joint_params$nonlin_flag <- list(CoB=T,UK=T)
 
 # census years 
-l_params$joint$census_years <- c(2011,2021)
-l_params$joint$LLH_age_struct <- list(calc=T,LLH=T)
+joint_params$census_years <- c(2011,2021)
+joint_params$LLH_age_struct <- list(calc=T,LLH=T)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
