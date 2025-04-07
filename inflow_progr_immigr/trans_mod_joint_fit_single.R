@@ -30,11 +30,11 @@ l_singlerun_params <- fcn_add_caption_l_fit_param(
     list_pars = l_params,
     list_fit_param = create_named_fit_param_list(
       par_vals = with(l_params$joint$fixed_param_vals,
-      c(0.3,0.2, # "p_F", "sigma_F",
-        slowprogr_baseval, 0.2, # "slowprogr_baseval", "slow_progr_expdep"
+      c(0.174,0.126, # "p_F", "sigma_F",
+        slowprogr_baseval, 0.189, # "slowprogr_baseval", "slow_progr_expdep"
         k_recov, k_TB_death,  # 
-        c(0.01,0.01,0.01,0.01), # FoI_UK
-        c(0.1,0.1,0.085,0.1)*1.2 ) ), # FoI_CoB,
+        c(0.0191,0.0138,0.03,0.00378), # FoI_UK
+        c(0.139,0.149,0.135,0.169) ) ), # FoI_CoB,
       par_names = l_params$joint$all_adj_params,
       cntr_names=names(l_params$cntr_spec) ) )
 }
@@ -43,10 +43,9 @@ l_singlerun_params <- fcn_add_caption_l_fit_param(
 if (F) {
   l_singlerun_params <- fcn_assign_single_paramvect_from_mcmc(
     datafr_mcmc = l_mcmc_loop$df_mcmc_params, 
-    joint_param = l_params$joint,
-    cntr_names = names(l_params$cntr_spec),
+    list_par=l_params,
     sel_opt=list("type"=c("last_n","range")[1],
-                  "n_sel"=20))
+                  "n_sel"=100))
 }
 # %>% mutate(across(contains("uk"), ~ 0)), 
 
@@ -60,8 +59,7 @@ l_singlerun_params$l_incid_age_tfrom_imm <- fcn_calc_joint_params_all_groups(
   list_cntr_spec_params=l_params$cntr_spec,
   list_data=l_params$data, # l_ets_truncated,
   flag_reshape=T,
-  nonlin_flag=list(CoB=T,UK=T),
-  LLH_age_struct=list(calc=T,LLH=F))
+  LLH_age_struct=list(calc=F,LLH=F))
 toc()
 
 ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -83,15 +81,11 @@ unlist(lapply(l_singlerun_params$l_incid_age_tfrom_imm, `[[`, "LLH")) %>% sum()
 
 fcn_plot_time_trend_allcases(
   list_par=l_params,
-  list_singlerun=l_singlerun_params)
+  list_singlerun=l_singlerun_params,
+  save_flag=T)
 
-if (F) {
-    paste0(l_singlerun_params$full_path,"n_case_all_sim_ETS.pdf") %>%
-      ggsave(width=33,height=22,units="cm")
-  }
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # TSE or age-groups separately, dynamics by year
 
 fcn_plot_dyn_panels_age_tse(
@@ -99,7 +93,7 @@ fcn_plot_dyn_panels_age_tse(
   list_single_run=l_singlerun_params,
   list_params=l_params,
   sel_var_plot_max=14,
-  save_flag=F)
+  save_flag=T)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -107,7 +101,8 @@ fcn_plot_dyn_panels_age_tse(
 
 fcn_plot_preval_dyn(
   list_par=l_params,
-  list_single_run=l_singlerun_params)
+  list_single_run=l_singlerun_params,
+  save_flag=T)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -115,7 +110,7 @@ fcn_plot_preval_dyn(
 
 l_singlerun_params$df_tot_pop <- fcn_calc_plot_age_distr_census(
                       list_single_run = l_singlerun_params,
-                      joint_pars = l_params$joint,
+                      list_pars=l_params,
                       l_ONS_data = l_params$data$l_ONS_data,
                       plot_flag=T)
 

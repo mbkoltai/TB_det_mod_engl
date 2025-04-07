@@ -1,6 +1,6 @@
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # load main functions
-load(file="inflow_progr_immigr/inputs.Rdata")
+load(file="inflow_progr_immigr/l_params.Rdata")
 # source("inflow_progr_immigr/functions/main_fcns.R")
 source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 options(dplyr.summarise.inform=FALSE)
@@ -8,7 +8,7 @@ options(dplyr.summarise.inform=FALSE)
 # # CMD LINE ARGS
 # nohup Rscript --vanilla trans_mod_mcmc_terminal.R \
 # niter=100 \
-# mcmc_type=1 cov_matr_preload=0 cob_model_nonlin=1 \
+# mcmc_type=1 cov_matr_preload=0 \
 # inflow_IND=3 inflow_PAK=3 inflow_BGD=3 inflow_SSA=3 \
 # p_F_FIT_ON=1 sigma_F_FIT_ON=1 slow_progr_expdep_FIT_ON=1 \
 # foi_uk_FIT_ON=1 foi_cob_FIT_ON=1 \
@@ -16,8 +16,10 @@ options(dplyr.summarise.inform=FALSE)
 # foi_IND=1e-3 foi_PAK=1e-3 foi_BGD=1e-3 foi_SSA=1e-3 \
 # foi_uk_IND=1e-3 foi_uk_PAK=1e-3 foi_uk_BGD=1e-3 foi_uk_SSA=1e-3 \
 # slowprogr_baseval=1e-6 k_recov=0.5 k_TB_death=0 \
-# fast_emigr_dur=10 \
-# k_recov_uk_scale=4
+# nonlin_flag_CoB=1 nonlin_flag_UK=1
+# backgr_emig_truthval=1 backgr_emig_start_yr=2014 backgr_emig_start_age_gr=8
+# backgr_emig_IND=0.08 backgr_emig_PAK=0 backgr_emig_BGD=0 backgr_emig_SSA=0
+# imm_scaling_truthval=0 imm_scaling_start_yr=2000
 # foi_sel_opt=1 \
 # slowprogrexpdep_uplim=0.5 p_F_uplim=1 \
 # rel_step_size=1e-3 \
@@ -25,7 +27,7 @@ options(dplyr.summarise.inform=FALSE)
 # covar_use_flag=1 covar_start=100 covar_def_weight=0.01 \
 # use_trunc_distrib=1 \
 # adapt_start=3 adapt_epsilon=1e-4 adapt_max_scaling=10 \
-# print_freq_every_nth_acc=1 print_freq_every_nth_all_iter=10 \
+# print_freq_every_nth_acc=1 print_freq_every_nth_all=10 \
 # flag_init_cond=0 flag_init_cond_corr=0 \
 # print_flags_acc=1 print_flags_rej=1 > \
 # output/inflow_progr_immigr/mcmc/logs/nonlin_test.log 2>&1 &
@@ -92,44 +94,61 @@ print(init_guess)
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # ASSIGN FIXED PARAMS
 # FOIs
-if (any( grepl("foi", names(joint_CoB_UK_params$fixed_param_vals) ) )) {
-    joint_CoB_UK_params$fixed_param_vals$foi_cob <- as.list(
+if (any( grepl("foi", names(l_params$joint$fixed_param_vals) ) )) {
+    l_params$joint$fixed_param_vals$foi_cob <- as.list(
                                   as.numeric(init_guess[grepl("foi",names(init_guess))]))
-    names(joint_CoB_UK_params$fixed_param_vals$foi_cob) <- names(l_cntr_spec_params)
+    names(l_params$joint$fixed_param_vals$foi_cob) <- names(l_params$cntr_spec)
 }
 
 
 # others
-non_foi_pars <- grep("foi",names(joint_CoB_UK_params$fixed_param_vals),value=T,invert = T)
-joint_CoB_UK_params$fixed_param_vals[non_foi_pars] = as.list(init_guess[non_foi_pars])
+non_foi_pars <- grep("foi",names(l_params$joint$fixed_param_vals),value=T,invert = T)
+l_params$joint$fixed_param_vals[non_foi_pars] <- as.list(init_guess[non_foi_pars])
 rm(non_foi_pars)
 
 print("fixed param:")
-print(unlist(joint_CoB_UK_params$fixed_param_vals))
+print(unlist(l_params$joint$fixed_param_vals))
 
-# emigration rates before 2004 same?
-if ("fast_emigr_pre2004_manual" %in% names(command_arg_vals)) {
-  joint_CoB_UK_params$fast_emigr_pre2004_manual <- (
-            command_arg_vals[["fast_emigr_pre2004_manual"]]==1)
-if ("fast_emigr_pre2004_scalefact" %in% names(command_arg_vals)) {
-  joint_CoB_UK_params$fast_emigr_pre2004_scalefact <- 
-    command_arg_vals[["fast_emigr_pre2004_scalefact"]]
-  }
-} else {
-  joint_CoB_UK_params$fast_emigr_pre2004_manual=F
+# shld the model be linear or nonlin in CoB and in UK?
+l_params$joint$nonlin_flag$CoB <- (command_arg_vals[["nonlin_flag_CoB"]]==1)
+l_params$joint$nonlin_flag$UK <- (command_arg_vals[["nonlin_flag_UK"]]==1)
+
+# background emigration rate
+# background emigr rates: if, when, from what age
+if ( any(grepl("backgr_emig_truthval",names(command_arg_vals))) ) {
+l_params$joint$backgr_emig$truthval <- (command_arg_vals[["backgr_emig_truthval"]]==1)
+
+# backgr emigr rates
+if (l_params$joint$backgr_emig$truthval){
   
+  l_params$joint$backgr_emig[c("year","start_age_gr")] <- list(
+                            command_arg_vals[["backgr_emig_start_yr"]]:2020, 
+                            command_arg_vals[["backgr_emig_start_age_gr"]]) # 6
+l_params$cntr_spec <- fcn_assign_backgr_em_rates(
+              list_pars = l_params,
+              em_rate_vals=c("India"=command_arg_vals[["backgr_emig_IND"]], # 8e-2,
+                            "Pakistan"=command_arg_vals[["backgr_emig_PAK"]], # 1e-3,
+                            "Bangladesh"=command_arg_vals[["backgr_emig_BGD"]],
+                            "Sub_Saharan_Africa"=command_arg_vals[["backgr_emig_SSA"]])) # 1e-3
+}
 }
 
-# emigr scaling
-joint_CoB_UK_params$fast_emigr_switch$truthval <- (command_arg_vals[["fast_em_sw_T_F"]]==1 )
-joint_CoB_UK_params$fast_emigr_switch$year <- command_arg_vals[["fast_em_sw_start"]]:
-                                              command_arg_vals[["fast_em_sw_end"]]
-joint_CoB_UK_params$fast_emigr_switch$scale_value <- command_arg_vals[["fast_em_sw_scale"]]
-
-print((joint_CoB_UK_params$fast_emigr_switch))
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# immigration scale-up
+if ( any(grepl("imm_scaling_truthval",names(command_arg_vals))) ) {
+l_params$joint$flag_imm_scaling$truthval <- (command_arg_vals[["imm_scaling_truthval"]]==1)
+if (l_params$joint$flag_imm_scaling$truthval) {
+l_params$joint$flag_imm_scaling$start_yr <- command_arg_vals[["imm_scaling_start_yr"]]
+l_params$cntr_spec <- fcn_assign_immigr_scaling(
+                        list_cntr_spec = l_params$cntr_spec,
+                        joint_pars = l_params$joint)
+}
+}
 
 # scaling of recovery of infect symptom cases in UK (compared to CoB)
-joint_CoB_UK_params$fixed_param_vals$k_recov_uk_scale <- command_arg_vals[["k_recov_uk_scale"]]
+if ( any(grepl("k_recov_uk_scale",names(command_arg_vals))) ) {
+l_params$joint$fixed_param_vals$k_recov_uk_scale <- command_arg_vals[["k_recov_uk_scale"]]
+}
 
 # total inflows before 1975: *same* as in 1975, *zero*, or *gradually increasing*
 # from starting point of (England simul) 
@@ -141,30 +160,30 @@ for (k_inflow in paste0("inflow_", c("IND","PAK", "BGD", "SSA") ) ) {
     
     cntr_name <- c("IND"="India","PAK"="Pakistan",
                    "BGD"="Bangladesh","SSA"="Sub_Saharan_Africa")[[gsub("inflow_","",k_inflow)]]
-    l_cntr_spec_params[[cntr_name]]$m_inflow_total_volumes <- fcn_linear_interp_matrix(
-      mat=l_cntr_spec_params[[cntr_name]]$m_inflow_total_volumes,
-      n=with(joint_CoB_UK_params,min(all_immigr_sources$year)-imm_flow_sim_start_yr)+1,
+    l_params$cntr_spec[[cntr_name]]$m_inflow_total_volumes <- fcn_linear_interp_matrix(
+      mat=l_params$cntr_spec[[cntr_name]]$m_inflow_total_volumes,
+      n=with(l_params$joint,min(all_immigr_sources$year)-imm_flow_sim_start_yr)+1,
       type=inflow_types[command_arg_vals[[k_inflow]]])
    # name
-    l_cntr_spec_params[[cntr_name]]$assumed_imm_flow <- inflow_types[command_arg_vals[[k_inflow]]]
+    l_params$cntr_spec[[cntr_name]]$assumed_imm_flow <- inflow_types[command_arg_vals[[k_inflow]]]
     
-    print(round(rowSums(l_cntr_spec_params[[cntr_name]]$m_inflow_total_volumes)))
+    print(round(rowSums(l_params$cntr_spec[[cntr_name]]$m_inflow_total_volumes)))
   }
   
 }
 
-joint_CoB_UK_params$assumed_imm_flow <- lapply(l_cntr_spec_params, `[[`, "assumed_imm_flow")
+l_params$joint$assumed_imm_flow <- lapply(l_params$cntr_spec, `[[`, "assumed_imm_flow")
 
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 
 ### PRINT
-print("fixed_param_vals: "); print(joint_CoB_UK_params$fixed_param_vals)
+print("fixed_param_vals: "); print(l_params$joint$fixed_param_vals)
 
-print("fit_param_names: "); print(joint_CoB_UK_params$fit_param_names)
+print("fit_param_names: "); print(l_params$joint$fit_param_names)
 
 print("fit param init values:")
-print(init_guess[grep(paste0(c(joint_CoB_UK_params$fit_param_names),collapse="|"),
+print(init_guess[grep(paste0(c(l_params$joint$fit_param_names),collapse="|"),
                       names(init_guess),value=T)])
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -178,10 +197,10 @@ if (hasName(name="truncate_ETS_data",command_arg_vals)){
                       command_arg_vals[["truncate_by_age_ntsince"]]], 
         n_t_since=c(NA,command_arg_vals[["truncate_index"]])[
                       command_arg_vals[["truncate_by_age_ntsince"]]],
-                list_ets=l_data$l_ets_plot_multi_cntr)
+                list_ets=l_params$data$l_ets_plot_multi_cntr)
   }
 } else {
-  l_ets_data <- l_data$l_ets_plot_multi_cntr
+  l_ets_data <- l_params$data$l_ets_plot_multi_cntr
 }
 
 
@@ -189,22 +208,22 @@ if (hasName(name="truncate_ETS_data",command_arg_vals)){
 # variable infectiousness by age
 if ("vect_inf_agedep" %in% names(command_arg_vals)) {
 if (command_arg_vals[["vect_inf_agedep"]]==1) {
-joint_CoB_UK_params$vect_infness <- with(list(
-  xval=0:(joint_CoB_UK_params$n_age-1), 
+l_params$joint$vect_infness <- with(list(
+  xval=0:(l_params$joint$n_age-1), 
   ymin=command_arg_vals[["vect_inf_ymin"]], # 1/20
   x_half=command_arg_vals[["vect_inf_x_half"]], # 8,
   k=command_arg_vals[["vect_inf_k"]]), # , #4
   ymin + (1-ymin)*((max(xval)^k+x_half^k)/max(xval)^k)*(xval^k)/(xval^k+x_half^k))
 } else {
-    joint_CoB_UK_params$vect_infness <- rep(1,joint_CoB_UK_params$n_age) 
+    l_params$joint$vect_infness <- rep(1,l_params$joint$n_age) 
       }
   } else {
-    joint_CoB_UK_params$vect_infness <- rep(1,joint_CoB_UK_params$n_age) 
+    l_params$joint$vect_infness <- rep(1,l_params$joint$n_age) 
 }
 
 # START MCMC
 if (T) {
-  init_guess_means <- init_guess[grep(paste0(c(joint_CoB_UK_params$fit_param_names),collapse="|"),
+  init_guess_means <- init_guess[grep(paste0(c(l_params$joint$fit_param_names),collapse="|"),
                       names(init_guess),value=T)]
   print("prior means:")
   print(init_guess_means)
@@ -215,9 +234,9 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     type=c("manual","last_mcmc")[command_arg_vals[["mcmc_type"]] ],
     df_mcmc = NA,
     prior_means=init_guess_means,
-    joint_params = joint_CoB_UK_params,
+    joint_params = l_params$joint,
     folder_path = "output/inflow_progr_immigr/mcmc/",
-    cntr_names = names(l_cntr_spec_params),
+    cntr_names = names(l_params$cntr_spec),
     lower_lim_pars=NA,
     upper_lim_pars=c("p_F"=command_arg_vals[["p_F_uplim"]],
                       "slow_progr_expdep"=command_arg_vals[["slowprogrexpdep_uplim"]] ), 
@@ -238,14 +257,6 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
 		        "start"=command_arg_vals[["adapt_start"]],
     		    "max_scaling"=command_arg_vals[["adapt_max_scaling"]]))
 
-# infections in CoB: modelled linearly or nonlin?
-if ( any(grepl("cob_model_nonlin",names(command_arg_vals))) ) {
-  if (command_arg_vals[["cob_model_nonlin"]]==1) {
-  joint_CoB_UK_params$uk_nonlin_flag=T} else {
-    joint_CoB_UK_params$uk_nonlin_flag=F
-  }
-}
-
 
 # preload covariance matrix
 if ( any(grepl("cov_matr_preload",names(command_arg_vals))) ) {
@@ -257,18 +268,18 @@ if (command_arg_vals[["cov_matr_preload"]]==1) {
 }
 }
 
-# emigration rates consistent with global settings
-if ( any(grepl("fast_emigr_dur",names(command_arg_vals))) ) {
-joint_CoB_UK_params$fast_emigr_dur <- command_arg_vals[["fast_emigr_dur"]]
-}
+# # emigration rates consistent with global settings
+# if ( any(grepl("fast_emigr_dur",names(command_arg_vals))) ) {
+# l_params$joint$fast_emigr_dur <- command_arg_vals[["fast_emigr_dur"]]
+# }
+# 
+# l_params$cntr_spec <- fcn_check_set_fast_emigr_matr(
+#   joint_pars = l_params$joint,
+#   l_cntr_spec = l_params$cntr_spec)
 
-l_cntr_spec_params <- fcn_check_set_fast_emigr_matr(
-  joint_pars = joint_CoB_UK_params,
-  l_cntr_spec = l_cntr_spec_params)
 
-
-print("joint_CoB_UK_params$fast_emigr_dur:")
-print(joint_CoB_UK_params$fast_emigr_dur)
+# print("l_params$joint$fast_emigr_dur:")
+# print(l_params$joint$fast_emigr_dur)
 # message("l_mcmc_loop created")
 print("l_mcmc_loop$l_covar$block_covar:")
 print(l_mcmc_loop$l_covar$block_covar)
@@ -294,12 +305,12 @@ print(unlist(l_mcmc_loop$priors$SD))
 # RUN
 df_mcmc_params <- fcn_run_mcmc(
         list_mcmc_params = l_mcmc_loop,
-        joint_params = joint_CoB_UK_params,
+        joint_params = l_params$joint,
 		# !!!! FULL DATASET OR TRUNCATED?
-        list_data=l_data,
-        list_cntr_spec=l_cntr_spec_params,
+        list_data=l_params$data,
+        list_cntr_spec=l_params$cntr_spec,
 		print_freq_every_nth = c(command_arg_vals[["print_freq_every_nth_acc"]],
-                           command_arg_vals[["print_freq_every_nth_all_iter"]]),
+                           command_arg_vals[["print_freq_every_nth_all"]]),
 		print_flags_acc_rej=c(ifelse(command_arg_vals[["print_flags_acc"]]==1,T,F),
                         ifelse(command_arg_vals[["print_flags_rej"]]==1,T,F)),
 		rtmv_alg_type = "rejection" )
@@ -312,7 +323,7 @@ if (T) {
   mcmc_filename <- fcn_mcmc_filename(
                        foldername=l_mcmc_loop$folder_path,
                        list_mcmc_loop=l_mcmc_loop,
-                       joint_pars=joint_CoB_UK_params,
+                       joint_pars=l_params$joint,
                        filetype="Rdata")
   
 # Check if the file exists and modify the filename if necessary
@@ -325,12 +336,12 @@ if (file.exists(mcmc_filename)) {
   
   # print settings into log file
   print( Filter(function(x) { (is.numeric(x) | is.character(x) | is.logical(x)) && 
-      (is.null(dim(x)) || length(dim(x)) == 1) }, joint_CoB_UK_params) )
+      (is.null(dim(x)) || length(dim(x)) == 1) }, l_params$joint) )
   message(mcmc_filename)
   # write csv: # write_csv(file = mcmc_filename, df_mcmc_params)
   # save all objects
-  save(list = c("l_cntr_spec_params",
-                "joint_CoB_UK_params",
+  save(list = c("l_params$cntr_spec",
+                "l_params$joint",
                 "l_mcmc_loop",
                 "df_mcmc_params"),
        file = mcmc_filename )

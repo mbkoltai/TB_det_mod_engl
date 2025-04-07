@@ -2029,7 +2029,7 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
     
     # if there are negative values in algebr sol we need to solve as an ODE
     if (any(alg_sol<0) | all(alg_sol[(n_age+1):length(alg_sol)]==0) ) {
-      print("solve as ODE instead")
+      # print("solve as ODE instead")
       # alg_sol_prev <- alg_sol
       alg_sol <- runsteady(
                       y=c(stat_pop_init,rep(n_init_infect,(length(var_types)-1)*n_age)),
@@ -2529,6 +2529,20 @@ matrix(c(t(model_output[,seq_len(ncol(model_output)/2)*c(1,-1)[n] ])),
 # }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# assign values and create named fitting param vector -----------------
+
+fcn_named_param_vect <- function(vals,fit_param_names) {
+
+  setNames( vals, unlist(lapply(fit_param_names,
+                  function(x) if (grepl("foi_cob|foi_uk",x)) {
+                    rep(x,4)} else {x}) ) )
+  
+  
+  }
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # RUN simuls for all ethnic groups ---------------------
 # with joint params + cntr specific params
 
@@ -2726,6 +2740,28 @@ fcn_calc_log_llh <- function(list_sol,
 #             "LOG_LLH_VAL"=LOG_LLH_VAL))
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# Generate Latin Hypercube Samples + scale and integer-only options
+
+fcn_LHS_datafr <- function(n_samples,
+                        param_ranges,
+                        param_int) {
+# Rescale continuous variables
+lhs_scaled <- randomLHS(n_samples, length(param_ranges))
+colnames(lhs_scaled) <- names(param_ranges)
+for (k_par in 1:length(param_ranges)) {
+  lhs_scaled[,names(param_ranges)[k_par]] <- lhs_scaled[,names(param_ranges)[k_par]]*(
+                   param_ranges[[k_par]][2]-param_ranges[[k_par]][1])+param_ranges[[k_par]][1]
+  if (names(param_ranges)[k_par] %in% param_int) {
+    lhs_scaled[,names(param_ranges)[k_par]] <- round(
+      lhs_scaled[,names(param_ranges)[k_par]])
+  }
+}
+
+# Convert to data frame with proper column names
+df_lhs <- as.data.frame(lhs_scaled)
+df_lhs
+}
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # function to use metrop algorithm to get posterior probabilities
 
@@ -3148,11 +3184,12 @@ p <- df_plot %>%
 
 fcn_plot_time_trend_allcases <- function(
                                 list_par,
-                                list_singlerun) {
+                                list_singlerun,
+                                save_flag=F) {
 
   data_years <- unique(list_par$data$l_ets_plot_multi_cntr$India$df_ets_plot$year)
   
-  left_join(
+p <-  left_join(
   lapply(names(list_par$data$l_ets_plot_multi_cntr), 
     function(x) list_singlerun$l_incid_age_tfrom_imm[[x]]$result %>% 
       group_by(year) %>% 
@@ -3182,6 +3219,13 @@ ggplot(aes(x=year)) +
   scale_x_continuous(breaks=seq.default(2006,2018,2)) +
   scale_y_continuous(limits=c(0,NA)) +
   theme_bw() + list_par$joint$standard_theme
+  
+  print(p)
+  
+  if (save_flag) {
+    paste0(list_singlerun$full_path,"n_case_all_sim_ETS.pdf") %>%
+      ggsave(width=33,height=22,units="cm",device = cairo_pdf)
+  }
   }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -3192,7 +3236,8 @@ fcn_plot_preval_dyn <- function(x_sel=NA,
                                 list_par,
                                 list_single_run, # l_singlerun_params[list_par$joint$all_adj_params]
                                 sel_years=c(1950,1970,1990,2010,2020),
-                                nonlin_flag=NA) {
+                                nonlin_flag=NA,
+                                save_flag=F) {
  
   fit_params <- list_single_run[list_par$joint$all_adj_params]
   if (all(unlist(lapply(nonlin_flag, is.na)))) { nonlin_flag <- list_par$joint$nonlin_flag }
@@ -3210,7 +3255,7 @@ xx[[k_sel]] <- fcn_single_run_joint_alg_dde_model(
 toc()
 }
 
-lapply(names(xx), function(matr_sel) lapply(1:5, function(x) {
+p <- lapply(names(xx), function(matr_sel) lapply(1:5, function(x) {
   splits <- fcn_split_matrix_vert(mat=xx[[matr_sel]],
                                   n_split=list_par$joint$n_age)
   (splits[[x]]/Reduce("+", splits)) %>% data.frame() %>%
@@ -3226,8 +3271,18 @@ lapply(names(xx), function(matr_sel) lapply(1:5, function(x) {
     eth=fcn_shorten_geogr_names(your_string = eth)) %>%
 ggplot(aes(x=age,y=value,color=year,group=year)) + 
   facet_grid(eth~varname,scales="free_y") + # 
-  geom_line() + 
+  geom_line() + ggtitle("preval. in CoBs") + 
+  labs(caption=list_single_run$fit_par_caption) +
+  ylab("proportion of popul.") +
   theme_bw() + list_par$joint$standard_theme
+
+print(p)
+
+if (save_flag) {
+paste0(list_single_run$full_path,"preval_CoB.pdf") %>% 
+  ggsave(width=33,height=22,units="cm")
+}
+
 
 }
 
@@ -3307,7 +3362,7 @@ if (save_flag) {
   paste0(list_single_run$full_path,"n_case_year_",
           ifelse(grepl("n_t",sel_var),"TSE",sel_var),
           "_sim_ETS",ifelse(y_log,"_log",""),".pdf") %>% 
-      ggsave(width=48,height=20,units="cm")
+      ggsave(width=48,height=20,units="cm",device=cairo_pdf)
 }
  p 
 # })
@@ -4164,13 +4219,14 @@ fcn_run_mcmc <- function(df_prev=NULL,
 # assign last acc iter from MCMC to single param vector (list) ---------
 
 fcn_assign_single_paramvect_from_mcmc <- function(datafr_mcmc,
-                                            joint_param,
-                                            cntr_names,
+                                            list_par, # cntr_names,
                                             sel_opt) {
   
   # if (!exists("list_fit_param")) { list_fit_param <- list() }
   list_fit_param <- list(); l_mcmc_sel<-list()
-  
+  joint_param <- list_par$joint
+  cntr_names <- list_par$joint$cntr_names
+
   if (grepl("last",sel_opt$type)) {
     l_mcmc_sel$df <- colMeans(tail(datafr_mcmc,sel_opt$n_sel))
   } else {
@@ -4206,7 +4262,7 @@ fcn_assign_single_paramvect_from_mcmc <- function(datafr_mcmc,
   
   list_fit_param <- fcn_add_caption_l_fit_param(
     list_fit_param = list_fit_param,
-    joint_pars = joint_param)
+      list_pars = list_par)
   list_fit_param$nonlin_flag <- joint_param$nonlin_flag
   
   return(list_fit_param)
@@ -4274,17 +4330,21 @@ fcn_ets_reshape_plot <- function(sel_plot_var,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### assign backgr emigr rates ------------------------
 
-  # c("India"=1e-3,
-  #   "Pakistan"=1e-3,
-  #   "Bangladesh"=1e-3,
-  #   "Sub_Saharan_Africa"=1e-3)
-
-fcn_assign_backgr_em_rates <- function(list_cntr_spec,
-                                      em_rate_vals) {
+fcn_assign_backgr_em_rates <- function(list_pars,
+                                      em_rate_vals,
+                                      start_age_gr=NA) {
+  list_cntr_spec <- list_pars$cntr_spec
   cntr_names <- names(list_cntr_spec)
+  if (is.na(start_age_gr)) {
+  start_age_gr <- list_pars$joint$backgr_emig$start_age_gr
+  }
+  
   list_cntr_spec <- lapply(
     names(list_cntr_spec), function(x) {
-    list_cntr_spec[[x]]$K_emigr_baseline <- em_rate_vals[[x]];
+      
+    list_cntr_spec[[x]]$K_emigr_baseline <- with(list_pars$joint, 
+        c(rep(0,start_age_gr-1), rep(em_rate_vals[[x]],
+          n_age-start_age_gr+1) ) )
     list_cntr_spec[[x]] })
     names(list_cntr_spec) <- cntr_names
     
@@ -4319,7 +4379,8 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
   
   par_edit_names <- gsub("_","", gsub("foi.cob.","cob_",
                                  gsub("foi.uk.","uk_", 
-          fcn_shorten_geogr_names(names(unlist(list_fit_param[joint_pars$all_adj_params]))) ) ) )
+          fcn_shorten_geogr_names(names(unlist(
+            list_fit_param[joint_pars$all_adj_params]))) ) ) )
   
    list_fit_param$fit_par_caption <- paste0( 
     paste0(par_edit_names,"=",
@@ -4335,10 +4396,11 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
    if (joint_pars$backgr_emig$truthval) {
      backgr_em_string <- with(joint_pars,
        paste0("backgr. em. ", 
-            paste0(range(backgr_emig$year),collapse="-")," ",
+            paste0(range(backgr_emig$year),collapse="-"),", ",
+              "from agegr. ", backgr_emig$start_age_gr, ", ",
                 fcn_shorten_geogr_names(fcn_print_name_vals(
-                unlist(lapply(list_pars$cntr_spec, function(x) x$K_emigr_baseline)),
-                btwn_name_val="",btwn_vars=","))) )
+                unlist(lapply(list_pars$cntr_spec, function(x) max(unique(x$K_emigr_baseline)) )),
+                btwn_name_val="=",btwn_vars=","))) )
      list_fit_param$fit_par_caption <- paste0(
        list_fit_param$fit_par_caption,"\n",backgr_em_string)
    }
@@ -4353,11 +4415,18 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
   list_fit_param$fit_par_caption <- gsub("slow_progr|slowprogr","slow",
                        list_fit_param$fit_par_caption)
     
+  # nonlin flag
+  list_fit_param$fit_par_caption <- paste0(list_fit_param$fit_par_caption,
+                                      "\n nonlin: ",
+                                      fcn_print_hier_list(list_pars$joint$nonlin_flag))
+  
   # list_fit_param$l_joint_fit_captions$log_flag=F
-  list_fit_param$foi_opt = foi_opt
-  list_fit_param$full_path <- paste0(c("output/inflow_progr_immigr/manual_fits/", # foi_
-                                  # list_fit_param$foi_opt,"/",
-                        gsub(",","_",gsub("=","",gsub("\n","_",list_fit_param$fit_par_caption),"/"))),
+  list_fit_param$foi_opt <- foi_opt
+  list_fit_param$full_path <- paste0(
+                c("output/inflow_progr_immigr/manual_fits/",
+                        gsub(",","_",
+                          gsub("=| |:|val","",
+                            gsub("\n","_",list_fit_param$fit_par_caption),"/")),"/"),
                                   collapse="")
   list_fit_param$nonlin_flag <- joint_pars$nonlin_flag
   
@@ -4371,19 +4440,20 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
 fcn_calc_plot_age_distr_census <- function(list_single_run,
                                           list_pars,
                                           l_ONS_data=NA,
-                                          plot_flag=F) {
+                                          plot_flag=F, print_flag=F) {
 
   if (all(is.na(l_ONS_data))) {l_ONS_data <- list_pars$data$l_ONS_data}
   
-tic()
+if (print_flag) {tic()}
 df_tot_pop <- lapply(list_pars$joint$cntr_names, function(sel_eth) 
   fcn_single_run_joint_alg_dde_model(
   sel_eth = sel_eth,
   fit_params = list_single_run[list_pars$joint$all_adj_params],
   joint_pars = list_pars$joint,
-  list_cntr_spec_pars = list_pars$cntr_spec)$df_tot_pop )
-toc()
+  list_cntr_spec_pars = list_pars$cntr_spec)$df_tot_pop)
+if (print_flag) {toc()}
 names(df_tot_pop) <- list_pars$joint$cntr_names
+
 # joint_pars
 if (plot_flag) {
 p <- with(list(df_data=l_ONS_data$ons_2011_2021_eth_age %>%
