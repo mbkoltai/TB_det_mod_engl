@@ -16,10 +16,10 @@ options(dplyr.summarise.inform=FALSE)
 # foi_IND=1e-3 foi_PAK=1e-3 foi_BGD=1e-3 foi_SSA=1e-3 \
 # foi_uk_IND=1e-3 foi_uk_PAK=1e-3 foi_uk_BGD=1e-3 foi_uk_SSA=1e-3 \
 # slowprogr_baseval=1e-6 k_recov=0.5 k_TB_death=0 \
-# nonlin_flag_CoB=1 nonlin_flag_UK=1
-# backgr_emig_truthval=1 backgr_emig_start_yr=2014 backgr_emig_start_age_gr=8
-# backgr_emig_IND=0.08 backgr_emig_PAK=0 backgr_emig_BGD=0 backgr_emig_SSA=0
-# imm_scaling_truthval=0 imm_scaling_start_yr=2000
+# nonlin_flag_CoB=1 nonlin_flag_UK=1 \
+# backgr_emig_truthval=1 backgr_emig_start_yr=2014 backgr_emig_start_age_gr=8 \
+# backgr_emig_IND=0.08 backgr_emig_PAK=0 backgr_emig_BGD=0 backgr_emig_SSA=0 \
+# imm_scaling_truthval=0 imm_scaling_start_yr=2000 \
 # foi_sel_opt=1 \
 # slowprogrexpdep_uplim=0.5 p_F_uplim=1 \
 # rel_step_size=1e-3 \
@@ -136,10 +136,11 @@ l_params$cntr_spec <- fcn_assign_backgr_em_rates(
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # immigration scale-up
 if ( any(grepl("imm_scaling_truthval",names(command_arg_vals))) ) {
-l_params$joint$flag_imm_scaling$truthval <- (command_arg_vals[["imm_scaling_truthval"]]==1)
+  l_params$joint$flag_imm_scaling <- list()
+  l_params$joint$flag_imm_scaling$truthval <- (command_arg_vals[["imm_scaling_truthval"]]==1)
 if (l_params$joint$flag_imm_scaling$truthval) {
-l_params$joint$flag_imm_scaling$start_yr <- command_arg_vals[["imm_scaling_start_yr"]]
-l_params$cntr_spec <- fcn_assign_immigr_scaling(
+  l_params$joint$flag_imm_scaling$start_yr <- command_arg_vals[["imm_scaling_start_yr"]]
+  l_params$cntr_spec <- fcn_assign_immigr_scaling(
                         list_cntr_spec = l_params$cntr_spec,
                         joint_pars = l_params$joint)
 }
@@ -152,27 +153,21 @@ l_params$joint$fixed_param_vals$k_recov_uk_scale <- command_arg_vals[["k_recov_u
 
 # total inflows before 1975: *same* as in 1975, *zero*, or *gradually increasing*
 # from starting point of (England simul) 
-inflow_types <- c("same","zero","grad")
 
-for (k_inflow in paste0("inflow_", c("IND","PAK", "BGD", "SSA") ) ) {
-  if (k_inflow %in% names(command_arg_vals)) {
-    print(paste0(k_inflow,": ", inflow_types[command_arg_vals[[k_inflow]]]))
-    
-    cntr_name <- c("IND"="India","PAK"="Pakistan",
-                   "BGD"="Bangladesh","SSA"="Sub_Saharan_Africa")[[gsub("inflow_","",k_inflow)]]
-    l_params$cntr_spec[[cntr_name]]$m_inflow_total_volumes <- fcn_linear_interp_matrix(
-      mat=l_params$cntr_spec[[cntr_name]]$m_inflow_total_volumes,
-      n=with(l_params$joint,min(all_immigr_sources$year)-imm_flow_sim_start_yr)+1,
-      type=inflow_types[command_arg_vals[[k_inflow]]])
-   # name
-    l_params$cntr_spec[[cntr_name]]$assumed_imm_flow <- inflow_types[command_arg_vals[[k_inflow]]]
-    
-    print(round(rowSums(l_params$cntr_spec[[cntr_name]]$m_inflow_total_volumes)))
-  }
-  
+if ( any(grepl("assumed_imm_flow",names(command_arg_vals))) ) {
+infl_type <- c("grad","zero","same")
+  l_params$joint$assumed_imm_flow <- list(
+                        India=infl_type[command_arg_vals[["assumed_imm_flow_IND"]]],
+                        Pakistan=infl_type[command_arg_vals[["assumed_imm_flow_PAK"]]],
+                        Bangladesh=infl_type[command_arg_vals[["assumed_imm_flow_BGD"]]],
+                        Sub_Saharan_Africa=infl_type[command_arg_vals[["assumed_imm_flow_SSA"]]])
+
+l_params$cntr_spec <- fcn_append_pre1975yrs_to_m_inflow_total_volumes(
+    cntr_spec_par = l_params$cntr_spec,
+    joint_pars = l_params$joint)
 }
 
-l_params$joint$assumed_imm_flow <- lapply(l_params$cntr_spec, `[[`, "assumed_imm_flow")
+# l_params$joint$assumed_imm_flow <- lapply(l_params$cntr_spec, `[[`, "assumed_imm_flow")
 
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
