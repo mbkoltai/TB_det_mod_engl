@@ -40,18 +40,19 @@ map_chr(l_params$cntr_spec, pluck, "assumed_imm_flow")
 # LAST accepted iter from mcmc
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     niter=1e3,
-    type=c("manual","last_mcmc")[2],
+    type=c("manual","last_mcmc")[1],
     df_mcmc = if (is.null(l_mcmc_loop$df_mcmc_params)) {
                   tail(l_mcmc_loop$df_mcmc_params,500)} else {NA},
     prior_means=fcn_named_param_vect(
-                        vals=c( 0.153,0.155,0.188,
-                              c(0.016,0.012,0.036,0.0024),
-                              c(0.148,0.153,0.137,0.191) ),
+                        vals=c( 0.15,0.15,0.15,
+                              rep(1e-4,4),
+                              rep(1e-3,4) ),
                         fit_param_names=l_params$joint$fit_param_names),
     joint_params = l_params$joint,
     folder_path = "output/inflow_progr_immigr/mcmc/", # transmission_model/joint_fits/
     cntr_names = names(l_params$cntr_spec),
-    upper_lim_pars = c("p_F"=1,"slow_progr_expdep"=0.36), # 
+    upper_lim_pars = c("p_F"=1,
+        "slow_progr_expdep"=with(l_params$joint,log(3/fixed_param_vals$slowprogr_baseval)/n_age)), # 
     lower_lim_pars = NA,
     unif_distr_max=c("foi_cob"=1,"foi_uk"=1,"p_F"=1,"sigma_F"=1,"slow_progr_expdep"=1), # 
     l_step_size=list(sd_scale=1,
@@ -87,7 +88,7 @@ l_mcmc_loop$df_mcmc_params <- fcn_run_mcmc(
                    # !!!! FULL DATASET OR TRUNCATED?
                    list_data=l_params$data,
                    list_cntr_spec=l_params$cntr_spec,
-                   print_freq_every_nth = c(3,20), # show every nth acc / rejected parsets
+                   print_freq_every_nth = c(1,20), # show every nth acc / rejected parsets
                    print_flags_acc_rej=c(T,T),
                    rtmv_alg_type="rejection")
 toc()

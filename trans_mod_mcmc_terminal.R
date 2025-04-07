@@ -235,8 +235,9 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     folder_path = "output/inflow_progr_immigr/mcmc/",
     cntr_names = names(l_params$cntr_spec),
     lower_lim_pars=NA,
-    upper_lim_pars=c("p_F"=command_arg_vals[["p_F_uplim"]],
-                      "slow_progr_expdep"=command_arg_vals[["slowprogrexpdep_uplim"]] ), 
+    upper_lim_pars=c(
+      "p_F"=command_arg_vals[["p_F_uplim"]],
+      "slow_progr_expdep"=with(l_params$joint,log(3/fixed_param_vals$slowprogr_baseval)/n_age) ),
     unif_distr_max=c("foi_cob"=1,"foi_uk"=1,"p_F"=1,"slow_progr_expdep"=1,"sigma_F"=1),
     l_step_size=list(sd_scale=1,rel_step_size_scalar=command_arg_vals[["rel_step_size"]]),
     # COVAR matrix settings
