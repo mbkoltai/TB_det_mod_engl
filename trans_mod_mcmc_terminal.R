@@ -9,12 +9,11 @@ options(dplyr.summarise.inform=FALSE)
 # nohup Rscript --vanilla trans_mod_mcmc_terminal.R \
 # niter=100 \
 # mcmc_type=1 cov_matr_preload=0 \
-# inflow_IND=3 inflow_PAK=3 inflow_BGD=3 inflow_SSA=3 \
 # p_F_FIT_ON=1 sigma_F_FIT_ON=1 slow_progr_expdep_FIT_ON=1 \
 # foi_uk_FIT_ON=1 foi_cob_FIT_ON=1 \
 # p_F=0.2 sigma_F=0.3 slow_progr_expdep=0.3 \
-# foi_IND=1e-3 foi_PAK=1e-3 foi_BGD=1e-3 foi_SSA=1e-3 \
-# foi_uk_IND=1e-3 foi_uk_PAK=1e-3 foi_uk_BGD=1e-3 foi_uk_SSA=1e-3 \
+# foi_IND=0.1 foi_PAK=0.1 foi_BGD=0.1 foi_SSA=0.1 \
+# foi_uk_IND=0.01 foi_uk_PAK=0.01 foi_uk_BGD=0.01 foi_uk_SSA=0.01 \
 # slowprogr_baseval=1e-6 k_recov=0.5 k_TB_death=0 \
 # nonlin_flag_CoB=1 nonlin_flag_UK=1 \
 # backgr_emig_truthval=1 backgr_emig_start_yr=2014 backgr_emig_start_age_gr=8 \
@@ -165,10 +164,13 @@ infl_type <- c("grad","zero","same")
 l_params$cntr_spec <- fcn_append_pre1975yrs_to_m_inflow_total_volumes(
     cntr_spec_par = l_params$cntr_spec,
     joint_pars = l_params$joint)
+# l_params$joint$assumed_imm_flow <- lapply(l_params$cntr_spec, `[[`, "assumed_imm_flow")
 }
 
-# l_params$joint$assumed_imm_flow <- lapply(l_params$cntr_spec, `[[`, "assumed_imm_flow")
-
+if ( any(grepl("LLH_age_struct",names(command_arg_vals))) ) {
+l_params$joint$LLH_age_struct <- list("calc"=command_arg_vals[["LLH_age_struct_calc"]],
+                                      "LLH"=command_arg_vals[["LLH_age_struct_incl_LLH"]])
+}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 
@@ -298,7 +300,7 @@ print(unlist(l_mcmc_loop$priors$SD))
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # RUN
-df_mcmc_params <- fcn_run_mcmc(
+l_mcmc_loop$df_mcmc_params <- fcn_run_mcmc(
         list_mcmc_params = l_mcmc_loop,
         joint_params = l_params$joint,
 		# !!!! FULL DATASET OR TRUNCATED?
@@ -315,10 +317,9 @@ df_mcmc_params <- fcn_run_mcmc(
 # SAVE results
 
 if (T) {
-  mcmc_filename <- fcn_mcmc_filename(
-                       foldername=l_mcmc_loop$folder_path,
+  mcmc_filename <- fcn_mcmc_filename( # foldername=l_mcmc_loop$folder_path,
                        list_mcmc_loop=l_mcmc_loop,
-                       joint_pars=l_params$joint,
+                       list_pars=l_params,
                        filetype="Rdata")
   
 # Check if the file exists and modify the filename if necessary
@@ -335,10 +336,8 @@ if (file.exists(mcmc_filename)) {
   message(mcmc_filename)
   # write csv: # write_csv(file = mcmc_filename, df_mcmc_params)
   # save all objects
-  save(list = c("l_params$cntr_spec",
-                "l_params$joint",
-                "l_mcmc_loop",
-                "df_mcmc_params"),
+  save(list = c("l_params",
+                "l_mcmc_loop"),
        file = mcmc_filename )
 }
 

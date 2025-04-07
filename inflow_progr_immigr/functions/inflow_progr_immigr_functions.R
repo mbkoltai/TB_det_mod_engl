@@ -2863,12 +2863,13 @@ fcn_cap_fit_pars <- function(joint_params,list_mcmc_loop,list_int_mcmc,slowprogr
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # name for file to store mcmc results --------------------------
 
-fcn_mcmc_filename <- function(foldername,
+fcn_mcmc_filename <- function(foldername=NA,
                                  list_mcmc_loop,
                                  list_pars,
                                  list_foi_estimates=NA,
                                  filetype) {
   
+  if (is.na(foldername)) {foldername <- list_mcmc_loop$folder_path}
   geogr_name_map <- c("India"="IND",
                    "Pakistan"="PAK",
                    "Bangladesh"="BGD",
@@ -2881,11 +2882,11 @@ fcn_mcmc_filename <- function(foldername,
   # print(all_par_names)
   joint_pars <- list_pars$joint
   
-  backgr_em_string <- with(joint_pars, paste0(",backgr. em. ", 
+  backgr_em_string <- gsub("[- ]", "_",with(joint_pars, paste0(",backgr_em_", # gsub("-","_",gsub(" ",""
             paste0(range(backgr_emig$year),collapse="-")," ",
                 fcn_shorten_geogr_names(fcn_print_name_vals(
-                unlist(lapply(list_pars$cntr_spec, function(x) x$K_emigr_baseline)),
-                btwn_name_val="",btwn_vars=","))) )
+                unlist(lapply(list_pars$cntr_spec, function(x) max(unique(x$K_emigr_baseline)))),
+                btwn_name_val="",btwn_vars=","))) )) # )
   
   full_filename <- with(list_mcmc_loop,
     paste0( foldername, # foldername,"foi_",foi_sel_opt,
@@ -2907,13 +2908,13 @@ fcn_mcmc_filename <- function(foldername,
     ifelse(list_mcmc_loop$l_covar$block_covar,
       "noFOIcovar","FOIcovar"),"_",
                  paste0("pre1975imm",unique(unlist(joint_pars$assumed_imm_flow))),
-                 # with(joint_pars,ifelse(fast_emigr_pre2004_manual,
-                 #        paste0(",pre2004em",fast_emigr_pre2004_scalefact),"")),"_",
                 with(joint_pars, ifelse(backgr_emig$truthval,
-                        backgr_em_string ,"")),  "_",
+                        backgr_em_string ,"")),  
                 with(joint_pars,ifelse(flag_imm_scaling$truthval,
-                  paste0("imm.scale",flag_imm_scaling$start_yr),
+                  paste0("_imm.scale",flag_imm_scaling$start_yr),
                   "")), ".",filetype))
+          # with(joint_pars,ifelse(fast_emigr_pre2004_manual,
+          # paste0(",pre2004em",fast_emigr_pre2004_scalefact),"")),"_",
   
   return(full_filename)
 }
