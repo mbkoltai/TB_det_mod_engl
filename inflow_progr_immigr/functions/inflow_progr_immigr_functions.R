@@ -2965,10 +2965,10 @@ fcn_plot_autocorr_mcmc <- function(l_mcmc,
       "Pakistan"="darkorange",
       "Bangladesh"="violet",
       "Sub_Saharan_Africa"="blue")) {
-  
+  # df_mcmc_params
 lapply(l_mcmc$fit_col_names, function(x)
           as.numeric((acf(
-            df_mcmc_params[-(1:l_mcmc$n_burn_in),x],plot=F))$acf)) %>%
+            l_mcmc$df_mcmc_params[-(1:l_mcmc$n_burn_in),x],plot=F))$acf)) %>%
   bind_cols() %>% setNames(l_mcmc$fit_col_names) %>%
   mutate(n_lag=row_number()) %>%
   pivot_longer(!n_lag) %>%
@@ -3306,25 +3306,32 @@ fcn_plot_dyn_panels_age_tse <- function(
     sel_var_plot_max <- max(as.numeric(
       list_single_run$l_incid_age_tfrom_imm$India$result[[sel_var]])) }
   
+  ets_yrs <- unique(list_params$data$l_ets_plot_multi_cntr$India$df_ets_plot$year)
+  
 df_plot <- left_join(
 lapply(names(list_params$data$l_ets_plot_multi_cntr), 
   function(x) list_single_run$l_incid_age_tfrom_imm[[x]]$result %>% 
-    filter(year %in% 2006:2018) %>% 
+    filter(year %in% ets_yrs) %>% 
     mutate(eth=x) ) %>%
     bind_rows() %>% 
-    rename(simulated=value), 
+    group_by(year,eth,age,n_tse) %>%
+    summarise(simulated=sum(value,na.rm = T)), 
 lapply(names(list_params$data$l_ets_plot_multi_cntr), 
   function(x) list_params$data$l_ets_plot_multi_cntr[[x]]$df_ets_plot %>%
   mutate(eth=x)  ) %>% 
   bind_rows() %>% 
   rename(data=value)  )
   
+# print( list_params$data$l_ets_plot_multi_cntr$India$df_ets_plot %>% 
+#          group_by(n_tse,year) %>% 
+#          summarise(value=sum(value,na.rm=T)) )
+
   if (grepl("age",sel_var)) {
-  df_plot <- df_plot %>% 
+  df_plot <- df_plot %>%
     mutate(age=ifelse(age_br<=8,"<16",as.character(age)),
           age=ifelse(age_br>=35,"70+",age),
           age=factor(age,levels=unique(age))) } else {
-  df_plot <- df_plot %>% mutate(n_tse=ifelse(n_tse>30,30,n_tse)) 
+  df_plot <- df_plot %>% mutate(n_tse=ifelse(n_tse>30,30,n_tse))
   }
   
 p <- df_plot %>%
@@ -3349,7 +3356,7 @@ ggplot(aes(x=year)) +
                 paste0(fcn_shorten_geogr_names(
                       fcn_print_name_vals(x=round(llh_vals))),
                       ", Σ=", round(sum(llh_vals))) ) ) +
-  scale_x_continuous(breaks=seq.default(2006,2018,4)) +
+  scale_x_continuous(breaks=seq.default(min(ets_yrs),max(ets_yrs),4)) +
   theme_bw() + list_params$joint$standard_theme
 
       # paste0( "LLH=",
@@ -3788,58 +3795,58 @@ replace_map <- c( "India" = "IND",
 # list of fitting results for plots, folder names --------------------
 
 fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
+                                   list_pars,
                                    list_foi_estimates=NA,
-                                   df_mcmc_results,
-                                   joint_par,
+                                   df_mcmc_results=NA,
                                    k_fit_pars_name=NA) {
+  
+  if (!is.data.frame(df_mcmc_results)) { df_mcmc_results <- list_mcmc_loop$df_mcmc_params }
+  # print(list_mcmc_loop$df_mcmc_params)
+  joint_par <- list_pars$joint
   # mean of accepted params
   list_mcmc_loop$acc_params_signif = signif(colMeans(
     df_mcmc_results[-(1:list_mcmc_loop$n_burn_in),list_mcmc_loop$fit_col_names]),
     digits=2)
   
   # subfolder name
-    subfold_name_pars <- gsub("foi_cob.|_|slow_progr_|slowprogr_","",
-                             list_mcmc_loop$fit_col_names)
-    subfold_name_pars <- gsub("SubSaharanAfrica","SSAfr",
-                              gsub("Bangladesh","BGD",
-                                gsub("Pakistan","PAK",
-                                  gsub("India","IND",subfold_name_pars)) ))
-    subfold_name_pars <- gsub("foiuk.","uk",subfold_name_pars)
-      
-    backgr_em_string <- with(joint_par,
-      paste0(",backgr. em. ",
-            paste0(range(backgr_emig$year),collapse="-")," ",
-                fcn_shorten_geogr_names(fcn_print_name_vals(
-                unlist(lapply(list_pars$cntr_spec, function(x) x$K_emigr_baseline)),
-                btwn_name_val="",btwn_vars=","))) )
+    subfold_name_pars <- paste(
+                gsub("\\.|_|slow_progr_|slowprogr_|foi","",
+                              fcn_shorten_geogr_names(list_mcmc_loop$fit_col_names)),
+                list_mcmc_loop$acc_params_signif, sep="",collapse=",")
+    # print(subfold_name_pars)
     
-  list_mcmc_loop$param_subfolder <- with(joint_par,
-       paste0( c( paste( c(subfold_name_pars,
-                  ifelse(flag_imm_scaling$truthval,
-                    paste0("imm.scale ",flag_imm_scaling$start_yr,"-"),"") 
-                      ), sep="",collapse=","),
-         with(joint_par,gsub("r_baseval|_","",
-           lapply(grep("recov|death",names(fixed_param_vals),value=T,invert=T),
-             function(x) paste0(x,fixed_param_vals[[x]]) )),",",
-                 ifelse(list_mcmc_loop$l_covar$block_covar,"noFOIcovar","FOIcovar"),",",
-                 paste0("pre1975imm",unique(unlist(joint_par$assumed_imm_flow))),
-                ifelse(backgr_emig$truthval,backgr_em_string,""),
-                ifelse(flag_imm_scaling$truthval,
-                  paste0("imm.scale",flag_imm_scaling$start_yr),"") ) ),
-               collapse="") )
+    backgr_em_string <- with(joint_par,
+                paste0("backgr. em. ",min(backgr_emig$year),
+                    "agegr. ", backgr_emig$start_age_gr, ", ",
+                    fcn_shorten_geogr_names(fcn_print_name_vals(
+                    unlist(lapply(list_pars$cntr_spec, 
+                                  function(x) max(unique(x$K_emigr_baseline)) )),
+                    btwn_name_val="=",btwn_vars=","))) )
+  
+    if (joint_par$flag_imm_scaling$truthval) {
+        imm_scale_str <- paste0("imm.scale ",joint_par$flag_imm_scaling$start_yr,"-") } else {
+        imm_scale_str<-""}
+    
+    string_fixed_pars <- with(joint_par,gsub("r_baseval|_","",
+                              lapply(grep("recov|death",names(fixed_param_vals),value=T,invert=T),
+                                     function(x) paste0(x,fixed_param_vals[[x]]) )))
 
+  list_mcmc_loop$param_subfolder <- gsub("__","_",with(joint_par,
+       paste0( c(subfold_name_pars, 
+                 imm_scale_str,
+                 string_fixed_pars,
+                ifelse(backgr_emig$truthval,gsub("[- .=]", "",backgr_em_string),""),
+                "nonlin",fcn_print_hier_list(nonlin_flag)),collapse="_" ) ))
+  
+  # print(list_mcmc_loop$param_subfolder)
+  
+  # ifelse(list_mcmc_loop$l_covar$block_covar,"noFOIcovar","FOIcovar"),",",
+  # paste0("pre1975imm",unique(unlist(joint_par$assumed_imm_flow))),
   # (ifelse(fast_emigr_pre2004_manual, # joint_par,
   #        paste0(",pre2004em",fast_emigr_pre2004_scalefact),"")),
   
   # parameter caption
   fixed_par_names_string <- fcn_print_name_vals(signif(unlist(list_mcmc_loop$fixed_param_vals),3))
-  
-  backgr_em_string <- with(joint_par, 
-    paste0(",backgr. em. ", 
-            paste0(range(backgr_emig$year),collapse="-")," ",
-                fcn_shorten_geogr_names(fcn_print_name_vals(
-                unlist(lapply(list_pars$cntr_spec, function(x) x$K_emigr_baseline)),
-                btwn_name_val="",btwn_vars=","))) )
   
   list_mcmc_loop$param_caption <- with(
     joint_par, 
@@ -3852,7 +3859,8 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
       paste0("\npre1975imm:",unique(unlist(assumed_imm_flow))),"\n",
       ifelse(backgr_emig$truthval,backgr_em_string ,""),"\n",
       ifelse(flag_imm_scaling$truthval,
-            paste0("imm.scale ",flag_imm_scaling$start_yr,"-"),"") )
+            paste0("imm.scale ",flag_imm_scaling$start_yr,"-"),""),
+      "nonlin: ",fcn_print_hier_list(nonlin_flag) )
       )
   
   list_mcmc_loop$param_caption <- gsub("foi.cob","foi_cob",list_mcmc_loop$param_caption)

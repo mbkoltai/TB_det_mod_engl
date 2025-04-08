@@ -30,11 +30,11 @@ l_singlerun_params <- fcn_add_caption_l_fit_param(
     list_pars = l_params,
     list_fit_param = create_named_fit_param_list(
       par_vals = with(l_params$joint$fixed_param_vals,
-      c(0.174,0.126, # "p_F", "sigma_F",
-        slowprogr_baseval, 0.189, # "slowprogr_baseval", "slow_progr_expdep"
+      c(0.171,0.208, # "p_F", "sigma_F",
+        slowprogr_baseval, 0.331, # "slowprogr_baseval", "slow_progr_expdep"
         k_recov, k_TB_death,  # 
-        c(0.0191,0.0138,0.03,0.00378), # FoI_UK
-        c(0.139,0.149,0.135,0.169) ) ), # FoI_CoB,
+        c(0.00553,0.00599,0.00571,0.000434), # FoI_UK
+        c(0.148,0.16,0.149,0.188) ) ), # FoI_CoB,
       par_names = l_params$joint$all_adj_params,
       cntr_names=names(l_params$cntr_spec) ) )
 }
@@ -45,7 +45,7 @@ if (F) {
     datafr_mcmc = l_mcmc_loop$df_mcmc_params, 
     list_par=l_params,
     sel_opt=list("type"=c("last_n","range")[1],
-                  "n_sel"=100))
+                  "n_sel"=5))
 }
 # %>% mutate(across(contains("uk"), ~ 0)), 
 
@@ -125,16 +125,16 @@ l_singlerun_params$df_tot_pop <- fcn_calc_plot_age_distr_census(
 # BARPLOT of TSE/AGE, fill by latent type
 
 local({
-k_var=c("age","n_tse")[1]; save_flag=F
+k_var=c("age","n_tse")[2]; save_flag=T
 
 fcn_plot_tsince_age_Ltype(
   list_singlerun_params = l_singlerun_params,
-  sel_var = k_var,
+  sel_var = k_var, n_show_age = 8,
   l_ets_data = l_params$data$l_ets_plot_multi_cntr,
   cntr_names = names(l_params$cntr_spec),
-  plot_opts = list(point_alpha_val=1/3,
+  plot_opts = list(point_alpha_val=1/2,
     standard_theme=l_params$joint$standard_theme,
-    int_size=1/3) )
+    int_size=1/5) )
 
 if (save_flag) {
   paste0( l_singlerun_params$full_path,
@@ -148,7 +148,7 @@ if (save_flag) {
 # LINE PLOT
 
 local({
-  sel_plot_var<-c("n_tse","age")[1]; save_flag=F
+  sel_plot_var<-c("n_tse","age")[1]; save_flag=T
 # PLOT case numbers for ALL ETHNs by years-since-entry
 fcn_plot_joint_fit(sel_var=sel_plot_var,
                    list_incid_age_tfrom_imm=l_singlerun_params$l_incid_age_tfrom_imm,

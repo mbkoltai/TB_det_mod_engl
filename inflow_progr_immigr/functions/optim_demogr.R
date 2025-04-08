@@ -1,3 +1,17 @@
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# ONS outflow data
+
+outflows_2010_2020_SSA_south_asia <- read_csv(
+  "data/demogr_migration_data/ONS_migration_tables/outflows_2010_2020_SSA_south_asia.cs.csv")
+
+outflows_2010_2020_SSA_south_asia %>%
+  mutate(year_month = dmy(paste0("01-", gsub("YE ","",year_month))), # Convert to date object
+         year_quarter = paste0(year(year_month), "-Q", quarter(year_month))) %>%
+  ggplot(aes(x=year_quarter,y=estimate,group=1)) + 
+    facet_wrap(~ethn) + geom_line() + 
+    xlab("") + theme_bw() + l_params$joint$standard_theme
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # background emigr rates: if, when, from what age
 l_params$joint$backgr_emig[c("truthval","year","start_age_gr")] <- list(T, 2008:2020, 6)
 # backgr emigr rates

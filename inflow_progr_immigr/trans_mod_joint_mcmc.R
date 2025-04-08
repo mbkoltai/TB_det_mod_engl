@@ -27,9 +27,10 @@
 
 # LOAD data inputs
 # or LOAD all params from saved files
+# source("inflow_progr_immigr/functions/create_param_lists.R")
 load(file="inflow_progr_immigr/l_params.Rdata")
 source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
-source("inflow_progr_immigr/functions/create_param_lists.R")
+
 # check inflow type
 map_chr(l_params$cntr_spec, pluck, "assumed_imm_flow")
 
@@ -39,24 +40,24 @@ map_chr(l_params$cntr_spec, pluck, "assumed_imm_flow")
 # SET MCMC params
 # LAST accepted iter from mcmc
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
-    niter=1e3,
-    type=c("manual","last_mcmc")[1],
+    niter=300,
+    type=c("manual","last_mcmc")[2],
     df_mcmc = if (is.null(l_mcmc_loop$df_mcmc_params)) {
                   tail(l_mcmc_loop$df_mcmc_params,500)} else {NA},
     prior_means=fcn_named_param_vect(
-                        vals=c( 0.15,0.15,0.15,
-                              rep(1e-4,4),
-                              rep(1e-3,4) ),
+                        vals=c( 0.21,0.245,0.3,
+                              c(1e-4,1e-4,1e-4,1e-4), # FOI_UK
+                              c(1e-3,1e-3,1e-3,1e-3) ), # FOI_CoB
                         fit_param_names=l_params$joint$fit_param_names),
     joint_params = l_params$joint,
     folder_path = "output/inflow_progr_immigr/mcmc/", # transmission_model/joint_fits/
     cntr_names = names(l_params$cntr_spec),
     upper_lim_pars = c("p_F"=1,
-        "slow_progr_expdep"=with(l_params$joint,log(3/fixed_param_vals$slowprogr_baseval)/n_age)), # 
+        "slow_progr_expdep"=with(l_params$joint,log(3/fixed_param_vals$slowprogr_baseval)/n_age)),
     lower_lim_pars = NA,
     unif_distr_max=c("foi_cob"=1,"foi_uk"=1,"p_F"=1,"sigma_F"=1,"slow_progr_expdep"=1), # 
     l_step_size=list(sd_scale=1,
-                    rel_step_size_scalar=1e-3),
+                    rel_step_size_scalar=1e-2),
     # COVAR matrix
     l_covar=list(covar_use_flag=T,
                  block_covar=F,
@@ -79,7 +80,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN THE LOOP
-# linear or nonlin uk model? l_params$joint$uk_nonlin_flag
+# Check of lin/nonlin CoB/UK model? l_params$joint$uk_nonlin_flag
 tic()
 l_mcmc_loop$df_mcmc_params <- fcn_run_mcmc(
                    # df_prev=l_mcmc_loop$df_mcmc_params, # NULL, # 
@@ -128,20 +129,19 @@ if (F){
 plot(l_mcmc_loop$df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 150 # ; dev.off() # round(0.2*nrow(l_mcmc_loop$df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 1600 # ; dev.off() # round(0.2*nrow(l_mcmc_loop$df_mcmc_params))
 with(l_mcmc_loop, plot( (n_burn_in+1):nrow(l_mcmc_loop$df_mcmc_params),
       l_mcmc_loop$df_mcmc_params[-(1:n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5))
 # abline(v=l_mcmc_loop$n_burn_in,col="red")
 # mean of accepted params, folder names...
 l_mcmc_loop <- fcn_appendto_l_mcmc_loop(
-                    list_mcmc_loop = l_mcmc_loop,
-                    df_mcmc_results = l_mcmc_loop$df_mcmc_params,
-                    joint_par=l_params$joint)
+                    list_mcmc_loop = l_mcmc_loop, # df_mcmc_results=,
+                    list_pars=l_params)
 # ESS plot
 fcn_plot_ess(df_mcmc = l_mcmc_loop$df_mcmc_params,
               list_mcmc = l_mcmc_loop,
-  joint_params = l_params$joint)
+              joint_params = l_params$joint)
 if (F) {
 paste0(l_mcmc_loop$full_path,"ESS_plot.pdf") %>%
     ggsave(width=33,height=16,units="cm") 
@@ -187,7 +187,7 @@ if (F) {
     ggsave(width=33,height=16,units="cm")
 }
 
-# FoIs: UK/CoB ratio (not meaningful if UK is nonlin, but CoB is not)
+# FoIs: CoB/UK ratio (not meaningful if UK is nonlin, but CoB is not)
 lapply(list(1:4,5:8), function(x) with(l_mcmc_loop, 
   colMeans(l_mcmc_loop$df_mcmc_params[-(1:n_burn_in),] %>%
       select(contains("foi")) )[x])) |> (\(x) x[[2]] / x[[1]])()
