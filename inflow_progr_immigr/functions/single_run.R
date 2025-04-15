@@ -15,7 +15,7 @@ l_singlerun_params <- fcn_add_caption_l_fit_param(
   list_fit_param = create_named_fit_param_list(
     par_vals = with(l_params$joint$fixed_param_vals,
                     c(0.2,0.24, # "p_F", "sigma_F",
-                      1e-6, 0.33, # "slowprogr_baseval", "slow_progr_expdep"
+                      1e-4, 0.2, # "slowprogr_baseval", "slow_progr_expdep"
                       k_recov, k_TB_death,  #
                       c(1e-4,1e-4,1e-04,1e-6), # FoI_UK 
                       c(7e-4,7e-4,5e-4,10e-4) ) ), # FoI_CoB,
@@ -45,10 +45,10 @@ unlist(lapply(l_singlerun_params$l_incid_age_tfrom_imm, `[[`, "LLH")) %>% sum()
 if (T) {
   fcn_plot_tse_age_year_sel_eth(
     list_par = l_params,
-    sel_eth = l_params$joint$cntr_names[4],
+    sel_eth = l_params$joint$cntr_names[1],
     list_singlerun = l_singlerun_params,
     sel_yrs = seq(2006,2018,2),
-    save_flag=T)
+    save_flag=F)
 }
 
 if (F) {
