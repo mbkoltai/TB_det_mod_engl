@@ -531,259 +531,6 @@ fcn_create_all_variable_pairs <- function(df, index_cols) {
   mutate(var_pair=paste0(var1_name,"-",var2_name)) )
 }
 
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# # join ETS dataframe with fitting params and cntr (ethn) spec params (death, LT, ST) -----------
-# 
-# fcn_join_ets_paramlists <- function(df_ets,df_cntr_spec_pars,
-#                                     fitting_array,
-#                                     col_names=c("preval_id", "incid_const_Lf","incid_const_Ls","n"),
-#                                     switch_year=NA) {
-#   
-#   df_ets <- left_join(df_ets, 
-#                       df_cntr_spec_pars, 
-#                       by=c("eth","age_entry") )
-#   # p_LT
-#   if (any(grepl("p_LT",names(fitting_array)))) {
-#     df_ets <- df_ets %>% 
-#       mutate(p_LT=ifelse(year_entry<switch_year,fitting_array$p_LT,p_LT))
-#   }
-#   
-#   df_proc <- df_ets %>%
-#     mutate(sigma_S=with(fitting_array,slowprogr_baseval*exp(slow_progr_expdep*age)),
-#            # constant (parametric) terms of incidence, coming from diff sources: [Ls,Lt] x [LT,ST]
-#            incid_const_Ls_LT=sigma_S*(p_LT*imm_vol*exp( -(
-#              (delta0/gamma_death)*exp(gamma_death*(age_entry+timesinceent)) + 
-#                with(fitting_array,slowprogr_baseval/slow_progr_expdep)*exp(
-#                  fitting_array$slow_progr_expdep*(age_entry+timesinceent)) + 
-#                LT_rate_int*timesinceent ) )),
-#            incid_const_Ls_ST=sigma_S*((1-p_LT)*imm_vol*exp( -(
-#              (delta0/gamma_death)*exp(gamma_death*(age_entry+timesinceent)) + 
-#                with(fitting_array,slowprogr_baseval/slow_progr_expdep)*exp(
-#                  fitting_array$slow_progr_expdep*(age_entry+timesinceent)) +
-#                ST_em_rate*timesinceent ) )),
-#            incid_const_Lf_LT=fitting_array$sigma_F*(
-#              p_LT*imm_vol*exp(- ( (LT_rate_int+fitting_array$sigma_F)*timesinceent + 
-#                                     (delta0/gamma_death)*exp(gamma_death*(age_entry+timesinceent))) )),
-#            incid_const_Lf_ST=fitting_array$sigma_F*(
-#              (1-p_LT)*imm_vol*exp(- ((ST_em_rate+fitting_array$sigma_F)*timesinceent + 
-#                                        (delta0/gamma_death)*exp(gamma_death*(age_entry+timesinceent))) )),
-#            # sum the terms by latent type
-#            incid_const_Lf=incid_const_Lf_LT+incid_const_Lf_ST,
-#            incid_const_Ls=incid_const_Ls_LT+incid_const_Ls_ST)
-#   
-#   # print(df_proc[,10:ncol(df_proc)])
-#   
-#   return(df_proc[,col_names])
-#   
-# }
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# MCMC for regression model (prevalence is back-calculated from data) -----------------------------
-
-# fcn_regr_mod_simple_mcmc <- function(list_all_inputs,
-#                                      n_length,
-#                                      l_cov,
-#                                      lower_bounds=NA,
-#                                      upper_bounds=NA,
-#                                      sd_scale_factor=NA,
-#                                      step_size_vect=NA,
-#                                      print_every_nth=list(all_T_F=F,all=100,
-#                                                           accept_T_F=T,accept_n=5,
-#                                                           acc_val=F),
-#                                      trunc_alg="rejection") {
-#   
-#   llh_vals <- c(); acc_rate <- c() # l_array_acc <- list(); 
-#   datafr_array_acc <- data.frame(matrix(NA,nrow = n_length,
-#                                         ncol = length(list_all_inputs$fitting_array)))
-#   names_fitting_array <- names(list_all_inputs$fitting_array)
-#   adapt_scaling_val <- 1
-#   # maximum prevalence values allowed
-#   # l_fitting$Ls_Lf_max,
-#   
-#   for (k_mcmc in 1:n_length) {
-#     # print(k_mcmc)
-#     if (k_mcmc==1) {
-#       
-#       # print("head `df_cntr_spec_params`")
-#       # print(head(list_all_inputs$df_cntr_spec_params,3))
-#       # print("head `ets_data`")
-#       # print(head(list_all_inputs$ets_data %>% select(-eth,-year,-imm_vol,-age),3))
-#       
-#       # create joined dataframe 
-#       ets_with_par_est <- fcn_join_ets_paramlists(
-#         df_ets=list_all_inputs$ets_data,
-#         df_cntr_spec_pars=list_all_inputs$df_cntr_spec_params,
-#         fitting_array=list_all_inputs$fitting_array,
-#         switch_year = list_all_inputs$switch_year)
-#       
-#       # print(list_all_inputs$fitting_array)
-#       # print(list_all_inputs$switch_year)
-#       # print("ets_with_par_est")
-#       # print(head(ets_with_par_est,3)) 
-#       
-#       # split dataframe
-#       l_out <- vector("list", length(unique(ets_with_par_est$preval_id)))
-#       ets_split_filt <- split(ets_with_par_est, ets_with_par_est$preval_id)
-#       
-#       # calculate prevalences
-#       l_out <- lapply(seq_along(ets_split_filt), function(k_ct) {
-#         solve_lsei(x_sel = ets_split_filt[[k_ct]], 
-#                    k_prev_id = names(ets_split_filt)[k_ct],
-#                    # col_names=c("incid_const_Lf","incid_const_Ls"),
-#                    up_lims=list_all_inputs$Ls_Lf_max ) })
-#       
-#       
-#       # first iteration
-#       k_acc = 0
-#       llh_vals[k_mcmc] <- sum(unlist(lapply(l_out, function(x) x$LLH)))
-#       
-#       llh_last_acc <- llh_vals[k_mcmc]
-#       fitting_array_acc <- list_all_inputs$fitting_array
-#     } else {
-#       # k_mcmc>1 iterations
-#       
-#       if (list_all_inputs$l_adapt$adapt_T_F & k_acc > list_all_inputs$l_adapt$start ) {
-#         adapt_scaling_val <- exp( log(adapt_scaling_val) + 
-#           ((1-list_all_inputs$l_adapt$epsilon)^k_mcmc)*( acc_rate[k_acc-1] - 
-#                                                            list_all_inputs$l_adapt$exp_acc_rate) )
-#         adapt_scaling_val <- min(c(list_all_inputs$l_adapt$max_scaling,adapt_scaling_val))
-#         # if (k_mcmc %% print_every_nth$all==0) { print(adapt_scaling_val) }
-#       }
-#       
-#       # print(paste0("k_mcmc=",k_mcmc))
-#       # print(paste0("dim=",dim(diag((step_size_vect)^2)*adapt_scaling_val) ))
-#       # print(paste0("length_mean=",length(fitting_array_acc)))
-#       
-#       # generate prop distrib w/o covariance
-#       if (all(is.na(lower_bounds))) {
-#         def_var_term <- rnorm(n=length(fitting_array_acc),
-#                               mean = as.numeric(fitting_array_acc), sd = step_size_vect*adapt_scaling_val) } else {
-#                                 def_var_term <- as.numeric(rtmvnorm(
-#                                   n=1, 
-#                                   mean=as.numeric(fitting_array_acc),
-#                                   sigma=diag((step_size_vect)^2)*adapt_scaling_val,
-#                                   lower = lower_bounds,
-#                                   upper = upper_bounds, algorithm = trunc_alg))
-#                                 # print(fitting_array_prop); print(k_acc)
-#                               }
-#       # proposal distrib
-#       # BEFORE starting to use covariance matrix
-#       if (k_acc <= l_cov$cov_matr_start+l_cov$cov_shift) {
-#         # print(def_var_term)
-#         fitting_array_prop <- def_var_term
-#         
-#       } else {
-#         # use covariance matrix
-#         
-#         # no lower bounds
-#         if (all(is.na(lower_bounds))) {
-#           if (k_acc==(l_cov$cov_matr_start+l_cov$cov_shift)) {print("Covar matrix switched on.")}
-#           cov_term <- cov_weight*mvrnorm(mu=unlist(fitting_array_acc),
-#                                          Sigma = cov(datafr_array_acc[l_cov$cov_start:k_acc,])*adapt_scaling_val )
-#         } else {
-#           cov_matrix <- cov(datafr_array_acc[l_cov$cov_matr_start:k_acc,])
-#           cov_term <- as.numeric(c(rtmvnorm(n=1,
-#                                             mean=unlist(fitting_array_acc),
-#                                             sigma=cov_matrix*adapt_scaling_val,
-#                                             lower=lower_bounds,
-#                                             upper=upper_bounds,
-#                                             algorithm=trunc_alg) ))
-#           
-#           
-#         }
-#         # exp( log(scaling) + ((1 - list_all_inputs$l_adapt$epsilon)^k)*( acc_rate[k_acc-1] - 
-#         #       list_all_inputs$l_adapt$exp_acc_rate) )
-#         fitting_array_prop <- (1-l_cov$cov_weight)*def_var_term + l_cov$cov_weight*cov_term
-#       }
-#       
-#       fitting_array_prop <- as.list(fitting_array_prop)
-#       names(fitting_array_prop) <- names_fitting_array
-#       
-#       # calculate prevals
-#       # create dataframe w/ proposed params
-#       ets_with_par_est <- fcn_join_ets_paramlists(
-#         df_ets=list_all_inputs$ets_data,
-#         df_cntr_spec_pars=list_all_inputs$df_cntr_spec_params,
-#         fitting_array=fitting_array_prop,
-#         switch_year = list_all_inputs$switch_year )
-#       # split to list
-#       l_out <- vector("list", length(unique(ets_with_par_est$preval_id)))
-#       ets_split_filt <- split(ets_with_par_est, ets_with_par_est$preval_id)
-#       # calculate prevalences
-#       l_out <- lapply(seq_along(ets_split_filt), function(k_ct) {
-#         solve_lsei(x_sel = ets_split_filt[[k_ct]], 
-#                    k_prev_id = names(ets_split_filt)[k_ct],
-#                    # col_names=c("incid_const_Lf","incid_const_Ls"),
-#                    up_lims=list_all_inputs$Ls_Lf_max ) })
-#       
-#       # likelihood of proposal distrib
-#       llh_k <- sum(unlist(lapply(l_out, function(x) x$LLH)))
-#       
-#       if (print_every_nth$all_T_F & (k_mcmc %% print_every_nth$all == 0)) { print(k_mcmc) }
-#       
-#       # print(paste0("new prob:",llh_k,", last prob: ",llh_last_acc))
-#       
-#       # ACCEPT PROPOSAL? 
-#       if (log(runif(1)) < llh_k - llh_last_acc) { # log(runif(1)) < llh_prop - llh_last_acc
-#         k_acc <- k_acc+1; fitting_array_acc <- fitting_array_prop
-#         llh_last_acc <- llh_k
-#         llh_vals[k_acc] <- llh_k
-#         acc_rate[k_acc] <- k_acc/k_mcmc
-#         # print scaling
-#         if (k_acc > list_all_inputs$l_adapt$start) {
-#           print(paste0("adapt_scaling_val=",signif(adapt_scaling_val,2)))    }
-#         
-#         # l_array_acc[[k_acc]] <- fitting_array_acc
-#         datafr_array_acc[k_acc,] <- unlist(fitting_array_acc)
-#         
-#         if (print_every_nth$accept_T_F) {
-#           if (k_acc %% print_every_nth$accept_n == 0) {
-#             print(paste0("r_acc=",signif(k_acc/k_mcmc,2),"|n=",k_acc,"/",k_mcmc,"|","LLH=",signif(llh_k)))
-#             # print(paste0("LLH=",signif(llh_k))) 
-#             if (print_every_nth$acc_val) {print(signif(unlist(fitting_array_acc),3))}
-#           }
-#         } # print
-#       } # accepted proposal distrib
-#     }
-#   }
-#   
-#   datafr_array_acc <- datafr_array_acc[1:k_acc,] %>% 
-#     setNames(names(list_all_inputs$fitting_array)) %>%
-#     rownames_to_column(var = "n_it") %>%
-#     mutate(n_it=as.numeric(n_it),
-#            LLH=llh_vals,accept_rate=acc_rate)
-#   
-#   return(datafr_array_acc)
-#   
-# }
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# # beta distrib: age scaled, times scaling factor -----------
-# fcn_beta_distr_scaled <- function(x_vals,params) {
-#   return(params["max_val"]*dbeta(
-#     x=x_vals/(max(x_vals)*params["scale_age"]), 
-#     shape1=params["alpha"], 
-#     shape2=params["beta"]))
-# }
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# # fit Ls prevalence with a beta distrib -----------
-# 
-# fcn_fit_preval_betadistr <- function(par, preval_data, other_par) {
-#   # Ensure the parameters are positive
-#   # if (alpha <= 0 || beta <= 0) { return(Inf) } # Penalize if alpha or beta is non-positive
-#   if (other_par$max_fixed) { par_max_val <- other_par$max_val } else {par_max_val <- par["max_val"]}
-#   
-#   beta_est <- par_max_val*dbeta(x=other_par$age_val/(max(other_par$age_val)*other_par$scale_age),
-#                                 shape1=par["alpha"], shape2=par["beta"])
-#   # print(beta_est)
-#   return(sum((preval_data-beta_est)^2))
-# }
-
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### aggregate ONS data --------------
 
@@ -1643,6 +1390,7 @@ fcn_prop_distrib_covar <- function(use_calc_cov,
     # truncated distrib
     # if covariance matrix hasnt been calc yet (bc it's too early in the chain)
     if ( !use_calc_cov ) {
+      # not using covar matrix yet
       if (any(c(list_int_mcmc$covar_matr_mcmc)<0)) { message("negat values in covar matr") }
       
       prop_distr <- with(list_mcmc_loop, # exp
@@ -1654,7 +1402,7 @@ fcn_prop_distrib_covar <- function(use_calc_cov,
                                 algorithm=rtmv_alg_type) ) # 
       
     } else {
-      # use calc covar matr
+      # using covar matrix
       cov_baseline <- list_mcmc_loop$l_covar$covar_def_weight*def_weight_scale
       
       # check if covar matrix posit definite
@@ -1814,10 +1562,9 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     vect_infness=joint_pars$vect_infness,
     # emigration scaling params - PRE-2004
     migr_journ_data_start_yr=joint_pars$migr_journ_data_start_yr,
-    fast_emigr_pre2004_manual=joint_pars$fast_emigr_pre2004_manual,
-    fast_emigr_pre2004_scalefact=joint_pars$fast_emigr_pre2004_scalefact,
-    # background emigration
-    backgr_emig=joint_pars$backgr_emig,
+    # fast_emigr_pre2004_manual=joint_pars$fast_emigr_pre2004_manual,
+    # fast_emigr_pre2004_scalefact=joint_pars$fast_emigr_pre2004_scalefact,
+    # background emigration # backgr_emig=joint_pars$backgr_emig,
     # scaling immigration flows
     flag_imm_scaling=joint_pars$flag_imm_scaling,
     # country-INDEPENDENT fitting params
@@ -1841,7 +1588,7 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     m_CoB_deaths_by_age=list_cntr_spec_pars[[sel_eth]]$m_CoB_deaths_by_age,
     ann_births_from1950=list_cntr_spec_pars[[sel_eth]]$ann_births_from_1950,
     K_emigr_coeffs=list_cntr_spec_pars[[sel_eth]]$K_emigr$all,
-    K_emigr_backgr=list_cntr_spec_pars[[sel_eth]]$K_emigr_baseline,
+    K_emigr_backgr=list_cntr_spec_pars[[sel_eth]]$backgr_emig,
     immigr_scaling_const_val=list_cntr_spec_pars[[sel_eth]]$immigr_scaling,
     K_death_rates_uk=list_cntr_spec_pars[[sel_eth]]$K_death,
     # parameters for domestic (UK) pop
@@ -2207,16 +1954,16 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
       }
       
       # scaling for selected years
-      if (backgr_emig$truthval) {
-        if ( (imm_flow_sim_start_yr + t_round-1) %in% backgr_emig$year) {
-        K_emigr_baseline <- K_emigr_backgr
+      if (any(K_emigr_backgr$rate>0)) {
+        if ( (imm_flow_sim_start_yr + t_round-1) %in% (K_emigr_backgr$start_yr:K_emigr_backgr$stop_yr)) {
+        backgr_emig_rate <- K_emigr_backgr$rate
 
       # print(paste0("t_round:",t_round,"t_k: ", t_k))
-      # print(paste0("backgr_emig$scale_value:",K_emigr_baseline))
+      # print(paste0("backgr_emig$scale_value:",backgr_emig$rate))
         } else { 
-        K_emigr_baseline <- 0 }
+        backgr_emig_rate <- 0 }
       } else { 
-        K_emigr_baseline <- 0 
+        backgr_emig_rate <- 0 
         }
       
       # use sparse matrices!
@@ -2256,18 +2003,18 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
       
       # time derivs
       dLsdom_dt <- inflow_Ls_volume + as.numeric( K_age_sparse %*% Lsdom_vect -
-                          ( K_emigr_baseline + K_emigr_coeffs[t_round,] + 
+                          ( backgr_emig_rate + K_emigr_coeffs[t_round,] + 
                              rep(K_death_rates_uk[t_round,],n_dim/n_age) + 
                               diag_K_progr_slow )*Lsdom_vect ) + 
                     (1-p_F)*new_inf_vector
       dLfdom_dt <- inflow_Lf_volume + as.numeric( K_age_sparse %*% Lfdom_vect -
-                          (K_emigr_baseline + K_emigr_coeffs[t_round,] + 
+                          (backgr_emig_rate + K_emigr_coeffs[t_round,] + 
                              rep(K_death_rates_uk[t_round,],n_dim/n_age) + 
                               diag_K_progr_fast)*Lfdom_vect ) + 
                     p_F*new_inf_vector
       # S compartment
       dSdom_dt <- inflow_S_volume + as.numeric( K_age_sparse %*% Sdom_vect - 
-                          (K_emigr_baseline + K_emigr_coeffs[t_round,] + 
+                          (backgr_emig_rate + K_emigr_coeffs[t_round,] + 
                              rep(K_death_rates_uk[t_round,],n_dim/n_age))*Sdom_vect -
                             new_inf_vector)
       
@@ -2275,14 +2022,14 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
       # I compartment
       # print(t_k); print(length(Idom_vect)); print(sum(Idom_vect))
       dIdom_dt <- as.numeric( K_age_sparse %*% Idom_vect - 
-                    ( K_emigr_baseline + K_emigr_coeffs[t_round,] + 
+                    ( backgr_emig_rate + K_emigr_coeffs[t_round,] + 
                         rep(K_death_rates_uk[t_round,],n_dim/n_age) )*Idom_vect +
                               diag_K_progr_fast*Lfdom_vect +
                               diag_K_progr_slow*Lsdom_vect -
                               k_recov_uk_scale*k_recov*Idom_vect)
       # R compartment
       dRdom_dt <- inflow_R_volume + as.numeric( K_age_sparse %*% Rdom_vect -
-                    (K_emigr_baseline + K_emigr_coeffs[t_round,] + 
+                    (backgr_emig_rate + K_emigr_coeffs[t_round,] + 
                         rep(K_death_rates_uk[t_round,],n_dim/n_age) )*Rdom_vect + 
                     k_recov_uk_scale*k_recov*Idom_vect )
       }
@@ -2664,23 +2411,22 @@ fcn_calc_log_llh <- function(list_sol,
   l_prev_data <- list_data$TB_predict
   ets_data_yrs <- unique(list_ets$df_ets_plot$year)
   tb_predict_data_yrs <- l_prev_data$TB_predict$test_years
-  sim_sel_yrs <- ets_data_yrs - joint_pars$agestr_data_start_yr
+  prev_data_yrs <- unique(l_prev_data$positivity$yearoftest) - joint_pars$agestr_data_start_yr
+  # sim_sel_yrs <- ets_data_yrs 
   
   # prevalence data
   prev_data <- l_prev_data[[grep("(?=.*yr)(?=.*df)",names(l_prev_data),perl=T)]] %>% 
     filter(ethnicity %in% new_params$sel_eth_group)
+  
   # simulated preval
   m_cob_pop_age_struct <- matrix(unlist(lapply(1:n_age, function(x) 
                     		rowSums(list_sol$CoB_dyn_sol[,x+(0:4)*n_age]))),
 								          nrow=nrow(list_sol$CoB_dyn_sol))
-  # print(dim((list_sol$CoB_dyn_sol[,n_age+(1:n_age)]/m_cob_pop_age_struct)))
-  # print(c(sim_sel_yrs))
-  # print(prev_data$age_bracket+1)
   
   Ls_preval <- (list_sol$CoB_dyn_sol[,n_age+(1:n_age)]/m_cob_pop_age_struct)[
-                      sim_sel_yrs,prev_data$age_bracket]
+                      prev_data_yrs,prev_data$age_bracket]
   Lf_preval <- (list_sol$CoB_dyn_sol[,2*n_age+(1:n_age)]/m_cob_pop_age_struct)[
-                      sim_sel_yrs,prev_data$age_bracket]
+                      prev_data_yrs,prev_data$age_bracket]
   sim_preval <- Ls_preval + Lf_preval
   
   # LLHs
@@ -2882,12 +2628,6 @@ fcn_mcmc_filename <- function(foldername=NA,
   # print(all_par_names)
   joint_pars <- list_pars$joint
   
-  backgr_em_string <- gsub("[- ]", "_",with(joint_pars, paste0(",backgr_em_", # gsub("-","_",gsub(" ",""
-            paste0(range(backgr_emig$year),collapse="-")," ",
-                fcn_shorten_geogr_names(fcn_print_name_vals(
-                unlist(lapply(list_pars$cntr_spec, function(x) max(unique(x$K_emigr_baseline)))),
-                btwn_name_val="",btwn_vars=","))) )) # )
-  
   full_filename <- with(list_mcmc_loop,
     paste0( foldername, # foldername,"foi_",foi_sel_opt,
          paste0(
@@ -2908,8 +2648,10 @@ fcn_mcmc_filename <- function(foldername=NA,
     ifelse(list_mcmc_loop$l_covar$block_covar,
       "noFOIcovar","FOIcovar"),"_",
                  paste0("pre1975imm",unique(unlist(joint_pars$assumed_imm_flow))),
-                with(joint_pars, ifelse(backgr_emig$truthval,
-                        backgr_em_string ,"")),  
+                ifelse(any(unlist(lapply(list_pars$cntr_spec, 
+                  function(x) {  any(x$backgr_emig$rate>0) }))),
+                        gsub("[- ]", "_",
+                          fcn_backgr_emig_string(list_par=list_pars) ) ,""),
                 with(joint_pars,ifelse(flag_imm_scaling$truthval,
                   paste0("_imm.scale",flag_imm_scaling$start_yr),
                   "")), ".",filetype))
@@ -3290,19 +3032,14 @@ paste0(list_single_run$full_path,"preval_CoB.pdf") %>%
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # PLOT JOINT FIT dynamics by year, panels are AGE or TSE -------------------
 
-fcn_plot_dyn_panels_age_tse <- function(
+fcn_plot_dyn_panels_age_tse_years <- function(
     sel_var,
+    panels_by_yr=F,
     list_single_run,
     list_params,
-    sel_var_plot_max=NA,
-    y_log=F,
-    save_flag=F) {
+    sel_var_plot_max=NA, y_log=F, save_flag=F) {
   
-# local({
-  # save_flag=F; y_log=F; sel_var_plot_max=12
-  # sel_var=c("n_tse","age")[1]
-  
-  if (is.na(sel_var_plot_max)) { 
+  if (is.na(sel_var_plot_max)) {
     sel_var_plot_max <- max(as.numeric(
       list_single_run$l_incid_age_tfrom_imm$India$result[[sel_var]])) }
   
@@ -3322,10 +3059,36 @@ lapply(names(list_params$data$l_ets_plot_multi_cntr),
   bind_rows() %>% 
   rename(data=value)  )
   
-# print( list_params$data$l_ets_plot_multi_cntr$India$df_ets_plot %>% 
-#          group_by(n_tse,year) %>% 
-#          summarise(value=sum(value,na.rm=T)) )
+if (panels_by_yr) {
 
+p <- df_plot %>%
+  group_by(year,!!sym(sel_var),eth) %>% 
+  summarise(simulated=sum(simulated,na.rm=T),
+            data=sum(data,na.rm=T) ) %>% 
+  mutate(eth=fcn_shorten_geogr_names(eth)) %>%
+ggplot(aes(x=get(sel_var))) + 
+  facet_grid(eth~year,scale="free_y") + 
+  geom_line(aes(y=simulated,group=1)) + # ,color=get(sel_var),group=get(sel_var)
+  geom_point(aes(y=data),color="red",alpha=1/2,size=1.5) +
+  geom_line(aes(y=data,group=1),color="red",linewidth=1/2,alpha=1/2,linetype="dashed") + 
+  xlab("") + ylab("case number") + 
+  labs(caption = list_single_run$fit_par_caption )  +
+  ggtitle(label=ifelse(grepl("age",sel_var),sel_var,
+                  paste0("TSE (",list_params$joint$d_age,"-yr brackets)")),
+          subtitle=with(list(llh_vals=unlist(
+                lapply(list_single_run$l_incid_age_tfrom_imm, `[[`, "LLH"))), 
+                paste0(fcn_shorten_geogr_names(
+                      fcn_print_name_vals(x=round(llh_vals))),
+                      ", Σ=", round(sum(llh_vals))) ) ) +
+  # scale_x_continuous(breaks=seq.default(min(ets_yrs),max(ets_yrs),4)) +
+  theme_bw() + list_params$joint$standard_theme
+  
+if (grepl("age",sel_var)) {
+  p <- p + scale_x_discrete(breaks=show_every_nth(n=10)) + 
+    theme(axis.text.x = element_text(size=13))
+}
+    
+} else {
   if (grepl("age",sel_var)) {
   df_plot <- df_plot %>%
     mutate(age=ifelse(age_br<=8,"<16",as.character(age)),
@@ -3333,8 +3096,9 @@ lapply(names(list_params$data$l_ets_plot_multi_cntr),
           age=factor(age,levels=unique(age))) } else {
   df_plot <- df_plot %>% mutate(n_tse=ifelse(n_tse>30,30,n_tse))
   }
+
   
-p <- df_plot %>%
+  p <- df_plot %>%
   group_by(year,!!sym(sel_var),eth) %>% 
   summarise(simulated=sum(simulated,na.rm=T),
             data=sum(data,na.rm=T) ) %>% 
@@ -3358,17 +3122,14 @@ ggplot(aes(x=year)) +
                       ", Σ=", round(sum(llh_vals))) ) ) +
   scale_x_continuous(breaks=seq.default(min(ets_yrs),max(ets_yrs),4)) +
   theme_bw() + list_params$joint$standard_theme
-
-      # paste0( "LLH=",
-      #    round(sum(unlist(lapply(
-      #      list_single_run$l_incid_age_tfrom_imm,`[[`,"LLH")))) ) 
+}
 
 if (y_log) {p <- p + scale_y_log10()} else {
     p <- p + scale_y_continuous(limits=c(0,NA)) }
 
 if (save_flag) {
-  paste0(list_single_run$full_path,"n_case_year_",
-          ifelse(grepl("n_t",sel_var),"TSE",sel_var),
+  paste0(list_single_run$full_path,"n_case_by_",sel_var,
+          "_panelsby_",ifelse(panels_by_yr,"year",sel_var),
           "_sim_ETS",ifelse(y_log,"_log",""),".pdf") %>% 
       ggsave(width=48,height=20,units="cm",device=cairo_pdf)
 }
@@ -3381,90 +3142,94 @@ if (save_flag) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # PLOT A JOINT FIT by selected variable -------------------
 
-fcn_plot_joint_fit <- function(sel_var,
-                               list_incid_age_tfrom_imm,
-                               joint_params,
-                               fit_params,
-                               hjust_val=0,
-                               geomtext_yval=1,
-                               list_ets_data,
-                               list_cntr_spec_params,
-                               log_flag=F,
-                               plot_theme=NA) {
-  # list_foi_estimates=NA
-  colnames_df_result <- colnames(list_incid_age_tfrom_imm[[1]]$result)
-  if (is.na(plot_theme)) { plot_theme <- joint_params$standard_theme }
-  
-  list_incid_age_tfrom_imm <- list_incid_age_tfrom_imm[names(list_cntr_spec_params)]
-  
-  l_caption <- fcn_joint_fit_caption_df_llh(
-    x_axis_var=sel_var, 
-    list_fit_params = fit_params[joint_params$fit_param_names],
-    list_incid_age_tfrom_imm = list_incid_age_tfrom_imm,
-    list_cntr_spec_params = list_cntr_spec_params,
-    joint_params = joint_params,
-    l_ets_plot = list_ets_data) # ,k_sel_fit_pars=4
+# fcn_plot_joint_fit <- function(sel_var,
+#                                list_singlerun,
+#                                list_pars,
+#                                hjust_val=0,
+#                                geomtext_yval=1,
+#                                log_flag=F,
+#                                plot_theme=NA) {
+# 
+#   list_incid_age_tfrom_imm <- list_singlerun$list_incid_age_tfrom_imm
+#   joint_params <- list_pars$joint
+#   list_ets_data <- list_pars$data$l_ets_plot_multi_cntr
+#   list_cntr_spec_params <- list_pars$cntr_spec
+#   
+#   colnames_df_result <- colnames(list_incid_age_tfrom_imm[[1]]$result)
+#   if (is.na(plot_theme)) { plot_theme <- joint_params$standard_theme }
+#   
+#   list_incid_age_tfrom_imm <- list_incid_age_tfrom_imm[names(list_cntr_spec_params)]
+#   
+#   for (k_ets in names(list_ets_data)) {
+#     if (!is.data.frame(list_incid_age_tfrom_imm[[k_ets]]$result)) {
+#       list_incid_age_tfrom_imm[[k_ets]]$result <- data.frame(
+#         matrix(NA,ncol=length(colnames_df_result),
+#             nrow=with(joint_params,n_age*max_t_fromimmigr/d_age*2*(sim_end_yr-imm_flow_sim_start_yr+1)/4) ))
+#       colnames(list_incid_age_tfrom_imm[[k_ets]]$result) <- colnames_df_result
+#     }
+#   }
+#   
+#   df_plot <- lapply(names(list_incid_age_tfrom_imm),
+#          function(xx) data.frame(list_incid_age_tfrom_imm[[xx]]$result,ethn=xx)) %>% 
+#     bind_rows() %>%
+#     filter(year %in% unique(list_ets_data[[1]]$df_ets_plot$year)) %>% # 
+#     group_by(ethn,year,!!sym(sel_var)) %>%
+#     summarise(value=sum(value)) %>%
+#     mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn))) 
+#   
+#   # print(df_plot)
+#   
+#   df_ETS_plot <- fcn_ets_reshape_plot(
+#                           sel_plot_var=sel_var,
+#                           list_ets_plot=list_ets_data,
+#                           joint_pars=joint_params)
+#   # print(unique(df_ETS_plot$n_tse))
+#   
+#   if (any(names(joint_params$fixed_param_vals) %in% names(fit_params))) {
+#     common_pars <- intersect(names(joint_params$fixed_param_vals),names(fit_params))
+#     joint_params$fixed_param_vals[common_pars] <- fit_params[common_pars]
+#   }
+#   
+# # if (T) {
+# p <- df_plot %>%
+# ggplot(aes(x=get(sel_var),y=value,group=1)) + 
+#     facet_grid(ethn~year,scales="free_y") + # 
+#     geom_line() + 
+#     geom_point(data=df_ETS_plot, color="red",alpha=1/2) +
+#     geom_line(data=df_ETS_plot, color="red",alpha=1/2,linetype="dashed",linewidth=1/3) +
+#     # geom_text(data=l_caption$df_llh_plot,
+#     #           aes(label=LLH,y=max_ETS_value*geomtext_yval),size=4,hjust=hjust_val) +
+#     xlab("time since entry") + ylab("# cases") + 
+#     ggtitle(label=paste0("LLH=",unlist(lapply(list_singlerun$l_incid_age_tfrom_imm ,
+#                  `[[`, "LLH")) %>% sum()) ) +
+#     labs(caption=list_singlerun$fit_par_caption) + 
+#     theme_bw() + plot_theme + 
+#     theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=10),
+#           strip.text=element_text(size=13))
+# 
+# if (log_flag) {p <- p + scale_y_log10()} 
+# if (grepl("age",sel_var)) { 
+#   p <- p + scale_x_discrete(breaks=show_every_nth(n=5)) }
+# 
+# print(p)
+# 
+# }
+
+
+  # paste0("fitted: ",l_caption$caption_str,
+  #       ",FOI:",fit_params$foi_opt, "\n", "default: ",
+  #       fcn_print_name_vals(x = joint_params$fixed_param_vals[] ) )
+  #
+  # l_caption <- fcn_joint_fit_caption_df_llh(
+  #   x_axis_var=sel_var, 
+  #   list_fit_params = fit_params[joint_params$fit_param_names],
+  #   list_incid_age_tfrom_imm = list_incid_age_tfrom_imm,
+  #   list_cntr_spec_params = list_cntr_spec_params,
+  #   joint_params = joint_params,
+  #   l_ets_plot = list_ets_data) # ,k_sel_fit_pars=4
   
   # print(l_caption$df_llh_plot)
   # message(l_caption$caption_str)
-  
-  for (k_ets in names(list_ets_data)) {
-    if (!is.data.frame(list_incid_age_tfrom_imm[[k_ets]]$result)) {
-      list_incid_age_tfrom_imm[[k_ets]]$result <- data.frame(
-        matrix(NA,ncol=length(colnames_df_result),
-            nrow=with(joint_params,n_age*max_t/d_age*2*(sim_end_yr-imm_flow_sim_start_yr+1)/4) ))
-      colnames(list_incid_age_tfrom_imm[[k_ets]]$result) <- colnames_df_result
-    }
-  }
-  
-  df_plot <- lapply(names(list_incid_age_tfrom_imm),
-         function(xx) data.frame(list_incid_age_tfrom_imm[[xx]]$result,ethn=xx)) %>% 
-    bind_rows() %>%
-    filter(year %in% unique(list_ets_data[[1]]$df_ets_plot$year)) %>% # 
-    group_by(ethn,year,!!sym(sel_var)) %>%
-    summarise(value=sum(value)) %>%
-    mutate(ethn=gsub("-Afr","\nAfr",gsub("_","-",ethn))) 
-  
-  # print(df_plot)
-  
-  df_ETS_plot <- fcn_ets_reshape_plot(
-                          sel_plot_var=sel_var,
-                          list_ets_plot=list_ets_data,
-                          joint_pars=joint_params)
-  # print(unique(df_ETS_plot$n_tse))
-  
-  if (any(names(joint_params$fixed_param_vals) %in% names(fit_params))) {
-    common_pars <- intersect(names(joint_params$fixed_param_vals),names(fit_params))
-    joint_params$fixed_param_vals[common_pars] <- fit_params[common_pars]
-  }
-  
-# if (T) {
-p <- df_plot %>%
-ggplot(aes(x=get(sel_var),y=value,group=1)) + 
-    facet_grid(ethn~year,scales="free_y") + # 
-    geom_line() + 
-    geom_point(data=df_ETS_plot, color="red",alpha=1/2) +
-    geom_line(data=df_ETS_plot, color="red",alpha=1/2,linetype="dashed",linewidth=1/3) +
-    geom_text(data=l_caption$df_llh_plot,
-              aes(label=LLH,y=max_ETS_value*geomtext_yval),size=4,hjust=hjust_val) +
-    xlab("time since entry") + ylab("# cases") + 
-    ggtitle(label=paste0("LLH=",
-               round(sum(unlist(lapply(names(list_cntr_spec_params),
-                      function(xx) list_incid_age_tfrom_imm[[xx]]$LLH))))) ) +
-    labs(caption = paste0("fitted: ",l_caption$caption_str,
-              ",FOI:",fit_params$foi_opt, "\n", "default: ",
-          fcn_print_name_vals(x = joint_params$fixed_param_vals[] ) ) ) + 
-    theme_bw() + plot_theme + 
-    theme(axis.text.x=element_text(size=10),axis.text.y=element_text(size=10),
-          strip.text=element_text(size=13))
-
-if (log_flag) {p <- p + scale_y_log10()} 
-if (grepl("age",sel_var)) { 
-  p <- p + scale_x_discrete(breaks=show_every_nth(n=5)) }
-
-print(p)
-
-}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -3814,14 +3579,6 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
                               fcn_shorten_geogr_names(list_mcmc_loop$fit_col_names)),
                 list_mcmc_loop$acc_params_signif, sep="",collapse=",")
     # print(subfold_name_pars)
-    
-    backgr_em_string <- with(joint_par,
-                paste0("backgr. em. ",min(backgr_emig$year),
-                    "agegr. ", backgr_emig$start_age_gr, ", ",
-                    fcn_shorten_geogr_names(fcn_print_name_vals(
-                    unlist(lapply(list_pars$cntr_spec, 
-                                  function(x) max(unique(x$K_emigr_baseline)) )),
-                    btwn_name_val="=",btwn_vars=","))) )
   
     if (joint_par$flag_imm_scaling$truthval) {
         imm_scale_str <- paste0("imm.scale ",joint_par$flag_imm_scaling$start_yr,"-") } else {
@@ -3835,7 +3592,9 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
        paste0( c(subfold_name_pars, 
                  imm_scale_str,
                  string_fixed_pars,
-                ifelse(backgr_emig$truthval,gsub("[- .=]", "",backgr_em_string),""),
+                ifelse(any(unlist(lapply(list_pars$cntr_spec, 
+                  function(x) {any(x$backgr_emig$rate>0) }))),
+                  gsub("[- .=]", "",fcn_backgr_emig_string(list_par=list_pars)),""),
                 "nonlin",fcn_print_hier_list(nonlin_flag)),collapse="_" ) ))
   
   # print(list_mcmc_loop$param_subfolder)
@@ -3857,9 +3616,11 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
       "\n", "default: ", 
       fcn_shorten_geogr_names(fixed_par_names_string),",",
       paste0("\npre1975imm:",unique(unlist(assumed_imm_flow))),"\n",
-      ifelse(backgr_emig$truthval,backgr_em_string ,""),"\n",
+      ifelse(any(unlist(lapply(list_pars$cntr_spec, 
+        function(x) { any(x$backgr_emig$rate>0) }))),
+        fcn_backgr_emig_string(list_par = list_pars) ,""),
       ifelse(flag_imm_scaling$truthval,
-            paste0("imm.scale ",flag_imm_scaling$start_yr,"-"),""),
+            paste0("\n imm.scale ",flag_imm_scaling$start_yr,"-"),""),
       "nonlin: ",fcn_print_hier_list(nonlin_flag) )
       )
   
@@ -4340,20 +4101,30 @@ fcn_ets_reshape_plot <- function(sel_plot_var,
 ### assign backgr emigr rates ------------------------
 
 fcn_assign_backgr_em_rates <- function(list_pars,
-                                      em_rate_vals,
-                                      start_age_gr=NA) {
+                                      start_yr,
+                                      stop_yr=NA,  
+                                      max_n_tse=NA,
+                                      start_age_gr=1,                                 
+                                      em_rate_vals) {
+  
+  n_tse <- with(list_pars$joint,n_dim/n_age)
   list_cntr_spec <- list_pars$cntr_spec
   cntr_names <- names(list_cntr_spec)
-  if (is.na(start_age_gr)) {
-  start_age_gr <- list_pars$joint$backgr_emig$start_age_gr
-  }
+  if (is.na(max_n_tse)) {max_n_tse <- n_tse }
+  if (all(is.na(stop_yr))) { stop_yr <- as.list(rep(list_pars$joint$sim_end_yr,4))
+                             names(stop_yr) <- names(start_yr) }
+  # print(stop_yr)
   
   list_cntr_spec <- lapply(
     names(list_cntr_spec), function(x) {
-      
-    list_cntr_spec[[x]]$K_emigr_baseline <- with(list_pars$joint, 
-        c(rep(0,start_age_gr-1), rep(em_rate_vals[[x]],
-          n_age-start_age_gr+1) ) )
+    rate_vals <- with(list_pars$joint,
+          c(rep(0,start_age_gr-1), rep(em_rate_vals[[x]], n_age-start_age_gr+1) ) )
+    
+    list_cntr_spec[[x]]$backgr_emig$rate <- c(rep(rate_vals,max_n_tse),
+                                              rep(rate_vals*0,n_tse-max_n_tse))
+    list_cntr_spec[[x]]$backgr_emig$start_yr <- start_yr[[x]]
+    list_cntr_spec[[x]]$backgr_emig$stop_yr <- stop_yr[[x]]
+    
     list_cntr_spec[[x]] })
     names(list_cntr_spec) <- cntr_names
     
@@ -4361,6 +4132,42 @@ fcn_assign_backgr_em_rates <- function(list_pars,
     }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# string for backgr emigr rate
+
+fcn_backgr_emig_string <- function(list_par) {
+  # Function to generate the string for each country
+  gen_ctnr_string <- function(country_spec, country_code,n_age) {
+    backgr_emig <- country_spec$backgr_emig
+    start_yr <- backgr_emig$start_yr
+    rate <- backgr_emig$rate
+    
+    # Find the first non-zero rate and its index
+    n_start_age <- ifelse(any(rate>0), which(rate != 0)[1],NA)
+    non_zero_rate <- ifelse(any(rate>0), rate[n_start_age],0)
+    n_tse_max <- (which.min(rate)-1)/n_age
+    n_tse_max <- ifelse(n_tse_max==0,n_age,n_tse_max)
+    if (non_zero_rate==0) {n_tse_max <- NA}
+    
+    # Format the string
+    sprintf("%s:[%d,%s,%d,%d]",
+            country_code, start_yr, 
+            ifelse(non_zero_rate == 0, "0", sprintf("%.2f", non_zero_rate)), 
+            n_start_age, n_tse_max)
+  }
+  
+  # Generate the string for all countries
+  result_string <- fcn_shorten_geogr_names(
+    paste0("backg.em.[yr,rate,age,tse]: ",paste(
+        lapply(names(list_par$cntr_spec), function(country_code) {
+        gen_ctnr_string(country_spec=list_par$cntr_spec[[country_code]],
+                        country_code=country_code,n_age=list_par$joint$n_age)
+          }),   collapse = "," )))
+
+  return(result_string)
+}
+
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### assign immigr scaling ------------------------
 
@@ -4402,16 +4209,10 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
   
    list_fit_param$fit_par_caption <- gsub("_",",",list_fit_param$fit_par_caption)
    
-   if (joint_pars$backgr_emig$truthval) {
-     backgr_em_string <- with(joint_pars,
-       paste0("backgr. em. ", 
-            paste0(range(backgr_emig$year),collapse="-"),", ",
-              "from agegr. ", backgr_emig$start_age_gr, ", ",
-                fcn_shorten_geogr_names(fcn_print_name_vals(
-                unlist(lapply(list_pars$cntr_spec, function(x) max(unique(x$K_emigr_baseline)) )),
-                btwn_name_val="=",btwn_vars=","))) )
+   if (any(unlist(lapply(list_pars$cntr_spec, function(x) {any(x$backgr_emig$rate>0) })))) {
+     
      list_fit_param$fit_par_caption <- paste0(
-       list_fit_param$fit_par_caption,"\n",backgr_em_string)
+       list_fit_param$fit_par_caption,"\n",fcn_backgr_emig_string(list_pars))
    }
    
    if (joint_pars$flag_imm_scaling$truthval) {
@@ -4425,16 +4226,16 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
                        list_fit_param$fit_par_caption)
     
   # nonlin flag
-  list_fit_param$fit_par_caption <- paste0(list_fit_param$fit_par_caption,
-                                      "\n nonlin: ",
-                                      fcn_print_hier_list(list_pars$joint$nonlin_flag))
+  list_fit_param$fit_par_caption <- paste0(
+                        list_fit_param$fit_par_caption, "\n nonlin: ",
+                        fcn_print_hier_list(list_pars$joint$nonlin_flag))
   
   # list_fit_param$l_joint_fit_captions$log_flag=F
   list_fit_param$foi_opt <- foi_opt
   list_fit_param$full_path <- paste0(
                 c("output/inflow_progr_immigr/manual_fits/",
                         gsub(",","_",
-                          gsub("=| |:|val","",
+                          gsub("=| |:|val|\\[yr_rate_age_tse\\]|\\[|\\]","",
                             gsub("\n","_",list_fit_param$fit_par_caption),"/")),"/"),
                                   collapse="")
   list_fit_param$nonlin_flag <- joint_pars$nonlin_flag
@@ -4453,6 +4254,9 @@ fcn_calc_plot_age_distr_census <- function(list_single_run,
 
   if (all(is.na(l_ONS_data))) {l_ONS_data <- list_pars$data$l_ONS_data}
   
+  list_pars$joint$LLH_age_struct$calc <- T
+  list_pars$joint$LLH_age_struct$LLH <- T
+  
 if (print_flag) {tic()}
 df_tot_pop <- lapply(list_pars$joint$cntr_names, function(sel_eth) 
   fcn_single_run_joint_alg_dde_model(
@@ -4463,13 +4267,22 @@ df_tot_pop <- lapply(list_pars$joint$cntr_names, function(sel_eth)
 if (print_flag) {toc()}
 names(df_tot_pop) <- list_pars$joint$cntr_names
 
+ons_cens_yrs <- unique(l_ONS_data$ons_2011_2021_eth_age$year)
+
+# print(fcn_single_run_joint_alg_dde_model(
+#   sel_eth = "India",
+#   fit_params = list_single_run[list_pars$joint$all_adj_params],
+#   joint_pars = list_pars$joint,
+#   list_cntr_spec_pars = list_pars$cntr_spec))
+# print(names(df_tot_pop))
+
 # joint_pars
 if (plot_flag) {
 p <- with(list(df_data=l_ONS_data$ons_2011_2021_eth_age %>%
-  filter(year %in% c(2011,2021)) %>% mutate(type="data")),
+  filter(year %in% ons_cens_yrs) %>% mutate(type="data")),
 lapply(names(df_tot_pop), function(x) 
     df_tot_pop[[x]] %>% data.frame() %>% 
-    mutate(year=c(2011,2021),ethn=x)) %>%
+    mutate(year=ons_cens_yrs,ethn=x)) %>%
   bind_rows() %>%
   pivot_longer(!c(year,ethn),names_to = "age") %>%
   mutate(age=2*as.numeric(gsub("X","",age)),type="simul") %>%
@@ -4597,76 +4410,77 @@ ggplot(aes(x=age,y=value,color=type,group=type)) + facet_wrap(~year) +
 # ETS vs model
 # mode split by Latent type
 
-fcn_plot_all_eth_ets_model_yearly_total <- function(list_ets,
-                                                    list_model_incid,
-                                                    list_cntr_spec_params,
-                                                    fit_params, joint_params,
-                                                    hjust_val=0,y_text_adj=1,
-                                                    plot_theme=NA) {
-  
-  colnames_df_result <- colnames(list_model_incid[[1]]$result)
-  plot_theme <- joint_params$standard_theme
-  
-  l_caption <- fcn_joint_fit_caption_df_llh( # x_axis_var=sel_var,
-    list_fit_params = fit_params[joint_params$fit_param_names],
-    list_incid_age_tfrom_imm = list_model_incid,
-    list_cntr_spec_params = list_cntr_spec_params,
-    joint_params = joint_params,
-    l_ets_plot = list_ets)  
-  
-  # print(l_caption$df_llh_plot)
-  
-  # dataframe for plotting (NAs -> dataframe)
-  for (k_ets in names(list_ets)) {
-    if (!is.data.frame(list_model_incid[[k_ets]]$result)) {
-      list_model_incid[[k_ets]]$result <- data.frame(matrix(NA,ncol=length(colnames_df_result),
-                  nrow=with(joint_params,n_age*max_t/d_age*2*(sim_end_yr-imm_flow_sim_start_yr+1)/4)))
-      colnames(list_model_incid[[k_ets]]$result) <- colnames_df_result
-    }
-  }
-  
-  df_comb = bind_rows(
-    # ETS data
-    bind_rows(lapply(names(list_ets), function(x) 
-      list_ets[[x]]$df_ets_plot %>% mutate(eth=x))) %>% 
-      group_by(year,eth) %>% summarise(value=sum(value,na.rm = T)) %>% 
-      mutate(type="data",L_type="total"),
-    # model
-    bind_rows(lapply( intersect(names(list_model_incid),names(list_ets)), function(x) 
-      list_model_incid[[x]]$result %>% mutate(eth=x))) %>% 
-      filter(year %in% unique(list_ets$India$matr_ets$year) ) %>%
-      group_by(year,eth,L_type) %>% 
-      summarise(value=sum(value)) %>% mutate(type="model") %>%
-      group_by(year,eth) %>% mutate(L_total=sum(value)) %>%
-      pivot_longer(cols = c(value,L_total)) %>%
-      mutate(name=ifelse(name %in% "L_total",name,L_type)) %>% 
-      select(!L_type) %>% rename(L_type=name) %>% unique()  ) 
-
-  l_caption$df_llh_plot <- left_join(df_comb %>% filter(type %in% "data" & year %in% 2006 ) %>%
-                    rename(ets_initial=value),
-                  l_caption$df_llh_plot %>% rename(eth=ethn) %>%
-                    mutate(eth=gsub("-|\n","_",eth)) )
-  
-df_comb %>%
-ggplot(aes(x=year,y=value)) + 
-    geom_line(aes(color=type,linewidth=type,group=L_type,linetype=L_type)) + 
-    geom_point(aes(color=type)) +
-    facet_wrap(~eth,scales="free_y") +
-    geom_text(data=l_caption$df_llh_plot,
-              aes(x=min(list_ets$India$df_ets_plot$year), y=ets_initial*y_text_adj, label=LLH),
-              hjust=hjust_val) +
-    scale_color_manual(values = c("red","black")) +
-    scale_linewidth_manual(values=c(1/6,1/2)) +
-    scale_linetype_manual(values = c("dotted","dashed","solid","solid")) +
-    scale_x_continuous(breaks=unique(list_ets$India$matr_ets$year)) +
-    ylab("# cases in ETS") +
-    labs(caption=paste0(l_caption$caption_str,",FOI:",fit_params$foi_opt)) + 
-    ggtitle(label=paste0("LLH=",sum(l_caption$df_llh_plot$LLH_val) ) ) +
-    xlab("") + ylim(c(0,NA)) + theme_bw() + plot_theme  
-  
- # if (log_flag==T) { p <- p + scale_y_log10(); p } else { p }
-
-}
+# fcn_plot_all_eth_ets_model_yearly_total <- function(list_ets,
+#                                                     list_model_incid,
+#                                                     list_cntr_spec_params,
+#                                                     fit_params, joint_params,
+#                                                     hjust_val=0,y_text_adj=1,
+#                                                     plot_theme=NA) {
+#   
+#   colnames_df_result <- colnames(list_model_incid[[1]]$result)
+#   plot_theme <- joint_params$standard_theme
+#   
+#   l_caption <- fcn_joint_fit_caption_df_llh( # x_axis_var=sel_var,
+#     list_fit_params = fit_params[joint_params$fit_param_names],
+#     list_incid_age_tfrom_imm = list_model_incid,
+#     list_cntr_spec_params = list_cntr_spec_params,
+#     joint_params = joint_params,
+#     l_ets_plot = list_ets)  
+#   
+#   # print(l_caption$df_llh_plot)
+#   
+#   # dataframe for plotting (NAs -> dataframe)
+#   for (k_ets in names(list_ets)) {
+#     if (!is.data.frame(list_model_incid[[k_ets]]$result)) {
+#       list_model_incid[[k_ets]]$result <- data.frame(
+#             matrix(NA,ncol=length(colnames_df_result),
+#                   nrow=with(joint_params,n_age*max_t/d_age*2*(sim_end_yr-imm_flow_sim_start_yr+1)/4)))
+#       colnames(list_model_incid[[k_ets]]$result) <- colnames_df_result
+#     }
+#   }
+#   
+#   df_comb = bind_rows(
+#     # ETS data
+#     bind_rows(lapply(names(list_ets), function(x) 
+#       list_ets[[x]]$df_ets_plot %>% mutate(eth=x))) %>% 
+#       group_by(year,eth) %>% summarise(value=sum(value,na.rm = T)) %>% 
+#       mutate(type="data",L_type="total"),
+#     # model
+#     bind_rows(lapply( intersect(names(list_model_incid),names(list_ets)), function(x) 
+#       list_model_incid[[x]]$result %>% mutate(eth=x))) %>% 
+#       filter(year %in% unique(list_ets$India$matr_ets$year) ) %>%
+#       group_by(year,eth,L_type) %>% 
+#       summarise(value=sum(value)) %>% mutate(type="model") %>%
+#       group_by(year,eth) %>% mutate(L_total=sum(value)) %>%
+#       pivot_longer(cols = c(value,L_total)) %>%
+#       mutate(name=ifelse(name %in% "L_total",name,L_type)) %>% 
+#       select(!L_type) %>% rename(L_type=name) %>% unique()  ) 
+# 
+#   l_caption$df_llh_plot <- left_join(df_comb %>% filter(type %in% "data" & year %in% 2006 ) %>%
+#                     rename(ets_initial=value),
+#                   l_caption$df_llh_plot %>% rename(eth=ethn) %>%
+#                     mutate(eth=gsub("-|\n","_",eth)) )
+#   
+# df_comb %>%
+# ggplot(aes(x=year,y=value)) + 
+#     geom_line(aes(color=type,linewidth=type,group=L_type,linetype=L_type)) + 
+#     geom_point(aes(color=type)) +
+#     facet_wrap(~eth,scales="free_y") +
+#     geom_text(data=l_caption$df_llh_plot,
+#               aes(x=min(list_ets$India$df_ets_plot$year), y=ets_initial*y_text_adj, label=LLH),
+#               hjust=hjust_val) +
+#     scale_color_manual(values = c("red","black")) +
+#     scale_linewidth_manual(values=c(1/6,1/2)) +
+#     scale_linetype_manual(values = c("dotted","dashed","solid","solid")) +
+#     scale_x_continuous(breaks=unique(list_ets$India$matr_ets$year)) +
+#     ylab("# cases in ETS") +
+#     labs(caption=paste0(l_caption$caption_str,",FOI:",fit_params$foi_opt)) + 
+#     ggtitle(label=paste0("LLH=",sum(l_caption$df_llh_plot$LLH_val) ) ) +
+#     xlab("") + ylim(c(0,NA)) + theme_bw() + plot_theme  
+#   
+#  # if (log_flag==T) { p <- p + scale_y_log10(); p } else { p }
+# 
+# }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -5844,3 +5658,254 @@ solve_lsei_scaled <- function(x_sel, k_prev_id,
 # y <- matrix(rnorm(30), ncol=3)
 # Different offsets for each line:
 # matplot_single_labels(x, y, type="l", col=1:3, lty=1, label_offset=c(0.2, 0.5, 0.8))
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# # join ETS dataframe with fitting params and cntr (ethn) spec params (death, LT, ST) -----------
+# 
+# fcn_join_ets_paramlists <- function(df_ets,df_cntr_spec_pars,
+#                                     fitting_array,
+#                                     col_names=c("preval_id", "incid_const_Lf","incid_const_Ls","n"),
+#                                     switch_year=NA) {
+#   
+#   df_ets <- left_join(df_ets, 
+#                       df_cntr_spec_pars, 
+#                       by=c("eth","age_entry") )
+#   # p_LT
+#   if (any(grepl("p_LT",names(fitting_array)))) {
+#     df_ets <- df_ets %>% 
+#       mutate(p_LT=ifelse(year_entry<switch_year,fitting_array$p_LT,p_LT))
+#   }
+#   
+#   df_proc <- df_ets %>%
+#     mutate(sigma_S=with(fitting_array,slowprogr_baseval*exp(slow_progr_expdep*age)),
+#            # constant (parametric) terms of incidence, coming from diff sources: [Ls,Lt] x [LT,ST]
+#            incid_const_Ls_LT=sigma_S*(p_LT*imm_vol*exp( -(
+#              (delta0/gamma_death)*exp(gamma_death*(age_entry+timesinceent)) + 
+#                with(fitting_array,slowprogr_baseval/slow_progr_expdep)*exp(
+#                  fitting_array$slow_progr_expdep*(age_entry+timesinceent)) + 
+#                LT_rate_int*timesinceent ) )),
+#            incid_const_Ls_ST=sigma_S*((1-p_LT)*imm_vol*exp( -(
+#              (delta0/gamma_death)*exp(gamma_death*(age_entry+timesinceent)) + 
+#                with(fitting_array,slowprogr_baseval/slow_progr_expdep)*exp(
+#                  fitting_array$slow_progr_expdep*(age_entry+timesinceent)) +
+#                ST_em_rate*timesinceent ) )),
+#            incid_const_Lf_LT=fitting_array$sigma_F*(
+#              p_LT*imm_vol*exp(- ( (LT_rate_int+fitting_array$sigma_F)*timesinceent + 
+#                                     (delta0/gamma_death)*exp(gamma_death*(age_entry+timesinceent))) )),
+#            incid_const_Lf_ST=fitting_array$sigma_F*(
+#              (1-p_LT)*imm_vol*exp(- ((ST_em_rate+fitting_array$sigma_F)*timesinceent + 
+#                                        (delta0/gamma_death)*exp(gamma_death*(age_entry+timesinceent))) )),
+#            # sum the terms by latent type
+#            incid_const_Lf=incid_const_Lf_LT+incid_const_Lf_ST,
+#            incid_const_Ls=incid_const_Ls_LT+incid_const_Ls_ST)
+#   
+#   # print(df_proc[,10:ncol(df_proc)])
+#   
+#   return(df_proc[,col_names])
+#   
+# }
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# MCMC for regression model (prevalence is back-calculated from data) -----------------------------
+
+# fcn_regr_mod_simple_mcmc <- function(list_all_inputs,
+#                                      n_length,
+#                                      l_cov,
+#                                      lower_bounds=NA,
+#                                      upper_bounds=NA,
+#                                      sd_scale_factor=NA,
+#                                      step_size_vect=NA,
+#                                      print_every_nth=list(all_T_F=F,all=100,
+#                                                           accept_T_F=T,accept_n=5,
+#                                                           acc_val=F),
+#                                      trunc_alg="rejection") {
+#   
+#   llh_vals <- c(); acc_rate <- c() # l_array_acc <- list(); 
+#   datafr_array_acc <- data.frame(matrix(NA,nrow = n_length,
+#                                         ncol = length(list_all_inputs$fitting_array)))
+#   names_fitting_array <- names(list_all_inputs$fitting_array)
+#   adapt_scaling_val <- 1
+#   # maximum prevalence values allowed
+#   # l_fitting$Ls_Lf_max,
+#   
+#   for (k_mcmc in 1:n_length) {
+#     # print(k_mcmc)
+#     if (k_mcmc==1) {
+#       
+#       # print("head `df_cntr_spec_params`")
+#       # print(head(list_all_inputs$df_cntr_spec_params,3))
+#       # print("head `ets_data`")
+#       # print(head(list_all_inputs$ets_data %>% select(-eth,-year,-imm_vol,-age),3))
+#       
+#       # create joined dataframe 
+#       ets_with_par_est <- fcn_join_ets_paramlists(
+#         df_ets=list_all_inputs$ets_data,
+#         df_cntr_spec_pars=list_all_inputs$df_cntr_spec_params,
+#         fitting_array=list_all_inputs$fitting_array,
+#         switch_year = list_all_inputs$switch_year)
+#       
+#       # print(list_all_inputs$fitting_array)
+#       # print(list_all_inputs$switch_year)
+#       # print("ets_with_par_est")
+#       # print(head(ets_with_par_est,3)) 
+#       
+#       # split dataframe
+#       l_out <- vector("list", length(unique(ets_with_par_est$preval_id)))
+#       ets_split_filt <- split(ets_with_par_est, ets_with_par_est$preval_id)
+#       
+#       # calculate prevalences
+#       l_out <- lapply(seq_along(ets_split_filt), function(k_ct) {
+#         solve_lsei(x_sel = ets_split_filt[[k_ct]], 
+#                    k_prev_id = names(ets_split_filt)[k_ct],
+#                    # col_names=c("incid_const_Lf","incid_const_Ls"),
+#                    up_lims=list_all_inputs$Ls_Lf_max ) })
+#       
+#       
+#       # first iteration
+#       k_acc = 0
+#       llh_vals[k_mcmc] <- sum(unlist(lapply(l_out, function(x) x$LLH)))
+#       
+#       llh_last_acc <- llh_vals[k_mcmc]
+#       fitting_array_acc <- list_all_inputs$fitting_array
+#     } else {
+#       # k_mcmc>1 iterations
+#       
+#       if (list_all_inputs$l_adapt$adapt_T_F & k_acc > list_all_inputs$l_adapt$start ) {
+#         adapt_scaling_val <- exp( log(adapt_scaling_val) + 
+#           ((1-list_all_inputs$l_adapt$epsilon)^k_mcmc)*( acc_rate[k_acc-1] - 
+#                                                            list_all_inputs$l_adapt$exp_acc_rate) )
+#         adapt_scaling_val <- min(c(list_all_inputs$l_adapt$max_scaling,adapt_scaling_val))
+#         # if (k_mcmc %% print_every_nth$all==0) { print(adapt_scaling_val) }
+#       }
+#       
+#       # print(paste0("k_mcmc=",k_mcmc))
+#       # print(paste0("dim=",dim(diag((step_size_vect)^2)*adapt_scaling_val) ))
+#       # print(paste0("length_mean=",length(fitting_array_acc)))
+#       
+#       # generate prop distrib w/o covariance
+#       if (all(is.na(lower_bounds))) {
+#         def_var_term <- rnorm(n=length(fitting_array_acc),
+#                               mean = as.numeric(fitting_array_acc), sd = step_size_vect*adapt_scaling_val) } else {
+#                                 def_var_term <- as.numeric(rtmvnorm(
+#                                   n=1, 
+#                                   mean=as.numeric(fitting_array_acc),
+#                                   sigma=diag((step_size_vect)^2)*adapt_scaling_val,
+#                                   lower = lower_bounds,
+#                                   upper = upper_bounds, algorithm = trunc_alg))
+#                                 # print(fitting_array_prop); print(k_acc)
+#                               }
+#       # proposal distrib
+#       # BEFORE starting to use covariance matrix
+#       if (k_acc <= l_cov$cov_matr_start+l_cov$cov_shift) {
+#         # print(def_var_term)
+#         fitting_array_prop <- def_var_term
+#         
+#       } else {
+#         # use covariance matrix
+#         
+#         # no lower bounds
+#         if (all(is.na(lower_bounds))) {
+#           if (k_acc==(l_cov$cov_matr_start+l_cov$cov_shift)) {print("Covar matrix switched on.")}
+#           cov_term <- cov_weight*mvrnorm(mu=unlist(fitting_array_acc),
+#                                          Sigma = cov(datafr_array_acc[l_cov$cov_start:k_acc,])*adapt_scaling_val )
+#         } else {
+#           cov_matrix <- cov(datafr_array_acc[l_cov$cov_matr_start:k_acc,])
+#           cov_term <- as.numeric(c(rtmvnorm(n=1,
+#                                             mean=unlist(fitting_array_acc),
+#                                             sigma=cov_matrix*adapt_scaling_val,
+#                                             lower=lower_bounds,
+#                                             upper=upper_bounds,
+#                                             algorithm=trunc_alg) ))
+#           
+#           
+#         }
+#         # exp( log(scaling) + ((1 - list_all_inputs$l_adapt$epsilon)^k)*( acc_rate[k_acc-1] - 
+#         #       list_all_inputs$l_adapt$exp_acc_rate) )
+#         fitting_array_prop <- (1-l_cov$cov_weight)*def_var_term + l_cov$cov_weight*cov_term
+#       }
+#       
+#       fitting_array_prop <- as.list(fitting_array_prop)
+#       names(fitting_array_prop) <- names_fitting_array
+#       
+#       # calculate prevals
+#       # create dataframe w/ proposed params
+#       ets_with_par_est <- fcn_join_ets_paramlists(
+#         df_ets=list_all_inputs$ets_data,
+#         df_cntr_spec_pars=list_all_inputs$df_cntr_spec_params,
+#         fitting_array=fitting_array_prop,
+#         switch_year = list_all_inputs$switch_year )
+#       # split to list
+#       l_out <- vector("list", length(unique(ets_with_par_est$preval_id)))
+#       ets_split_filt <- split(ets_with_par_est, ets_with_par_est$preval_id)
+#       # calculate prevalences
+#       l_out <- lapply(seq_along(ets_split_filt), function(k_ct) {
+#         solve_lsei(x_sel = ets_split_filt[[k_ct]], 
+#                    k_prev_id = names(ets_split_filt)[k_ct],
+#                    # col_names=c("incid_const_Lf","incid_const_Ls"),
+#                    up_lims=list_all_inputs$Ls_Lf_max ) })
+#       
+#       # likelihood of proposal distrib
+#       llh_k <- sum(unlist(lapply(l_out, function(x) x$LLH)))
+#       
+#       if (print_every_nth$all_T_F & (k_mcmc %% print_every_nth$all == 0)) { print(k_mcmc) }
+#       
+#       # print(paste0("new prob:",llh_k,", last prob: ",llh_last_acc))
+#       
+#       # ACCEPT PROPOSAL? 
+#       if (log(runif(1)) < llh_k - llh_last_acc) { # log(runif(1)) < llh_prop - llh_last_acc
+#         k_acc <- k_acc+1; fitting_array_acc <- fitting_array_prop
+#         llh_last_acc <- llh_k
+#         llh_vals[k_acc] <- llh_k
+#         acc_rate[k_acc] <- k_acc/k_mcmc
+#         # print scaling
+#         if (k_acc > list_all_inputs$l_adapt$start) {
+#           print(paste0("adapt_scaling_val=",signif(adapt_scaling_val,2)))    }
+#         
+#         # l_array_acc[[k_acc]] <- fitting_array_acc
+#         datafr_array_acc[k_acc,] <- unlist(fitting_array_acc)
+#         
+#         if (print_every_nth$accept_T_F) {
+#           if (k_acc %% print_every_nth$accept_n == 0) {
+#             print(paste0("r_acc=",signif(k_acc/k_mcmc,2),"|n=",k_acc,"/",k_mcmc,"|","LLH=",signif(llh_k)))
+#             # print(paste0("LLH=",signif(llh_k))) 
+#             if (print_every_nth$acc_val) {print(signif(unlist(fitting_array_acc),3))}
+#           }
+#         } # print
+#       } # accepted proposal distrib
+#     }
+#   }
+#   
+#   datafr_array_acc <- datafr_array_acc[1:k_acc,] %>% 
+#     setNames(names(list_all_inputs$fitting_array)) %>%
+#     rownames_to_column(var = "n_it") %>%
+#     mutate(n_it=as.numeric(n_it),
+#            LLH=llh_vals,accept_rate=acc_rate)
+#   
+#   return(datafr_array_acc)
+#   
+# }
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# # beta distrib: age scaled, times scaling factor -----------
+# fcn_beta_distr_scaled <- function(x_vals,params) {
+#   return(params["max_val"]*dbeta(
+#     x=x_vals/(max(x_vals)*params["scale_age"]), 
+#     shape1=params["alpha"], 
+#     shape2=params["beta"]))
+# }
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# # fit Ls prevalence with a beta distrib -----------
+# 
+# fcn_fit_preval_betadistr <- function(par, preval_data, other_par) {
+#   # Ensure the parameters are positive
+#   # if (alpha <= 0 || beta <= 0) { return(Inf) } # Penalize if alpha or beta is non-positive
+#   if (other_par$max_fixed) { par_max_val <- other_par$max_val } else {par_max_val <- par["max_val"]}
+#   
+#   beta_est <- par_max_val*dbeta(x=other_par$age_val/(max(other_par$age_val)*other_par$scale_age),
+#                                 shape1=par["alpha"], shape2=par["beta"])
+#   # print(beta_est)
+#   return(sum((preval_data-beta_est)^2))
+# }

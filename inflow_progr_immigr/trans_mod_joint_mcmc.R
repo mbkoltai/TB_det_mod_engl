@@ -129,7 +129,7 @@ if (F){
 plot(l_mcmc_loop$df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 1600 # ; dev.off() # round(0.2*nrow(l_mcmc_loop$df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 4e3 # ; dev.off() # round(0.2*nrow(l_mcmc_loop$df_mcmc_params))
 with(l_mcmc_loop, plot( (n_burn_in+1):nrow(l_mcmc_loop$df_mcmc_params),
       l_mcmc_loop$df_mcmc_params[-(1:n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5))
@@ -144,7 +144,7 @@ fcn_plot_ess(df_mcmc = l_mcmc_loop$df_mcmc_params,
               joint_params = l_params$joint)
 if (F) {
 paste0(l_mcmc_loop$full_path,"ESS_plot.pdf") %>%
-    ggsave(width=33,height=16,units="cm") 
+    ggsave(width=33,height=16,units="cm")
   } 
   # rm(p_ess)
 
@@ -187,7 +187,7 @@ if (F) {
     ggsave(width=33,height=16,units="cm")
 }
 
-# FoIs: CoB/UK ratio (not meaningful if UK is nonlin, but CoB is not)
+# FoIs: CoB/UK ratio (not comparable if one is NONLIN and other is LIN!!)
 lapply(list(1:4,5:8), function(x) with(l_mcmc_loop, 
   colMeans(l_mcmc_loop$df_mcmc_params[-(1:n_burn_in),] %>%
       select(contains("foi")) )[x])) |> (\(x) x[[2]] / x[[1]])()
@@ -245,7 +245,7 @@ abline(h=c(0,23),col="red") #,ylim=c(0,1)  ,log="y"
 # correlations? scatter plots
 
 local({
-  log_flag=F; save_flag=T
+  log_flag=F; save_flag=F
   df_input <- with(l_mcmc_loop,
       l_mcmc_loop$df_mcmc_params[-(1:n_burn_in),fit_col_names] %>%
       setNames(fcn_shorten_geogr_names(your_string=fit_col_names)))

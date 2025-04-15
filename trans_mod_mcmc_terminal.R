@@ -258,12 +258,12 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
 
 # preload covariance matrix
 if ( any(grepl("cov_matr_preload",names(command_arg_vals))) ) {
-if (command_arg_vals[["cov_matr_preload"]]==1) {
-  print("load prev cov matr estimate")
-  load("inflow_progr_immigr/cov_matr_log_preload.Rdata")
-  l_mcmc_loop$l_covar$covar_matr_def <- cov_matr_log
-  print(signif(l_mcmc_loop$l_covar$covar_matr_def,3))
-}
+  if (command_arg_vals[["cov_matr_preload"]]==1) {
+    print("load prev cov matr estimate")
+    load("inflow_progr_immigr/cov_matr_log_preload.Rdata")
+    l_mcmc_loop$l_covar$covar_matr_def <- cov_matr_log
+    print(signif(l_mcmc_loop$l_covar$covar_matr_def,3))
+  }
 }
 
 # # emigration rates consistent with global settings
@@ -302,16 +302,16 @@ print(unlist(l_mcmc_loop$priors$SD))
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # RUN
 l_mcmc_loop$df_mcmc_params <- fcn_run_mcmc(
-        list_mcmc_params = l_mcmc_loop,
-        joint_params = l_params$joint,
-		# !!!! FULL DATASET OR TRUNCATED?
-        list_data=l_params$data,
-        list_cntr_spec=l_params$cntr_spec,
-		print_freq_every_nth = c(command_arg_vals[["print_freq_every_nth_acc"]],
-                           command_arg_vals[["print_freq_every_nth_all"]]),
-		print_flags_acc_rej=c(ifelse(command_arg_vals[["print_flags_acc"]]==1,T,F),
-                        ifelse(command_arg_vals[["print_flags_rej"]]==1,T,F)),
-		rtmv_alg_type = "rejection" )
+  list_mcmc_params = l_mcmc_loop,
+  joint_params = l_params$joint,
+  # !!!! FULL DATASET OR TRUNCATED?
+  list_data=l_params$data,
+  list_cntr_spec=l_params$cntr_spec,
+  print_freq_every_nth = c(command_arg_vals[["print_freq_every_nth_acc"]],
+    command_arg_vals[["print_freq_every_nth_all"]]),
+  print_flags_acc_rej=c(ifelse(command_arg_vals[["print_flags_acc"]]==1,T,F),
+    ifelse(command_arg_vals[["print_flags_rej"]]==1,T,F)),
+  rtmv_alg_type = "rejection" )
 
 ########################## ########################## ##########################
 ########################## ########################## ##########################
@@ -319,17 +319,17 @@ l_mcmc_loop$df_mcmc_params <- fcn_run_mcmc(
 
 if (T) {
   mcmc_filename <- fcn_mcmc_filename( # foldername=l_mcmc_loop$folder_path,
-                       list_mcmc_loop=l_mcmc_loop,
-                       list_pars=l_params,
-                       filetype="Rdata")
+    list_mcmc_loop=l_mcmc_loop,
+    list_pars=l_params,
+    filetype="Rdata")
   
-# Check if the file exists and modify the filename if necessary
-if (file.exists(mcmc_filename)) {
-  base <- tools::file_path_sans_ext(mcmc_filename) # Remove extension
-  ext <- tools::file_ext(mcmc_filename)           # Get extension
-  timestamp <- format(Sys.time(), "%Y%m%d_%H%M%S")
-  mcmc_filename <- paste0(base, "_", timestamp, ".", ext)
-}
+  # Check if the file exists and modify the filename if necessary
+  if (file.exists(mcmc_filename)) {
+    base <- tools::file_path_sans_ext(mcmc_filename) # Remove extension
+    ext <- tools::file_ext(mcmc_filename)           # Get extension
+    timestamp <- format(Sys.time(), "%Y%m%d_%H%M%S")
+    mcmc_filename <- paste0(base, "_", timestamp, ".", ext)
+  }
   
   # print settings into log file
   print( Filter(function(x) { (is.numeric(x) | is.character(x) | is.logical(x)) && 
@@ -338,8 +338,8 @@ if (file.exists(mcmc_filename)) {
   # write csv: # write_csv(file = mcmc_filename, df_mcmc_params)
   # save all objects
   save(list = c("l_params",
-                "l_mcmc_loop"),
-       file = mcmc_filename )
+    "l_mcmc_loop"),
+    file = mcmc_filename )
 }
 
 } # IF gate

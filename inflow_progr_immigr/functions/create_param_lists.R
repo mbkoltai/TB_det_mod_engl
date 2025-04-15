@@ -234,27 +234,47 @@ l_input$l_ONS_data$ons_2021_ethn_age_yrarriv <- fcn_ons_census_agegr_ethn(
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # 2021 census age res
 l_input$l_ONS_data$ons_2021_ethn_age <- read_csv(
-  "data/demogr_migration_data/ONS_demographics/custom-filtered-2025-03-25T17_18_56Z.csv") %>%
-  rename(ethn=`Ethnic group (20 categories)`,
-        age=`Age (91 categories)`,
-        COB=`Country of birth (UK) (3 categories)`,
-        value=Observation) %>%
-  select(ethn,age,COB,value) %>%
-  mutate(ethn=case_when(grepl("White",ethn) ~ "White",
-                               grepl("Bangl",ethn) ~ "Bangladesh",
-                               grepl("Indian",ethn) ~ "India",
-                               grepl("Pakistani",ethn) ~ "Pakistan",
-                               grepl("African: African",ethn) ~ 
-                                    grep(pattern="Afric",joint_params$cntr_names,value=T),
-                               .default = ethn ) ) %>%
-  filter(ethn %in% joint_params$cntr_names & grepl("outside",COB)) %>%
-  mutate(age=ifelse(grepl("under",age),
-            as.numeric(str_extract(age,"\\d+"))-1,
-            as.numeric(str_extract(age, "\\d+")) ),
-    age=ifelse(age>=joint_params$max_agelim,joint_params$max_agelim-1,age),
-    year=2021 ) %>% 
-  group_by(ethn,age,year) %>%
-  summarise(value=sum(value))
+  # by country of birth
+  "data/demogr_migration_data/ONS_demographics/custom-filtered-2025-04-14T13_16_55Z.csv") %>%
+  select(!contains("Code")) %>%
+  rename(country_of_birth=`Country of birth (extended) (190 categories)`,
+        age=`Age (91 categories)`) %>%
+  filter(grepl("Africa|India|Bangladesh|Pakistan",country_of_birth)) %>%
+  filter(!grepl("North Africa|not otherwise|St Helena",country_of_birth)) %>%
+  mutate(ethn=ifelse(grepl("Africa",country_of_birth),
+                grep("Afr",l_params$joint$cntr_names,value=T),country_of_birth),
+         ethn=sub(".*: ","",ethn),
+         age=case_when(
+                grepl("under",age) ~ 0,
+                grepl("over",age) ~ 89,
+                TRUE ~ as.numeric(str_extract(age, "\\d+"))),
+        year=2021 ) %>%
+  group_by(ethn,age) %>%
+  summarise(value=sum(Observation))
+  
+  # by etnicity
+  # read_csv(
+  # "data/demogr_migration_data/ONS_demographics/custom-filtered-2025-03-25T17_18_56Z.csv") %>%
+  # rename(ethn=`Ethnic group (20 categories)`,
+  #       age=`Age (91 categories)`,
+  #       COB=`Country of birth (UK) (3 categories)`,
+  #       value=Observation) %>%
+  # select(ethn,age,COB,value) %>%
+  # mutate(ethn=case_when(grepl("White",ethn) ~ "White",
+  #                              grepl("Bangl",ethn) ~ "Bangladesh",
+  #                              grepl("Indian",ethn) ~ "India",
+  #                              grepl("Pakistani",ethn) ~ "Pakistan",
+  #                              grepl("African: African",ethn) ~ 
+  #                                   grep(pattern="Afric",joint_params$cntr_names,value=T),
+  #                              .default = ethn ) ) %>%
+  # filter(ethn %in% joint_params$cntr_names & grepl("outside",COB)) %>%
+  # mutate(age=ifelse(grepl("under",age),
+  #           as.numeric(str_extract(age,"\\d+"))-1,
+  #           as.numeric(str_extract(age, "\\d+")) ),
+  #   age=ifelse(age>=joint_params$max_agelim,joint_params$max_agelim-1,age),
+  #   year=2021 ) %>% 
+  # group_by(ethn,age,year) %>%
+  # summarise(value=sum(value))
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # 2011 census
@@ -1158,15 +1178,14 @@ ggplot(aes(x=year,group=year_issued)) + # ,y=y_val,color=name
   theme_bw() + joint_CoB_UK_params$standard_theme
 }
 
-# adding backgr emigration rates
-joint_params$backgr_emig$truthval <- T
-if (joint_params$backgr_emig$truthval) {
-  joint_params$backgr_emig$year <- 2000:2010
-  list_cntr_spec_par <- fcn_assign_backgr_em_rates(
-              list_cntr_spec=list_cntr_spec_par,
-              em_rate_vals=c("India"=1e-3, "Pakistan"=1e-3,
-                            "Bangladesh"=1e-3,"Sub_Saharan_Africa"=1e-3))
-}
+# joint_params$backgr_emig$truthval <- T
+# if (joint_params$backgr_emig$truthval) {
+#   joint_params$backgr_emig$year <- 2000:2010
+#   list_cntr_spec_par <- fcn_assign_backgr_em_rates(
+#               list_cntr_spec=list_cntr_spec_par,
+#               em_rate_vals=c("India"=1e-3, "Pakistan"=1e-3,
+#                             "Bangladesh"=1e-3,"Sub_Saharan_Africa"=1e-3))
+# }
 
 # order cntr spec list elements by type and alphabet.ly
 list_cntr_spec_par <- lapply(list_cntr_spec_par, 
@@ -1182,6 +1201,18 @@ list_cntr_spec_par <- lapply(list_cntr_spec_par,
 l_params <- list("data"=l_input,
                  "joint"=joint_params,
                  "cntr_spec"=list_cntr_spec_par)
+
+# adding backgr emigration rates
+l_params$cntr_spec <- fcn_assign_backgr_em_rates(
+              list_pars = l_params,
+              start_yr=list("India"=2000,
+                            "Pakistan"=2000,
+                            "Bangladesh"=2000,
+                            "Sub_Saharan_Africa"=2000),
+              em_rate_vals=c("India"=5e-2,
+                            "Pakistan"=1e-2,
+                "Bangladesh"=5e-2,
+                "Sub_Saharan_Africa"=1e-2))
 
 rm(joint_params,list_cntr_spec_par,l_input)
 
