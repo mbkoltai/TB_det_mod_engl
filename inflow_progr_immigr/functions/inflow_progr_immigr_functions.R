@@ -3034,11 +3034,13 @@ paste0(list_single_run$full_path,"preval_CoB.pdf") %>%
 
 fcn_plot_dyn_panels_age_tse_years <- function(
     sel_var,
+    sel_yrs=NA,
     panels_by_yr=F,
     list_single_run,
     list_params,
     sel_var_plot_max=NA, y_log=F, save_flag=F) {
   
+  if (all(is.na(sel_yrs))) { sel_yrs <- unique(list_params$data$l_ets_plot_multi_cntr$India$df_ets_plot$year) }
   if (is.na(sel_var_plot_max)) {
     sel_var_plot_max <- max(as.numeric(
       list_single_run$l_incid_age_tfrom_imm$India$result[[sel_var]])) }
@@ -3066,6 +3068,7 @@ p <- df_plot %>%
   summarise(simulated=sum(simulated,na.rm=T),
             data=sum(data,na.rm=T) ) %>% 
   mutate(eth=fcn_shorten_geogr_names(eth)) %>%
+  filter(year %in% sel_yrs) %>%
 ggplot(aes(x=get(sel_var))) + 
   facet_grid(eth~year,scale="free_y") + 
   geom_line(aes(y=simulated,group=1)) + # ,color=get(sel_var),group=get(sel_var)
@@ -3091,10 +3094,10 @@ if (grepl("age",sel_var)) {
 } else {
   if (grepl("age",sel_var)) {
   df_plot <- df_plot %>%
-    mutate(age=ifelse(age_br<=8,"<16",as.character(age)),
+    mutate(age=ifelse(age_br<=9,"<18",as.character(age)),
           age=ifelse(age_br>=35,"70+",age),
           age=factor(age,levels=unique(age))) } else {
-  df_plot <- df_plot %>% mutate(n_tse=ifelse(n_tse>30,30,n_tse))
+  # df_plot <- df_plot %>% mutate(n_tse=ifelse(n_tse>30,30,n_tse))
   }
 
   
@@ -3137,6 +3140,82 @@ if (save_flag) {
 # })
 
 }
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# PLOT JOINT FIT dynamics by TSE and AGE and YEAR - for ONE ethnicity -------------------
+
+fcn_plot_tse_age_year_sel_eth <- function(list_par,
+                                          sel_eth,
+                                          list_singlerun,
+                                          sel_yrs=NA,
+                                          save_flag=F) {
+  
+  if (all(is.na(sel_yrs))) { 
+    sel_yrs <- unique(list_par$data$l_ets_plot_multi_cntr[[sel_eth]]$df_ets_plot$year) }
+  
+  tse_brackets <- c("0-6","6-10","10-20","20-30","30-40","40+")
+  
+  df_tse_brackets <- list_singlerun$l_incid_age_tfrom_imm[[sel_eth]]$result %>%
+    filter(year %in% unique(list_par$data$l_ets_plot_multi_cntr[[sel_eth]]$df_ets_plot$year)) %>%
+    mutate(tse_val=n_tse*list_par$joint$d_age,
+           tse_bracket=factor(
+             case_when(tse_val>0 & tse_val<=6 ~ tse_brackets[1],
+                       tse_val>6 & tse_val<=10 ~ tse_brackets[2],
+                       tse_val>10 & tse_val<=20 ~ tse_brackets[3],
+                       tse_val>20 & tse_val<=30 ~ tse_brackets[4],
+                       tse_val>30 & tse_val<=40 ~ tse_brackets[5],
+                       tse_val>40 ~ tse_brackets[6]), levels=tse_brackets))
+  
+  
+  sim_by_type <- df_tse_brackets %>%
+    group_by(year,tse_bracket,age,L_type) %>%
+    summarise(value=sum(value,na.rm = T)) %>%
+    filter(year %in% sel_yrs)
+  
+p <- bind_rows(
+     df_tse_brackets %>%
+              group_by(year,tse_bracket,age) %>%
+              summarise(value=sum(value),type="simul"),
+     list_par$data$l_ets_plot_multi_cntr[[sel_eth]]$df_ets_plot %>%
+       mutate(tse_val=n_tse*list_par$joint$d_age,
+              tse_bracket=factor(
+                case_when(tse_val>0 & tse_val<=6 ~ tse_brackets[1],
+                          tse_val>6 & tse_val<=10 ~ tse_brackets[2],
+                          tse_val>10 & tse_val<=20 ~ tse_brackets[3],
+                          tse_val>20 & tse_val<=30 ~ tse_brackets[4],
+                          tse_val>30 & tse_val<=40 ~ tse_brackets[5],
+                          tse_val>40 ~ tse_brackets[6]), levels=tse_brackets) ) %>%
+              group_by(year,tse_bracket,age) %>%
+              summarise(value=sum(value,na.rm=T),type="data")) %>%
+    filter(year %in% sel_yrs) %>%
+ggplot(aes(x=age,y=value,group=type,color=type)) + 
+    facet_grid(tse_bracket~year,scales="free_y") +
+    geom_bar(data=sim_by_type,stat="identity",aes(fill=L_type,group=1),alpha=1/3,color=NA) + # 
+    geom_line() +
+    xlab("") + labs(caption=list_singlerun$fit_par_caption,color="") +
+    scale_x_discrete(breaks=show_every_nth(n=6)) +
+    scale_fill_manual(values = c("white","blue")) +
+    theme_bw() + list_par$joint$standard_theme + 
+    ggtitle(paste0(sel_eth, ", years →, TSE ↓"),
+            subtitle=with(list(llh_vals=unlist(
+              lapply(list_singlerun$l_incid_age_tfrom_imm, `[[`, "LLH"))), 
+              paste0(fcn_shorten_geogr_names(
+                fcn_print_name_vals(x=round(llh_vals))),
+                ", Σ=", round(sum(llh_vals))) ))
+  
+  
+  if (save_flag) {
+    print(p)
+    filename <- paste0(list_singlerun$full_path,"tse_age_year_",sel_eth,".pdf")
+    print(filename)
+  ggsave(filename, width=44,height=22,units="cm",device = cairo_pdf)
+  }
+  
+
+print(p)
+
+}
+
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -4139,7 +4218,7 @@ fcn_backgr_emig_string <- function(list_par) {
   # Function to generate the string for each country
   gen_ctnr_string <- function(country_spec, country_code,n_age) {
     backgr_emig <- country_spec$backgr_emig
-    start_yr <- backgr_emig$start_yr
+    # start_yr <- 
     rate <- backgr_emig$rate
     
     # Find the first non-zero rate and its index
@@ -4150,10 +4229,11 @@ fcn_backgr_emig_string <- function(list_par) {
     if (non_zero_rate==0) {n_tse_max <- NA}
     
     # Format the string
-    sprintf("%s:[%d,%s,%d,%d]",
-            country_code, start_yr, 
+    if (non_zero_rate>0) {
+    sprintf("%s:[%s,%s,%d,%d]",
+            country_code, paste0(backgr_emig$start_yr,"-",substr(backgr_emig$stop_yr,3,4)), 
             ifelse(non_zero_rate == 0, "0", sprintf("%.2f", non_zero_rate)), 
-            n_start_age, n_tse_max)
+            n_start_age, n_tse_max)} else {""}
   }
   
   # Generate the string for all countries
@@ -4212,7 +4292,8 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
    if (any(unlist(lapply(list_pars$cntr_spec, function(x) {any(x$backgr_emig$rate>0) })))) {
      
      list_fit_param$fit_par_caption <- paste0(
-       list_fit_param$fit_par_caption,"\n",fcn_backgr_emig_string(list_pars))
+       list_fit_param$fit_par_caption,"\n",
+       gsub(",{2,}", "", fcn_backgr_emig_string(list_pars)))
    }
    
    if (joint_pars$flag_imm_scaling$truthval) {
@@ -4234,9 +4315,9 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
   list_fit_param$foi_opt <- foi_opt
   list_fit_param$full_path <- paste0(
                 c("output/inflow_progr_immigr/manual_fits/",
-                        gsub(",","_",
+                        gsub("yr_rate_age_tse","",gsub(",","_",
                           gsub("=| |:|val|\\[yr_rate_age_tse\\]|\\[|\\]","",
-                            gsub("\n","_",list_fit_param$fit_par_caption),"/")),"/"),
+                            gsub("\n","_",list_fit_param$fit_par_caption),"/"))),"/"),
                                   collapse="")
   list_fit_param$nonlin_flag <- joint_pars$nonlin_flag
   
