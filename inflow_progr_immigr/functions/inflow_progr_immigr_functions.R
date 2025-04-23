@@ -1598,6 +1598,8 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     init_cond=list_cntr_spec_pars[[sel_eth]]$init_cond_1975,
     # solve linear or nonlinear version of model
     nonlin_flag=nonlin_flag,
+    # background addition to Latents
+    eps_latent=ifelse(is.null(joint_pars$eps_latent),0,joint_pars$eps_latent),
     var_types=joint_pars$var_types,
     n_init_infect=joint_pars$n_init_infect,
     LLH_age_struct=joint_pars$LLH_age_struct,
@@ -1783,13 +1785,6 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
                       func=deriv_seir_CoB_static_pop,
                       time=c(0,t_max_ODE),
                       parms=l_alg_sol)$y
-      # alg_sol <- tail(ode(
-      #     y=c(stat_pop_init,rep(1e4,4*n_age)),
-      #     times=seq(0,t_max_ODE,t_step_CoB),
-      #     func=deriv_seir_CoB_static_pop,
-      #     parms=l_alg_sol)[,-1],1)
-      
-      # print(round(rbind(init_guess,alg_sol_prev,alg_sol)))
     }
     # print(colSums(matrix(alg_sol,ncol=5))/1e6)
     
@@ -2006,12 +2001,12 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
                           ( backgr_emig_rate + K_emigr_coeffs[t_round,] + 
                              rep(K_death_rates_uk[t_round,],n_dim/n_age) + 
                               diag_K_progr_slow )*Lsdom_vect ) + 
-                    (1-p_F)*new_inf_vector
+                    (1-p_F)*(new_inf_vector + eps_latent)
       dLfdom_dt <- inflow_Lf_volume + as.numeric( K_age_sparse %*% Lfdom_vect -
                           (backgr_emig_rate + K_emigr_coeffs[t_round,] + 
                              rep(K_death_rates_uk[t_round,],n_dim/n_age) + 
                               diag_K_progr_fast)*Lfdom_vect ) + 
-                    p_F*new_inf_vector
+                    p_F*(new_inf_vector + eps_latent)
       # S compartment
       dSdom_dt <- inflow_S_volume + as.numeric( K_age_sparse %*% Sdom_vect - 
                           (backgr_emig_rate + K_emigr_coeffs[t_round,] + 
@@ -2024,8 +2019,8 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
       dIdom_dt <- as.numeric( K_age_sparse %*% Idom_vect - 
                     ( backgr_emig_rate + K_emigr_coeffs[t_round,] + 
                         rep(K_death_rates_uk[t_round,],n_dim/n_age) )*Idom_vect +
-                              diag_K_progr_fast*Lfdom_vect +
-                              diag_K_progr_slow*Lsdom_vect -
+                              (diag_K_progr_fast*Lfdom_vect +
+                              diag_K_progr_slow*Lsdom_vect) -
                               k_recov_uk_scale*k_recov*Idom_vect)
       # R compartment
       dRdom_dt <- inflow_R_volume + as.numeric( K_age_sparse %*% Rdom_vect -
@@ -2054,7 +2049,7 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
     # OUTPUT
     list("CoB_dyn_sol"=CoB_dyn_sol,
          "df_dom"=df_dom[seq.default(1,nrow(df_dom),1/t_step_uk),],
-          "df_tot_pop"=df_tot_pop)
+         "df_tot_pop"=df_tot_pop)
     } else {
       list("CoB_dyn_sol"=NA, "df_dom"=NA )
     } # R0>1
@@ -2164,6 +2159,8 @@ fcn_matrix_to_df_incid_age_tfrom_imm <- function(model_output,
                                                  age_levels,
                                                  new_params)  {
   
+  # if (is.null(default_params$epsilon)) {default_params$epsilon <- 0}
+    
   with(default_params, lapply(1:2, function(n)
 matrix(c(t(model_output[,seq_len(ncol(model_output)/2)*c(1,-1)[n] ])),
       ncol=default_params$n_age,byrow=T) %>%
@@ -2179,8 +2176,8 @@ matrix(c(t(model_output[,seq_len(ncol(model_output)/2)*c(1,-1)[n] ])),
   mutate(age_br=as.numeric(gsub("X","",age_br)),
         age=factor(age_levels[age_br],levels=age_levels),
         value=ifelse(grepl("Ls",L_type),
-                        preval*new_params$sigma_S[age_br],
-                        preval*new_params$sigma_F) )
+                        preval*new_params$sigma_S[age_br], # 
+                        preval*new_params$sigma_F) ) #  + default_params$epsilon/2
   
 }
 
@@ -2440,7 +2437,7 @@ fcn_calc_log_llh <- function(list_sol,
     print("NaN in binom LLH for prevalence")
   }
 
-  
+  # if (is.null(joint_pars$epsilon)) {joint_pars$epsilon <- 0}
   matrix_model <- fcn_reshape_modeloutput_matrix(
     model_output=list_sol$df_dom, 
     param_list=list( n_dim=joint_pars$n_dim, 
@@ -2448,6 +2445,7 @@ fcn_calc_log_llh <- function(list_sol,
                      sigma_S=new_params$sigma_S,
                      sigma_F=new_params$sigma_F),
     row_inds=list_ets$ets_row_inds)
+  # ,epsilon=joint_pars$epsilon
   
   # print(dim(matrix_model))
   if (!is.null(dim(matrix_model))) {
@@ -2628,7 +2626,8 @@ fcn_mcmc_filename <- function(foldername=NA,
   # print(all_par_names)
   joint_pars <- list_pars$joint
   
-  full_filename <- with(list_mcmc_loop,
+  full_filename <- gsub(":|\\[|\\]","",
+    gsub("\\[yr,rate,age,tse\\]|,{2,}", ",",with(list_mcmc_loop,
     paste0( foldername, # foldername,"foi_",foi_sel_opt,
          paste0(
     # fitting parameters
@@ -2645,18 +2644,19 @@ fcn_mcmc_filename <- function(foldername=NA,
          ifelse(joint_pars$flag_imm_scaling$truthval,
                 paste0("inflowscale",joint_pars$flag_imm_scaling$start_yr),
                 ""), "_",
-    ifelse(list_mcmc_loop$l_covar$block_covar,
-      "noFOIcovar","FOIcovar"),"_",
-                 paste0("pre1975imm",unique(unlist(joint_pars$assumed_imm_flow))),
+    # ifelse(list_mcmc_loop$l_covar$block_covar,
+    #   "noFOIcovar","FOIcovar"),"_",
+                 # paste0("pre1975imm",unique(unlist(joint_pars$assumed_imm_flow))),
                 ifelse(any(unlist(lapply(list_pars$cntr_spec, 
                   function(x) {  any(x$backgr_emig$rate>0) }))),
                         gsub("[- ]", "_",
                           fcn_backgr_emig_string(list_par=list_pars) ) ,""),
                 with(joint_pars,ifelse(flag_imm_scaling$truthval,
-                  paste0("_imm.scale",flag_imm_scaling$start_yr),
-                  "")), ".",filetype))
+                  paste0("_imm.scale",flag_imm_scaling$start_yr), "")), 
+            ".",filetype)) ) )
           # with(joint_pars,ifelse(fast_emigr_pre2004_manual,
           # paste0(",pre2004em",fast_emigr_pre2004_scalefact),"")),"_",
+  full_filename <- gsub(",\\.",".",gsub(",_","",full_filename) )
   
   return(full_filename)
 }
@@ -3148,6 +3148,9 @@ fcn_plot_tse_age_year_sel_eth <- function(list_par,
                                           sel_eth,
                                           list_singlerun,
                                           sel_yrs=NA,
+                                          x_n_show_discr=6,
+                                          line_w_val=1/2,
+                                          y_scale_val="free_y",
                                           save_flag=F) {
   
   if (all(is.na(sel_yrs))) { 
@@ -3172,7 +3175,7 @@ fcn_plot_tse_age_year_sel_eth <- function(list_par,
     summarise(value=sum(value,na.rm = T)) %>%
     filter(year %in% sel_yrs)
   
-p <- bind_rows(
+  df_plot <- bind_rows(
      df_tse_brackets %>%
               group_by(year,tse_bracket,age) %>%
               summarise(value=sum(value),type="simul"),
@@ -3187,13 +3190,52 @@ p <- bind_rows(
                           tse_val>40 ~ tse_brackets[6]), levels=tse_brackets) ) %>%
               group_by(year,tse_bracket,age) %>%
               summarise(value=sum(value,na.rm=T),type="data")) %>%
+    filter(year %in% sel_yrs)
+  
+  df_llh <- bind_rows(
+    list_singlerun$l_incid_age_tfrom_imm[[sel_eth]]$result %>%
+      filter(year %in% unique(list_par$data$l_ets_plot_multi_cntr[[sel_eth]]$df_ets_plot$year)) %>% 
+      group_by(year,n_tse,age) %>%
+      summarise(value=sum(value,na.rm = T),type="simul"),
+    list_par$data$l_ets_plot_multi_cntr[[sel_eth]]$df_ets_plot %>% 
+      mutate(type="data") ) %>%
     filter(year %in% sel_yrs) %>%
+    group_by(n_tse,year,age) %>%
+    summarise(llh=dpois(x=value[grepl("data",type)],
+                        lambda=value[grepl("sim",type)],log=T),
+              val_data=value[grepl("data",type)],
+              val_sim=value[grepl("sim",type)]) %>%
+    mutate(tse_val=n_tse*list_par$joint$d_age,
+           tse_bracket=factor(
+             case_when(tse_val>0 & tse_val<=6 ~ tse_brackets[1],
+                       tse_val>6 & tse_val<=10 ~ tse_brackets[2],
+                       tse_val>10 & tse_val<=20 ~ tse_brackets[3],
+                       tse_val>20 & tse_val<=30 ~ tse_brackets[4],
+                       tse_val>30 & tse_val<=40 ~ tse_brackets[5],
+                       tse_val>40 ~ tse_brackets[6]), levels=tse_brackets)) %>%
+    group_by(tse_bracket,year,age) %>%
+    summarise(llh=sum(llh,na.rm=T),
+              val_data=sum(val_data,na.rm=T),
+              val_sim=sum(val_sim,na.rm=T)  ) %>%
+    group_by(tse_bracket,year) %>%
+    summarise(llh=sum(llh,na.rm=T),
+              x_pos=first(age),
+              val_data=max(val_data,na.rm=T),
+              val_sim=max(val_sim,na.rm=T),
+              y_pos=max(c(val_data,val_sim),na.rm=T)) %>%
+    group_by(tse_bracket) %>%
+    mutate(y_pos=0.9*max(y_pos,na.rm=T)) 
+  
+  # print(df_llh)
+  
+p <- df_plot %>%
 ggplot(aes(x=age,y=value,group=type,color=type)) + 
-    facet_grid(tse_bracket~year,scales="free_y") +
+    facet_grid(tse_bracket~year,scales=y_scale_val) +
     geom_bar(data=sim_by_type,stat="identity",aes(fill=L_type,group=1),alpha=1/3,color=NA) + # 
-    geom_line() +
+    geom_line(linewidth=line_w_val) +
+    geom_text(data=df_llh,aes(x=x_pos,y=y_pos,group=1,label=round(llh)),color="black",hjust=-0.1) +
     xlab("") + labs(caption=list_singlerun$fit_par_caption,color="") +
-    scale_x_discrete(breaks=show_every_nth(n=6)) +
+    scale_x_discrete(breaks=show_every_nth(n=x_n_show_discr)) +
     scale_fill_manual(values = c("white","blue")) +
     theme_bw() + list_par$joint$standard_theme + 
     ggtitle(paste0(sel_eth, ", years →, TSE ↓"),
@@ -3206,7 +3248,8 @@ ggplot(aes(x=age,y=value,group=type,color=type)) +
   
   if (save_flag) {
     print(p)
-    filename <- paste0(list_singlerun$full_path,"tse_age_year_",sel_eth,".pdf")
+    filename <- paste0(list_singlerun$full_path,"tse_age_year_",
+                      sel_eth,ifelse(grepl("fix",y_scale_val),"_yfixed",""),".pdf")
     print(filename)
   ggsave(filename, width=44,height=22,units="cm",device = cairo_pdf)
   }
@@ -3264,7 +3307,7 @@ print(p)
 #                           joint_pars=joint_params)
 #   # print(unique(df_ETS_plot$n_tse))
 #   
-#   if (any(names(joint_params$fixed_param_vals) %in% names(fit_params))) {
+#   if (any(names(joint_params$fixed_param_vals) %in% names(fit_params))) 
 #     common_pars <- intersect(names(joint_params$fixed_param_vals),names(fit_params))
 #     joint_params$fixed_param_vals[common_pars] <- fit_params[common_pars]
 #   }
@@ -3580,7 +3623,7 @@ fcn_sample_poster_run_sims <- function(sample_size,
 fcn_reshape_modeloutput_matrix <- function(model_output,
                                               param_list,
                                               row_inds) {
-  
+  # ,epsilon=0
   # message(paste0(dim(model_output),collapse = ","))
   
   if (!is.null(dim(model_output))) {
@@ -3589,18 +3632,13 @@ fcn_reshape_modeloutput_matrix <- function(model_output,
   # first n_age*t_max cols = Ls, 2nd block = Lf
   # columns are: 1->36 age groups of given time since entry
    # L_s -> convert to incidence
-  mm_incid <- sweep(
+  mm_incid <- (sweep(
     matrix(t( mm[,1:param_list$n_dim]),
           ncol=param_list$n_age,byrow=T),2,
-          param_list$sigma_S,"*") +
+          param_list$sigma_S,"*" ) +
     matrix(t( mm[,(1:(param_list$n_dim))+param_list$n_dim]), # L_f
-           ncol=param_list$n_age,byrow=T)*param_list$sigma_F
-  
-  # # add up in 5-yr age brackets
-  # zz <- mm_incid[, seq(1, ncol(mm_incid), by = 2)] +
-  #         mm_incid[, seq(2, ncol(mm_incid), by = 2)]
-  # # add up in 5-year t-since-immigr brackets
-  # yy <- zz[seq(1, nrow(zz), by = 2), ] + zz[seq(2, nrow(zz), by = 2), ]
+           ncol=param_list$n_age,byrow=T)*param_list$sigma_F) 
+  # + epsilon
   
   colnames(mm_incid)=rownames(mm_incid)=c()
   
@@ -3608,6 +3646,14 @@ fcn_reshape_modeloutput_matrix <- function(model_output,
   return(mm_incid)
 }
 
+
+  
+  # # add up in 5-yr age brackets
+  # zz <- mm_incid[, seq(1, ncol(mm_incid), by = 2)] +
+  #         mm_incid[, seq(2, ncol(mm_incid), by = 2)]
+  # # add up in 5-year t-since-immigr brackets
+  # yy <- zz[seq(1, nrow(zz), by = 2), ] + zz[seq(2, nrow(zz), by = 2), ]
+  
 # as.matrix(t(as.data.frame(
 # lapply(1:(nrow(zz)/2), function(r_i)
 #   colSums(zz[r_i*2+c(-1,0),]) )) ))
@@ -3656,7 +3702,7 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
     subfold_name_pars <- paste(
                 gsub("\\.|_|slow_progr_|slowprogr_|foi","",
                               fcn_shorten_geogr_names(list_mcmc_loop$fit_col_names)),
-                list_mcmc_loop$acc_params_signif, sep="",collapse=",")
+                list_mcmc_loop$acc_params_signif, sep="",collapse=",") 
     # print(subfold_name_pars)
   
     if (joint_par$flag_imm_scaling$truthval) {
@@ -3667,14 +3713,16 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
                               lapply(grep("recov|death",names(fixed_param_vals),value=T,invert=T),
                                      function(x) paste0(x,fixed_param_vals[[x]]) )))
 
-  list_mcmc_loop$param_subfolder <- gsub("__","_",with(joint_par,
+  list_mcmc_loop$param_subfolder <- gsub(":|\\[|\\]","",
+    gsub("\\[yr,rate,age,tse\\]|,{2,}", "", 
+      gsub("__","_",with(joint_par,
        paste0( c(subfold_name_pars, 
                  imm_scale_str,
                  string_fixed_pars,
                 ifelse(any(unlist(lapply(list_pars$cntr_spec, 
                   function(x) {any(x$backgr_emig$rate>0) }))),
                   gsub("[- .=]", "",fcn_backgr_emig_string(list_par=list_pars)),""),
-                "nonlin",fcn_print_hier_list(nonlin_flag)),collapse="_" ) ))
+                "nonlin",fcn_print_hier_list(nonlin_flag)),collapse="_" ) )) ) )
   
   # print(list_mcmc_loop$param_subfolder)
   
@@ -3686,7 +3734,7 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
   # parameter caption
   fixed_par_names_string <- fcn_print_name_vals(signif(unlist(list_mcmc_loop$fixed_param_vals),3))
   
-  list_mcmc_loop$param_caption <- with(
+  list_mcmc_loop$param_caption <-  gsub(",{2,}", ",", with(
     joint_par, 
     paste0("fitted: ",
       paste(
@@ -3701,7 +3749,7 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
       ifelse(flag_imm_scaling$truthval,
             paste0("\n imm.scale ",flag_imm_scaling$start_yr,"-"),""),
       "nonlin: ",fcn_print_hier_list(nonlin_flag) )
-      )
+      ) )
   
   list_mcmc_loop$param_caption <- gsub("foi.cob","foi_cob",list_mcmc_loop$param_caption)
   # list_mcmc_loop$param_caption <- gsub("foi.cob","foi_cob",list_mcmc_loop$param_caption)
@@ -3755,8 +3803,8 @@ fcn_run_mcmc <- function(df_prev=NULL,
                          niter=NA,
                          list_mcmc_params,
                          joint_params,
-                         list_data,
                          list_cntr_spec,
+                         list_data,
                          # niter, l_adapt,
                          print_freq_every_nth,
                          print_flags_acc_rej,

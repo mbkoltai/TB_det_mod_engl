@@ -40,14 +40,14 @@ map_chr(l_params$cntr_spec, pluck, "assumed_imm_flow")
 # SET MCMC params
 # LAST accepted iter from mcmc
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
-    niter=300,
+    niter=1e3,
     type=c("manual","last_mcmc")[2],
-    df_mcmc = if (is.null(l_mcmc_loop$df_mcmc_params)) {
-                  tail(l_mcmc_loop$df_mcmc_params,500)} else {NA},
+    df_mcmc = if (!is.null(l_mcmc_loop$df_mcmc_params)) {
+                  tail(l_mcmc_loop$df_mcmc_params,200)} else {NA},
     prior_means=fcn_named_param_vect(
-                        vals=c( 0.21,0.245,0.3,
-                              c(1e-4,1e-4,1e-4,1e-4), # FOI_UK
-                              c(1e-3,1e-3,1e-3,1e-3) ), # FOI_CoB
+                        vals=c( 0.187,0.235,0.226,
+                              c(0.000205,0.000208,0.000346,4.5e-05), # FOI_UK
+                              c(0.000639,0.000736,0.000596,0.000818) ), # FOI_CoB
                         fit_param_names=l_params$joint$fit_param_names),
     joint_params = l_params$joint,
     folder_path = "output/inflow_progr_immigr/mcmc/", # transmission_model/joint_fits/
@@ -86,12 +86,12 @@ l_mcmc_loop$df_mcmc_params <- fcn_run_mcmc(
                    # df_prev=l_mcmc_loop$df_mcmc_params, # NULL, # 
                    list_mcmc_params = l_mcmc_loop, # contains run length too
                    joint_params = l_params$joint,
+                   list_cntr_spec=l_params$cntr_spec,
                    # !!!! FULL DATASET OR TRUNCATED?
                    list_data=l_params$data,
-                   list_cntr_spec=l_params$cntr_spec,
                    print_freq_every_nth = c(1,20), # show every nth acc / rejected parsets
                    print_flags_acc_rej=c(T,T),
-                   rtmv_alg_type="rejection")
+                   rtmv_alg_type=c("rejection","gibbs")[1])
 toc()
 
 ########################## ########################## ##########################
@@ -129,7 +129,7 @@ if (F){
 plot(l_mcmc_loop$df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 4e3 # ; dev.off() # round(0.2*nrow(l_mcmc_loop$df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 150 # ; dev.off() # round(0.2*nrow(l_mcmc_loop$df_mcmc_params))
 with(l_mcmc_loop, plot( (n_burn_in+1):nrow(l_mcmc_loop$df_mcmc_params),
       l_mcmc_loop$df_mcmc_params[-(1:n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5))
@@ -187,7 +187,7 @@ if (F) {
     ggsave(width=33,height=16,units="cm")
 }
 
-# FoIs: CoB/UK ratio (not comparable if one is NONLIN and other is LIN!!)
+# FoIs: UK/CoB ratio (not comparable if one is NONLIN and other is LIN!!)
 lapply(list(1:4,5:8), function(x) with(l_mcmc_loop, 
   colMeans(l_mcmc_loop$df_mcmc_params[-(1:n_burn_in),] %>%
       select(contains("foi")) )[x])) |> (\(x) x[[2]] / x[[1]])()
@@ -245,7 +245,7 @@ abline(h=c(0,23),col="red") #,ylim=c(0,1)  ,log="y"
 # correlations? scatter plots
 
 local({
-  log_flag=F; save_flag=F
+  log_flag=F; save_flag=T
   df_input <- with(l_mcmc_loop,
       l_mcmc_loop$df_mcmc_params[-(1:n_burn_in),fit_col_names] %>%
       setNames(fcn_shorten_geogr_names(your_string=fit_col_names)))
