@@ -28,7 +28,7 @@ l_singlerun_params <- fcn_add_caption_l_fit_param(
 # from mcmc
 if (T) {
 l_singlerun_params <- fcn_assign_single_paramvect_from_mcmc(
-    datafr_mcmc=l_mcmc_loop$df_mcmc_params %>% mutate(across(contains("foi_uk"),~0)), 
+    datafr_mcmc=l_mcmc_loop$df_mcmc_params, #  %>% mutate(across(contains("foi_uk"),~0)), 
     list_par=l_params,
     sel_opt=list("type"=c("last_n","range")[1],"n_sel"=40))
 }
@@ -94,10 +94,10 @@ if (F) {
 
 
 if (F) {
-  fcn_plot_preval_dyn(
+  fcn_plot_cob_preval_dyn(
     list_par=l_params,
     list_single_run=l_singlerun_params,
-    save_flag=T)
+    save_flag=F)
 }
 
 if (F) {

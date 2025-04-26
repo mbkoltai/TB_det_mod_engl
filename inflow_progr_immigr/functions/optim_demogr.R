@@ -225,3 +225,8 @@ l_params$data$l_ONS_data$ons_2021_ethn_age %>%
     facet_wrap(~ethn,scales="free_y") +
     geom_line() + geom_point() +
     xlab("age") + theme_bw() + l_params$joint$standard_theme
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# optimise FOI time trend (UK vs CoB)
+

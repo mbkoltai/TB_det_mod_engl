@@ -40,14 +40,14 @@ map_chr(l_params$cntr_spec, pluck, "assumed_imm_flow")
 # SET MCMC params
 # LAST accepted iter from mcmc
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
-    niter=1e3,
+    niter=3e3,
     type=c("manual","last_mcmc")[2],
     df_mcmc = if (!is.null(l_mcmc_loop$df_mcmc_params)) {
-                  tail(l_mcmc_loop$df_mcmc_params,200)} else {NA},
+                  tail(l_mcmc_loop$df_mcmc_params,60)} else {NA},
     prior_means=fcn_named_param_vect(
-                        vals=c( 0.187,0.235,0.226,
-                              c(0.000205,0.000208,0.000346,4.5e-05), # FOI_UK
-                              c(0.000639,0.000736,0.000596,0.000818) ), # FOI_CoB
+                        vals=c( 0.34,0.189,0.134,   
+                              c(0.00035,0.00046,0.00072,0.00029), # FOI_UK
+                              c(0.00088,0.00098,0.0006,0.0014) ), # FOI_CoB
                         fit_param_names=l_params$joint$fit_param_names),
     joint_params = l_params$joint,
     folder_path = "output/inflow_progr_immigr/mcmc/", # transmission_model/joint_fits/
@@ -129,7 +129,7 @@ if (F){
 plot(l_mcmc_loop$df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 150 # ; dev.off() # round(0.2*nrow(l_mcmc_loop$df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 1 # ; dev.off() # round(0.2*nrow(l_mcmc_loop$df_mcmc_params))
 with(l_mcmc_loop, plot( (n_burn_in+1):nrow(l_mcmc_loop$df_mcmc_params),
       l_mcmc_loop$df_mcmc_params[-(1:n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5))
@@ -230,16 +230,16 @@ if (save_flag) {
     ggsave(width=33,height=16,units="cm") }
 })
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# cumul accept rate
-if (F) {
-# png(paste0(l_mcmc_loop$full_path,"/accept_rate.pdf"),
-#     width=33,height=23,units="cm",res = 100)
-plot(100*(1:nrow(l_mcmc_loop$df_mcmc_params))/l_mcmc_loop$df_mcmc_params$n_it,
-    ylab="cumul accept %",cex=1/4,type="l",ylim=c(0,50))
-abline(h=c(0,23),col="red") #,ylim=c(0,1)  ,log="y"
-# dev.off()
-}
+# ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# # cumul accept rate
+# if (F) {
+# # png(paste0(l_mcmc_loop$full_path,"/accept_rate.pdf"),
+# #     width=33,height=23,units="cm",res = 100)
+# plot(100*(1:nrow(l_mcmc_loop$df_mcmc_params))/l_mcmc_loop$df_mcmc_params$n_it,
+#     ylab="cumul accept %",cex=1/4,type="l",ylim=c(0,50))
+# abline(h=c(0,23),col="red") #,ylim=c(0,1)  ,log="y"
+# # dev.off()
+# }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # correlations? scatter plots

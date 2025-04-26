@@ -300,9 +300,12 @@ fcn_seq_range <- function(x,n_s=1) {seq(x[1], x[2],by=n_s)}
 # split a matrix into equal (size) parts along vertic axis and store as list ---------
 # option: stack them with rbind OR sum them
 
-fcn_split_matrix_vert <- function(mat,n_split,stack=F,reduce_sum=F) {
-  l_out <- lapply(1:(ncol(mat)/n_split), 
-    function(x) mat[,fcn_seq_range(c(x-1,x)*n_split+c(1,0))] )
+fcn_split_matrix_vert <- function(mat,
+                                n_split,
+                                stack=F,
+                                reduce_sum=F) {
+  l_out <- lapply(1:n_split, 
+    function(x) mat[,fcn_seq_range(c(x-1,x)*(ncol(mat)/n_split)+c(1,0))] )
   if (stack) {
     l_out <- do.call(rbind,l_out)
   }
@@ -313,7 +316,9 @@ fcn_split_matrix_vert <- function(mat,n_split,stack=F,reduce_sum=F) {
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # Function to convert matrix to long format dataframe
+
 fcn_matrix_to_df <- function(mat) {
   # Create all combinations of row and column indices
   row_indices <- rep(1:nrow(mat), ncol(mat))
@@ -813,41 +818,6 @@ deriv_seir_CoB_static_pop <- function(time,
     list(c(dS_dt,dLs_dt,dLf_dt,dI_dt,dR_dt))   })
 }
 
-# ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# # Linear SEIR ODE model for CoB ------------------
-# # CONSTANT birth/death rate
-# 
-# # ODE with constant birth/death rate
-# deriv_seir_linear_CoB_static_pop <- function(time, state_vars, parms) {
-#   with(parms,{
-#     
-#     if (!exists("vect_infness")) {vect_infness <- rep(1,n_age)}
-#     # state variable indices stacked: [S;Ls;Lf;I]
-#     first_n_inds <- 1:n_age
-#     S_vect <- state_vars[first_n_inds]
-#     Ls_vect <- state_vars[first_n_inds+n_age]
-#     Lf_vect <- state_vars[first_n_inds+2*n_age]
-#     I_vect <- state_vars[first_n_inds+3*n_age]
-#     R_vect <- state_vars[first_n_inds+4*n_age]
-#     # Force of infection: FoI_vect <- C_M %*% (I_vect/pop_vect)
-#     pop_vect <- S_vect + Ls_vect + Lf_vect + I_vect + R_vect
-#     # vector of new infections
-#     new_infects <- foi_cob*S_vect*(cont_matr %*% (vect_infness*rep(1,n_age)))
-#     # derivatives
-#     dS_dt <- c(birth_rate,rep(0,n_age-1)) - new_infects + (1/d_age)*c(0,S_vect[1:(n_age-1)]) -
-#       (1/d_age + death_rate)*S_vect
-#     dLs_dt <- (1-p_F)*new_infects + (1/d_age)*c(0,Ls_vect[1:(n_age-1)]) -
-#       (sigma_S + (1/d_age) + death_rate)*Ls_vect
-#     dLf_dt <- p_F*new_infects + (1/d_age)*c(0,Lf_vect[1:(n_age-1)]) -
-#       (sigma_F + (1/d_age) + death_rate)*Lf_vect
-#     dI_dt <- sigma_S*Ls_vect +  sigma_F*Lf_vect + (1/d_age)*c(0,I_vect[1:(n_age-1)]) -
-#       (k_recov + (1/d_age) + death_rate)*I_vect
-#     dR_dt <- k_recov*I_vect + (1/d_age)*c(0,R_vect[1:(n_age-1)]) - (1/d_age + death_rate)*R_vect
-#     # output
-#     list(c(dS_dt,dLs_dt,dLf_dt,dI_dt,dR_dt))   })
-# }
-
-
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # solve for steady state algebraically (nonlin SEIR model) ------------------
@@ -908,19 +878,19 @@ dde_seir_CoB <- function(t_round,
     # Force of infection: FoI_vect <- C_M %*% (I_vect/pop_vect)
     pop_vect <- S_vect + Ls_vect + Lf_vect + I_vect + R_vect
     
-    # FoI time trend
-    if (exists("vect_foi")) {
-      if (length(vect_foi)>1) {
-        foi_t = vect_foi[ifelse(t_round<=n_switch_yr,
-                                1, min(t_round-n_switch_yr,length(vect_foi)))] 
-      } else { foi_t=1 }
-    } else { foi_t=1 }
+    # # FoI time trend
+    # if (exists("vect_foi")) {
+    #   if (length(vect_foi)>1) {
+    #     foi_t = vect_foi[ifelse(t_round<=n_switch_yr,
+    #                             1, min(t_round-n_switch_yr,length(vect_foi)))] 
+    #   } else { foi_t=1 }
+    # } else { foi_t=1 }
     
     # vector of new infections
     if (nonlin_mod_flag) {
-    new_infects <- foi_cob*foi_t*S_vect*(C_M %*% (vect_infness*I_vect/pop_vect)) 
+    new_infects <- foi_cob*S_vect*(C_M %*% (vect_infness*I_vect/pop_vect)) 
     } else {
-      new_infects <- foi_cob*foi_t*S_vect*(C_M %*% (rep(1,n_age)*vect_infness) )
+      new_infects <- foi_cob*S_vect*(C_M %*% (rep(1,n_age)*vect_infness) )
     }
     # vector of ages-spec death rates
     death_rate=m_death_rates[t_round,]
@@ -943,47 +913,6 @@ dde_seir_CoB <- function(t_round,
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# # Linear SEIR discrete model for CoB ------------------
-# 
-# # dynamic susceptibles but no feedback by [I], 
-# # so rate of new infections is proportional to S_i*(number of contacts of age group i)
-# 
-# dde_seir_CoB_linear <- function(t_round, state_vars, parms) {
-#   with(parms,{
-#     # state variable indices stacked: [S;Ls;Lf;I]
-#     first_n_inds <- 1:n_age
-#     S_vect <- state_vars[first_n_inds]
-#     Ls_vect <- state_vars[first_n_inds+n_age]
-#     Lf_vect <- state_vars[first_n_inds+2*n_age]
-#     I_vect <- state_vars[first_n_inds+3*n_age]
-#     R_vect <- state_vars[first_n_inds+4*n_age]
-#     # Force of infection: FoI_vect <- C_M %*% (I_vect/pop_vect)
-#     pop_vect <- S_vect + Ls_vect + Lf_vect + I_vect + R_vect
-# 
-#     # vector of new infections
-#     new_infects <- foi_cob*S_vect*(C_M %*% (rep(1,n_age)*vect_infness) )
-#     # vector of ages-spec death rates
-#     death_rate=m_death_rates[t_round,]
-#     
-#     # derivatives
-#     dS_dt <- c(birth_rate[t_round],rep(0,n_age-1)) - new_infects + 
-#       (1/d_age)*c(0,S_vect[1:(n_age-1)]) - (1/d_age + death_rate)*S_vect
-#     dLs_dt <- (1-p_F)*new_infects + (1/d_age)*c(0,Ls_vect[1:(n_age-1)]) -
-#       (sigma_S + (1/d_age) + death_rate)*Ls_vect
-#     dLf_dt <- p_F*new_infects + (1/d_age)*c(0,Lf_vect[1:(n_age-1)]) - 
-#       (sigma_F + (1/d_age) + death_rate)*Lf_vect
-#     dI_dt <- sigma_S*Ls_vect +  sigma_F*Lf_vect + (1/d_age)*c(0,I_vect[1:(n_age-1)]) - 
-#       (k_recov + (1/d_age) + death_rate + k_TB_death)*I_vect
-#     dR_dt <- k_recov*I_vect + (1/d_age)*c(0,R_vect[1:(n_age-1)]) - 
-#                 (1/d_age + death_rate)*R_vect
-# 
-#     # output
-#     c(dS_dt,dLs_dt,dLf_dt,dI_dt,dR_dt)
-#   })
-# }
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # ODE for CoB, linear
 
 ode_seir_CoB <- function(time, state_vars, parms) {
@@ -1000,20 +929,19 @@ ode_seir_CoB <- function(time, state_vars, parms) {
     # discretised time value
     t_round=min(ceiling(time),t_max)
     
-    # FoI time trend
-    if (exists("vect_foi")) {
-      if (length(vect_foi)>1) {
-        foi_t = vect_foi[ifelse(t_round<=n_switch_yr,
-                                1, min(t_round-n_switch_yr,length(vect_foi)))] 
-      } else { foi_t=1 }
-    } else { foi_t=1 }
+    # # FoI time trend
+    # if (exists("vect_foi")) {
+    #   if (length(vect_foi)>1) {
+    #     foi_t = vect_foi[ifelse(t_round<=n_switch_yr,
+    #                             1, min(t_round-n_switch_yr,length(vect_foi)))] 
+    #   } else { foi_t=1 }
+    # } else { foi_t=1 }
 
     # vector of new infections
     if (nonlin_flag) {
-      # new_infects <- c(foi_t*foi_cob*S_vect*(C_M %*% (rep(1,n_age)*vect_infness) ))
-      new_infects <- c(foi_t*foi_cob*S_vect*(C_M %*% (vect_infness*I_vect/pop_vect)))
+      new_infects <- c(foi_cob*S_vect*(C_M %*% (vect_infness*I_vect/pop_vect)))
     } else {
-      new_infects <- c(foi_t*foi_cob*S_vect*(C_M %*% (rep(1,n_age)*vect_infness) ))
+      new_infects <- c(foi_cob*S_vect*(C_M %*% (rep(1,n_age)*vect_infness) ))
     }
     birth_vector <- c(birth_rate[t_round],rep(0,n_age-1))
     # vector of ages-spec death rates
@@ -1036,122 +964,10 @@ ode_seir_CoB <- function(time, state_vars, parms) {
   })
 }
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### algebr solver for linear version of SEIR model (for CoB) -------------------
-
-# solve_algebr_CoB_lin <- function(state_vars, parms) {
-#   
-#   with(parms,{
-#     # state variable indices stacked: [S;Ls;Lf;I;R]
-#     first_n_inds <- 1:n_age
-#     S_vect <- state_vars[first_n_inds]
-#     Ls_vect <- state_vars[first_n_inds+n_age]
-#     Lf_vect <- state_vars[first_n_inds+2*n_age]
-#     I_vect <- state_vars[first_n_inds+3*n_age]
-#     R_vect <- state_vars[first_n_inds+4*n_age]
-#     # Force of infection: FoI_vect <- C_M %*% (I_vect/pop_vect)
-#     pop_vect <- S_vect + Ls_vect + Lf_vect + I_vect + R_vect
-#     # vector of new infections
-#     new_infects <- foi_cob*S_vect*(cont_matr %*% (vect_infness*rep(1,n_age)))
-#     # derivatives
-#     dS_dt <- c(birth_rate,rep(0,n_age-1)) - new_infects + (1/d_age)*c(0,S_vect[1:(n_age-1)]) - 
-#       (1/d_age + death_rate)*S_vect
-#     dLs_dt <- (1-p_F)*new_infects + (1/d_age)*c(0,Ls_vect[1:(n_age-1)]) -
-#       (sigma_S + (1/d_age) + death_rate)*Ls_vect
-#     dLf_dt <- p_F*new_infects + (1/d_age)*c(0,Lf_vect[1:(n_age-1)]) - 
-#       (sigma_F + (1/d_age) + death_rate)*Lf_vect
-#     dI_dt <- sigma_S*Ls_vect +  sigma_F*Lf_vect + (1/d_age)*c(0,I_vect[1:(n_age-1)]) - 
-#       (k_recov + (1/d_age) + death_rate)*I_vect
-#     dR_dt <- k_recov*I_vect + (1/d_age)*c(0,R_vect[1:(n_age-1)]) - (1/d_age + death_rate)*R_vect
-#     # output
-#     c(dS_dt,dLs_dt,dLf_dt,dI_dt,dR_dt)
-#   })
-# }
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# RUN JOINT ODE+DDE MODEL for ONE ETHN GROUP ---------------------
-# CoB solved as an ODE, domestic dynamics as discrete system
-
-# if (F) {
-# run_joint_ode_dde_model <- function(l_pop_params) {
-#   
-#   # CoB dynamics from ODE
-#   with(l_pop_params,{
-#     # simulate CoB with ODE system
-#     # order of variables: S_vect, Ls_vect, Lf_vect, I_vect, R_vect
-#     # CoB_init_cond = 
-#     y_init <- c( CoB_pop_dyn[1,]-n_init_infect,
-#                  rep(0,n_age), rep(0,n_age), 
-#                  rep(n_init_infect,n_age), rep(0,n_age))
-#     # death rates
-#     matr_death_rate_cob = rbind( matrix(rep(death_rate_1950,n_switch_yr),ncol=n_age,byrow=T), 
-#                                  m_CoB_deaths_by_age)
-#     # run ODE
-#     ode_sol <- ode(y=y_init,
-#                    times=1:(length(CoB_pop_start_year:sim_end_yr)-1), 
-#                    func=deriv_seir_CoB_ODE, 
-#                    parms=list(n_age=n_age, 
-#                               d_age=d_age,
-#                               foi_cob=foi_cob, 
-#                               vect_foi=vect_foi,
-#                               n_switch_yr=n_switch_yr,
-#                               sigma_F=sigma_F,
-#                               sigma_S=sigma_S,
-#                               p_F=p_F,
-#                               k_recov=k_recov,
-#                               k_recov_uk_scale=k_recov_uk_scale,
-#                               k_TB_death=k_TB_death,
-#                               m_death_rates=matr_death_rate_cob,
-#                               birth_rate=c(ann_births_before_1950,ann_births_from_1950),
-#                               C_M=cont_matr) )
-#     
-#     # order of variables: 1) S_vect, 2) Ls_vect, 3) Lf_vect, I_vect, R_vect
-#     inds_yr_dom <- (imm_flow_sim_start_yr-CoB_pop_start_year):nrow(ode_sol)
-#     m_cob_pop_age_struct <- matrix(unlist(lapply(1:n_age, function(x) 
-#       rowSums(ode_sol[,1+x+(0:4)*n_age]))),nrow=nrow(ode_sol))[inds_yr_dom,]
-#     # prevalence matrices
-#     Ls_preval = ode_sol[inds_yr_dom,1+n_age+(1:n_age)]/m_cob_pop_age_struct
-#     Lf_preval = ode_sol[inds_yr_dom,1+2*n_age+(1:n_age)]/m_cob_pop_age_struct
-#     
-#     # output
-#     df_dom = matrix(0,ncol=2*n_dim, 
-#                     nrow=length(seq.default(imm_flow_sim_start_yr,sim_end_yr,by=t_step_uk)))
-#     # message(dim(df_dom))
-#     
-#     if (flag_init_cond) {
-#       # Ls, Lf
-#       df_dom[1,1:n_age] <- Ls_preval[1,]*init_cond
-#     }
-#     
-#     # RUN discrete time-step model for England (Cntr of immigration/arrival)
-#     for (t_k in 2:nrow(df_dom) ) {
-#       # t_val <- floor(t_k/(1/t_step))
-#       # print(t_val)
-#       # domestic model: country of arrival
-#       Lsdom_vect <- df_dom[t_k-1,(1:n_dim)]
-#       Lfdom_vect <- df_dom[t_k-1,(1:n_dim)+n_dim]
-#       # volume inflows: L_s, L_f
-#       total_inflow_t <- t_step_uk*c(m_inflow_total_volumes[t_k,])
-#       inflow_Ls_volume <- c(total_inflow_t*Ls_preval[t_k,],rep(0,n_dim-n_age))
-#       inflow_Lf_volume <- c(total_inflow_t*Lf_preval[t_k,],rep(0,n_dim-n_age))
-#       dLsdom_dt <- inflow_Ls_volume + c((K_progr_slow+K_age+K_emigr+K_death) %*% Lsdom_vect)
-#       dLfdom_dt <- inflow_Lf_volume + c((K_progr_fast+K_age+K_emigr+K_death) %*% Lfdom_vect) 
-#       
-#       # increment
-#       df_dom[t_k,] <- df_dom[t_k-1,] + t_step_uk*c(dLsdom_dt,dLfdom_dt)
-#     }
-#     
-#     list("ode_sol"=ode_sol,"df_dom"=df_dom)
-#   })
-# }
-# 
-# }
-
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # generate mcmc arguments list from last accepted param set of last mcmc --------------
+
 fcn_lmcmc_from_last_acc_param_df_mcmc <- function(list_mcmc=NULL,
                                                   fit_param_names,
                                                   df_mcmc,
@@ -1571,8 +1387,8 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     p_F=fit_params$p_F,
     sigma_S=fit_params$sigma_S_vals,
     sigma_F=fit_params$sigma_F,
-    diag_K_progr_fast=rep(fit_params$sigma_S_vals,with(joint_pars,n_dim/n_age) ),
-    diag_K_progr_slow=rep(fit_params$sigma_F,joint_pars$n_dim),
+    vect_Ls_progr=rep(fit_params$sigma_S_vals,with(joint_pars,n_dim/n_age) ),
+    # diag_K_progr_fast=rep(fit_params$sigma_F,joint_pars$n_dim),
     k_recov=fit_params$k_recov,
     k_recov_uk_scale=ifelse(is.null(fit_params$k_recov_uk_scale),1,fit_params$k_recov_uk_scale),
     k_TB_death=fit_params$k_TB_death,
@@ -1603,7 +1419,13 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     var_types=joint_pars$var_types,
     n_init_infect=joint_pars$n_init_infect,
     LLH_age_struct=joint_pars$LLH_age_struct,
-    census_years=joint_pars$census_years
+    census_years=joint_pars$census_years,
+    # foi exp decay in CoBs
+    foi_cob_exp_truthval=ifelse(is.null(joint_pars$foi_trend$cob),F,T),
+    foi_cob_exp_pars=joint_pars$foi_trend$cob,
+    # foi exp decay in UK
+    foi_uk_exp_truthval=ifelse(is.null(joint_pars$foi_trend$uk),F,T),
+    foi_uk_exp_pars=joint_pars$foi_trend$uk
     )
   # sparse matrices
   ll_pop_params$K_age_sparse <- Matrix(joint_pars$K_age,sparse=T)
@@ -1733,7 +1555,8 @@ l_comp
 # CoB solved algebraically at t=0 (which can be 1950 or 1975), then as DDE
 # Domestic (England) dynamics as DDE
 
-run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
+run_joint_alg_dde_model <- function(l_pop_params, 
+                                    model_type="dde") {
   
   # initial guess
   init_guess_exp <- fcn_init_guess_from_FoI(joint_pars=l_pop_params)
@@ -1807,6 +1630,21 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
       # print(round(dde_sol[1,]/1e6,3))
       
       for (t_k in 2:nrow(dde_sol) ) {
+        
+        if (foi_cob_exp_truthval) {
+          if (imm_flow_sim_start_yr+t_k*t_step_CoB<foi_cob_exp_pars$start_yr) {
+            foi_coeff <- 1
+          } else {
+            foi_coeff <- exp(-foi_cob_exp_pars$exp_coeff*(
+                          (imm_flow_sim_start_yr+t_k*t_step_CoB)-foi_cob_exp_pars$start_yr))
+          }
+        } else {
+            foi_coeff <- 1
+        }
+        
+        # print(eth_name)
+        # print(foi_coeff)
+        
         deriv_dde <- dde_seir_CoB(
               nonlin_mod_flag=nonlin_flag$CoB,
               t_round = ceiling(t_k*t_step_CoB),
@@ -1814,7 +1652,7 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
               parms = list(
               n_age=n_age, 
               d_age=d_age,
-              foi_cob=foi_cob,
+              foi_cob=foi_cob*foi_coeff,
               vect_infness=vect_infness,
               # fitting
               p_F=p_F, 
@@ -1877,7 +1715,7 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
     Ls_preval = CoB_dyn_sol[,n_age+(1:n_age)]/m_cob_pop_age_struct
     Lf_preval = CoB_dyn_sol[,2*n_age+(1:n_age)]/m_cob_pop_age_struct
     # I (no I inflow)
-    I_preval = CoB_dyn_sol[,3*n_age+(1:n_age)]/m_cob_pop_age_struct
+    # I_preval = CoB_dyn_sol[,3*n_age+(1:n_age)]/m_cob_pop_age_struct
     # R prevalence
     R_preval = CoB_dyn_sol[,4*n_age+(1:n_age)]/m_cob_pop_age_struct
     preval_scaling_matr <- 1/(S_preval + Ls_preval + Lf_preval + R_preval)
@@ -1948,18 +1786,27 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
         rep(0,n_dim-n_age))
       }
       
-      # scaling for selected years
+      # background emigration
       if (any(K_emigr_backgr$rate>0)) {
         if ( (imm_flow_sim_start_yr + t_round-1) %in% (K_emigr_backgr$start_yr:K_emigr_backgr$stop_yr)) {
         backgr_emig_rate <- K_emigr_backgr$rate
-
-      # print(paste0("t_round:",t_round,"t_k: ", t_k))
-      # print(paste0("backgr_emig$scale_value:",backgr_emig$rate))
         } else { 
         backgr_emig_rate <- 0 }
       } else { 
         backgr_emig_rate <- 0 
         }
+      
+      # exp decay of UK FOI
+      if (foi_uk_exp_truthval) {
+	      if (imm_flow_sim_start_yr+t_k*t_step_uk<foi_uk_exp_pars$start_yr) {
+            foi_coeff_uk <- 1  } else {
+            foi_coeff_uk <- exp(-foi_uk_exp_pars$exp_coeff*(
+                          (imm_flow_sim_start_yr+t_k*t_step_uk)-foi_uk_exp_pars$start_yr))
+          }
+        } else {
+            foi_coeff_uk <- 1
+        }
+      
       
       # use sparse matrices!
       if (nonlin_flag$UK) {
@@ -1971,9 +1818,9 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
           } else {
           I_dom_prev <- rowSums(matrix(Idom_vect,nrow=n_age))/N_dom
           }
-        new_inf_vector <- foi_uk*Sdom_vect*rep(c(cont_matr_uk %*% I_dom_prev),n_dim/n_age)
+        new_inf_vector <- foi_coeff_uk*foi_uk*Sdom_vect*rep(c(cont_matr_uk %*% I_dom_prev),n_dim/n_age)
       } else {
-        new_inf_vector <- foi_uk*Sdom_vect*rep(c(cont_matr_uk %*% rep(1,n_age)),n_dim/n_age)
+        new_inf_vector <- foi_coeff_uk*foi_uk*Sdom_vect*rep(c(cont_matr_uk %*% rep(1,n_age)),n_dim/n_age)
        # new_infects <- foi_cob*S_vect*(cont_matr %*% (vect_infness*rep(1,n_age)))
       }
       
@@ -2000,12 +1847,12 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
       dLsdom_dt <- inflow_Ls_volume + as.numeric( K_age_sparse %*% Lsdom_vect -
                           ( backgr_emig_rate + K_emigr_coeffs[t_round,] + 
                              rep(K_death_rates_uk[t_round,],n_dim/n_age) + 
-                              diag_K_progr_slow )*Lsdom_vect ) + 
+                              vect_Ls_progr )*Lsdom_vect ) + 
                     (1-p_F)*(new_inf_vector + eps_latent)
       dLfdom_dt <- inflow_Lf_volume + as.numeric( K_age_sparse %*% Lfdom_vect -
-                          (backgr_emig_rate + K_emigr_coeffs[t_round,] + 
+                          ( backgr_emig_rate + K_emigr_coeffs[t_round,] + 
                              rep(K_death_rates_uk[t_round,],n_dim/n_age) + 
-                              diag_K_progr_fast)*Lfdom_vect ) + 
+                              sigma_F )*Lfdom_vect ) + 
                     p_F*(new_inf_vector + eps_latent)
       # S compartment
       dSdom_dt <- inflow_S_volume + as.numeric( K_age_sparse %*% Sdom_vect - 
@@ -2019,8 +1866,7 @@ run_joint_alg_dde_model <- function(l_pop_params, model_type="dde") {
       dIdom_dt <- as.numeric( K_age_sparse %*% Idom_vect - 
                     ( backgr_emig_rate + K_emigr_coeffs[t_round,] + 
                         rep(K_death_rates_uk[t_round,],n_dim/n_age) )*Idom_vect +
-                              (diag_K_progr_fast*Lfdom_vect +
-                              diag_K_progr_slow*Lsdom_vect) -
+                              (sigma_F*Lfdom_vect + vect_Ls_progr*Lsdom_vect) -
                               k_recov_uk_scale*k_recov*Idom_vect)
       # R compartment
       dRdom_dt <- inflow_R_volume + as.numeric( K_age_sparse %*% Rdom_vect -
@@ -2975,7 +2821,7 @@ ggplot(aes(x=year)) +
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # plot prevalence dynamics --------------
 
-fcn_plot_preval_dyn <- function(x_sel=NA,
+fcn_plot_cob_preval_dyn <- function(x_sel=NA,
                                 list_par,
                                 list_single_run, # l_singlerun_params[list_par$joint$all_adj_params]
                                 sel_years=c(1950,1970,1990,2010,2020),
@@ -2998,9 +2844,11 @@ xx[[k_sel]] <- fcn_single_run_joint_alg_dde_model(
 toc()
 }
 
+color_palette <- colorRampPalette(colors=c("blue", "red"))(length(sel_years))
+
 p <- lapply(names(xx), function(matr_sel) lapply(1:5, function(x) {
   splits <- fcn_split_matrix_vert(mat=xx[[matr_sel]],
-                                  n_split=list_par$joint$n_age)
+                                  n_split=length(list_par$joint$var_types))
   (splits[[x]]/Reduce("+", splits)) %>% data.frame() %>%
     mutate(varname=list_par$joint$var_types[[x]],
           year=list_par$joint$imm_flow_sim_start_yr:list_par$joint$sim_end_yr,
@@ -3012,11 +2860,12 @@ p <- lapply(names(xx), function(matr_sel) lapply(1:5, function(x) {
          varname=factor(varname,
                     levels=list_par$joint$var_types),
     eth=fcn_shorten_geogr_names(your_string = eth)) %>%
-ggplot(aes(x=age,y=value,color=year,group=year)) + 
-  facet_grid(eth~varname,scales="free_y") + # 
+ggplot(aes(x=age,y=value*100,color=factor(year),group=year)) + 
+  facet_grid(varname~eth,scales="free_y") + # 
   geom_line() + ggtitle("preval. in CoBs") + 
   labs(caption=list_single_run$fit_par_caption) +
-  ylab("proportion of popul.") +
+  scale_color_manual(values=color_palette) +
+  ylab("% popul.") +
   theme_bw() + list_par$joint$standard_theme
 
 print(p)
@@ -3149,6 +2998,7 @@ fcn_plot_tse_age_year_sel_eth <- function(list_par,
                                           list_singlerun,
                                           sel_yrs=NA,
                                           x_n_show_discr=6,
+                                          y_axes_up_lim=NA,
                                           line_w_val=1/2,
                                           y_scale_val="free_y",
                                           save_flag=F) {
@@ -3214,7 +3064,7 @@ fcn_plot_tse_age_year_sel_eth <- function(list_par,
                        tse_val>30 & tse_val<=40 ~ tse_brackets[5],
                        tse_val>40 ~ tse_brackets[6]), levels=tse_brackets)) %>%
     group_by(tse_bracket,year,age) %>%
-    summarise(llh=sum(llh,na.rm=T),
+    summarise(llh=sum(llh[!is.infinite(llh)],na.rm=T),
               val_data=sum(val_data,na.rm=T),
               val_sim=sum(val_sim,na.rm=T)  ) %>%
     group_by(tse_bracket,year) %>%
@@ -3226,7 +3076,11 @@ fcn_plot_tse_age_year_sel_eth <- function(list_par,
     group_by(tse_bracket) %>%
     mutate(y_pos=0.9*max(y_pos,na.rm=T)) 
   
-  # print(df_llh)
+  subtitle_str <- with(list(llh_vals=unlist(
+              lapply(list_singlerun$l_incid_age_tfrom_imm, `[[`, "LLH"))), 
+              paste0(fcn_shorten_geogr_names(
+                fcn_print_name_vals(x=round(llh_vals))),
+                ", Σ=", round(sum(llh_vals))) )
   
 p <- df_plot %>%
 ggplot(aes(x=age,y=value,group=type,color=type)) + 
@@ -3238,13 +3092,12 @@ ggplot(aes(x=age,y=value,group=type,color=type)) +
     scale_x_discrete(breaks=show_every_nth(n=x_n_show_discr)) +
     scale_fill_manual(values = c("white","blue")) +
     theme_bw() + list_par$joint$standard_theme + 
-    ggtitle(paste0(sel_eth, ", years →, TSE ↓"),
-            subtitle=with(list(llh_vals=unlist(
-              lapply(list_singlerun$l_incid_age_tfrom_imm, `[[`, "LLH"))), 
-              paste0(fcn_shorten_geogr_names(
-                fcn_print_name_vals(x=round(llh_vals))),
-                ", Σ=", round(sum(llh_vals))) ))
+    ggtitle(paste0(sel_eth, ", years →, TSE ↓"),subtitle=subtitle_str)
   
+  if (!is.na(y_axes_up_lim)) {
+    p <- p + geom_point(data=df_llh %>% mutate(y_max=y_axes_up_lim),
+                        aes(x=x_pos,y=y_max,group=1),color=NA)
+  }
   
   if (save_flag) {
     print(p)
@@ -3715,14 +3568,17 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
 
   list_mcmc_loop$param_subfolder <- gsub(":|\\[|\\]","",
     gsub("\\[yr,rate,age,tse\\]|,{2,}", "", 
-      gsub("__","_",with(joint_par,
-       paste0( c(subfold_name_pars, 
+      gsub("__","_",
+        with(joint_par,
+            paste0( c(subfold_name_pars, 
                  imm_scale_str,
                  string_fixed_pars,
                 ifelse(any(unlist(lapply(list_pars$cntr_spec, 
                   function(x) {any(x$backgr_emig$rate>0) }))),
                   gsub("[- .=]", "",fcn_backgr_emig_string(list_par=list_pars)),""),
-                "nonlin",fcn_print_hier_list(nonlin_flag)),collapse="_" ) )) ) )
+                "nonlin",fcn_print_hier_list(nonlin_flag),
+                ifelse(is.null(eps_latent)|eps_latent==0,"",paste0("eps",eps_latent))),
+                collapse="_" ) )) ) )
   
   # print(list_mcmc_loop$param_subfolder)
   
@@ -3748,7 +3604,8 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
         fcn_backgr_emig_string(list_par = list_pars) ,""),
       ifelse(flag_imm_scaling$truthval,
             paste0("\n imm.scale ",flag_imm_scaling$start_yr,"-"),""),
-      "nonlin: ",fcn_print_hier_list(nonlin_flag) )
+      "nonlin: ",fcn_print_hier_list(nonlin_flag),
+      ifelse(is.null(eps_latent)|eps_latent==0,"",paste0(", eps: ",eps_latent)) )
       ) )
   
   list_mcmc_loop$param_caption <- gsub("foi.cob","foi_cob",list_mcmc_loop$param_caption)
@@ -4357,7 +4214,9 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
   # nonlin flag
   list_fit_param$fit_par_caption <- paste0(
                         list_fit_param$fit_par_caption, "\n nonlin: ",
-                        fcn_print_hier_list(list_pars$joint$nonlin_flag))
+                        fcn_print_hier_list(list_pars$joint$nonlin_flag),
+                        ifelse(is.null(joint_pars$eps_latent)|
+                                       joint_pars$eps_latent==0,"",paste0(", eps: ",joint_pars$eps_latent)))
   
   # list_fit_param$l_joint_fit_captions$log_flag=F
   list_fit_param$foi_opt <- foi_opt
