@@ -112,3 +112,107 @@ if (F) {
   # ggsave(paste0(l_singlerun_params$full_path,"/popul_age_struct.pdf"),
   #    width=44,height=22,units="cm")
 }
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# everyth in one run
+
+# # l_params$joint$foi_trend$CoB=NULL
+# # l_params$joint$start_yr l_params$joint$exp_coeff
+# # l_params$joint$foi_trend$uk
+# 
+# l_params$joint$foi_trend$uk <- list(exp_coeff=1/2,start_yr=2006)
+# # l_params$joint$foi_trend$cob <- NULL # list(exp_coeff=5,start_yr=2008)
+# 
+# if (F) {
+#   l_singlerun_params <- fcn_add_caption_l_fit_param(
+#   list_pars = l_params,
+#   list_fit_param = create_named_fit_param_list(
+#     par_vals = with(l_params$joint$fixed_param_vals,
+#           c(0.141,0.264, # "p_F", "sigma_F",
+#             slowprogr_baseval, 0.229, # "slowprogr_baseval", "slow_progr_expdep"
+#             k_recov, k_TB_death,  #
+#             c(0.00034,0.000305,0.000451,9.72e-05), # FoI_UK 
+#              c(0.000846,0.000905,0.000535,0.000995) ) ), # FoI_CoB,
+#     par_names = l_params$joint$all_adj_params,
+#     cntr_names=names(l_params$cntr_spec) ) )
+# }
+# 
+# if (T) {
+# l_singlerun_params <- fcn_assign_single_paramvect_from_mcmc(
+#     datafr_mcmc=l_mcmc_loop$df_mcmc_params, #  %>% mutate(across(contains("foi_cob.Bangladesh"),~3e-4))
+#     # %>% mutate(across(contains("foi_uk"),~0)), 
+#     list_par=l_params,
+#     sel_opt=list("type"=c("last_n","range")[1],"n_sel"=40))
+# }
+# 
+# # l_singlerun_params$foi_cob$Bangladesh <- 3e-4
+# 
+# ### ### ### ### ### ### ### ### ### ### ### ### 
+# # !!!!!!!!!! RUN SIMUL !!!!!!!!!!!!!!!
+# tic()
+# l_singlerun_params$l_incid_age_tfrom_imm <- fcn_calc_joint_params_all_groups(
+#   joint_params=l_params$joint,
+#   fit_params=l_singlerun_params,
+#   list_cntr_spec_params=l_params$cntr_spec,
+#   list_data=l_params$data, # l_ets_truncated,
+#   flag_reshape=T,
+#   LLH_age_struct=list(calc=F,LLH=F))
+# toc()
+# 
+# # all likelihoods
+# unlist(lapply(l_singlerun_params$l_incid_age_tfrom_imm, `[[`, "LLH")) %>% sum()
+# 
+# # sum by year
+# # l_singlerun_params$l_incid_age_tfrom_imm$Bangladesh$result %>% 
+# #   filter(year %in% 2006:2018) %>% group_by(year) %>% summarise(sum(value))
+# # l_params$data$l_ets_plot_multi_cntr$Bangladesh$df_ets_plot %>%
+# #   group_by(year) %>% summarise(sum(value,na.rm = T))
+# 
+# ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# 
+# fcn_plot_tse_age_year_sel_eth(
+#     list_par = l_params,
+#     sel_eth = l_params$joint$cntr_names[1],
+#     list_singlerun = l_singlerun_params, 
+#     # y_scale_val="fixed",
+#     y_axes_up_lim=20,
+#     sel_yrs = seq(2006,2018,2),
+#     save_flag=F)
+# 
+# if (F) {
+# # TREND of ALL cases (sim vs ETS)
+# fcn_plot_time_trend_allcases(
+#   list_par=l_params,
+#   list_singlerun=l_singlerun_params,
+#   save_flag=F)
+# }
+# 
+# if (F) {
+#   fcn_plot_cob_preval_dyn(
+#     list_par=l_params,
+#     sel_years = c(2010,2012,2015,2020),
+#     list_single_run=l_singlerun_params,
+#     save_flag=F)
+# }
+# 
+# # latent dynamics in UK
+# if (F) {
+# lapply(fcn_split_matrix_vert(fcn_calc_joint_params_all_groups(
+#   joint_params=l_params$joint,
+#   fit_params=l_singlerun_params,
+#   list_cntr_spec_params=l_params$cntr_spec,
+#   list_data=l_params$data, # l_ets_truncated,
+#   flag_reshape=F,
+#   LLH_age_struct=list(calc=F,LLH=F))$India$result,
+#   n_split=2), rowSums) %>% 
+#   bind_cols() %>% setNames(nm=c("Ls","Lf")) %>%
+#   mutate(year=1950:2020) %>%
+#   pivot_longer(!year) %>%
+#   filter(year>=2e3) %>%
+# ggplot(aes(x=year,y=value,group=1)) + 
+#   facet_wrap(~name,scale="free_y") + 
+#   geom_line() + geom_point() +
+#   theme_bw() + l_params$joint$standard_theme
+# }
