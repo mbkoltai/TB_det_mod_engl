@@ -491,11 +491,17 @@ fcn_print_hier_list <- function(hier_list,n_signif=2) {
     unlist(lapply(names(hier_list),
                   function(x) if (length(hier_list[[x]])==1) {
                     paste0(names(hier_list[x]),"=",
-                           signif(hier_list[[x]],n_signif) )
+                           ifelse(hier_list[[x]]<1, 
+                                  signif(hier_list[[x]],n_signif),
+                                  round(hier_list[[x]],n_signif) ) )
                   } else {
                     fcn_shorten_geogr_names(paste0("\n",x,": ",
                         paste0(paste0(names(hier_list[[x]]),"=",
-                        signif(as.numeric(hier_list[[x]]),n_signif)),collapse = ",")))
+                          ifelse(as.numeric(hier_list[[x]])<1, 
+                                  as.numeric(signif(hier_list[[x]],n_signif)),
+                                  round(as.numeric(hier_list[[x]]),n_signif) )
+                          ),
+                          collapse = ",")))
                   })), collapse=",")
 }
 
@@ -2826,6 +2832,7 @@ fcn_plot_cob_preval_dyn <- function(x_sel=NA,
                                 list_single_run, # l_singlerun_params[list_par$joint$all_adj_params]
                                 sel_years=c(1950,1970,1990,2010,2020),
                                 nonlin_flag=NA,
+                                y_uplim_val=0.1,
                                 save_flag=F) {
  
   fit_params <- list_single_run[list_par$joint$all_adj_params]
@@ -2846,7 +2853,7 @@ toc()
 
 color_palette <- colorRampPalette(colors=c("blue", "red"))(length(sel_years))
 
-p <- lapply(names(xx), function(matr_sel) lapply(1:5, function(x) {
+df_plot <- lapply(names(xx), function(matr_sel) lapply(1:5, function(x) {
   splits <- fcn_split_matrix_vert(mat=xx[[matr_sel]],
                                   n_split=length(list_par$joint$var_types))
   (splits[[x]]/Reduce("+", splits)) %>% data.frame() %>%
@@ -2859,12 +2866,22 @@ p <- lapply(names(xx), function(matr_sel) lapply(1:5, function(x) {
   mutate(age=as.numeric(gsub("X","",age))*list_par$joint$d_age,
          varname=factor(varname,
                     levels=list_par$joint$var_types),
-    eth=fcn_shorten_geogr_names(your_string = eth)) %>%
+    eth=fcn_shorten_geogr_names(your_string = eth))
+
+df_dummy_ylims <- df_plot %>% 
+  group_by(varname,eth,year) %>%
+  summarise(value=y_uplim_val,
+            age=10)
+
+p <- df_plot %>%
 ggplot(aes(x=age,y=value*100,color=factor(year),group=year)) + 
   facet_grid(varname~eth,scales="free_y") + # 
-  geom_line() + ggtitle("preval. in CoBs") + 
-  labs(caption=list_single_run$fit_par_caption) +
+  geom_line() +
+  geom_point(data=df_dummy_ylims, color=NA) +
+  ggtitle("preval. in CoBs") + 
+  labs(caption=list_single_run$fit_par_caption,color="year") +
   scale_color_manual(values=color_palette) +
+  scale_y_continuous(limits=c(0,NA)) +
   ylab("% popul.") +
   theme_bw() + list_par$joint$standard_theme
 
@@ -4217,6 +4234,18 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
                         fcn_print_hier_list(list_pars$joint$nonlin_flag),
                         ifelse(is.null(joint_pars$eps_latent)|
                                        joint_pars$eps_latent==0,"",paste0(", eps: ",joint_pars$eps_latent)))
+  # FoI time trend
+  if (!is.null(joint_pars$foi_trend$uk)) {
+  list_fit_param$fit_par_caption <- paste0(
+                        list_fit_param$fit_par_caption, "\n FoI_UK: ",
+                        fcn_print_hier_list(joint_pars$foi_trend$uk)  )
+  }
+  
+  if (!is.null(joint_pars$foi_trend$cob)) {
+  list_fit_param$fit_par_caption <- paste0(
+                        list_fit_param$fit_par_caption, "\n FoI_CoB: ",
+                        fcn_print_hier_list(joint_pars$foi_trend$cob)  )
+  }
   
   # list_fit_param$l_joint_fit_captions$log_flag=F
   list_fit_param$foi_opt <- foi_opt

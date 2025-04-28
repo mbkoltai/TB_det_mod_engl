@@ -1,14 +1,23 @@
+# model LIN or NONLIN?
+if (F) {
 l_params$joint$nonlin_flag <- list(CoB=F,UK=F)
 
+## FOI TIME TREND
+# l_params$joint$foi_trend$CoB=NULL
+# l_params$joint$start_yr l_params$joint$exp_coeff
+# l_params$joint$foi_trend$uk
+l_params$joint$foi_trend$uk <- list(exp_coeff=1/2,start_yr=2006)
+# l_params$joint$foi_trend$cob <- NULL # list(exp_coeff=5,start_yr=2008)
+
+# BACKGROUND EMIGR RATE
 l_params$cntr_spec <- fcn_assign_backgr_em_rates(
   list_pars = l_params,
-  start_yr=list("India"=2009, "Pakistan"=2011,
-                "Bangladesh"=2009, "Sub_Saharan_Africa"=2004),
-  stop_yr=list("India"=2018,"Pakistan"=2014,"Bangladesh"=2014,
-               "Sub_Saharan_Africa"=2014), #  %>% lapply(function(x) x-1)
+  start_yr=list("India"=2009,"Pakistan"=2011, "Bangladesh"=2009, "Sub_Saharan_Africa"=2004),
+  stop_yr=list("India"=2018,"Pakistan"=2014,"Bangladesh"=2014,"Sub_Saharan_Africa"=2014), 
   max_n_tse=3,
-  em_rate_vals=c("India"=0.15,"Pakistan"=0.05,
-                 "Bangladesh"=0.05,"Sub_Saharan_Africa"=0.05)*c(1,0,0,0) ) # 
+  em_rate_vals=c("India"=0.15,"Pakistan"=0, "Bangladesh"=0,"Sub_Saharan_Africa"=0) )
+}
+
 
 # manual setting
 if (F) {
@@ -16,17 +25,17 @@ l_singlerun_params <- fcn_add_caption_l_fit_param(
   list_pars = l_params,
   list_fit_param = create_named_fit_param_list(
     par_vals = with(l_params$joint$fixed_param_vals,
-          c(0.2,0.24, # "p_F", "sigma_F",
-            slowprogr_baseval, 0.2, # "slowprogr_baseval", "slow_progr_expdep"
+          c(0.35,0.19, # "p_F", "sigma_F",
+            slowprogr_baseval, 0.14, # "slowprogr_baseval", "slow_progr_expdep"
             k_recov, k_TB_death,  #
-            c(1e-4,1e-4,1e-04,1e-6)*0, # FoI_UK 
-             c(7e-4,8e-4,7e-04,8e-4) ) ), # FoI_CoB,
+            c(0.00042,0.00056,0.00074,0.00027), # FoI_UK 
+             c(0.00075,0.00088,0.00047,0.001) ) ), # FoI_CoB,
     par_names = l_params$joint$all_adj_params,
     cntr_names=names(l_params$cntr_spec) ) )
 }
 
 # from mcmc
-if (T) {
+if (F) {
 l_singlerun_params <- fcn_assign_single_paramvect_from_mcmc(
     datafr_mcmc=l_mcmc_loop$df_mcmc_params, #  %>% mutate(across(contains("foi_uk"),~0)), 
     list_par=l_params,
