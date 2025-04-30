@@ -6,8 +6,8 @@ l_params$joint$nonlin_flag <- list(CoB=F,UK=F)
 # l_params$joint$foi_trend$CoB=NULL
 # l_params$joint$start_yr l_params$joint$exp_coeff
 # l_params$joint$foi_trend$uk
-l_params$joint$foi_trend$uk <- list(exp_coeff=1/2,start_yr=2006)
-# l_params$joint$foi_trend$cob <- NULL # list(exp_coeff=5,start_yr=2008)
+l_params$joint$foi_trend$uk <- list(exp_coeff=1,start_yr=2010)
+l_params$joint$foi_trend$cob <- list(exp_coeff=1/5,start_yr=2000)
 
 # BACKGROUND EMIGR RATE
 l_params$cntr_spec <- fcn_assign_backgr_em_rates(
@@ -25,11 +25,11 @@ l_singlerun_params <- fcn_add_caption_l_fit_param(
   list_pars = l_params,
   list_fit_param = create_named_fit_param_list(
     par_vals = with(l_params$joint$fixed_param_vals,
-          c(0.35,0.19, # "p_F", "sigma_F",
-            slowprogr_baseval, 0.14, # "slowprogr_baseval", "slow_progr_expdep"
+          c(0.35,0.2, # "p_F", "sigma_F",
+            slowprogr_baseval, 0.1, # "slowprogr_baseval", "slow_progr_expdep"
             k_recov, k_TB_death,  #
-            c(0.00042,0.00056,0.00074,0.00027), # FoI_UK 
-             c(0.00075,0.00088,0.00047,0.001) ) ), # FoI_CoB,
+            c(0.00075,0.00088,0.00047,0.001)*0, # FoI_UK 
+            c(0.0015,0.0016,0.00094,0.0022) ) ), # FoI_CoB,
     par_names = l_params$joint$all_adj_params,
     cntr_names=names(l_params$cntr_spec) ) )
 }
@@ -37,7 +37,9 @@ l_singlerun_params <- fcn_add_caption_l_fit_param(
 # from mcmc
 if (F) {
 l_singlerun_params <- fcn_assign_single_paramvect_from_mcmc(
-    datafr_mcmc=l_mcmc_loop$df_mcmc_params, #  %>% mutate(across(contains("foi_uk"),~0)), 
+    datafr_mcmc=l_mcmc_loop$df_mcmc_params, # %>% 
+    # mutate(across(contains("foi_uk"),~0)), 
+    #  %>% mutate(across(contains("foi_cob"),~0)), 
     list_par=l_params,
     sel_opt=list("type"=c("last_n","range")[1],"n_sel"=40))
 }
@@ -84,20 +86,20 @@ if (F) {
   # panels are years, x-axis TSE/age
   fcn_plot_dyn_panels_age_tse_years(
     panels_by_yr=T,
-    sel_var=c("n_tse","age")[1],
+    sel_var=c("n_tse","age")[2],
     sel_yrs = seq.default(2006,2018,2),
     list_single_run=l_singlerun_params,
     list_params=l_params,
-    save_flag=F)
+    save_flag=T)
 }
 
 if (F) {
-  # panels are TSE/age groups, x-axis years
-  fcn_plot_dyn_panels_age_tse_years(
-    sel_var=c("n_tse","age")[1],
+# panels are TSE/age groups, x-axis years
+fcn_plot_dyn_panels_age_tse_years(
+    sel_var=c("n_tse","age")[2],
     list_single_run=l_singlerun_params,
     list_params=l_params,
-    sel_var_plot_max=12,
+    sel_var_plot_max=15,
     save_flag=T)
 }
 
@@ -106,12 +108,12 @@ if (F) {
   fcn_plot_cob_preval_dyn(
     list_par=l_params,
     list_single_run=l_singlerun_params,
-    save_flag=F)
+    save_flag=T)
 }
 
 if (F) {
   fcn_calc_plot_age_distr_census(
-    list_single_run=c(l_singlerun_params[setdiff(names(l_singlerun_params), "p_F")],p_F=0),
+    list_single_run=c(l_singlerun_params[setdiff(names(l_singlerun_params),"p_F")],p_F=0),
     list_pars=list(
         joint=c(l_params$joint[setdiff(names(l_params$joint),"nonlin_flag")],
                 list(nonlin_flag=list(CoB=T,UK=T)) ),

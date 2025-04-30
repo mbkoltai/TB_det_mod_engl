@@ -3583,27 +3583,38 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
                               lapply(grep("recov|death",names(fixed_param_vals),value=T,invert=T),
                                      function(x) paste0(x,fixed_param_vals[[x]]) )))
 
+    # FoI time trend
+  if (!is.null(joint_par$foi_trend$uk)) {
+  foi_uk_trend_string <- paste0("FoI_UK_",
+                        paste0(as.numeric(unlist(joint_par$foi_trend$uk)),collapse="_")  )
+  } else {foi_uk_trend_string <- "" }
+  
+  if (!is.null(joint_par$foi_trend$cob)) {
+  foi_cob_trend_string <- paste0("FoI_CoB",
+                        paste0(as.numeric(unlist(joint_par$foi_trend$cob)),collapse="_")  )
+  } else {foi_cob_trend_string <- "" }
+    
   list_mcmc_loop$param_subfolder <- gsub(":|\\[|\\]","",
     gsub("\\[yr,rate,age,tse\\]|,{2,}", "", 
       gsub("__","_",
         with(joint_par,
-            paste0( c(subfold_name_pars, 
+            paste0( # c(
+              subfold_name_pars, 
                  imm_scale_str,
                  string_fixed_pars,
                 ifelse(any(unlist(lapply(list_pars$cntr_spec, 
                   function(x) {any(x$backgr_emig$rate>0) }))),
                   gsub("[- .=]", "",fcn_backgr_emig_string(list_par=list_pars)),""),
                 "nonlin",fcn_print_hier_list(nonlin_flag),
-                ifelse(is.null(eps_latent)|eps_latent==0,"",paste0("eps",eps_latent))),
-                collapse="_" ) )) ) )
-  
-  # print(list_mcmc_loop$param_subfolder)
-  
-  # ifelse(list_mcmc_loop$l_covar$block_covar,"noFOIcovar","FOIcovar"),",",
-  # paste0("pre1975imm",unique(unlist(joint_par$assumed_imm_flow))),
-  # (ifelse(fast_emigr_pre2004_manual, # joint_par,
-  #        paste0(",pre2004em",fast_emigr_pre2004_scalefact),"")),
-  
+                # epsilon inf rate
+                ifelse(is.null(joint_par$eps_latent),"",
+                        ifelse(eps_latent==0,"",paste0("eps",eps_latent) ) ),
+                # FoI time trend
+                foi_uk_trend_string, foi_cob_trend_string, 
+                collapse="_"  )
+                ) ) ) )
+    
+    print(list_mcmc_loop$fixed_param_vals)
   # parameter caption
   fixed_par_names_string <- fcn_print_name_vals(signif(unlist(list_mcmc_loop$fixed_param_vals),3))
   
@@ -3622,7 +3633,12 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
       ifelse(flag_imm_scaling$truthval,
             paste0("\n imm.scale ",flag_imm_scaling$start_yr,"-"),""),
       "nonlin: ",fcn_print_hier_list(nonlin_flag),
-      ifelse(is.null(eps_latent)|eps_latent==0,"",paste0(", eps: ",eps_latent)) )
+      # epsilon for inf rate
+      ifelse(is.null(joint_par$eps_latent),"",
+        ifelse(eps_latent==0,"",paste0(", eps: ",eps_latent) ) ), "\n",
+      # FoI time trend
+                foi_uk_trend_string,", ",foi_cob_trend_string
+        )
       ) )
   
   list_mcmc_loop$param_caption <- gsub("foi.cob","foi_cob",list_mcmc_loop$param_caption)
@@ -4232,19 +4248,20 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
   list_fit_param$fit_par_caption <- paste0(
                         list_fit_param$fit_par_caption, "\n nonlin: ",
                         fcn_print_hier_list(list_pars$joint$nonlin_flag),
-                        ifelse(is.null(joint_pars$eps_latent)|
-                                       joint_pars$eps_latent==0,"",paste0(", eps: ",joint_pars$eps_latent)))
+                        ifelse(is.null(joint_pars$eps_latent),"",
+                          ifelse(joint_pars$eps_latent==0,"",
+                              paste0(", eps: ",joint_pars$eps_latent) )) ) 
   # FoI time trend
   if (!is.null(joint_pars$foi_trend$uk)) {
   list_fit_param$fit_par_caption <- paste0(
                         list_fit_param$fit_par_caption, "\n FoI_UK: ",
-                        fcn_print_hier_list(joint_pars$foi_trend$uk)  )
+                        paste0(as.numeric(unlist(joint_pars$foi_trend$uk)),collapse="_")  )
   }
   
   if (!is.null(joint_pars$foi_trend$cob)) {
   list_fit_param$fit_par_caption <- paste0(
                         list_fit_param$fit_par_caption, "\n FoI_CoB: ",
-                        fcn_print_hier_list(joint_pars$foi_trend$cob)  )
+                        paste0(as.numeric(unlist(joint_pars$foi_trend$cob)),collapse="_")  )
   }
   
   # list_fit_param$l_joint_fit_captions$log_flag=F
