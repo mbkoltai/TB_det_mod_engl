@@ -846,9 +846,9 @@ solve_algebr_CoB <- function(state_vars, parms) {
     pop_vect <- S_vect + Ls_vect + Lf_vect + I_vect + R_vect
     # vector of new infections
     if (nonlin_flag) {
-        new_infects <- foi_cob*S_vect*(cont_matr %*% (vect_infness*I_vect/pop_vect))
+        new_infects <- foi_cob*S_vect*as.numeric(cont_matr %*% (vect_infness*I_vect/pop_vect))
     } else {
-      new_infects <- foi_cob*S_vect*(cont_matr %*% (vect_infness*rep(1,n_age)))
+      new_infects <- foi_cob*S_vect*as.numeric(cont_matr %*% (vect_infness*rep(1,n_age)))
     }
     # derivatives
     dS_dt <- c(birth_rate,rep(0,n_age-1)) - new_infects + (1/d_age)*c(0,S_vect[1:(n_age-1)]) - 
@@ -1723,6 +1723,7 @@ run_joint_alg_dde_model <- function(l_pop_params,
     R_preval = CoB_dyn_sol[,4*n_age+(1:n_age)]/m_cob_pop_age_struct
     # scale up to 100% given that I preval is 0
     preval_scaling_matr <- 1/(S_preval + Ls_preval + Lf_preval + R_preval)
+    # print(class(preval_scaling_matr))
     
     # discrete time-step model for England (Cntr of immigration/arrival)
     df_dom <- matrix(0, 
@@ -1768,24 +1769,24 @@ run_joint_alg_dde_model <- function(l_pop_params,
         immigr_scaling_vect <- 1
       }
       
+      m_inflow_yr <- m_inflow_total_volumes[t_round,]
+      preval_scaling_matr_yr <- preval_scaling_matr[t_round,]
+      rep_zeros <- rep(0,n_dim-n_age)
+      
       # S
       inflow_S_volume <- c(
-        m_inflow_total_volumes[t_round,]*S_preval[t_round,]*immigr_scaling_vect*preval_scaling_matr[t_round,],
-                            rep(0,n_dim-n_age))
+        m_inflow_yr*S_preval[t_round,]*immigr_scaling_vect*preval_scaling_matr_yr, rep_zeros)
       # Ls
       inflow_Ls_volume <- c(
-        m_inflow_total_volumes[t_round,]*Ls_preval[t_round,]*immigr_scaling_vect*preval_scaling_matr[t_round,],
-                              rep(0,n_dim-n_age))
+        m_inflow_yr*Ls_preval[t_round,]*immigr_scaling_vect*preval_scaling_matr_yr, rep_zeros)
       # Lf
       inflow_Lf_volume <- c( 
-        m_inflow_total_volumes[t_round,]*Lf_preval[t_round,]*immigr_scaling_vect*preval_scaling_matr[t_round,],
-                              rep(0,n_dim-n_age))
+        m_inflow_yr*Lf_preval[t_round,]*immigr_scaling_vect*preval_scaling_matr_yr, rep_zeros)
       
       if (nonlin_flag$UK) {
       # R inflow (I inflow cannot enter bc of symptoms)
       inflow_R_volume <- c( 
-        m_inflow_total_volumes[t_round,]*R_preval[t_round,]*immigr_scaling_vect*preval_scaling_matr[t_round,],
-        rep(0,n_dim-n_age))
+        m_inflow_yr*R_preval[t_round,]*immigr_scaling_vect*preval_scaling_matr_yr, rep_zeros)
       }
       
       # background emigration
@@ -1845,36 +1846,45 @@ run_joint_alg_dde_model <- function(l_pop_params,
       #   # print(paste0("t_k: ",t_k,", sum: ",sum(round(Rdom_vect,1)))) # ; print()
       #   }
       
+      rep_K_death <- rep(K_death_rates_uk[t_round,],n_dim/n_age)
+      K_emigr_yr <- K_emigr_coeffs[t_round,]
+      vect_demogr_terms <- backgr_emig_rate + K_emigr_yr + rep_K_death
+      
       # time derivs
-      dLsdom_dt <- inflow_Ls_volume + as.numeric( K_age_sparse %*% Lsdom_vect -
-                          ( backgr_emig_rate + K_emigr_coeffs[t_round,] + 
-                             rep(K_death_rates_uk[t_round,],n_dim/n_age) + 
-                              vect_Ls_progr )*Lsdom_vect ) + 
+      dLsdom_dt <- inflow_Ls_volume + ( as.numeric(K_age_sparse %*% Lsdom_vect) -
+                          ( vect_demogr_terms + vect_Ls_progr )*Lsdom_vect ) + 
                     (1-p_F)*(new_inf_vector + eps_latent)
-      dLfdom_dt <- inflow_Lf_volume + as.numeric( K_age_sparse %*% Lfdom_vect -
-                          ( backgr_emig_rate + K_emigr_coeffs[t_round,] + 
-                             rep(K_death_rates_uk[t_round,],n_dim/n_age) + 
-                              sigma_F )*Lfdom_vect ) + 
+      # print("K_age_sparse %*% Lsdom_vect")
+      # print(class(K_age_sparse %*% Lsdom_vect))
+      
+      # print("dLsdom_dt")
+      # print(class(dLsdom_dt))
+      # print(dim(dLsdom_dt))
+      
+      # temp <- K_age_sparse %*% Lfdom_vect - vect_demogr_terms*Lfdom_vect
+      
+      dLfdom_dt <- inflow_Lf_volume + ( as.numeric(K_age_sparse %*% Lfdom_vect) -
+                          ( vect_demogr_terms +  sigma_F )*Lfdom_vect ) + 
                     p_F*(new_inf_vector + eps_latent)
+      # print("dLfdom_dt")
+      # print(class(dLfdom_dt))
+      # print(dim(dLfdom_dt))
       # S compartment
-      dSdom_dt <- inflow_S_volume + as.numeric( K_age_sparse %*% Sdom_vect - 
-                          (backgr_emig_rate + K_emigr_coeffs[t_round,] + 
-                             rep(K_death_rates_uk[t_round,],n_dim/n_age))*Sdom_vect -
-                            new_inf_vector)
+      dSdom_dt <- inflow_S_volume + ( as.numeric(K_age_sparse %*% Sdom_vect) - 
+                          vect_demogr_terms*Sdom_vect - new_inf_vector)
       
       if (nonlin_flag$UK) {
       # I compartment
       # print(t_k); print(length(Idom_vect)); print(sum(Idom_vect))
-      dIdom_dt <- as.numeric( K_age_sparse %*% Idom_vect - 
-                    ( backgr_emig_rate + K_emigr_coeffs[t_round,] + 
-                        rep(K_death_rates_uk[t_round,],n_dim/n_age) )*Idom_vect +
+        # rep_K_death <- 
+        
+      dIdom_dt <- ( as.numeric(K_age_sparse %*% Idom_vect) - 
+                    vect_demogr_terms*Idom_vect +
                               (sigma_F*Lfdom_vect + vect_Ls_progr*Lsdom_vect) -
                               k_recov_uk_scale*k_recov*Idom_vect)
       # R compartment
-      dRdom_dt <- inflow_R_volume + as.numeric( K_age_sparse %*% Rdom_vect -
-                    (backgr_emig_rate + K_emigr_coeffs[t_round,] + 
-                        rep(K_death_rates_uk[t_round,],n_dim/n_age) )*Rdom_vect + 
-                    k_recov_uk_scale*k_recov*Idom_vect )
+      dRdom_dt <- inflow_R_volume + ( as.numeric(K_age_sparse %*% Rdom_vect) -
+                    vect_demogr_terms*Rdom_vect + k_recov_uk_scale*k_recov*Idom_vect )
       }
       
       # print(round(dLfdom_dt))
@@ -1882,7 +1892,14 @@ run_joint_alg_dde_model <- function(l_pop_params,
       Sdom_vect <- Sdom_vect + t_step_uk*c(dSdom_dt)
       Lsdom_vect <- Lsdom_vect + t_step_uk*c(dLsdom_dt)
       Lfdom_vect <- Lfdom_vect + t_step_uk*c(dLfdom_dt)
+      # assign
       df_dom[t_k,] <- df_dom[t_k-1,] + t_step_uk*c(dLsdom_dt,dLfdom_dt)
+      # print(class(dLsdom_dt))
+      # print(class(dLfdom_dt))
+      
+      # print(length(df_dom[t_k-1,]))
+      # print("dLs")
+      # print(length(t_step_uk*c(dLsdom_dt,dLfdom_dt)))
       
       if (nonlin_flag$UK) {
       Idom_vect <- Idom_vect + t_step_uk*c(dIdom_dt)
