@@ -1748,6 +1748,8 @@ run_joint_alg_dde_model <- function(l_pop_params,
       df_tot_pop <- NA
     }
     
+    latent_vect <- c()
+    
     # RUN
     for (t_k in 2:nrow(df_dom) ) {
       # year (rounded)
@@ -1893,7 +1895,8 @@ run_joint_alg_dde_model <- function(l_pop_params,
       Lsdom_vect <- Lsdom_vect + t_step_uk*c(dLsdom_dt)
       Lfdom_vect <- Lfdom_vect + t_step_uk*c(dLfdom_dt)
       # assign
-      df_dom[t_k,] <- df_dom[t_k-1,] + t_step_uk*c(dLsdom_dt,dLfdom_dt)
+      latent_vect <- c(dLsdom_dt,dLfdom_dt)
+      df_dom[t_k,] <- df_dom[t_k-1,] + t_step_uk*latent_vect
       # print(class(dLsdom_dt))
       # print(class(dLfdom_dt))
       
