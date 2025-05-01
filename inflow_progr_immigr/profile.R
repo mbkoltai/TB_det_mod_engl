@@ -11,7 +11,7 @@ tic()
     Bangladesh = 0.000817,
     Sub_Saharan_Africa = 0.00037),
   foi_cob = list( India = 0.000867,
-                Pakistan = 0.000990,
+                Pakistan = 0.00099,
                 Bangladesh = 0.000603,
                 Sub_Saharan_Africa = 0.00118 ) ),
       joint_pars = l_params$joint,
