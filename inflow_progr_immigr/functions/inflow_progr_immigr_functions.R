@@ -1858,10 +1858,10 @@ run_joint_alg_dde_model <- function(l_pop_params,
       vect_demogr_terms <- backgr_emig_rate + K_emigr_yr + rep_K_death
       
       # time derivs
-      dLsdom_dt <- inflow_Ls_volume + as.numeric(K_age_sparse %*% Lsdom_vect) -
+      dLsdom_dt <- as.numeric(inflow_Ls_volume) + as.numeric(K_age_sparse %*% Lsdom_vect) -
                           ( vect_demogr_terms + vect_Ls_progr )*Lsdom_vect + 
-                    (1-p_F)*(new_inf_vector + eps_latent)
-      dLfdom_dt <- inflow_Lf_volume + as.numeric(K_age_sparse %*% Lfdom_vect) -
+                    (1-p_F)*( new_inf_vector + eps_latent)
+      dLfdom_dt <- as.numeric(inflow_Lf_volume) + as.numeric(K_age_sparse %*% Lfdom_vect) -
                           ( vect_demogr_terms +  sigma_F )*Lfdom_vect + 
                     p_F*(new_inf_vector + eps_latent)
       # print("dLfdom_dt")
@@ -1875,7 +1875,7 @@ run_joint_alg_dde_model <- function(l_pop_params,
       # print(dim(dLsdom_dt))
       
       # S compartment
-      dSdom_dt <- inflow_S_volume + as.numeric(K_age_sparse %*% Sdom_vect) - 
+      dSdom_dt <- as.numeric(inflow_S_volume) + as.numeric(K_age_sparse %*% Sdom_vect) - 
                           vect_demogr_terms*Sdom_vect - new_inf_vector
 
       if (nonlin_flag$UK) {
@@ -1888,7 +1888,7 @@ run_joint_alg_dde_model <- function(l_pop_params,
                               (sigma_F*Lfdom_vect + vect_Ls_progr*Lsdom_vect) -
                               k_recov_uk_scale*k_recov*Idom_vect
       # R compartment
-      dRdom_dt <- inflow_R_volume + ( as.numeric(K_age_sparse %*% Rdom_vect) -
+      dRdom_dt <- as.numeric(inflow_R_volume) + ( as.numeric(K_age_sparse %*% Rdom_vect) -
                     vect_demogr_terms*Rdom_vect + k_recov_uk_scale*k_recov*Idom_vect )
       }
       

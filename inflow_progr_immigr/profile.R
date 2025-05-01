@@ -6,9 +6,9 @@ for (k in 1:30) {
   # tic()
     xx <- fcn_single_run_joint_alg_dde_model(
       sel_eth = "India",
-      fit_params = list( p_F = 0.33, sigma_F = 0.33, 
-                        slowprogr_baseval = 1e-4, slow_progr_expdep = 0.14,
-                        k_recov = 0.5, k_TB_death = 0,
+      fit_params = list( p_F=0.33, sigma_F=0.33, 
+                        slowprogr_baseval=1e-4, slow_progr_expdep=0.14,
+                        k_recov=0.5, k_TB_death=0,
     foi_uk = list( India = 0.00043, Pakistan = 0.00053,
                 Bangladesh = 0.0008, Sub_Saharan_Africa = 0.0004),
     foi_cob = list( India = 0.0009, Pakistan = 0.001,
