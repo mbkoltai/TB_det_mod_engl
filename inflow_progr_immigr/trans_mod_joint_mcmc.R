@@ -41,13 +41,15 @@ map_chr(l_params$cntr_spec, pluck, "assumed_imm_flow")
 # LAST accepted iter from mcmc
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     niter=1e4,
-    type=c("manual","last_mcmc")[2],
+    type=c("manual","last_mcmc")[1],
     df_mcmc = if (!is.null(l_mcmc_loop$df_mcmc_params)) {
                   tail(l_mcmc_loop$df_mcmc_params,60)} else {NA},
     prior_means=fcn_named_param_vect(
-                        vals=c( 0.531,0.194,0.158,
-                              c(0.000245,0.000125,0.00024,8.2e-05), # FOI_UK
-                               c(0.00124,0.00158,0.00291,0.0115) ), # FOI_CoB
+                        vals=
+                              # c(0.45,0.35,0.15,
+                              #       c(3,3.5,5.8,2.7)/1e4, c(8.6,10,6.5,9.7)/1e4 ),
+                          colMeans(tail(
+                          l_mcmc_loop$df_mcmc_params[,l_mcmc_loop$fit_col_names],20)), # )[[1]], # FOI_CoB
                         fit_param_names=l_params$joint$fit_param_names),
     joint_params = l_params$joint,
     folder_path = "output/inflow_progr_immigr/mcmc/", # transmission_model/joint_fits/
@@ -71,11 +73,6 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
                  "start"=2,
                  "max_scaling"=10)
   )
-
-# setNames( colMeans(tail(l_mcmc_loop$df_mcmc_params[,l_mcmc_loop$fit_col_names],200)),
-    #        unlist(lapply(l_params$joint$fit_param_names,
-    #        function(x) if (grepl("foi_cob|foi_uk",x)) {rep(x,4)} else {x}) ) ),
-    # as.numeric(unlist(l_singlerun_params[l_params$joint$fit_param_names])),
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -129,7 +126,7 @@ if (F){
 plot(l_mcmc_loop$df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 320 # ; dev.off() # round(0.2*nrow(l_mcmc_loop$df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 1e3 # ; dev.off() # round(0.2*nrow(l_mcmc_loop$df_mcmc_params))
 with(l_mcmc_loop, plot( (n_burn_in+1):nrow(l_mcmc_loop$df_mcmc_params),
       l_mcmc_loop$df_mcmc_params[-(1:n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5))
@@ -245,7 +242,7 @@ if (save_flag) {
 # correlations? scatter plots
 
 local({
-  log_flag=F; save_flag=F
+  log_flag=F; save_flag=T
   df_input <- with(l_mcmc_loop,
       l_mcmc_loop$df_mcmc_params[-(1:n_burn_in),fit_col_names] %>%
       setNames(fcn_shorten_geogr_names(your_string=fit_col_names)))
@@ -268,7 +265,7 @@ local({
 # sample from posterior distrib
 l_mcmc_loop$l_post_sample_results <- fcn_sample_poster_run_sims(
   df_mcmc = l_mcmc_loop$df_mcmc_params,
-  sample_size = 10, 
+  sample_size=10, 
   joint_pars=l_params$joint,
   list_mcmc_loop = l_mcmc_loop,
   list_cntr_spec_params = l_params$cntr_spec,

@@ -3,11 +3,12 @@ if (F) {
 l_params$joint$nonlin_flag <- list(CoB=F,UK=F)
 
 ## FOI TIME TREND
-# l_params$joint$foi_trend$CoB=NULL
-# l_params$joint$start_yr l_params$joint$exp_coeff
-# l_params$joint$foi_trend$uk
-l_params$joint$foi_trend$uk <- list(exp_coeff=1,start_yr=2010)
-l_params$joint$foi_trend$cob <- list(exp_coeff=1/5,start_yr=2000)
+if (T) {
+  l_params$joint$foi_trend$uk <- list(exp_coeff=1,start_yr=2010)
+  l_params$joint$foi_trend$cob <- list(exp_coeff=1/5,start_yr=2000)
+} else {
+  l_params$joint$foi_trend[c("cob","uk")] = NULL
+}
 
 # BACKGROUND EMIGR RATE
 l_params$cntr_spec <- fcn_assign_backgr_em_rates(
@@ -39,12 +40,13 @@ if (F) {
 l_singlerun_params <- fcn_assign_single_paramvect_from_mcmc(
     datafr_mcmc=l_mcmc_loop$df_mcmc_params, # %>% 
     # mutate(across(contains("foi_uk"),~0)), 
-    #  %>% mutate(across(contains("foi_cob"),~0)), 
+    # mutate(across(contains("foi_cob"),~0)), 
     list_par=l_params,
     sel_opt=list("type"=c("last_n","range")[1],"n_sel"=40))
 }
 
-### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # !!!!!!!!!! RUN SIMUL !!!!!!!!!!!!!!!
 tic()
 l_singlerun_params$l_incid_age_tfrom_imm <- fcn_calc_joint_params_all_groups(
@@ -96,7 +98,7 @@ if (F) {
 if (F) {
 # panels are TSE/age groups, x-axis years
 fcn_plot_dyn_panels_age_tse_years(
-    sel_var=c("n_tse","age")[2],
+    sel_var=c("n_tse","age")[1],
     list_single_run=l_singlerun_params,
     list_params=l_params,
     sel_var_plot_max=15,

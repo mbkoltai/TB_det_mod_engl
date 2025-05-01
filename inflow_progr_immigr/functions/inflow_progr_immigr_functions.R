@@ -1590,7 +1590,7 @@ run_joint_alg_dde_model <- function(l_pop_params,
     l_alg_sol$birth_rate <- ann_births_from1950[imm_flow_sim_start_yr-agestr_data_start_yr+1]
     # print(dim(m_CoB_deaths_by_age))
     l_alg_sol$death_rate  <- c(m_CoB_deaths_by_age[imm_flow_sim_start_yr-agestr_data_start_yr+1,])
-    
+    # solve algebraically
     stat_pop_init <- c( solve(l_alg_sol$K_age_CoB - diag(l_alg_sol$death_rate)) %*% c(
                         -l_alg_sol$birth_rate, rep(0,n_age-1)) )
     
@@ -1598,17 +1598,15 @@ run_joint_alg_dde_model <- function(l_pop_params,
                                  function(x) stat_pop_init*init_guess_exp[[x]]) )
     # print((init_guess_exp))
     
-    # this is the solution for stationary pop struct; we need to use it as %s to 1975 age structure
-    # need to round bc some solutions can contain v small negative values 
-    # (-10e-10 etc, so these are effectively 0s)
-    alg_sol <- round( nleqslv(x=init_guess, 
+    # this is the solution for stationary pop struct; we need to apply it as %s to 1975 age structure
+    # rounding values bc some solutions can contain v small negative values (-10e-10 etc, so effectively 0s)
+    alg_sol <- round( nleqslv(x=init_guess,
       fn=solve_algebr_CoB,
-      jac=NULL, l_alg_sol)$x ) 
+      jac=NULL, l_alg_sol)$x)
     
     # if there are negative values in algebr sol we need to solve as an ODE
     if (any(alg_sol<0) | all(alg_sol[(n_age+1):length(alg_sol)]==0) ) {
       # print("solve as ODE instead")
-      # alg_sol_prev <- alg_sol
       alg_sol <- runsteady(
                       y=c(stat_pop_init,rep(n_init_infect,(length(var_types)-1)*n_age)),
                       func=deriv_seir_CoB_static_pop,
@@ -1720,17 +1718,17 @@ run_joint_alg_dde_model <- function(l_pop_params,
     # latents
     Ls_preval = CoB_dyn_sol[,n_age+(1:n_age)]/m_cob_pop_age_struct
     Lf_preval = CoB_dyn_sol[,2*n_age+(1:n_age)]/m_cob_pop_age_struct
-    # I (no I inflow)
-    # I_preval = CoB_dyn_sol[,3*n_age+(1:n_age)]/m_cob_pop_age_struct
+    # I (no I inflow) # I_preval = CoB_dyn_sol[,3*n_age+(1:n_age)]/m_cob_pop_age_struct
     # R prevalence
     R_preval = CoB_dyn_sol[,4*n_age+(1:n_age)]/m_cob_pop_age_struct
+    # scale up to 100% given that I preval is 0
     preval_scaling_matr <- 1/(S_preval + Ls_preval + Lf_preval + R_preval)
     
     # discrete time-step model for England (Cntr of immigration/arrival)
-    df_dom <- matrix(0, nrow=length(seq.default(imm_flow_sim_start_yr,
-                                    sim_end_yr,by=t_step_uk)),
-                        ncol=2*n_dim )
-    # vector of susceptibles
+    df_dom <- matrix(0, 
+                     nrow=length(seq.default(imm_flow_sim_start_yr,sim_end_yr,by=t_step_uk)),
+                     ncol=2*n_dim )
+    # vector of initial values by compartments
     Sdom_vect=Idom_vect=Rdom_vect=Lsdom_vect=Lfdom_vect <- rep(0,n_dim)
 
     if (flag_init_cond) {
@@ -1751,9 +1749,7 @@ run_joint_alg_dde_model <- function(l_pop_params,
     
     # RUN
     for (t_k in 2:nrow(df_dom) ) {
-
-      # volume inflows: L_s, L_f
-      # annual inflow
+      # year (rounded)
       t_round <- ceiling(t_k*t_step_uk)
       
       
@@ -3637,7 +3633,7 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
       ifelse(is.null(joint_par$eps_latent),"",
         ifelse(eps_latent==0,"",paste0(", eps: ",eps_latent) ) ), "\n",
       # FoI time trend
-                foi_uk_trend_string,", ",foi_cob_trend_string
+                foi_uk_trend_string, ", ", foi_cob_trend_string
         )
       ) )
   
@@ -3755,7 +3751,7 @@ fcn_run_mcmc <- function(df_prev=NULL,
               # print(signif(cov_df,3))
             }
           
-          # shld FOI parameters (cntr-specific be treated separately?)
+          # shld FOI parameters (cntr-specific) be treated separately?
           if ( any(grepl("block",names(list_mcmc_params$l_covar))) ) {
           if (any(grepl("foi", colnames(cov_df))) & 
               list_mcmc_params$l_covar$block_covar ) {
@@ -3838,7 +3834,7 @@ fcn_run_mcmc <- function(df_prev=NULL,
     ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
     
     # restruct as hierarch list
-    if (any(grepl("foi",joint_params$fit_param_names))) {
+    if (any(grepl("foi_cob|foi_uk",joint_params$fit_param_names))) {
     l_int_mcmc$l_prop_distr <- c(
       l_int_mcmc$proposedx[setdiff(joint_params$fit_param_names, c("foi_cob","foi_uk"))],
       list(foi_cob=as.list(l_int_mcmc$proposedx[grepl("foi_cob",names(l_int_mcmc$proposedx))])),
