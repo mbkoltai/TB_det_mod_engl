@@ -3,7 +3,7 @@
 # library(profvis)
 tic()
 profvis(
-for (k in 1:1e2) {
+for (k in 1:30) {
   # tic()
     xx <- fcn_single_run_joint_alg_dde_model(
       sel_eth="India",
