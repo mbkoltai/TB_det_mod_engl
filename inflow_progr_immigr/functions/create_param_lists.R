@@ -120,11 +120,12 @@ joint_params$standard_theme <- theme( # for publ plots
   joint_params$K_age_CoB[with(joint_params,cbind(1:n_age,1:n_age-1))] <- 1/joint_params$d_age  
   # ageing matrix for UK
   joint_params$K_age <- matrix(0,nrow=joint_params$n_dim,ncol=joint_params$n_dim)
-  diag(joint_params$K_age) <- (-1/joint_params$d_age)
+  # diag(joint_params$K_age) <- (-1/joint_params$d_age)
+for (k_tse in 2:with(joint_params,n_dim/n_age)) {
   for (k_age in 2:joint_params$n_age) {
-    for (k_tse in 2:with(joint_params,n_dim/n_age)) {
-      joint_params$K_age[(k_tse-1)*joint_params$n_age+k_age,
-                          (k_tse-1-1)*joint_params$n_age+(k_age-1)] <- 1/joint_params$d_age
+    n_row_target <- (k_tse-1)*joint_params$n_age+k_age
+    n_col_source <- (k_tse-1-1)*joint_params$n_age + (k_age-1)
+      joint_params$K_age[n_row_target,n_col_source] <- 1/joint_params$d_age
     }
   }
   rm(k_age,k_tse)
