@@ -1807,7 +1807,6 @@ run_joint_alg_dde_model <- function(l_pop_params,
             foi_coeff_uk <- 1
         }
       
-      
       # use sparse matrices!
       if (nonlin_flag$UK) {
       N_dom <- as.numeric(rowSums(matrix(Sdom_vect+Lsdom_vect+Lfdom_vect+Idom_vect+Rdom_vect,

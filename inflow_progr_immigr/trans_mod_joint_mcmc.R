@@ -80,7 +80,6 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
 # Check of lin/nonlin CoB/UK model? l_params$joint$uk_nonlin_flag
 tic()
 l_mcmc_loop$df_mcmc_params <- fcn_run_mcmc(
-                   # df_prev=l_mcmc_loop$df_mcmc_params, # NULL, # 
                    list_mcmc_params = l_mcmc_loop, # contains run length too
                    joint_params = l_params$joint,
                    list_cntr_spec=l_params$cntr_spec,
