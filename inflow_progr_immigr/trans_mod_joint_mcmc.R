@@ -40,16 +40,16 @@ map_chr(l_params$cntr_spec, pluck, "assumed_imm_flow")
 # SET MCMC params
 # LAST accepted iter from mcmc
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
-    niter=1e4,
+    niter=2e4,
     type=c("manual","last_mcmc")[1],
     df_mcmc = if (!is.null(l_mcmc_loop$df_mcmc_params)) {
                   tail(l_mcmc_loop$df_mcmc_params,60)} else {NA},
     prior_means=fcn_named_param_vect(
                         vals=
-                              # c(0.45,0.35,0.15,
-                              #       c(3,3.5,5.8,2.7)/1e4, c(8.6,10,6.5,9.7)/1e4 ),
-                          colMeans(tail(
-                          l_mcmc_loop$df_mcmc_params[,l_mcmc_loop$fit_col_names],20)), # )[[1]], # FOI_CoB
+                              c(0.33,0.33,0.14,
+                                    c(4.3,5.3,8.1,3.7)/1e4, c(8.7,10,6.1,12)/1e4 ),
+                          # colMeans(tail(
+                          # l_mcmc_loop$df_mcmc_params[,l_mcmc_loop$fit_col_names],20)), # )[[1]], # FOI_CoB
                         fit_param_names=l_params$joint$fit_param_names),
     joint_params = l_params$joint,
     folder_path = "output/inflow_progr_immigr/mcmc/", # transmission_model/joint_fits/
@@ -143,7 +143,6 @@ if (F) {
 paste0(l_mcmc_loop$full_path,"ESS_plot.pdf") %>%
     ggsave(width=33,height=16,units="cm")
   } 
-  # rm(p_ess)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # autocorrelation plot
@@ -175,7 +174,7 @@ fcn_caterpillar_plot(datafr_mcmc = l_mcmc_loop$df_mcmc_params,
                      list_mcmc = l_mcmc_loop,
                      joint_params = l_params$joint,
                      cntr_names = names(l_params$cntr_spec),
-                     plot_opts=list(show_LLH=F,
+                     plot_opts=list(show_LLH=T,
                                     geom_point=F,
                                     mean_norm=F,
                                     log=F))

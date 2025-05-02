@@ -843,25 +843,26 @@ solve_algebr_CoB <- function(state_vars, parms) {
     I_vect <- state_vars[first_n_inds+3*n_age]
     R_vect <- state_vars[first_n_inds+4*n_age]
     # Force of infection: FoI_vect <- C_M %*% (I_vect/pop_vect)
-    pop_vect <- S_vect + Ls_vect + Lf_vect + I_vect + R_vect
+    pop_vect <- as.numeric(S_vect + Ls_vect + Lf_vect + I_vect + R_vect )
     # vector of new infections
     if (nonlin_flag) {
-        new_infects <- foi_cob*S_vect*as.numeric(cont_matr %*% (vect_infness*I_vect/pop_vect))
+        new_infects <- as.numeric( foi_cob*S_vect*as.numeric(cont_matr %*% (vect_infness*I_vect/pop_vect)) )
     } else {
-      new_infects <- foi_cob*S_vect*as.numeric(cont_matr %*% (vect_infness*rep(1,n_age)))
+      new_infects <- as.numeric(foi_cob*S_vect*as.numeric(cont_matr %*% (vect_infness*rep(1,n_age))) )
     }
     # derivatives
-    dS_dt <- c(birth_rate,rep(0,n_age-1)) - new_infects + (1/d_age)*c(0,S_vect[1:(n_age-1)]) - 
-      (1/d_age + death_rate)*S_vect
-    dLs_dt <- (1-p_F)*new_infects + (1/d_age)*c(0,Ls_vect[1:(n_age-1)]) -
-      (sigma_S + (1/d_age) + death_rate)*Ls_vect
-    dLf_dt <- p_F*new_infects + (1/d_age)*c(0,Lf_vect[1:(n_age-1)]) - 
-      (sigma_F + (1/d_age) + death_rate)*Lf_vect
-    dI_dt <- sigma_S*Ls_vect +  sigma_F*Lf_vect + (1/d_age)*c(0,I_vect[1:(n_age-1)]) - 
-      (k_recov + (1/d_age) + death_rate)*I_vect
-    dR_dt <- k_recov*I_vect + (1/d_age)*c(0,R_vect[1:(n_age-1)]) - (1/d_age + death_rate)*R_vect
+    dS_dt <- as.numeric( c(birth_rate,rep(0,n_age-1)) - new_infects + (1/d_age)*c(0,S_vect[1:(n_age-1)]) - 
+      (1/d_age + death_rate)*S_vect )
+    dLs_dt <- as.numeric( (1-p_F)*new_infects + (1/d_age)*c(0,Ls_vect[1:(n_age-1)]) -
+      (sigma_S + (1/d_age) + death_rate)*Ls_vect )
+    dLf_dt <- as.numeric(p_F*new_infects + (1/d_age)*c(0,Lf_vect[1:(n_age-1)]) - 
+      (sigma_F + (1/d_age) + death_rate)*Lf_vect )
+    dI_dt <- as.numeric( sigma_S*Ls_vect +  sigma_F*Lf_vect + (1/d_age)*c(0,I_vect[1:(n_age-1)]) - 
+      (k_recov + (1/d_age) + death_rate)*I_vect )
+    dR_dt <- as.numeric( k_recov*I_vect + (1/d_age)*c(0,R_vect[1:(n_age-1)]) - 
+                    (1/d_age + death_rate)*R_vect )
     # output
-    c(dS_dt,dLs_dt,dLf_dt,dI_dt,dR_dt)
+    as.numeric( c(dS_dt,dLs_dt,dLf_dt,dI_dt,dR_dt) )
   })
 }
 
@@ -876,44 +877,36 @@ dde_seir_CoB <- function(t_round,
   with(parms,{
     # state variable indices stacked: [S;Ls;Lf;I]
     first_n_inds <- 1:n_age
-    S_vect <- state_vars[first_n_inds]
-    Ls_vect <- state_vars[first_n_inds+n_age]
-    Lf_vect <- state_vars[first_n_inds+2*n_age]
-    I_vect <- state_vars[first_n_inds+3*n_age]
-    R_vect <- state_vars[first_n_inds+4*n_age]
+    S_vect <- as.numeric(state_vars[first_n_inds] )
+    Ls_vect <- as.numeric(state_vars[first_n_inds+n_age] )
+    Lf_vect <- as.numeric(state_vars[first_n_inds+2*n_age] )
+    I_vect <- as.numeric(state_vars[first_n_inds+3*n_age] )
+    R_vect <- as.numeric(state_vars[first_n_inds+4*n_age] )
     # Force of infection: FoI_vect <- C_M %*% (I_vect/pop_vect)
-    pop_vect <- S_vect + Ls_vect + Lf_vect + I_vect + R_vect
-    
-    # # FoI time trend
-    # if (exists("vect_foi")) {
-    #   if (length(vect_foi)>1) {
-    #     foi_t = vect_foi[ifelse(t_round<=n_switch_yr,
-    #                             1, min(t_round-n_switch_yr,length(vect_foi)))] 
-    #   } else { foi_t=1 }
-    # } else { foi_t=1 }
+    pop_vect <- as.numeric(S_vect + Ls_vect + Lf_vect + I_vect + R_vect )
     
     # vector of new infections
     if (nonlin_mod_flag) {
-    new_infects <- foi_cob*S_vect*(C_M %*% (vect_infness*I_vect/pop_vect)) 
+    new_infects <- as.numeric( foi_cob*S_vect*(C_M %*% (vect_infness*I_vect/pop_vect)) )
     } else {
-      new_infects <- foi_cob*S_vect*(C_M %*% (rep(1,n_age)*vect_infness) )
+      new_infects <- as.numeric(foi_cob*S_vect*(C_M %*% (rep(1,n_age)*vect_infness) ) )
     }
     # vector of ages-spec death rates
-    death_rate=m_death_rates[t_round,]
+    death_rate <- as.numeric(m_death_rates[t_round,])
     
     # derivatives
-    dS_dt <- c(birth_rate[t_round],rep(0,n_age-1)) - new_infects + 
-      (1/d_age)*c(0,S_vect[1:(n_age-1)]) - (1/d_age + death_rate)*S_vect
-    dLs_dt <- (1-p_F)*new_infects + (1/d_age)*c(0,Ls_vect[1:(n_age-1)]) -
-      (sigma_S + (1/d_age) + death_rate)*Ls_vect
-    dLf_dt <- p_F*new_infects + (1/d_age)*c(0,Lf_vect[1:(n_age-1)]) - 
-      (sigma_F + (1/d_age) + death_rate)*Lf_vect
-    dI_dt <- sigma_S*Ls_vect +  sigma_F*Lf_vect + (1/d_age)*c(0,I_vect[1:(n_age-1)]) - 
-      (k_recov + (1/d_age) + death_rate + k_TB_death)*I_vect
-    dR_dt <- k_recov*I_vect + (1/d_age)*c(0,R_vect[1:(n_age-1)]) - (1/d_age + death_rate)*R_vect
+    dS_dt <- as.numeric( c(birth_rate[t_round],rep(0,n_age-1)) - new_infects + 
+      (1/d_age)*c(0,S_vect[1:(n_age-1)]) - (1/d_age + death_rate)*S_vect )
+    dLs_dt <- as.numeric((1-p_F)*new_infects + (1/d_age)*c(0,Ls_vect[1:(n_age-1)]) -
+      (sigma_S + (1/d_age) + death_rate)*Ls_vect )
+    dLf_dt <- as.numeric(p_F*new_infects + (1/d_age)*c(0,Lf_vect[1:(n_age-1)]) - 
+      (sigma_F + (1/d_age) + death_rate)*Lf_vect )
+    dI_dt <- as.numeric(sigma_S*Ls_vect +  sigma_F*Lf_vect + (1/d_age)*c(0,I_vect[1:(n_age-1)]) - 
+      (k_recov + (1/d_age) + death_rate + k_TB_death)*I_vect )
+    dR_dt <- as.numeric(k_recov*I_vect + (1/d_age)*c(0,R_vect[1:(n_age-1)]) - (1/d_age + death_rate)*R_vect )
     # message(c(ann_births_before_1950[t_round]))
     # output
-    c(dS_dt,dLs_dt,dLf_dt,dI_dt,dR_dt)
+    as.numeric(c(dS_dt,dLs_dt,dLf_dt,dI_dt,dR_dt))
   })
 }
 
@@ -1600,9 +1593,7 @@ run_joint_alg_dde_model <- function(l_pop_params,
     
     # this is the solution for stationary pop struct; we need to apply it as %s to 1975 age structure
     # rounding values bc some solutions can contain v small negative values (-10e-10 etc, so effectively 0s)
-    alg_sol <- round( nleqslv(x=init_guess,
-      fn=solve_algebr_CoB,
-      jac=NULL, l_alg_sol)$x)
+    alg_sol <- round( as.numeric(nleqslv(x=init_guess, fn=solve_algebr_CoB, jac=NULL, l_alg_sol)$x))
     
     # if there are negative values in algebr sol we need to solve as an ODE
     if (any(alg_sol<0) | all(alg_sol[(n_age+1):length(alg_sol)]==0) ) {
@@ -1649,7 +1640,7 @@ run_joint_alg_dde_model <- function(l_pop_params,
         # print(eth_name)
         # print(foi_coeff)
         
-        deriv_dde <- dde_seir_CoB(
+        deriv_dde <- as.numeric(dde_seir_CoB(
               nonlin_mod_flag=nonlin_flag$CoB,
               t_round = ceiling(t_k*t_step_CoB),
               state_vars = dde_sol[t_k-1,],
@@ -1667,12 +1658,12 @@ run_joint_alg_dde_model <- function(l_pop_params,
               k_TB_death=k_TB_death,
               m_death_rates=m_cob_death_subset,
               birth_rate=ann_births_subset,
-              C_M=cont_matr) )
+              C_M=cont_matr) ) )
         
-        dde_sol[t_k,] = dde_sol[t_k-1,] + t_step_CoB*deriv_dde
+        dde_sol[t_k,] <- as.numeric(dde_sol[t_k-1,] + t_step_CoB*deriv_dde)
       }
       
-      CoB_dyn_sol = dde_sol[seq.default(1,nrow(dde_sol),1/t_step_CoB),]
+      CoB_dyn_sol <- dde_sol[seq.default(1,nrow(dde_sol),1/t_step_CoB),]
       } else {
         ode_sol <- ode(
           y=sum(pop_struct_CoB_sim_start)*alg_sol/sum(alg_sol),
@@ -1749,7 +1740,7 @@ run_joint_alg_dde_model <- function(l_pop_params,
     }
     
     # preallocate arrays
-    latent_vect <- rep(0,2*n_dim)
+    # latent_vect <- rep(0,2*n_dim)
     inflow_S_volume=inflow_Ls_volume=inflow_Lf_volume=inflow_R_volume <- rep(0,n_dim)
     # dLsdom_dt <- c(); dLfdom_dt <- c(); dSdom_dt <- c(); dIdom_dt <- c(); dRdom_dt <- c()
     # Sdom_vect <- c(); Lsdom_vect <- c(); Lfdom_vect <- c(); Idom_vect <- c(); Rdom_vect <- c()
@@ -1776,9 +1767,9 @@ run_joint_alg_dde_model <- function(l_pop_params,
         immigr_scaling_vect <- 1
       }
       
-      m_inflow_yr <- m_inflow_total_volumes[t_round,]
-      preval_scaling_matr_yr <- preval_scaling_matr[t_round,]
-      rep_zeros <- rep(0,n_dim-n_age)
+      m_inflow_yr <- as.numeric(m_inflow_total_volumes[t_round,])
+      preval_scaling_matr_yr <- as.numeric(preval_scaling_matr[t_round,])
+      rep_zeros <- as.numeric(rep(0,n_dim-n_age))
       
       # S
       inflow_S_volume <- as.numeric(c(
@@ -1799,7 +1790,7 @@ run_joint_alg_dde_model <- function(l_pop_params,
       # background emigration
       if (any(K_emigr_backgr$rate>0)) {
         if ( (imm_flow_sim_start_yr + t_round-1) %in% (K_emigr_backgr$start_yr:K_emigr_backgr$stop_yr)) {
-        backgr_emig_rate <- K_emigr_backgr$rate
+        backgr_emig_rate <- as.numeric(K_emigr_backgr$rate)
         } else { 
         backgr_emig_rate <- 0 }
       } else { 
@@ -1820,18 +1811,17 @@ run_joint_alg_dde_model <- function(l_pop_params,
       
       # use sparse matrices!
       if (nonlin_flag$UK) {
-      N_dom <- rowSums(matrix(Sdom_vect+Lsdom_vect+Lfdom_vect+Idom_vect+Rdom_vect,
-                              nrow=n_age))
+      N_dom <- as.numeric(rowSums(matrix(Sdom_vect+Lsdom_vect+Lfdom_vect+Idom_vect+Rdom_vect,
+                              nrow=n_age)))
 
       if (sum(N_dom,na.rm=T)==0) {
           I_dom_prev <- rep(0,n_age) 
           } else {
-          I_dom_prev <- rowSums(matrix(Idom_vect,nrow=n_age))/N_dom
+          I_dom_prev <- as.numeric(rowSums(matrix(Idom_vect,nrow=n_age))/N_dom)
           }
-        new_inf_vector <- foi_coeff_uk*foi_uk*Sdom_vect*rep(c(cont_matr_uk %*% I_dom_prev),n_tse)
+        new_inf_vector <- as.numeric(foi_coeff_uk*foi_uk*Sdom_vect*rep(c(cont_matr_uk %*% I_dom_prev),n_tse))
       } else {
-        new_inf_vector <- foi_coeff_uk*foi_uk*Sdom_vect*rep(c(cont_matr_uk %*% rep(1,n_age)),n_tse)
-       # new_infects <- foi_cob*S_vect*(cont_matr %*% (vect_infness*rep(1,n_age)))
+        new_inf_vector <- as.numeric(foi_coeff_uk*foi_uk*Sdom_vect*rep(c(cont_matr_uk %*% rep(1,n_age)),n_tse))
       }
       
       # store total popul
@@ -1840,7 +1830,7 @@ run_joint_alg_dde_model <- function(l_pop_params,
        if (t_k %in% census_t_steps ) {
          # print(paste0("t_k: ",t_k)); print(paste0("t_round: ",t_round))
          t_pop_cnt <- t_pop_cnt+1
-         df_tot_pop[t_pop_cnt,] <- N_dom
+         df_tot_pop[t_pop_cnt,] <- as.numeric(N_dom)
        }
       }
       
@@ -1853,17 +1843,17 @@ run_joint_alg_dde_model <- function(l_pop_params,
       #   # print(paste0("t_k: ",t_k,", sum: ",sum(round(Rdom_vect,1)))) # ; print()
       #   }
       
-      rep_K_death <- rep(K_death_rates_uk[t_round,], n_tse)
-      K_emigr_yr <- K_emigr_coeffs[t_round,]
-      vect_demogr_terms <- backgr_emig_rate + K_emigr_yr + rep_K_death
+      rep_K_death <- as.numeric(rep(K_death_rates_uk[t_round,], n_tse))
+      K_emigr_yr <- as.numeric(K_emigr_coeffs[t_round,])
+      vect_demogr_terms <- as.numeric(backgr_emig_rate + K_emigr_yr + rep_K_death)
       
       # time derivs
-      dLsdom_dt <- inflow_Ls_volume + as.numeric(K_age_sparse %*% Lsdom_vect) -
+      dLsdom_dt <- as.numeric(inflow_Ls_volume + as.numeric(K_age_sparse %*% Lsdom_vect) -
                           ( vect_demogr_terms + vect_Ls_progr )*Lsdom_vect + 
-                    (1-p_F)*( new_inf_vector + eps_latent)
-      dLfdom_dt <- inflow_Lf_volume + as.numeric(K_age_sparse %*% Lfdom_vect) -
+                    (1-p_F)*( new_inf_vector + eps_latent) )
+      dLfdom_dt <- as.numeric( inflow_Lf_volume + as.numeric(K_age_sparse %*% Lfdom_vect) -
                           ( vect_demogr_terms +  sigma_F )*Lfdom_vect + 
-                    p_F*(new_inf_vector + eps_latent)
+                    p_F*(new_inf_vector + eps_latent) )
       # print("dLfdom_dt")
       # print(class(dLfdom_dt))
       # print(dim(dLfdom_dt))
@@ -1875,31 +1865,30 @@ run_joint_alg_dde_model <- function(l_pop_params,
       # print(dim(dLsdom_dt))
       
       # S compartment
-      dSdom_dt <- inflow_S_volume + as.numeric(K_age_sparse %*% Sdom_vect) - 
-                          vect_demogr_terms*Sdom_vect - new_inf_vector
+      dSdom_dt <- as.numeric( inflow_S_volume + as.numeric(K_age_sparse %*% Sdom_vect) - 
+                          vect_demogr_terms*Sdom_vect - new_inf_vector )
 
       if (nonlin_flag$UK) {
       # I compartment
       # print(t_k); print(length(Idom_vect)); print(sum(Idom_vect))
         # rep_K_death <- 
         
-      dIdom_dt <- as.numeric(K_age_sparse %*% Idom_vect) - 
+      dIdom_dt <- as.numeric( as.numeric(K_age_sparse %*% Idom_vect) - 
                     vect_demogr_terms*Idom_vect +
                               (sigma_F*Lfdom_vect + vect_Ls_progr*Lsdom_vect) -
-                              k_recov_uk_scale*k_recov*Idom_vect
+                              k_recov_uk_scale*k_recov*Idom_vect )
       # R compartment
-      dRdom_dt <- inflow_R_volume + ( as.numeric(K_age_sparse %*% Rdom_vect) -
+      dRdom_dt <- as.numeric( inflow_R_volume + as.numeric(K_age_sparse %*% Rdom_vect) -
                     vect_demogr_terms*Rdom_vect + k_recov_uk_scale*k_recov*Idom_vect )
       }
       
       # print(round(dLfdom_dt))
       # increment
-      Sdom_vect <- Sdom_vect + t_step_uk*dSdom_dt # c()
-      Lsdom_vect <- Lsdom_vect + t_step_uk*dLsdom_dt # c()
-      Lfdom_vect <- Lfdom_vect + t_step_uk*dLfdom_dt # c()
+      Sdom_vect <- as.numeric( Sdom_vect + t_step_uk*dSdom_dt )
+      Lsdom_vect <- as.numeric(Lsdom_vect + t_step_uk*dLsdom_dt )
+      Lfdom_vect <- as.numeric(Lfdom_vect + t_step_uk*dLfdom_dt )
       # assign
-      latent_vect <- c(dLsdom_dt,dLfdom_dt)
-      df_dom[t_k,] <- as.numeric(df_dom[t_k-1,]) + as.numeric(t_step_uk*latent_vect)
+      df_dom[t_k,] <- as.numeric(as.numeric(df_dom[t_k-1,]) + as.numeric(t_step_uk*c(dLsdom_dt,dLfdom_dt)))
       # print(class(dLsdom_dt))
       # print(class(dLfdom_dt))
       
@@ -1908,13 +1897,12 @@ run_joint_alg_dde_model <- function(l_pop_params,
       # print(length(t_step_uk*c(dLsdom_dt,dLfdom_dt)))
       
       if (nonlin_flag$UK) {
-      Idom_vect <- Idom_vect + t_step_uk*c(dIdom_dt)
-      Rdom_vect <- Rdom_vect + t_step_uk*c(dRdom_dt) 
+      Idom_vect <- as.numeric(Idom_vect + t_step_uk*c(dIdom_dt) )
+      Rdom_vect <- as.numeric(Rdom_vect + t_step_uk*c(dRdom_dt) )
       }
     }
     
     # print(colSums(df_dom[seq.default(1,nrow(df_dom),1/t_step_uk),]))
-    
     # print(dim(CoB_dyn_sol))
     
     # OUTPUT

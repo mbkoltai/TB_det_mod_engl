@@ -1,8 +1,9 @@
 # load("inflow_progr_immigr/l_params.Rdata")
 # source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
+# library(profvis)
 tic()
-profvis::profvis(
-for (k in 1:30) {
+profvis(
+for (k in 1:1e2) {
   # tic()
     xx <- fcn_single_run_joint_alg_dde_model(
       sel_eth = "India",
