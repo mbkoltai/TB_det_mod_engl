@@ -45,11 +45,11 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     df_mcmc = if (!is.null(l_mcmc_loop$df_mcmc_params)) {
                   tail(l_mcmc_loop$df_mcmc_params,60)} else {NA},
     prior_means=fcn_named_param_vect(
-                        vals=
-                              c(0.33,0.33,0.14,
-                                    c(4.3,5.3,8.1,3.7)/1e4, c(8.7,10,6.1,12)/1e4 ),
+                        vals = c( 0.33,0.33,0.14,
+                                 c(4.3,5.3,8.1,3.7)/1e4,
+                                 c(8.7,10,6.1,12)/1e4 ), # FOI_CoB
                           # colMeans(tail(
-                          # l_mcmc_loop$df_mcmc_params[,l_mcmc_loop$fit_col_names],20)), # )[[1]], # FOI_CoB
+                          # l_mcmc_loop$df_mcmc_params[,l_mcmc_loop$fit_col_names],20)), # )[[1]],
                         fit_param_names=l_params$joint$fit_param_names),
     joint_params = l_params$joint,
     folder_path = "output/inflow_progr_immigr/mcmc/", # transmission_model/joint_fits/

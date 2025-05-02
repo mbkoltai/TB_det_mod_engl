@@ -1862,14 +1862,7 @@ run_joint_alg_dde_model <- function(l_pop_params,
                     p_F*(new_inf_vector + eps_latent) )
       # print("dLfdom_dt")
       # print(class(dLfdom_dt))
-      # print(dim(dLfdom_dt))
-            # print("K_age_sparse %*% Lsdom_vect")
-      # print(class(K_age_sparse %*% Lsdom_vect))
-      
-      # print("dLsdom_dt")
-      # print(class(dLsdom_dt))
-      # print(dim(dLsdom_dt))
-      
+
       # S compartment
       dSdom_dt <- as.numeric( inflow_S_volume + 
                   as.numeric( (1/d_age)*c(rep_zeros_age, Sdom_vect[age_inds_uk] ) ) -
@@ -1878,9 +1871,6 @@ run_joint_alg_dde_model <- function(l_pop_params,
 
       if (nonlin_flag$UK) {
       # I compartment
-      # print(t_k); print(length(Idom_vect)); print(sum(Idom_vect))
-        # rep_K_death <- 
-        
       dIdom_dt <- as.numeric( 
                     # as.numeric(K_age_sparse %*% Idom_vect) - 
                     as.numeric( (1/d_age)*c(rep_zeros_age, Idom_vect[age_inds_uk] ) ) -
@@ -1894,19 +1884,13 @@ run_joint_alg_dde_model <- function(l_pop_params,
                     vect_demogr_terms*Rdom_vect + k_recov_uk_scale*k_recov*Idom_vect )
       }
       
-      # print(round(dLfdom_dt))
       # increment
       Sdom_vect <- as.numeric( Sdom_vect + t_step_uk*dSdom_dt )
       Lsdom_vect <- as.numeric(Lsdom_vect + t_step_uk*dLsdom_dt )
       Lfdom_vect <- as.numeric(Lfdom_vect + t_step_uk*dLfdom_dt )
       # assign
-      df_dom[t_k,] <- as.numeric(as.numeric(df_dom[t_k-1,]) + as.numeric(t_step_uk*c(dLsdom_dt,dLfdom_dt)))
-      # print(class(dLsdom_dt))
+      df_dom[t_k,] <- as.numeric(df_dom[t_k-1,]) + as.numeric(t_step_uk*c(dLsdom_dt,dLfdom_dt)) # as.numeric()
       # print(class(dLfdom_dt))
-      
-      # print(length(df_dom[t_k-1,]))
-      # print("dLs")
-      # print(length(t_step_uk*c(dLsdom_dt,dLfdom_dt)))
       
       if (nonlin_flag$UK) {
       Idom_vect <- as.numeric(Idom_vect + t_step_uk*c(dIdom_dt) )
