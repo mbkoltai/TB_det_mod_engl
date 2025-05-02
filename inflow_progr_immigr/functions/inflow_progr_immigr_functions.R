@@ -837,11 +837,11 @@ solve_algebr_CoB <- function(state_vars, parms) {
   with(parms,{
     # state variable indices stacked: [S;Ls;Lf;I;R]
     first_n_inds <- 1:n_age
-    S_vect <- state_vars[first_n_inds]
-    Ls_vect <- state_vars[first_n_inds+n_age]
-    Lf_vect <- state_vars[first_n_inds+2*n_age]
-    I_vect <- state_vars[first_n_inds+3*n_age]
-    R_vect <- state_vars[first_n_inds+4*n_age]
+    S_vect <- as.numeric(state_vars[first_n_inds])
+    Ls_vect <- as.numeric(state_vars[first_n_inds+n_age])
+    Lf_vect <- as.numeric(state_vars[first_n_inds+2*n_age])
+    I_vect <- as.numeric(state_vars[first_n_inds+3*n_age])
+    R_vect <- as.numeric(state_vars[first_n_inds+4*n_age])
     # Force of infection: FoI_vect <- C_M %*% (I_vect/pop_vect)
     pop_vect <- as.numeric(S_vect + Ls_vect + Lf_vect + I_vect + R_vect )
     # vector of new infections
@@ -1745,6 +1745,9 @@ run_joint_alg_dde_model <- function(l_pop_params,
     # dLsdom_dt <- c(); dLfdom_dt <- c(); dSdom_dt <- c(); dIdom_dt <- c(); dRdom_dt <- c()
     # Sdom_vect <- c(); Lsdom_vect <- c(); Lfdom_vect <- c(); Idom_vect <- c(); Rdom_vect <- c()
     n_tse <- n_dim/n_age
+    rep_cont_matr <- rep(c(cont_matr_uk %*% rep(1,n_age)),n_tse)
+    # yrs with backgr emigr
+    backgr_emigr_range <- (K_emigr_backgr$start_yr:K_emigr_backgr$stop_yr)
     
     # RUN
     for (t_k in 2:nrow(df_dom) ) {
@@ -1788,14 +1791,10 @@ run_joint_alg_dde_model <- function(l_pop_params,
       }
       
       # background emigration
-      if (any(K_emigr_backgr$rate>0)) {
-        if ( (imm_flow_sim_start_yr + t_round-1) %in% (K_emigr_backgr$start_yr:K_emigr_backgr$stop_yr)) {
+        if ( (imm_flow_sim_start_yr + t_round-1) %in% backgr_emigr_range ) {
         backgr_emig_rate <- as.numeric(K_emigr_backgr$rate)
-        } else { 
+        } else {
         backgr_emig_rate <- 0 }
-      } else { 
-        backgr_emig_rate <- 0 
-        }
       
       # exp decay of UK FOI
       if (foi_uk_exp_truthval) {
@@ -1821,7 +1820,7 @@ run_joint_alg_dde_model <- function(l_pop_params,
           }
         new_inf_vector <- as.numeric(foi_coeff_uk*foi_uk*Sdom_vect*rep(c(cont_matr_uk %*% I_dom_prev),n_tse))
       } else {
-        new_inf_vector <- as.numeric(foi_coeff_uk*foi_uk*Sdom_vect*rep(c(cont_matr_uk %*% rep(1,n_age)),n_tse))
+        new_inf_vector <- as.numeric(foi_coeff_uk*foi_uk*Sdom_vect*rep_cont_matr )
       }
       
       # store total popul
