@@ -1524,7 +1524,7 @@ fcn_single_run_joint_alg_dde_model2 <- function(sel_eth,
   # Matrix(joint_pars$K_age,sparse=T)
   
   # RUN
-  run_joint_alg_dde_model(
+  run_joint_alg_dde_model2(
     l_pop_params=ll_pop_params,
     model_type=joint_pars$CoB_model_type)
   
@@ -2337,7 +2337,7 @@ run_joint_alg_dde_model2 <- function(l_pop_params,
         Lsdom_vect <- as.numeric(Lsdom_vect + t_step_uk*dLsdom_dt )
         Lfdom_vect <- as.numeric(Lfdom_vect + t_step_uk*dLfdom_dt )
         # assign
-        df_dom[t_k,] <- as.numeric(df_dom[t_k-1,]) + as.numeric(t_step_uk*c(dLsdom_dt,dLfdom_dt)) # as.numeric()
+        df_dom <- update_df_dom(df_dom, t_k, t_step_uk, c(dLsdom_dt,dLfdom_dt))
         # print(class(dLfdom_dt))
         
         if (nonlin_flag$UK) {
@@ -6394,3 +6394,7 @@ solve_lsei_scaled <- function(x_sel, k_prev_id,
 #   # print(beta_est)
 #   return(sum((preval_data-beta_est)^2))
 # }
+
+system("R CMD SHLIB inflow_progr_immigr/helpers.c")
+dyn.load("inflow_progr_immigr/helpers.so")
+update_df_dom <- function(df_dom, tk, tstep, vec) .Call("updatedfdom", df_dom, tk, tstep, vec)
