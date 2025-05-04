@@ -3,12 +3,12 @@ if (F) {
 l_params$joint$nonlin_flag <- list(CoB=F,UK=F)
 
 ## FOI TIME TREND
-if (T) {
-  l_params$joint$foi_trend$uk <- list(exp_coeff=1,start_yr=2010)
-  l_params$joint$foi_trend$cob <- list(exp_coeff=1/5,start_yr=2000)
-} else {
-  l_params$joint$foi_trend[c("cob","uk")] = NULL
-}
+# if (T) {
+#   l_params$joint$foi_trend$uk <- list(exp_coeff=1,start_yr=2010)
+#   l_params$joint$foi_trend$cob <- list(exp_coeff=1/5,start_yr=2000)
+# } else {
+#   l_params$joint$foi_trend[c("cob","uk")] = NULL
+# }
 
 # BACKGROUND EMIGR RATE
 l_params$cntr_spec <- fcn_assign_backgr_em_rates(
@@ -32,7 +32,8 @@ l_singlerun_params <- fcn_add_caption_l_fit_param(
             c(0.00075,0.00088,0.00047,0.001)*0, # FoI_UK 
             c(0.0015,0.0016,0.00094,0.0022) ) ), # FoI_CoB,
     par_names = l_params$joint$all_adj_params,
-    cntr_names=names(l_params$cntr_spec) ) )
+    cntr_names=names(l_params$cntr_spec) )
+  )
 }
 
 # from mcmc

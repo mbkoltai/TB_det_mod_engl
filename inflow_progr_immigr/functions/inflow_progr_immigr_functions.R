@@ -1387,17 +1387,23 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     sigma_S=fit_params$sigma_S_vals,
     sigma_F=fit_params$sigma_F,
     vect_Ls_progr=rep(fit_params$sigma_S_vals,with(joint_pars,n_dim/n_age) ),
-    # diag_K_progr_fast=rep(fit_params$sigma_F,joint_pars$n_dim),
     k_recov=fit_params$k_recov,
     k_recov_uk_scale=ifelse(is.null(fit_params$k_recov_uk_scale),1,fit_params$k_recov_uk_scale),
     k_TB_death=fit_params$k_TB_death,
-    # country-SPECIFIC fitting (FOI) params
+    # country-SPECIFIC fitting params
+    # FOI levels
     foi_cob=fit_params$foi_cob[[sel_eth]], # vect_foi=l_vect_foi,
     foi_uk=fit_params$foi_uk[[sel_eth]],
+    # FOI trend
+    # foi exp decay in CoBs
+    foi_cob_exp_truthval=ifelse(is.null(fit_params$foi_trend$cob),F,T),
+    foi_cob_exp_pars=fit_params$foi_trend$cob,
+    # foi exp decay in UK
+    foi_uk_exp_truthval=ifelse(is.null(fit_params$foi_trend$uk),F,T),
+    foi_uk_exp_pars=fit_params$foi_trend$uk,
     # country-specific demogr/FOI params
     scaling_fact_initguess=joint_pars$scaling_fact_initguess,
     pop_struct_CoB_sim_start=list_cntr_spec_pars[[sel_eth]]$pop_struct_CoB_sim_start,
-    # CoB_pop_dyn[with(joint_pars,imm_flow_sim_start_yr-CoB_pop_start_year)+1,]
     cont_matr=list_cntr_spec_pars[[sel_eth]]$cont_matr,
     cont_matr_uk=list_cntr_spec_pars[[sel_eth]]$cont_matr_uk, 
     m_CoB_deaths_by_age=list_cntr_spec_pars[[sel_eth]]$m_CoB_deaths_by_age,
@@ -1415,16 +1421,11 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     nonlin_flag=nonlin_flag,
     # background addition to Latents
     eps_latent=ifelse(is.null(joint_pars$eps_latent),0,joint_pars$eps_latent),
+    # variable types
     var_types=joint_pars$var_types,
     n_init_infect=joint_pars$n_init_infect,
     LLH_age_struct=joint_pars$LLH_age_struct,
-    census_years=joint_pars$census_years,
-    # foi exp decay in CoBs
-    foi_cob_exp_truthval=ifelse(is.null(joint_pars$foi_trend$cob),F,T),
-    foi_cob_exp_pars=joint_pars$foi_trend$cob,
-    # foi exp decay in UK
-    foi_uk_exp_truthval=ifelse(is.null(joint_pars$foi_trend$uk),F,T),
-    foi_uk_exp_pars=joint_pars$foi_trend$uk
+    census_years=joint_pars$census_years
     )
   # sparse matrices
   # ll_pop_params$K_age_sparse <- as.numeric(with(joint_pars, 
@@ -4255,16 +4256,16 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
                           ifelse(joint_pars$eps_latent==0,"",
                               paste0(", eps: ",joint_pars$eps_latent) )) ) 
   # FoI time trend
-  if (!is.null(joint_pars$foi_trend$uk)) {
+  if (!is.null(list_fit_param$foi_trend$uk)) {
   list_fit_param$fit_par_caption <- paste0(
                         list_fit_param$fit_par_caption, "\n FoI_UK: ",
-                        paste0(as.numeric(unlist(joint_pars$foi_trend$uk)),collapse="_")  )
+                        paste0(as.numeric(unlist(list_fit_param$foi_trend$uk)),collapse="_")  )
   }
   
-  if (!is.null(joint_pars$foi_trend$cob)) {
+  if (!is.null(list_fit_param$foi_trend$cob)) {
   list_fit_param$fit_par_caption <- paste0(
                         list_fit_param$fit_par_caption, "\n FoI_CoB: ",
-                        paste0(as.numeric(unlist(joint_pars$foi_trend$cob)),collapse="_")  )
+                        paste0(as.numeric(unlist(list_fit_param$foi_trend$cob)),collapse="_")  )
   }
   
   # list_fit_param$l_joint_fit_captions$log_flag=F
