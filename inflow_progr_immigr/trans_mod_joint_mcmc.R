@@ -39,8 +39,9 @@ map_chr(l_params$cntr_spec, pluck, "assumed_imm_flow")
 #
 # SET MCMC params
 # LAST accepted iter from mcmc
+# l_mcmc_loop <- list()
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
-    niter=2e4,
+    niter=100,
     type=c("manual","last_mcmc")[1],
     df_mcmc = if (!is.null(l_mcmc_loop$df_mcmc_params)) {
                   tail(l_mcmc_loop$df_mcmc_params,60)} else {NA},

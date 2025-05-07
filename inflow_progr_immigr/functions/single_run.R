@@ -7,12 +7,12 @@ if (F) {
 l_params$joint$nonlin_flag <- list(CoB=F,UK=F)
 
 ## FOI TIME TREND
-# if (T) {
-#   l_params$joint$foi_trend$uk <- list(exp_coeff=1,start_yr=2010)
-#   l_params$joint$foi_trend$cob <- list(exp_coeff=1/5,start_yr=2000)
-# } else {
-#   l_params$joint$foi_trend[c("cob","uk")] = NULL
-# }
+if (T) {
+  l_params$joint$foi_trend$uk <- list(exp_coeff=1,start_yr=2010)
+  l_params$joint$foi_trend$cob <- list(exp_coeff=1/5,start_yr=2000)
+} else {
+  l_params$joint$foi_trend[c("cob","uk")] = NULL
+}
 
 # BACKGROUND EMIGR RATE
 l_params$cntr_spec <- fcn_assign_backgr_em_rates(
@@ -34,8 +34,10 @@ l_singlerun_params <- fcn_add_caption_l_fit_param(
           c(0.33,0.33, # "p_F", "sigma_F",
             slowprogr_baseval, 0.14, # "slowprogr_baseval", "slow_progr_expdep"
             k_recov, k_TB_death, #
+            cob_trend_yr, cob_trend_exp, uk_trend_yr, uk_trend_exp,
             1e-4*c(4.3,5.3,8.2,3.7), # *0, # FoI_UK 
-            1e-4*c(8.7,9.9,6,12) ) ), # FoI_CoB,
+            1e-4*c(8.7,9.9,6,12) # FoI_CoB
+            ) ), 
     par_names = l_params$joint$all_adj_params,
     cntr_names=names(l_params$cntr_spec) )
   )
@@ -80,7 +82,7 @@ if (T) {
         list_singlerun = l_singlerun_params, 
         # y_scale_val="fixed",
         sel_yrs = seq(2006,2018,2),
-        save_flag=T)
+        save_flag=T )
     )
 }
 

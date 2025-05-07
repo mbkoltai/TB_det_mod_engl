@@ -761,14 +761,6 @@ ode_seir_CoB <- function(time, state_vars, parms) {
     pop_vect <- S_vect + Ls_vect + Lf_vect + I_vect + R_vect
     # discretised time value
     t_round=min(ceiling(time),t_max)
-    
-    # # FoI time trend
-    # if (exists("vect_foi")) {
-    #   if (length(vect_foi)>1) {
-    #     foi_t = vect_foi[ifelse(t_round<=n_switch_yr,
-    #                             1, min(t_round-n_switch_yr,length(vect_foi)))] 
-    #   } else { foi_t=1 }
-    # } else { foi_t=1 }
 
     # vector of new infections
     if (nonlin_flag) {
@@ -823,15 +815,14 @@ fcn_lmcmc_from_last_acc_param_df_mcmc <- function(list_mcmc=NULL,
 
 fcn_create_l_mcmc <- function(fit_param_names,
                               folder_path, 
-                              foi_sel_opt,
+                              # foi_sel_opt,
                               CoB_model_type,
                               cntr_names,
                               list_prior_means) {
   
   list_mcmc <- list()
-  list_mcmc$folder_path <- folder_path  # paste0(folder_path,"foi_",foi_sel_opt,"/") 
-  # "output/inflow_progr_immigr/mcmc/joint_fits/"
-  list_mcmc$foi_sel_opt <- foi_sel_opt # "const"
+  list_mcmc$folder_path <- folder_path
+  # list_mcmc$foi_sel_opt <- foi_sel_opt # "const"
   list_mcmc$CoB_model_type <- CoB_model_type # joint_params$CoB_model_type
   if (any(grepl("foi",fit_param_names))) {
   list_mcmc$fit_col_names <- c(setdiff(fit_param_names,c("foi_uk","foi_cob")),
@@ -912,7 +903,7 @@ fcn_set_l_mcmc_all_param <- function(niter,
                                 prior_means=NA, 
                                 joint_params,
                                 folder_path,
-                                foi_sel_opt="const",
+                                # foi_sel_opt="const",
                                 CoB_model_type="dde",
                                 cntr_names=NA,
                                 l_step_size, 
@@ -947,7 +938,7 @@ fcn_set_l_mcmc_all_param <- function(niter,
   # create basic struct of list
   list_mcmc_loop <- fcn_create_l_mcmc(fit_param_names=joint_params$fit_param_names, 
                                       folder_path=folder_path,
-                                      foi_sel_opt=foi_sel_opt,
+                                      # foi_sel_opt=foi_sel_opt,
                                       CoB_model_type = CoB_model_type,
                                       cntr_names = cntr_names, # names(l_cntr_spec_params),
                                       list_prior_means = l_prior_means )
@@ -981,13 +972,13 @@ fcn_set_l_mcmc_all_param <- function(niter,
     }
   
   if (!any(grepl("foi_cob",joint_params$fit_param_names))) {
-  list_mcmc_loop$fit_col_names <- joint_params$fit_param_names 
+        list_mcmc_loop$fit_col_names <- joint_params$fit_param_names
   } else {
-  list_mcmc_loop$fit_col_names <- c(
-    grep("foi_cob|foi_uk",joint_params$fit_param_names,value=T,invert=T),
-    paste0(grep("foi_uk",joint_params$fit_param_names,value=T),".",cntr_names),
-    paste0(grep("foi_cob",joint_params$fit_param_names,value=T),".",cntr_names)
-    )
+        list_mcmc_loop$fit_col_names <- c(
+            grep("foi_cob|foi_uk",joint_params$fit_param_names,value=T,invert=T),
+            paste0(grep("foi_uk",joint_params$fit_param_names,value=T),".",cntr_names),
+            paste0(grep("foi_cob",joint_params$fit_param_names,value=T),".",cntr_names)
+            )
   }
   list_mcmc_loop$fixed_param_vals <- joint_params$fixed_param_vals
   list_mcmc_loop$min_eig_val <- l_covar$min_eig_val
@@ -1211,9 +1202,6 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     vect_infness=joint_pars$vect_infness,
     # emigration scaling params - PRE-2004
     migr_journ_data_start_yr=joint_pars$migr_journ_data_start_yr,
-    # fast_emigr_pre2004_manual=joint_pars$fast_emigr_pre2004_manual,
-    # fast_emigr_pre2004_scalefact=joint_pars$fast_emigr_pre2004_scalefact,
-    # background emigration # backgr_emig=joint_pars$backgr_emig,
     # scaling immigration flows
     flag_imm_scaling=joint_pars$flag_imm_scaling,
     # country-INDEPENDENT fitting params
@@ -1800,31 +1788,12 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
   list_incid_age_tfrom_imm <- list()
   
   for (x in ethn_names) {
-    sel_eth_group=x
-    # message(x)
-    
-    # reassign force of infection scaling
-    if (!is.na(list_foi_estimates)) {
-    if (length(list_foi_estimates[[sel_eth_group]])>1)  {
-      # this is just the trend, so normalise by first element
-    vect_foi = list_foi_estimates[[sel_eth_group]]/
-      list_foi_estimates[[sel_eth_group]][1]
-    if ( any(grepl("foi_exp",names(fit_params))) & 
-         !any(is.na(fit_params$foi_exp_last_yrs)) & 
-         !any(unlist(lapply(fit_params$foi_exp_last_yrs,is.null)))) {
-      vect_foi[with(fit_params,(length(vect_foi)-5):length(vect_foi))]=
-        with(fit_params, tail(vect_foi,6)*(foi_exp_last_yrs[[x]]^(1:6)))
-    }
-    } else {
-      vect_foi = list_foi_estimates[[sel_eth_group]]
-    }
-    }
-        
+      sel_eth_group=x
       list_sols <- fcn_single_run_joint_alg_dde_model(fit_params = fit_params,
                                                       sel_eth = sel_eth_group,
                                                       joint_pars = joint_params,
                                                       list_cntr_spec_pars = list_cntr_spec_params,
-                                                      l_vect_foi = NA,
+                                                      # l_vect_foi = NA,
                                                       nonlin_flag=nonlin_flag)
     
     ##########################
@@ -1865,8 +1834,6 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
     }
     
     }   # END of LOOP
-  
-  # list_incid_age_tfrom_imm$nonlin_flag <- nonlin_flag
   
   list_incid_age_tfrom_imm
   
@@ -2013,9 +1980,9 @@ fcn_mcmc_filename <- function(foldername=NA,
   
   full_filename <- gsub(":|\\[|\\]","",
     gsub("\\[yr,rate,age,tse\\]|,{2,}", ",",with(list_mcmc_loop,
-    paste0( foldername, # foldername,"foi_",foi_sel_opt,
-         paste0(
+    paste0( foldername, 
     # fitting parameters
+           paste0(
            c(paste0(gsub("_|_progr|progr|val|dep","", 
              unlist(lapply(all_par_names, 
                 function(x) ifelse(grepl("India|Pakis|Bangl|Afric",x),
@@ -3635,23 +3602,28 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
                                         list_pars) {
   
   joint_pars <- list_pars$joint
-  foi_opt <- joint_pars$l_foi_estimates$type
+  # foi_opt <- joint_pars$l_foi_estimates$type
+  
+  fit_params_unlist <- unlist(list_fit_param[joint_pars$all_adj_params])
+  fit_params_unlist <- fit_params_unlist[!is.na(fit_params_unlist)]
   
   par_edit_names <- gsub("_","", gsub("foi.cob.","cob_",
                                  gsub("foi.uk.","uk_", 
-          fcn_shorten_geogr_names(names(unlist(
-            list_fit_param[joint_pars$all_adj_params]))) ) ) )
+          fcn_shorten_geogr_names(names(fit_params_unlist)) ) ) )
   
+   # print(all_params[!is.na(all_params)])
+   
    list_fit_param$fit_par_caption <- paste0( 
-    paste0(par_edit_names,"=",
-           signif(unlist(list_fit_param[joint_pars$all_adj_params]),2)),
-            collapse="_")
-  
+    paste0(par_edit_names,"=", signif(fit_params_unlist,2)), collapse="_")
+  # print(list_fit_param$fit_par_caption)
+   
    list_fit_param$fit_par_caption <- sub( "_(uk[^_]*?)_", "\n\\1_", 
      sub("_(cob[^_]*?)_", "\n\\1_", 
     list_fit_param$fit_par_caption, perl=TRUE) )
   
    list_fit_param$fit_par_caption <- gsub("_",",",list_fit_param$fit_par_caption)
+   
+   
    
    if (any(unlist(lapply(list_pars$cntr_spec, function(x) {any(x$backgr_emig$rate>0) })))) {
      
@@ -3678,21 +3650,26 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
                           ifelse(joint_pars$eps_latent==0,"",
                               paste0(", eps: ",joint_pars$eps_latent) )) ) 
   # FoI time trend
-  if (!is.null(list_fit_param$foi_trend$uk)) {
+  if ( !any(is.null(list_fit_param[c("uk_trend_yr","uk_trend_exp")])) & 
+       !any(is.na(list_fit_param[c("uk_trend_yr","uk_trend_exp")]))  ) {
+    print("TRUE!!!!")
   list_fit_param$fit_par_caption <- paste0(
                         list_fit_param$fit_par_caption, "\n FoI_UK: ",
-                        paste0(as.numeric(unlist(list_fit_param$foi_trend$uk)),collapse="_")  )
+                        paste0(as.numeric(unlist(list_fit_param[c("uk_trend_yr","uk_trend_exp")])),
+                          collapse="_") )
   }
   
-  if (!is.null(list_fit_param$foi_trend$cob)) {
+  if ( !any(is.null(list_fit_param[c("cob_trend_yr","cob_trend_exp")])) & 
+       !any(is.na(list_fit_param[c("cob_trend_yr","cob_trend_exp")])) ) {
   list_fit_param$fit_par_caption <- paste0(
                         list_fit_param$fit_par_caption, "\n FoI_CoB: ",
-                        paste0(as.numeric(unlist(list_fit_param$foi_trend$cob)),collapse="_")  )
+                        paste0(as.numeric(unlist(list_fit_param[c("cob_trend_yr","cob_trend_exp")])),
+                          collapse="_")  )
   }
   
   
   # list_fit_param$l_joint_fit_captions$log_flag=F
-  list_fit_param$foi_opt <- foi_opt
+  # list_fit_param$foi_opt <- foi_opt
   # print(list_fit_param$fit_par_caption)
   filtered_string <- gsub("yr_rate_age_tse","",
                           gsub(",|-","_",
