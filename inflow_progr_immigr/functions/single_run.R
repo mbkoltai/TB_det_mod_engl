@@ -1,4 +1,8 @@
 # model LIN or NONLIN?
+# LOAD all params from saved files
+load(file="inflow_progr_immigr/l_params.Rdata")
+source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
+
 if (F) {
 l_params$joint$nonlin_flag <- list(CoB=F,UK=F)
 
@@ -13,10 +17,11 @@ l_params$joint$nonlin_flag <- list(CoB=F,UK=F)
 # BACKGROUND EMIGR RATE
 l_params$cntr_spec <- fcn_assign_backgr_em_rates(
   list_pars = l_params,
-  start_yr=list("India"=2009,"Pakistan"=2011, "Bangladesh"=2009, "Sub_Saharan_Africa"=2004),
+  start_yr=list("India"=2009,"Pakistan"=2011,"Bangladesh"=2009, "Sub_Saharan_Africa"=2004),
   stop_yr=list("India"=2018,"Pakistan"=2014,"Bangladesh"=2014,"Sub_Saharan_Africa"=2014), 
   max_n_tse=3,
-  em_rate_vals=c("India"=0.15,"Pakistan"=0, "Bangladesh"=0,"Sub_Saharan_Africa"=0) )
+  em_rate_vals=c("India"=0.15,"Pakistan"=0,"Bangladesh"=0,"Sub_Saharan_Africa"=0)
+  )
 }
 
 
@@ -26,11 +31,11 @@ l_singlerun_params <- fcn_add_caption_l_fit_param(
   list_pars = l_params,
   list_fit_param = create_named_fit_param_list(
     par_vals = with(l_params$joint$fixed_param_vals,
-          c(0.35,0.2, # "p_F", "sigma_F",
-            slowprogr_baseval, 0.1, # "slowprogr_baseval", "slow_progr_expdep"
-            k_recov, k_TB_death,  #
-            c(0.00075,0.00088,0.00047,0.001)*0, # FoI_UK 
-            c(0.0015,0.0016,0.00094,0.0022) ) ), # FoI_CoB,
+          c(0.33,0.33, # "p_F", "sigma_F",
+            slowprogr_baseval, 0.14, # "slowprogr_baseval", "slow_progr_expdep"
+            k_recov, k_TB_death, #
+            1e-4*c(4.3,5.3,8.2,3.7), # *0, # FoI_UK 
+            1e-4*c(8.7,9.9,6,12) ) ), # FoI_CoB,
     par_names = l_params$joint$all_adj_params,
     cntr_names=names(l_params$cntr_spec) )
   )
@@ -68,13 +73,15 @@ unlist(lapply(l_singlerun_params$l_incid_age_tfrom_imm, `[[`, "LLH")) %>% sum()
 # TSE or age-groups separately, dynamics by year
 
 if (T) {
-  lapply(1:4, function(x) fcn_plot_tse_age_year_sel_eth(
-    list_par = l_params,
-    sel_eth = l_params$joint$cntr_names[x],
-    list_singlerun = l_singlerun_params, 
-    # y_scale_val="fixed",
-    sel_yrs = seq(2006,2018,2),
-    save_flag=T) )
+  lapply(1:4, function(x) 
+    fcn_plot_tse_age_year_sel_eth(
+        list_par = l_params,
+        sel_eth = l_params$joint$cntr_names[x],
+        list_singlerun = l_singlerun_params, 
+        # y_scale_val="fixed",
+        sel_yrs = seq(2006,2018,2),
+        save_flag=T)
+    )
 }
 
 if (F) {
@@ -127,7 +134,53 @@ if (F) {
   #    width=44,height=22,units="cm")
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# inspect age distribs
+
+# l_singlerun_params$l_incid_age_tfrom_imm$India$result %>%
+#   filter(year %in% 2006:2018) %>%
+#   group_by(n_tse,age_br) %>%
+#   # summarise(value=sum(value)) %>%
+#   # pivot_wider(names_from = n_tse) %>%
+#   # filter(L_type %in% "Lf") %>%
+# ggplot(aes(x=age_br,y=value,group=interaction(year,L_type),color=L_type)) + 
+#   facet_wrap(~n_tse,scales="free_y") +
+#   geom_line() + 
+#   # scale_x_discrete(breaks=show_every_nth(n=3)) +
+#   theme_bw() + l_params$joint$standard_theme + 
+#   theme(axis.text.x=element_text(size=9))
+# 
+# ### ### ### ### 
+# tic()
+# xx <- fcn_calc_joint_params_all_groups(
+#   joint_params=l_params$joint,
+#   fit_params=l_singlerun_params,
+#   list_cntr_spec_params=l_params$cntr_spec,
+#   list_data=l_params$data, # l_ets_truncated,
+#   flag_reshape=F,
+#   LLH_age_struct=list(calc=F,LLH=F))
+# toc()
+# 
+# lapply(1:with(l_params$joint, n_dim/n_age), function(x) fcn_split_matrix_vert(
+#           mat = Reduce("+",lapply(1:2, function(x) 
+#                   fcn_split_matrix_vert(mat=xx$India$result,n_split=2)[[x]]*c(exp(0.14*(0:44)),0.33)[x] )),
+#           n_split = with(l_params$joint, n_dim/n_age)
+#                         )[[x]][(2006:2018)-1950+1,] %>% 
+#                 as.data.frame() %>% mutate(n_tse=x,year=2006:2018) %>%
+#                 pivot_longer(!c(n_tse,year),names_to="age") %>%
+#                 mutate(age=as.numeric(gsub("V","",age)))  ) %>%
+#   bind_rows() %>%
+# ggplot(aes(x=age,y=value,group=year,color=year)) + 
+#   facet_wrap(~n_tse,scales="free_y") +
+#   geom_line() + # scale_x_discrete(breaks=show_every_nth(n=3)) +
+#   theme_bw() + l_params$joint$standard_theme + 
+#   theme(axis.text.x = element_text(size=9))
+
+# x_Ls <- xx$India$result[(2006:2018)-1950+1,1:(35*45)]
+# x_Ls[1,]
+
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # everyth in one run
 
