@@ -19,8 +19,8 @@ l_params$cntr_spec <- fcn_assign_backgr_em_rates(
   list_pars = l_params,
   start_yr=list("India"=2009,"Pakistan"=2011,"Bangladesh"=2009, "Sub_Saharan_Africa"=2004),
   stop_yr=list("India"=2018,"Pakistan"=2014,"Bangladesh"=2014,"Sub_Saharan_Africa"=2014), 
-  max_n_tse=3,
-  em_rate_vals=c("India"=0.15,"Pakistan"=0,"Bangladesh"=0,"Sub_Saharan_Africa"=0)
+  max_n_tse=1,start_age_gr = 1,
+  em_rate_vals=c("India"=0,"Pakistan"=0,"Bangladesh"=0,"Sub_Saharan_Africa"=0)
   )
 }
 
@@ -29,17 +29,14 @@ l_params$cntr_spec <- fcn_assign_backgr_em_rates(
 if (F) {
 l_singlerun_params <- fcn_add_caption_l_fit_param(
   list_pars = l_params,
-  list_fit_param = create_named_fit_param_list(
-    par_vals = with(l_params$joint$fixed_param_vals,
-          c(0.33,0.33, # "p_F", "sigma_F",
-            slowprogr_baseval, 0.14, # "slowprogr_baseval", "slow_progr_expdep"
-            k_recov, k_TB_death, #
-            cob_trend_yr, cob_trend_exp, uk_trend_yr, uk_trend_exp,
-            1e-4*c(4.3,5.3,8.2,3.7), # *0, # FoI_UK 
-            1e-4*c(8.7,9.9,6,12) # FoI_CoB
-            ) ), 
-    par_names = l_params$joint$all_adj_params,
-    cntr_names=names(l_params$cntr_spec) )
+  list_fit_param = create_named_param_list(
+    single_val_pars = c("p_F"=0.33,"sigma_F"=0.33,
+      "slowprogr_baseval"=1e-4,"slow_progr_expdep"=0.14,
+      "k_recov"=1/2, "k_TB_death"=0 ), 
+    foi_uk = c(4.3,5.3,8.2,3.7)/1e4, 
+    foi_cob = c(8.7,9.9,6,12)/1e4, 
+    uk_trend = c(2010,0.1), 
+    cob_trend = c(2005,0.05)   )
   )
 }
 
@@ -63,7 +60,7 @@ l_singlerun_params$l_incid_age_tfrom_imm <- fcn_calc_joint_params_all_groups(
   list_cntr_spec_params=l_params$cntr_spec,
   list_data=l_params$data, # l_ets_truncated,
   flag_reshape=T,
-  LLH_age_struct=list(calc=F,LLH=F))
+  LLH_age_struct=list(calc=F,LLH=F) )
 toc()
 
 # all likelihoods
@@ -82,7 +79,7 @@ if (T) {
         list_singlerun = l_singlerun_params, 
         # y_scale_val="fixed",
         sel_yrs = seq(2006,2018,2),
-        save_flag=T )
+        save_flag=F )
     )
 }
 

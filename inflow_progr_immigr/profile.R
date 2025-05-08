@@ -20,4 +20,5 @@ for (k in 1:30) {
     # toc()
     }
 )
-toc(); rm(k)
+toc()
+# ; rm(k)

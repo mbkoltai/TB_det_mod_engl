@@ -48,10 +48,11 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     prior_means=fcn_named_param_vect(
                         vals = c( 0.33,0.33,0.14,
                                  c(4.3,5.3,8.1,3.7)/1e4,
-                                 c(8.7,10,6.1,12)/1e4 ), # FOI_CoB
-                          # colMeans(tail(
-                          # l_mcmc_loop$df_mcmc_params[,l_mcmc_loop$fit_col_names],20)), # )[[1]],
-                        fit_param_names=l_params$joint$fit_param_names),
+                                 c(8.7,10,6.1,12)/1e4, # FOI_CoB
+                                 c(2000,0.05), # cob_trend
+                                 c(2010,0.1) # uk_trend
+                          ), 
+                        fit_param_names=l_params$joint$fit_param_names ),
     joint_params = l_params$joint,
     folder_path = "output/inflow_progr_immigr/mcmc/", # transmission_model/joint_fits/
     cntr_names = names(l_params$cntr_spec),
@@ -74,6 +75,9 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
                  "start"=2,
                  "max_scaling"=10)
   )
+
+# colMeans(tail(
+# l_mcmc_loop$df_mcmc_params[,l_mcmc_loop$fit_col_names],20)), # )[[1]],
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
