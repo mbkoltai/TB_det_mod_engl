@@ -36,32 +36,31 @@ map_chr(l_params$cntr_spec, pluck, "assumed_imm_flow")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-#
-# SET MCMC params
-# LAST accepted iter from mcmc
+### ### ### ### ### ### ### ### ### ### ### ### ### 
+# SET MCMC params (LAST accepted iter from mcmc)
 # l_mcmc_loop <- list()
+
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
-    niter=100,
+    niter=1e3L,
     type=c("manual","last_mcmc")[1],
-    df_mcmc = if (!is.null(l_mcmc_loop$df_mcmc_params)) {
+    df_mcmc = if (exists("l_mcmc_loop")) {
                   tail(l_mcmc_loop$df_mcmc_params,60)} else {NA},
-    prior_means=fcn_named_param_vect(
-                        vals = c( 0.33,0.33,0.14,
-                                 c(4.3,5.3,8.1,3.7)/1e4,
-                                 c(8.7,10,6.1,12)/1e4, # FOI_CoB
-                                 c(2000,0.05), # cob_trend
-                                 c(2010,0.1) # uk_trend
-                          ), 
-                        fit_param_names=l_params$joint$fit_param_names ),
+    prior_means=c( 0.33,0.33,0.14,
+                c(4.3,5.3,8.1,3.7)/1e4,
+                c(8.7,10,6.1,12)/1e4, # FOI_CoB
+                c(2000,0.05), # cob_trend
+                c(2010,0.1) ), # uk_trend
     joint_params = l_params$joint,
     folder_path = "output/inflow_progr_immigr/mcmc/", # transmission_model/joint_fits/
     cntr_names = names(l_params$cntr_spec),
-    upper_lim_pars = c("p_F"=1,
-        "slow_progr_expdep"=with(l_params$joint,log(3/fixed_param_vals$slowprogr_baseval)/n_age)),
-    lower_lim_pars = NA,
-    unif_distr_max=c("foi_cob"=1,"foi_uk"=1,"p_F"=1,"sigma_F"=1,"slow_progr_expdep"=1), # 
-    l_step_size=list(sd_scale=1,
-                    rel_step_size_scalar=1e-2),
+    lower_lim_pars = c("uk_trend.yr"=1975, "cob_trend.yr"=1975),  
+    upper_lim_pars = c( "p_F"=1,
+        "sigma_F"=1,
+        "slow_progr_expdep"=with(l_params$joint,log(3/fixed_param_vals$slowprogr_baseval)/n_age), #
+        "foi_cob"=1, "foi_uk"=1,
+        "uk_trend.yr"=2018L, "uk_trend.coeff"=2, 
+        "cob_trend.coeff"=2,"cob_trend.yr"=2018L),
+    l_step_size=list(sd_scale=1, rel_step_size_scalar=1e-2),
     # COVAR matrix
     l_covar=list(covar_use_flag=T,
                  block_covar=F,
@@ -78,6 +77,11 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
 
 # colMeans(tail(
 # l_mcmc_loop$df_mcmc_params[,l_mcmc_loop$fit_col_names],20)), # )[[1]],
+# unif_distr_max=c("p_F"=1,"sigma_F"=1,"slow_progr_expdep"=1,
+#                  "foi_cob"=1,"foi_uk"=1,
+#                   "uk_trend.coeff"=2018, "cob_trend.yr"=2018,
+#                   "uk_trend.yr"=2018, "cob_trend.yr"=2018),
+
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -85,8 +89,8 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
 # Check of lin/nonlin CoB/UK model? l_params$joint$uk_nonlin_flag
 tic()
 l_mcmc_loop$df_mcmc_params <- fcn_run_mcmc(
-                   list_mcmc_params = l_mcmc_loop, # contains run length too
-                   joint_params = l_params$joint,
+                   list_mcmc_params=l_mcmc_loop, # contains run length too
+                   joint_params=l_params$joint,
                    list_cntr_spec=l_params$cntr_spec,
                    # !!!! FULL DATASET OR TRUNCATED?
                    list_data=l_params$data,
