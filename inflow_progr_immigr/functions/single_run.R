@@ -79,7 +79,7 @@ if (T) {
         list_singlerun = l_singlerun_params, 
         # y_scale_val="fixed",
         sel_yrs = seq(2006,2018,2),
-        save_flag=F )
+        save_flag=T )
     )
 }
 

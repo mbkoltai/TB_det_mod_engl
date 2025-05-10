@@ -41,15 +41,15 @@ map_chr(l_params$cntr_spec, pluck, "assumed_imm_flow")
 # l_mcmc_loop <- list()
 
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
-    niter=1e3L,
-    type=c("manual","last_mcmc")[1],
+    niter=1e4,
+    type=c("manual","last_mcmc")[2],
     df_mcmc = if (exists("l_mcmc_loop")) {
-                  tail(l_mcmc_loop$df_mcmc_params,60)} else {NA},
+                  tail(l_mcmc_loop$df_mcmc_params,200)} else {NA},
     prior_means=c( 0.33,0.33,0.14,
-                c(4.3,5.3,8.1,3.7)/1e4,
+                c(4.3,5.3,8.1,3.7)/1e4, # FOI_UK
                 c(8.7,10,6.1,12)/1e4, # FOI_CoB
-                c(2000,0.05), # cob_trend
-                c(2010,0.1) ), # uk_trend
+                c(1990,0.05), # cob_trend
+                c(2000,0.1) ), # uk_trend
     joint_params = l_params$joint,
     folder_path = "output/inflow_progr_immigr/mcmc/", # transmission_model/joint_fits/
     cntr_names = names(l_params$cntr_spec),
@@ -60,7 +60,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
         "foi_cob"=1, "foi_uk"=1,
         "uk_trend.yr"=2018L, "uk_trend.coeff"=2, 
         "cob_trend.coeff"=2,"cob_trend.yr"=2018L),
-    l_step_size=list(sd_scale=1, rel_step_size_scalar=1e-2),
+    l_step_size=list(sd_scale=1, rel_step_size_scalar=0.01),
     # COVAR matrix
     l_covar=list(covar_use_flag=T,
                  block_covar=F,
@@ -75,13 +75,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
                  "max_scaling"=10)
   )
 
-# colMeans(tail(
-# l_mcmc_loop$df_mcmc_params[,l_mcmc_loop$fit_col_names],20)), # )[[1]],
-# unif_distr_max=c("p_F"=1,"sigma_F"=1,"slow_progr_expdep"=1,
-#                  "foi_cob"=1,"foi_uk"=1,
-#                   "uk_trend.coeff"=2018, "cob_trend.yr"=2018,
-#                   "uk_trend.yr"=2018, "cob_trend.yr"=2018),
-
+# colMeans(tail(l_mcmc_loop$df_mcmc_params[,l_mcmc_loop$fit_col_names],20))
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -134,7 +128,7 @@ if (F){
 plot(l_mcmc_loop$df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 1e3 # ; dev.off() # round(0.2*nrow(l_mcmc_loop$df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 3e3 # ; dev.off() # round(0.2*nrow(l_mcmc_loop$df_mcmc_params))
 with(l_mcmc_loop, plot( (n_burn_in+1):nrow(l_mcmc_loop$df_mcmc_params),
       l_mcmc_loop$df_mcmc_params[-(1:n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5))
@@ -170,8 +164,7 @@ if (F) {
       width=33,height=23) # ,res = 100,units="cm"
   with(l_mcmc_loop,plot( c(NA,(n_burn_in+1):nrow(l_mcmc_loop$df_mcmc_params)),
     c(NA,l_mcmc_loop$df_mcmc_params$post_LLH[-(1:n_burn_in)]),
-    type="b",ylab="logLLH", xlab="n iter"))
-  # cex=1,cex.axis=3, cex.lab=4, cex.main=5,
+    type="b",ylab="logLLH", xlab="n iter"))  # cex=1,cex.axis=3, cex.lab=4, cex.main=5,
   dev.off()
 }
 
@@ -182,16 +175,16 @@ fcn_caterpillar_plot(datafr_mcmc = l_mcmc_loop$df_mcmc_params,
                      list_mcmc = l_mcmc_loop,
                      joint_params = l_params$joint,
                      cntr_names = names(l_params$cntr_spec),
-                     plot_opts=list(show_LLH=T,
+                     plot_opts=list(show_LLH=F,
                                     geom_point=F,
                                     mean_norm=F,
                                     log=F))
 if (F) {
   paste0(l_mcmc_loop$full_path,"param_traces_caterpillar.pdf") %>%
-    ggsave(width=33,height=16,units="cm")
+    ggsave(width=33,height=25,units="cm")
 }
 
-# FoIs: UK/CoB ratio (not comparable if one is NONLIN and other is LIN!!)
+# FoIs: CoB/UK ratio (not comparable if one is NONLIN and other is LIN!!)
 lapply(list(1:4,5:8), function(x) with(l_mcmc_loop, 
   colMeans(l_mcmc_loop$df_mcmc_params[-(1:n_burn_in),] %>%
       select(contains("foi")) )[x])) |> (\(x) x[[2]] / x[[1]])()
@@ -202,7 +195,8 @@ fcn_plot_mcmc_posterior_histogr(
         datafr_mcmc=l_mcmc_loop$df_mcmc_params, #  %>% select(!foi_uk.Sub_Saharan_Africa)
         list_mcmc=l_mcmc_loop,
         joint_params=l_params$joint,
-        x_log=F)
+        facet_scales="free",
+        x_text_scale=0.5,y_text_scale=0.07)
 
 if (F) {
   paste0(l_mcmc_loop$full_path,"param_histograms.pdf") %>%
@@ -213,7 +207,7 @@ if (F) {
 # FoIs/LLHs separately
 
 local({
-  sel_var=c("LLH","foi")[2]
+  sel_var=c("LLH","foi")[1]
   save_flag=T
 p <- l_mcmc_loop$df_mcmc_params[-(1:l_mcmc_loop$n_burn_in),] %>%
   select(contains(sel_var)) %>% 
@@ -226,7 +220,7 @@ ggplot(aes(x=n_it,y=value,group=1)) +
   facet_wrap(~name,scales="free_y",ncol=4) +
   labs(caption=gsub("(foi_(cob|uk)\\.IND)", "\n\\1", l_mcmc_loop$param_caption, perl=T)) +
   geom_line(alpha=2/3,linewidth=1/4) + # geom_point(shape=21,alpha=1/3) +
-  scale_y_log10() +
+  ylab(sel_var) + # scale_y_log10() + 
   theme_bw() + l_params$joint$standard_theme
 print(p)
 if (save_flag) {
