@@ -47,7 +47,7 @@ l_singlerun_params <- fcn_assign_single_paramvect_from_mcmc(
     # mutate(across(contains("foi_uk"),~0)), 
     # mutate(across(contains("foi_cob"),~0)), 
     list_par=l_params,
-    sel_opt=list("type"=c("last_n","range")[1],"n_sel"=40))
+    sel_opt=list("type"=c("last_n","range")[1],"n_sel"=100))
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -95,7 +95,7 @@ if (F) {
   # panels are years, x-axis TSE/age
   fcn_plot_dyn_panels_age_tse_years(
     panels_by_yr=T,
-    sel_var=c("n_tse","age")[2],
+    sel_var=c("n_tse","age")[1],
     sel_yrs = seq.default(2006,2018,2),
     list_single_run=l_singlerun_params,
     list_params=l_params,

@@ -3,7 +3,7 @@ l_packs <- list()
 l_packs$packages <- c("tidyverse", "zoo", "tools",
                       "deSolve", "nleqslv", "rootSolve",
                       "matlib", "Matrix", "limSolve",
-                      "tmvtnorm", "MASS","lhs", # "coda",
+                      "tmvtnorm", "MASS","lhs", "coda",
                       "httr", "tictoc",
                       "socialmixr", "wpp2019")
 
