@@ -3428,22 +3428,32 @@ fcn_ets_reshape_plot <- function(sel_plot_var,
 ### assign backgr emigr rates ------------------------
 
 fcn_assign_backgr_em_rates <- function(list_pars,
-                                      start_yr,
+                                      start_yr=NA,
                                       stop_yr=NA,  
                                       max_n_tse=NA,
                                       start_age_gr=1,                                 
-                                      em_rate_vals) {
+                                      em_rate_vals=NA) {
   
   n_tse <- with(list_pars$joint,n_dim/n_age)
   list_cntr_spec <- list_pars$cntr_spec
   cntr_names <- names(list_cntr_spec)
+  
+  if (all(is.na(em_rate_vals))) { em_rate_vals <- rep(0,length(cntr_names)); names(em_rate_vals) <- cntr_names }
   if (is.na(max_n_tse)) {max_n_tse <- n_tse }
-  if (all(is.na(stop_yr))) { stop_yr <- as.list(rep(list_pars$joint$sim_end_yr,4))
-                             names(stop_yr) <- names(start_yr) }
+  if (all(is.na(stop_yr))) { stop_yr <- as.list(rep(
+    max(list_pars$data$l_ets_plot_multi_cntr$India$df_ets_plot$year),4) ) 
+    names(stop_yr) <- cntr_names }
+  # 
+  if (all(is.na(start_yr))) { start_yr <- as.list(rep(
+    unique(list_pars$data$l_ets_plot_multi_cntr$India$df_ets_plot$year)[1],4))
+    names(start_yr) <- cntr_names }
+  # 
+  
+  
   # print(stop_yr)
   
   list_cntr_spec <- lapply(
-    names(list_cntr_spec), function(x) {
+    cntr_names, function(x) {
     rate_vals <- with(list_pars$joint,
           c(rep(0,start_age_gr-1), rep(em_rate_vals[[x]], n_age-start_age_gr+1) ) )
     

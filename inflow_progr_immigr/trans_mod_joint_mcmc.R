@@ -41,7 +41,7 @@ map_chr(l_params$cntr_spec, pluck, "assumed_imm_flow")
 # l_mcmc_loop <- list()
 
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
-    niter=3e3,
+    niter=2e3,
     type=c("manual","last_mcmc")[2],
     df_mcmc = if (exists("l_mcmc_loop")) {
                   tail(l_mcmc_loop$df_mcmc_params,200)} else {NA},
@@ -57,7 +57,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
                        "cob_trend.yr"=1950, "cob_trend.coeff"=-2),  
     upper_lim_pars = c( "p_F"=1, "sigma_F"=1,
         "slow_progr_expdep"=with(l_params$joint,log(3/fixed_param_vals$slowprogr_baseval)/n_age), #
-        "foi_cob"=30/1e4, "foi_uk"=30/1e4,
+        "foi_cob"=70/1e4, "foi_uk"=30/1e4,
         "uk_trend.yr"=2018L, "uk_trend.coeff"=2, 
         "cob_trend.yr"=2018L, "cob_trend.coeff"=2),
     l_step_size=list(sd_scale=1, rel_step_size_scalar=3/1e3),
@@ -128,7 +128,7 @@ if (F){
 plot(l_mcmc_loop$df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 10 # ; dev.off() # round(0.2*nrow(l_mcmc_loop$df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 100 # ; dev.off() # round(0.2*nrow(l_mcmc_loop$df_mcmc_params))
 with(l_mcmc_loop, plot( (n_burn_in+1):nrow(l_mcmc_loop$df_mcmc_params),
       l_mcmc_loop$df_mcmc_params[-(1:n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5))

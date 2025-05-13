@@ -11,16 +11,17 @@ options(dplyr.summarise.inform=FALSE)
 # mcmc_type=1 cov_matr_preload=0 \
 # p_F_FIT_ON=1 sigma_F_FIT_ON=1 slow_progr_expdep_FIT_ON=1 \
 # foi_uk_FIT_ON=1 foi_cob_FIT_ON=1 \
-# p_F=0.2 sigma_F=0.3 slow_progr_expdep=0.3 \
+# uk_trend_FIT_ON=1  cob_trend_FIT_ON=1 \
+# p_F=0.2 sigma_F=0.3 slow_progr_expdep=0.1 \
 # foi_IND=0.1 foi_PAK=0.1 foi_BGD=0.1 foi_SSA=0.1 \
 # foi_uk_IND=0.01 foi_uk_PAK=0.01 foi_uk_BGD=0.01 foi_uk_SSA=0.01 \
-# slowprogr_baseval=1e-6 k_recov=0.5 k_TB_death=0 \
+# slowprogr_baseval=1e-4 k_recov=0.5 k_TB_death=0 \
 # nonlin_flag_CoB=1 nonlin_flag_UK=1 \
-# backgr_emig_truthval=1 backgr_emig_start_yr=2014 backgr_emig_start_age_gr=8 \
-# backgr_emig_IND=0.08 backgr_emig_PAK=0 backgr_emig_BGD=0 backgr_emig_SSA=0 \
+# backgr_emig_truthval=0 \
 # imm_scaling_truthval=0 imm_scaling_start_yr=2000 \
 # foi_sel_opt=1 \
-# slowprogrexpdep_uplim=0.5 p_F_uplim=1 \
+# slowprogrexpdep_uplim=0.5 p_F_uplim=1 sigma_F_uplim=1 \
+# foi_cob_uplim=7e-3 foi_uk_uplim=5e-3 \
 # rel_step_size=1e-3 \
 # exp_acc_rate=0.234 \
 # covar_use_flag=1 covar_start=100 covar_def_weight=0.01 \
@@ -30,6 +31,14 @@ options(dplyr.summarise.inform=FALSE)
 # flag_init_cond=0 flag_init_cond_corr=0 \
 # print_flags_acc=1 print_flags_rej=1 > \
 # output/inflow_progr_immigr/mcmc/logs/nonlin_test.log 2>&1 &
+#
+####
+# backgr_emig_start_age_gr=1 \
+# backgr_emig_max_n_tse=1 \
+# backgr_emig_start_IND=2009 backgr_emig_start_PAK=2011 backgr_emig_start_BGD=2011 backgr_emig_start_SSA=2004 \
+# backgr_emig_stop_IND=2018 backgr_emig_stop_IND=2014 backgr_emig_stop_IND=2014 backgr_emig_stop_IND=2014 \  
+# backgr_emig_rate_IND=0.05 backgr_emig_rate_PAK=0 backgr_emig_rate_BGD=0 backgr_emig_rate_SSA=0 \
+###
 
 # print arguments
 command_arg_vals <- parse_args(commandArgs(trailingOnly=TRUE))
@@ -50,8 +59,9 @@ all_adj_params <- c("p_F",               # 1
                     "k_recov",           # 5
                     "k_TB_death",        # 6
                     "foi_uk",            # 7
-                    "foi_cob"            # 8 (8-11)         
-                    )
+                    "foi_cob",            # 8 (8-11)
+                    "uk_trend",
+                    "cob_trend")
 
   print("all_adj_params: "); print(all_adj_params)
   # fit params
@@ -81,10 +91,14 @@ init_guess = c(    "p_F"=command_arg_vals[["p_F"]], # 0.23
                     "foi_uk_Pakistan"=command_arg_vals[["foi_uk_PAK"]],
                     "foi_uk_Bangladesh"=command_arg_vals[["foi_uk_BGD"]],
                     "foi_uk_Sub_Saharan_Africa"=command_arg_vals[["foi_uk_SSA"]],
+                    #####
                     "foi_cob_India"=command_arg_vals[["foi_IND"]], # 0.3
                     "foi_cob_Pakistan"=command_arg_vals[["foi_PAK"]], # 0.33
                     "foi_cob_Bangladesh"=command_arg_vals[["foi_BGD"]], # 0.08
-                    "foi_cob_Sub_Saharan_Africa"=command_arg_vals[["foi_SSA"]] # 0.25
+                    "foi_cob_Sub_Saharan_Africa"=command_arg_vals[["foi_SSA"]], # 0.25
+                    #####
+                    "cob_trend_yr"=1980,"cob_trend_coef"=0.01, # cob_trend
+                    "uk_trend_yr"=2000,"uk_trend_coef"=0.02 # uk_trend
                     )
 
 print("init_guess:")
@@ -115,21 +129,33 @@ l_params$joint$nonlin_flag$UK <- (command_arg_vals[["nonlin_flag_UK"]]==1)
 # background emigration rate
 # background emigr rates: if, when, from what age
 if ( any(grepl("backgr_emig_truthval",names(command_arg_vals))) ) {
-l_params$joint$backgr_emig$truthval <- (command_arg_vals[["backgr_emig_truthval"]]==1)
+backgr_emig_truthval <- (command_arg_vals[["backgr_emig_truthval"]]==1)
 
 # backgr emigr rates
-if (l_params$joint$backgr_emig$truthval){
+if (backgr_emig_truthval){
   
-  l_params$joint$backgr_emig[c("year","start_age_gr")] <- list(
-                            command_arg_vals[["backgr_emig_start_yr"]]:2020, 
-                            command_arg_vals[["backgr_emig_start_age_gr"]]) # 6
-l_params$cntr_spec <- fcn_assign_backgr_em_rates(
-              list_pars = l_params,
-              em_rate_vals=c("India"=command_arg_vals[["backgr_emig_IND"]], # 8e-2,
-                            "Pakistan"=command_arg_vals[["backgr_emig_PAK"]], # 1e-3,
-                            "Bangladesh"=command_arg_vals[["backgr_emig_BGD"]],
-                            "Sub_Saharan_Africa"=command_arg_vals[["backgr_emig_SSA"]])) # 1e-3
+  l_params$cntr_spec <- fcn_assign_backgr_em_rates(
+  list_pars = l_params,
+  start_yr=list("India"=command_arg_vals[["backgr_emig_start_IND"]],
+                "Pakistan"=command_arg_vals[["backgr_emig_start_PAK"]],
+                 "Bangladesh"=command_arg_vals[["backgr_emig_start_BGD"]],
+                  "Sub_Saharan_Africa"=command_arg_vals[["backgr_emig_start_SSA"]]),
+  stop_yr=list("India"=command_arg_vals[["backgr_emig_stop_IND"]],
+               "Pakistan"=command_arg_vals[["backgr_emig_stop_PAK"]],
+               "Bangladesh"=command_arg_vals[["backgr_emig_stop_BGD"]],
+                "Sub_Saharan_Africa"=command_arg_vals[["backgr_emig_stop_SSA"]] ),
+    max_n_tse=command_arg_vals[["backgr_emig_max_n_tse"]],
+    start_age_gr=command_arg_vals[["backgr_emig_start_age_gr"]],
+  em_rate_vals=c("India"=command_arg_vals[["backgr_emig_rate_IND"]],
+                 "Pakistan"=command_arg_vals[["backgr_emig_rate_PAK"]],
+                 "Bangladesh"=command_arg_vals[["backgr_emig_rate_BGD"]],
+                 "Sub_Saharan_Africa"=command_arg_vals[["backgr_emig_rate_SSA"]] )   )
+} else {
+# set to zero if no option spec'd  
+l_params$cntr_spec <- fcn_assign_backgr_em_rates(list_pars = l_params)
 }
+# set to zero if no option spec'd
+l_params$cntr_spec <- fcn_assign_backgr_em_rates(list_pars = l_params)
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -234,12 +260,22 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     joint_params = l_params$joint,
     folder_path = "output/inflow_progr_immigr/mcmc/",
     cntr_names = names(l_params$cntr_spec),
-    lower_lim_pars=NA,
+    lower_lim_pars=c("uk_trend.yr"=1950,
+                     "uk_trend.coeff"=-2,
+                     "cob_trend.yr"=1950,
+                      "cob_trend.coeff"=-2),
     upper_lim_pars=c(
       "p_F"=command_arg_vals[["p_F_uplim"]],
-      "slow_progr_expdep"=with(l_params$joint,log(3/fixed_param_vals$slowprogr_baseval)/n_age) ),
-    unif_distr_max=c("foi_cob"=1,"foi_uk"=1,"p_F"=1,"slow_progr_expdep"=1,"sigma_F"=1),
-    l_step_size=list(sd_scale=1,rel_step_size_scalar=command_arg_vals[["rel_step_size"]]),
+      "sigma_F"=command_arg_vals[["sigma_F_uplim"]],
+      "slow_progr_expdep"=with(l_params$joint,log(3/fixed_param_vals$slowprogr_baseval)/n_age),
+      "foi_cob"=command_arg_vals[["foi_cob_uplim"]], # 70/1e4
+		  "foi_uk"=command_arg_vals[["foi_uk_uplim"]], # 30/1e4
+      "uk_trend.yr"=2018L, 
+		  "uk_trend.coeff"=2, 
+      "cob_trend.yr"=2018L, 
+		  "cob_trend.coeff"=2),
+    l_step_size=list(sd_scale=1,
+                     rel_step_size_scalar=command_arg_vals[["rel_step_size"]]),
     # COVAR matrix settings
     l_covar=list( covar_use_flag=command_arg_vals[["covar_use_flag"]]==1,
                   block_covar=F, # if T then NO covariance btwn FOIs

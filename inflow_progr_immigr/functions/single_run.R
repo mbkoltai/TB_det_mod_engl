@@ -119,7 +119,7 @@ if (F) {
   fcn_plot_cob_preval_dyn(
     list_par=l_params,
     list_single_run=l_singlerun_params,
-    save_flag=T)
+    save_flag=F)
 }
 
 if (F) {
