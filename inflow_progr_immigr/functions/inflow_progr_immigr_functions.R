@@ -1926,69 +1926,6 @@ df_lhs
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# name for file to store mcmc results --------------------------
-
-fcn_mcmc_filename <- function(foldername=NA,
-                                 list_mcmc_loop,
-                                 list_pars,
-                                 list_foi_estimates=NA,
-                                 filetype) {
-  
-  if (is.na(foldername)) {foldername <- list_mcmc_loop$folder_path}
-  geogr_name_map <- c("India"="IND",
-                   "Pakistan"="PAK",
-                   "Bangladesh"="BGD",
-                   "Sub_Saharan_Africa"="SSAfr")
-  
-  # foi_uk_names <- paste0(names(list_mcmc_loop$priors$means$foi_uk),"_uk")
-  all_par_names <- with(list_mcmc_loop,c(names(priors$means)[!grepl("foi",names(priors$means))],
-                names(priors$means$foi_cob),  
-                names(list_mcmc_loop$priors$means$foi_uk)))
-  # print(all_par_names)
-  joint_pars <- list_pars$joint
-  
-  full_filename <- gsub(":|\\[|\\]","",
-    gsub("\\[yr,rate,age,tse\\]|,{2,}", ",",with(list_mcmc_loop,
-    paste0( foldername, 
-    # fitting parameters
-           paste0(
-           c(paste0(gsub("_|_progr|progr|val|dep","", 
-             unlist(lapply(all_par_names, 
-                function(x) ifelse(grepl("India|Pakis|Bangl|Afric",x),
-                 geogr_name_map[x],x) )) ),
-                        signif(unlist(priors$means),digits=2))), collapse="_" ), "_",
-    # other parameters
-    paste0(
-      paste0(
-      gsub("_|r_baseval","",names(joint_pars$fixed_param_vals)),
-    unlist(joint_pars$fixed_param_vals)),collapse=","),
-         ifelse(joint_pars$flag_imm_scaling$truthval,
-                paste0("inflowscale",joint_pars$flag_imm_scaling$start_yr),
-                ""), "_",
-    # ifelse(list_mcmc_loop$l_covar$block_covar,
-    #   "noFOIcovar","FOIcovar"),"_",
-                 # paste0("pre1975imm",unique(unlist(joint_pars$assumed_imm_flow))),
-                ifelse(any(unlist(lapply(list_pars$cntr_spec, 
-                  function(x) {  any(x$backgr_emig$rate>0) }))),
-                        gsub("[- ]", "_",
-                          fcn_backgr_emig_string(list_par=list_pars) ) ,""),
-                with(joint_pars,ifelse(flag_imm_scaling$truthval,
-                  paste0("_imm.scale",flag_imm_scaling$start_yr), "")), 
-            ".",filetype)) ) )
-          # with(joint_pars,ifelse(fast_emigr_pre2004_manual,
-          # paste0(",pre2004em",fast_emigr_pre2004_scalefact),"")),"_",
-  full_filename <- gsub(",\\.",".",gsub(",_","",full_filename) )
-  
-  return(full_filename)
-}
-
-# ifelse(length(unique(joint_pars$vect_infness))==1,
-#   "infUnif",",infAgedep"),"_",
-# paste0("tSTem",joint_pars$fast_emigr_dur),
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # plot ESS for MCMC
 
 fcn_plot_ess <- function(df_mcmc,
@@ -2908,16 +2845,16 @@ replace_map <- c( "India" = "IND",
 
 fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
                                    list_pars,
-                                   list_foi_estimates=NA,
-                                   df_mcmc_results=NA,
-                                   k_fit_pars_name=NA) {
+                                   df_mcmc_results=NA) {
   
   if (!is.data.frame(df_mcmc_results)) { df_mcmc_results <- list_mcmc_loop$df_mcmc_params }
   # print(list_mcmc_loop$df_mcmc_params)
   joint_par <- list_pars$joint
   # mean of accepted params
+  if (is.null(list_mcmc_loop$n_burn_in)) {list_mcmc_loop$n_burn_in <- 1}
+  filt_rows <- (1:list_mcmc_loop$n_burn_in)
   colmean_vals <- colMeans(
-    df_mcmc_results[-(1:list_mcmc_loop$n_burn_in),list_mcmc_loop$fit_col_names])
+    df_mcmc_results[-filt_rows,list_mcmc_loop$fit_col_names])
   list_mcmc_loop$acc_params_signif = fcn_signif_small_vals(colmean_vals, n_sig=2)
   
   # subfolder name
@@ -2935,7 +2872,7 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
                               lapply(grep("recov|death",names(fixed_param_vals),value=T,invert=T),
                                      function(x) paste0(x,fixed_param_vals[[x]]) )))
 
-  list_mcmc_loop$param_subfolder <- gsub(":|\\[|\\]","",
+  list_mcmc_loop$param_subfolder <- gsub("=","",gsub(":|\\[|\\]","",
     gsub("\\[yr,rate,age,tse\\]|,{2,}", "", 
       gsub("__","_",
         with(joint_par,
@@ -2951,7 +2888,7 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
                 ifelse(is.null(joint_par$eps_latent),"",
                         ifelse(eps_latent==0,"",paste0("eps",eps_latent) ) ),
                 collapse="_"  )
-                ) ) ) )
+                ) ) ) ) )
 
   # parameter caption
   fixed_par_names_string <- fcn_print_name_vals(
@@ -3532,9 +3469,10 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
   
   fit_params_unlist <- unlist(list_fit_param) # [joint_pars$all_adj_params])
   
-  par_edit_names <- gsub("_","", gsub("foi.cob.","cob_",
-                                 gsub("foi.uk.","uk_", 
-          fcn_shorten_geogr_names(names(fit_params_unlist)) ) ) )
+  par_edit_names <- gsub("_","", 
+    gsub("foi.cob.","cob_",gsub("foi.uk.","uk_", 
+          fcn_shorten_geogr_names(names(fit_params_unlist)) )
+                                   ) )
     
    list_fit_param$fit_par_caption <- paste0(
     paste0(par_edit_names,"=", fcn_signif_small_vals(fit_params_unlist,2) ), 
@@ -3546,7 +3484,11 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
         sub("_(uktrend[^_]*?)_", "\n\\1_",
       list_fit_param$fit_par_caption,perl=T), perl=TRUE) )
   
-   list_fit_param$fit_par_caption <- gsub("_",",",list_fit_param$fit_par_caption)
+   fixed_param_names <- gsub("_","",names(joint_pars$fixed_param_vals))
+   list_fit_param$fit_par_caption <- gsub(
+                paste0(",",fixed_param_names[[1]]), paste0("\n",fixed_param_names[[1]]),
+     gsub("_",",",list_fit_param$fit_par_caption) )
+   print(list_fit_param$fit_par_caption)
    
    if (any(unlist(lapply(list_pars$cntr_spec, function(x) {any(x$backgr_emig$rate>0) })))) {
      
@@ -3960,14 +3902,69 @@ fcn_CoB_prevalence_plot <- function(list_joint_fit_captions,
     }
 }
 
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # RETIRED FUNCTIONS
+
+
+# name for file to store mcmc results --------------------------
+# 
+# fcn_mcmc_filename <- function(foldername=NA,
+#                                  list_mcmc_loop,
+#                                  list_pars,
+#                                  list_foi_estimates=NA,
+#                                  filetype) {
+#   
+#   if (is.na(foldername)) {foldername <- list_mcmc_loop$folder_path}
+#   geogr_name_map <- c("India"="IND",
+#                    "Pakistan"="PAK",
+#                    "Bangladesh"="BGD",
+#                    "Sub_Saharan_Africa"="SSAfr")
+#   
+#   # foi_uk_names <- paste0(names(list_mcmc_loop$priors$means$foi_uk),"_uk")
+#   all_par_names <- fit_col_names
+#     # with(list_mcmc_loop,c(names(priors$means)[!grepl("foi",names(priors$means))],
+#     #             names(priors$means$foi_cob),  
+#     #             names(list_mcmc_loop$priors$means$foi_uk)))
+#   # print(all_par_names)
+#   joint_pars <- list_pars$joint
+#   
+#   full_filename <- gsub(":|\\[|\\]","",
+#     gsub("\\[yr,rate,age,tse\\]|,{2,}", ",",with(list_mcmc_loop,
+#     paste0( foldername, 
+#     # fitting parameters
+#            paste0(
+#            c(paste0(gsub("_|_progr|progr|val|dep","", 
+#              unlist(lapply(all_par_names, 
+#                 function(x) ifelse(grepl("India|Pakis|Bangl|Afric",x),
+#                  geogr_name_map[x],x) )) ),
+#                         signif(unlist(priors$means),digits=2))), collapse="_" ), "_",
+#     # other parameters
+#     paste0(
+#       paste0(
+#       gsub("_|r_baseval","",names(joint_pars$fixed_param_vals)),
+#     unlist(joint_pars$fixed_param_vals)),collapse=","),
+#          ifelse(joint_pars$flag_imm_scaling$truthval,
+#                 paste0("inflowscale",joint_pars$flag_imm_scaling$start_yr),
+#                 ""), "_",
+#     # ifelse(list_mcmc_loop$l_covar$block_covar,
+#     #   "noFOIcovar","FOIcovar"),"_",
+#                  # paste0("pre1975imm",unique(unlist(joint_pars$assumed_imm_flow))),
+#                 ifelse(any(unlist(lapply(list_pars$cntr_spec, 
+#                   function(x) {  any(x$backgr_emig$rate>0) }))),
+#                         gsub("[- ]", "_",
+#                           fcn_backgr_emig_string(list_par=list_pars) ) ,""),
+#                 with(joint_pars,ifelse(flag_imm_scaling$truthval,
+#                   paste0("_imm.scale",flag_imm_scaling$start_yr), "")), 
+#             ".",filetype)) ) )
+#           # with(joint_pars,ifelse(fast_emigr_pre2004_manual,
+#           # paste0(",pre2004em",fast_emigr_pre2004_scalefact),"")),"_",
+#   full_filename <- gsub(",\\.",".",gsub(",_","",full_filename) )
+#   
+#   return(full_filename)
+# }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 

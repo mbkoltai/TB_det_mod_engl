@@ -18,11 +18,11 @@ if (T) {
 # check rates
 # unlist(lapply(names(l_params$cntr_spec), \(x) unique(l_params$cntr_spec[[x]]$backgr_emig$rate)))
 l_params$cntr_spec <- fcn_assign_backgr_em_rates(
-  list_pars = l_params,
-  start_yr=list("India"=2009,"Pakistan"=2011,"Bangladesh"=2009, "Sub_Saharan_Africa"=2004),
-  stop_yr=list("India"=2018,"Pakistan"=2014,"Bangladesh"=2014,"Sub_Saharan_Africa"=2014), 
-  max_n_tse=1,start_age_gr = 1,
-  em_rate_vals=c("India"=0,"Pakistan"=0,"Bangladesh"=0,"Sub_Saharan_Africa"=0)
+  list_pars = l_params # ,
+  # start_yr=list("India"=2009,"Pakistan"=2011,"Bangladesh"=2009, "Sub_Saharan_Africa"=2004),
+  # stop_yr=list("India"=2018,"Pakistan"=2014,"Bangladesh"=2014,"Sub_Saharan_Africa"=2014), 
+  # max_n_tse=1,start_age_gr = 1,
+  # em_rate_vals=c("India"=0,"Pakistan"=0,"Bangladesh"=0,"Sub_Saharan_Africa"=0)
   )
 }
 
@@ -97,7 +97,7 @@ if (F) {
   # panels are years, x-axis TSE/age
   fcn_plot_dyn_panels_age_tse_years(
     panels_by_yr=T,
-    sel_var=c("n_tse","age")[1],
+    sel_var=c("n_tse","age")[2],
     sel_yrs = c(2006:2011, seq.default(2012,2018,2)),
     list_single_run=l_singlerun_params,
     list_params=l_params,
@@ -107,7 +107,7 @@ if (F) {
 if (F) {
 # panels are TSE/age groups, x-axis years
 fcn_plot_dyn_panels_age_tse_years(
-    sel_var=c("n_tse","age")[1],
+    sel_var=c("n_tse","age")[2],
     list_single_run=l_singlerun_params,
     list_params=l_params,
     sel_var_plot_max=15,
@@ -119,7 +119,8 @@ if (F) {
   fcn_plot_cob_preval_dyn(
     list_par=l_params,
     list_single_run=l_singlerun_params,
-    save_flag=F)
+    y_uplim_val=1/10,sel_years = c(2e3,2010,2018),
+    save_flag=T)
 }
 
 if (F) {

@@ -13,13 +13,12 @@ options(dplyr.summarise.inform=FALSE)
 # foi_uk_FIT_ON=1 foi_cob_FIT_ON=1 \
 # uk_trend_FIT_ON=1  cob_trend_FIT_ON=1 \
 # p_F=0.2 sigma_F=0.3 slow_progr_expdep=0.1 \
-# foi_IND=0.1 foi_PAK=0.1 foi_BGD=0.1 foi_SSA=0.1 \
-# foi_uk_IND=0.01 foi_uk_PAK=0.01 foi_uk_BGD=0.01 foi_uk_SSA=0.01 \
+# foi_IND=0.001 foi_PAK=0.001 foi_BGD=0.001 foi_SSA=0.001 \
+# foi_uk_IND=0.0001 foi_uk_PAK=0.0001 foi_uk_BGD=0.0001 foi_uk_SSA=0.0001 \
 # slowprogr_baseval=1e-4 k_recov=0.5 k_TB_death=0 \
-# nonlin_flag_CoB=1 nonlin_flag_UK=1 \
+# nonlin_flag_CoB=0 nonlin_flag_UK=0 \
 # backgr_emig_truthval=0 \
 # imm_scaling_truthval=0 imm_scaling_start_yr=2000 \
-# foi_sel_opt=1 \
 # slowprogrexpdep_uplim=0.5 p_F_uplim=1 sigma_F_uplim=1 \
 # foi_cob_uplim=7e-3 foi_uk_uplim=5e-3 \
 # rel_step_size=1e-3 \
@@ -354,11 +353,11 @@ l_mcmc_loop$df_mcmc_params <- fcn_run_mcmc(
 # SAVE results
 
 if (T) {
-  mcmc_filename <- fcn_mcmc_filename( # foldername=l_mcmc_loop$folder_path,
-    list_mcmc_loop=l_mcmc_loop,
-    list_pars=l_params,
-    filetype="Rdata")
-  
+  mcmc_filename <- gsub(",","_",
+    paste0(l_mcmc_loop$folder_path,
+           fcn_appendto_l_mcmc_loop(list_mcmc_loop=l_mcmc_loop, list_pars=l_params)$param_subfolder,
+                          ".Rdata") )
+
   # Check if the file exists and modify the filename if necessary
   if (file.exists(mcmc_filename)) {
     base <- tools::file_path_sans_ext(mcmc_filename) # Remove extension
@@ -371,7 +370,6 @@ if (T) {
   print( Filter(function(x) { (is.numeric(x) | is.character(x) | is.logical(x)) && 
       (is.null(dim(x)) || length(dim(x)) == 1) }, l_params$joint) )
   message(mcmc_filename)
-  # write csv: # write_csv(file = mcmc_filename, df_mcmc_params)
   # save all objects
   save(list = c("l_params",
     "l_mcmc_loop"),
@@ -379,3 +377,8 @@ if (T) {
 }
 
 } # IF gate
+
+# fcn_mcmc_filename( # foldername=l_mcmc_loop$folder_path,
+# list_mcmc_loop=l_mcmc_loop,
+# list_pars=l_params,
+# filetype="Rdata")
