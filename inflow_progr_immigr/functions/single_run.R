@@ -15,6 +15,8 @@ if (T) {
 }
 
 # BACKGROUND EMIGR RATE
+# check rates
+# unlist(lapply(names(l_params$cntr_spec), \(x) unique(l_params$cntr_spec[[x]]$backgr_emig$rate)))
 l_params$cntr_spec <- fcn_assign_backgr_em_rates(
   list_pars = l_params,
   start_yr=list("India"=2009,"Pakistan"=2011,"Bangladesh"=2009, "Sub_Saharan_Africa"=2004),
@@ -30,13 +32,13 @@ if (F) {
 l_singlerun_params <- fcn_add_caption_l_fit_param(
   list_pars = l_params,
   list_fit_param = create_named_param_list(
-    single_val_pars = c("p_F"=0.33,"sigma_F"=0.33,
+    single_val_pars = c("p_F"=0.57,"sigma_F"=0.19,
       "slowprogr_baseval"=1e-4,"slow_progr_expdep"=0.14,
       "k_recov"=1/2, "k_TB_death"=0 ), 
-    foi_uk = c(4.3,5.3,8.2,3.7)/1e4, 
-    foi_cob = c(8.7,9.9,6,12)/1e4, 
-    uk_trend = c(2010,0.1), 
-    cob_trend = c(2005,0.05)   )
+    foi_uk = c(5.8,9.3,14,8.6)/1e4,
+    foi_cob = c(34,37,27,74)/1e4, 
+    uk_trend = c(2009,0.74), 
+    cob_trend = c(1996,0.4)   )
   )
 }
 
@@ -72,12 +74,12 @@ unlist(lapply(l_singlerun_params$l_incid_age_tfrom_imm, `[[`, "LLH")) %>% sum()
 # TSE or age-groups separately, dynamics by year
 
 if (T) {
-  lapply(1:4, function(x) 
+  lapply(1:4, function(x)
     fcn_plot_tse_age_year_sel_eth(
         list_par = l_params,
         sel_eth = l_params$joint$cntr_names[x],
         list_singlerun = l_singlerun_params, 
-        # y_scale_val="fixed",
+        y_scale_val="fixed",
         sel_yrs = seq(2006,2018,2),
         save_flag=T )
     )
@@ -96,7 +98,7 @@ if (F) {
   fcn_plot_dyn_panels_age_tse_years(
     panels_by_yr=T,
     sel_var=c("n_tse","age")[1],
-    sel_yrs = seq.default(2006,2018,2),
+    sel_yrs = c(2006:2011, seq.default(2012,2018,2)),
     list_single_run=l_singlerun_params,
     list_params=l_params,
     save_flag=T)

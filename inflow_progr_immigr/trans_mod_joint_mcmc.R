@@ -41,26 +41,26 @@ map_chr(l_params$cntr_spec, pluck, "assumed_imm_flow")
 # l_mcmc_loop <- list()
 
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
-    niter=1e4,
+    niter=3e3,
     type=c("manual","last_mcmc")[2],
     df_mcmc = if (exists("l_mcmc_loop")) {
                   tail(l_mcmc_loop$df_mcmc_params,200)} else {NA},
-    prior_means=c( 0.33,0.33,0.14,
-                c(4.3,5.3,8.1,3.7)/1e4, # FOI_UK
-                c(8.7,10,6.1,12)/1e4, # FOI_CoB
-                c(1990,0.05), # cob_trend
-                c(2000,0.1) ), # uk_trend
+    prior_means=c( 0.33,0.33,0.1,
+                c(2,2,2,2)/1e4, # FOI_UK
+                c(5,5,5,5)/1e4, # FOI_CoB
+                c(1980,0.1), # cob_trend
+                c(2010,0.1) ), # uk_trend
     joint_params = l_params$joint,
     folder_path = "output/inflow_progr_immigr/mcmc/", # transmission_model/joint_fits/
     cntr_names = names(l_params$cntr_spec),
-    lower_lim_pars = c("uk_trend.yr"=1975, "cob_trend.yr"=1975),  
-    upper_lim_pars = c( "p_F"=1,
-        "sigma_F"=1,
+    lower_lim_pars = c("uk_trend.yr"=1950, "uk_trend.coeff"=-2,
+                       "cob_trend.yr"=1950, "cob_trend.coeff"=-2),  
+    upper_lim_pars = c( "p_F"=1, "sigma_F"=1,
         "slow_progr_expdep"=with(l_params$joint,log(3/fixed_param_vals$slowprogr_baseval)/n_age), #
-        "foi_cob"=1, "foi_uk"=1,
+        "foi_cob"=30/1e4, "foi_uk"=30/1e4,
         "uk_trend.yr"=2018L, "uk_trend.coeff"=2, 
-        "cob_trend.coeff"=2,"cob_trend.yr"=2018L),
-    l_step_size=list(sd_scale=1, rel_step_size_scalar=0.01),
+        "cob_trend.yr"=2018L, "cob_trend.coeff"=2),
+    l_step_size=list(sd_scale=1, rel_step_size_scalar=3/1e3),
     # COVAR matrix
     l_covar=list(covar_use_flag=T,
                  block_covar=F,
