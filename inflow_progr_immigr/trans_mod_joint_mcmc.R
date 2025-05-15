@@ -57,7 +57,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     lower_lim_pars = c("uk_trend.yr"=1950, "uk_trend.coeff"=-2,
                        "cob_trend.yr"=1950, "cob_trend.coeff"=-2),  
     upper_lim_pars = c( "p_F"=1, "sigma_F"=1,
-        "slow_progr_expdep"=with(l_params$joint,log(3/fixed_param_vals$slowprogr_baseval)/n_age), #
+        "slow_progr_expdep"=min(with(l_params$joint,log(3/fixed_param_vals$slowprogr_baseval)/n_age),1/2), #
         "foi_cob"=7/1e3, "foi_uk"=6/1e3,
         "uk_trend.yr"=2018L, "uk_trend.coeff"=2, 
         "cob_trend.yr"=2018L, "cob_trend.coeff"=2),

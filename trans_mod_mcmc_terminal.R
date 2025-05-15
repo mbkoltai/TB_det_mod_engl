@@ -271,7 +271,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     upper_lim_pars=c(
       "p_F"=command_arg_vals[["p_F_uplim"]],
       "sigma_F"=command_arg_vals[["sigma_F_uplim"]],
-      "slow_progr_expdep"=with(l_params$joint,log(3/fixed_param_vals$slowprogr_baseval)/n_age),
+      "slow_progr_expdep"=min(with(l_params$joint,log(3/fixed_param_vals$slowprogr_baseval)/n_age),1/2),
       "foi_cob"=command_arg_vals[["foi_cob_uplim"]], # 70/1e4
 		  "foi_uk"=command_arg_vals[["foi_uk_uplim"]], # 30/1e4
       "uk_trend.yr"=2018L, 
