@@ -738,7 +738,6 @@ dde_seir_CoB <- function(t_round,
     dI_dt <- as.numeric(sigma_S*Ls_vect +  sigma_F*Lf_vect + (1/d_age)*c(0,I_vect[1:(n_age-1)]) - 
       (k_recov + (1/d_age) + death_rate + k_TB_death)*I_vect )
     dR_dt <- as.numeric(k_recov*I_vect + (1/d_age)*c(0,R_vect[1:(n_age-1)]) - (1/d_age + death_rate)*R_vect )
-    # message(c(ann_births_before_1950[t_round]))
     # output
     as.numeric(c(dS_dt,dLs_dt,dLf_dt,dI_dt,dR_dt))
   })
@@ -2300,7 +2299,10 @@ fcn_plot_dyn_panels_age_tse_years <- function(
     panels_by_yr=F,
     list_single_run,
     list_params,
-    sel_var_plot_max=NA, y_log=F, save_flag=F) {
+    sel_var_plot_max=NA, 
+    y_scale="free_y",
+    y_log=F,
+    save_flag=F) {
   
   if (all(is.na(sel_yrs))) { sel_yrs <- unique(list_params$data$l_ets_plot_multi_cntr$India$df_ets_plot$year) }
   if (is.na(sel_var_plot_max)) {
@@ -2332,7 +2334,7 @@ p <- df_plot %>%
   mutate(eth=fcn_shorten_geogr_names(eth)) %>%
   filter(year %in% sel_yrs) %>%
 ggplot(aes(x=get(sel_var))) + 
-  facet_grid(eth~year,scale="free_y") + 
+  facet_grid(eth~year,scale=y_scale) + 
   geom_line(aes(y=simulated,group=1)) + # ,color=get(sel_var),group=get(sel_var)
   geom_point(aes(y=data),color="red",alpha=1/2,size=1.5) +
   geom_line(aes(y=data,group=1),color="red",linewidth=1/2,alpha=1/2,linetype="dashed") + 
@@ -2372,7 +2374,7 @@ if (grepl("age",sel_var)) {
   #n_panel=ceiling(as.numeric(!!sym(sel_var))/5),
   filter(n_sel_var<=sel_var_plot_max) %>%
 ggplot(aes(x=year)) + 
-  facet_grid(eth~get(sel_var),scale="free_y") + 
+  facet_grid(eth~get(sel_var),scale=y_scale) + 
   geom_line(aes(y=simulated )) + # ,color=get(sel_var),group=get(sel_var)
   geom_point(aes(y=data),color="red",alpha=1/2,size=1.5) +
   geom_line(aes(y=data),color="red",linewidth=1/2,alpha=1/2,linetype="dashed") + 
@@ -2395,7 +2397,10 @@ if (y_log) {p <- p + scale_y_log10()} else {
 if (save_flag) {
   paste0(list_single_run$full_path,"n_case_by_",sel_var,
           "_panelsby_",ifelse(panels_by_yr,"year",sel_var),
-          "_sim_ETS",ifelse(y_log,"_log",""),".pdf") %>% 
+          "_sim_ETS",
+          ifelse(y_log,"_log",""),
+          ifelse(grepl("fix",y_scale),"_fixed",""),
+          ".pdf") %>% 
       ggsave(width=48,height=20,units="cm",device=cairo_pdf)
 }
  p 
@@ -3488,7 +3493,7 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
    list_fit_param$fit_par_caption <- gsub(
                 paste0(",",fixed_param_names[[1]]), paste0("\n",fixed_param_names[[1]]),
      gsub("_",",",list_fit_param$fit_par_caption) )
-   print(list_fit_param$fit_par_caption)
+   # print(list_fit_param$fit_par_caption)
    
    if (any(unlist(lapply(list_pars$cntr_spec, function(x) {any(x$backgr_emig$rate>0) })))) {
      

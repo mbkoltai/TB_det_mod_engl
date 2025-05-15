@@ -86,6 +86,7 @@ init_guess = c(    "p_F"=command_arg_vals[["p_F"]], # 0.23
                     "slow_progr_expdep"=command_arg_vals[["slow_progr_expdep"]], # 0.1
                     "k_recov"=command_arg_vals[["k_recov"]],
                     "k_TB_death"=command_arg_vals[["k_TB_death"]],
+                    # foi params
                     "foi_uk_India"=command_arg_vals[["foi_uk_IND"]],
                     "foi_uk_Pakistan"=command_arg_vals[["foi_uk_PAK"]],
                     "foi_uk_Bangladesh"=command_arg_vals[["foi_uk_BGD"]],
@@ -96,8 +97,12 @@ init_guess = c(    "p_F"=command_arg_vals[["p_F"]], # 0.23
                     "foi_cob_Bangladesh"=command_arg_vals[["foi_BGD"]], # 0.08
                     "foi_cob_Sub_Saharan_Africa"=command_arg_vals[["foi_SSA"]], # 0.25
                     #####
-                    "cob_trend_yr"=1980,"cob_trend_coef"=0.01, # cob_trend
-                    "uk_trend_yr"=2000,"uk_trend_coef"=0.02 # uk_trend
+                    # uk_trend
+                    "uk_trend_yr"=command_arg_vals[["uk_trend_yr"]], 
+                    "uk_trend_coef"=command_arg_vals[["uk_trend_coef"]], 
+                    # cob_trend
+                    "cob_trend_yr"=command_arg_vals[["cob_trend_yr"]],
+                    "cob_trend_coef"=command_arg_vals[["cob_trend_coef"]] 
                     )
 
 print("init_guess:")
@@ -355,8 +360,9 @@ l_mcmc_loop$df_mcmc_params <- fcn_run_mcmc(
 if (T) {
   mcmc_filename <- gsub(",","_",
     paste0(l_mcmc_loop$folder_path,
-           fcn_appendto_l_mcmc_loop(list_mcmc_loop=l_mcmc_loop, list_pars=l_params)$param_subfolder,
-                          ".Rdata") )
+           fcn_appendto_l_mcmc_loop(
+             list_mcmc_loop=l_mcmc_loop, 
+             list_pars=l_params)$param_subfolder,".Rdata") )
 
   # Check if the file exists and modify the filename if necessary
   if (file.exists(mcmc_filename)) {
