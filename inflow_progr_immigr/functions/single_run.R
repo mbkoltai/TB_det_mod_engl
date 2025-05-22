@@ -16,9 +16,29 @@ l_params$cntr_spec <- fcn_assign_backgr_em_rates(
   # max_n_tse=1,start_age_gr = 1,
   # em_rate_vals=c("India"=0,"Pakistan"=0,"Bangladesh"=0,"Sub_Saharan_Africa"=0)
   )
+
+}
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# ETS data shld be in line w/ model settings
+
+if (max(l_params$data$l_ets_plot_multi_cntr$India$matr_ets$n_tse) != 
+    with(l_params$joint,(sim_end_yr-imm_flow_sim_start_yr)/d_age) ) {
+l_params$data$l_ets_plot_multi_cntr <- fcn_create_ets_data_struct(joint_pars = l_params$joint)
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+## Emigration matrices - check dimension
 
+if ( with(l_params$joint, (sim_end_yr-imm_flow_sim_start_yr)/d_age) !=
+with(l_params, ncol(cntr_spec$India$K_emigr$all)/joint$n_age) ) {
+
+l_params$cntr_spec <- fcn_create_emigr_matrs(list_cntr_spec_par = l_params$cntr_spec,
+                       list_data = l_params$data,
+                        joint_params = l_params$joint)
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # manual setting
 if (F) {
 l_singlerun <- fcn_add_caption_l_fit_param(
@@ -41,7 +61,7 @@ l_singlerun <- fcn_assign_single_paramvect_from_mcmc(
     # mutate(across(contains("foi_uk"),~0)), 
     # mutate(across(contains("foi_cob"),~0)), 
     list_par=l_params,
-    sel_opt=list("type"=c("last_n","range")[1],"n_sel"=100))
+    sel_opt=list("type"=c("last_n","range")[1],"n_sel"=50))
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -89,7 +109,7 @@ if (F) {
   # TSE/AGE distribution by YEAR
   fcn_plot_dyn_panels_age_tse_years(
     panels_by_yr=T,
-    sel_var=c("n_tse","age")[1],
+    sel_var=c("n_tse","age")[2],
     sel_yrs = c(2006:2011, seq.default(2012,2018,2)),
     list_single_run=l_singlerun,
     y_scale = "fixed",  
@@ -104,7 +124,7 @@ fcn_plot_dyn_panels_age_tse_years(
     list_single_run=l_singlerun,
     list_params=l_params, y_scale="fixed",
     sel_var_plot_max=15,
-    save_flag=F)
+    save_flag=T)
 }
 
 
@@ -113,7 +133,7 @@ if (F) {
     list_par=l_params,
     list_single_run=l_singlerun,
     y_uplim_val=1/10,sel_years = c(2e3,2010,2018),
-    save_flag=T)
+    save_flag=F)
 }
 
 if (F) {

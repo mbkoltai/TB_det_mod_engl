@@ -35,6 +35,25 @@ source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 map_chr(l_params$cntr_spec, pluck, "assumed_imm_flow")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# ETS data shld be in line w/ model settings
+
+if (max(l_params$data$l_ets_plot_multi_cntr$India$matr_ets$n_tse) != 
+    with(l_params$joint,(sim_end_yr-imm_flow_sim_start_yr)/d_age) ) {
+l_params$data$l_ets_plot_multi_cntr <- fcn_create_ets_data_struct(joint_pars = l_params$joint)
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+## Emigration matrices - check dimension
+
+if ( with(l_params$joint, (sim_end_yr-imm_flow_sim_start_yr)/d_age) !=
+with(l_params, ncol(cntr_spec$India$K_emigr$all)/joint$n_age) ) {
+
+l_params$cntr_spec <- fcn_create_emigr_matrs(list_cntr_spec_par = l_params$cntr_spec,
+                       list_data = l_params$data,
+                        joint_params = l_params$joint)
+}
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # SET MCMC params (LAST accepted iter from mcmc)
@@ -129,7 +148,7 @@ if (F){
 plot(l_mcmc_loop$df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 2200 # ; dev.off() # round(0.2*nrow(l_mcmc_loop$df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 6e3 # ; dev.off() # round(0.2*nrow(l_mcmc_loop$df_mcmc_params))
 with(l_mcmc_loop, plot( (n_burn_in+1):nrow(l_mcmc_loop$df_mcmc_params),
       l_mcmc_loop$df_mcmc_params[-(1:n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5))

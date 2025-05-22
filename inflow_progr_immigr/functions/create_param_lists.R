@@ -169,18 +169,21 @@ joint_params$standard_theme <- theme( # for publ plots
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
 # ETS data
-l_input <- list()
-l_input$l_ets_plot_multi_cntr  <- lapply(
-    joint_params$cntr_names, function(k_cntr)
-  fcn_df_ETS_plot(
-    ETS_file_path = "data/ETS files/ETS_time_since_entry.csv",
-    sel_eth = k_cntr, 
-    joint_params = joint_params,
-    age_res=2,
-    tse_res=2) ) #  %>% rename(n_tse=n_t_5yr)
 
-names(l_input$l_ets_plot_multi_cntr) <- c("India","Pakistan",
-                                          "Bangladesh","Sub_Saharan_Africa")
+l_input <- list()
+l_input$l_ets_plot_multi_cntr  <- fcn_create_ets_data_struct(joint_pars = joint_params)
+  
+#   lapply(
+#     joint_params$cntr_names, function(k_cntr)
+#   fcn_df_ETS_plot(
+#     ETS_file_path = "data/ETS files/ETS_time_since_entry.csv",
+#     sel_eth = k_cntr, 
+#     joint_params = joint_params,
+#     age_res=2,
+#     tse_res=2) ) #  %>% rename(n_tse=n_t_5yr)
+# 
+# names(l_input$l_ets_plot_multi_cntr) <- c("India","Pakistan",
+#                                           "Bangladesh","Sub_Saharan_Africa")
 
 # check plot
 # lapply(names(l_input$l_ets_plot_multi_cntr),
@@ -1052,9 +1055,9 @@ rm(sel_eth)
 
 # for years before 1975 we have to assume as no data
 # pre-1975 inflow types
-list_cntr_spec_par <- fcn_append_pre1975yrs_to_m_inflow_total_volumes(
-    cntr_spec_par = list_cntr_spec_par,
-    joint_pars = joint_params)
+# list_cntr_spec_par <- fcn_append_pre1975yrs_to_m_inflow_total_volumes(
+#     cntr_spec_par = list_cntr_spec_par,
+#     joint_pars = joint_params)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -1100,54 +1103,11 @@ names(l_input$re_emigr_coeffs) <- names(list_cntr_spec_par)
 # unique(l_input$immigr_agedistrib_aggr$India$Visa)
 # names(list_cntr_spec_par)
 
-ll <- list()
-for (k_cntr in names(list_cntr_spec_par)) {
-for (k_visa in unique(l_input$immigr_agedistrib_aggr$India$Visa)) {
-m_coeff <- matrix(NA,nrow=with(joint_params,sim_end_yr-imm_flow_sim_start_yr+1),
-                     ncol=with(joint_params,n_age*max_t_fromimmigr/d_age))
-for (t_k in 1:with(joint_params,sim_end_yr-imm_flow_sim_start_yr+1)) {
-  t_yr <- joint_params$imm_flow_sim_start_yr+t_k-1
-  t_yr_eff <- with(joint_params, ifelse(t_yr<migr_journ_start_year,
-                    migr_journ_start_year,
-                    ifelse(t_yr>max(l_input$re_emigr_coeffs[[k_cntr]]$year_issued),
-                            max(l_input$re_emigr_coeffs[[k_cntr]]$year_issued),t_yr)))
-  m_coeff[t_k,] <- unlist(with(joint_params,
-    lapply((1:(max_t_fromimmigr/d_age)), function(tse)
-      with(list(df_par=l_input$re_emigr_coeffs[[k_cntr]] %>%
-                    filter(visa_cat %in% k_visa & 
-                           year_issued %in% t_yr_eff)),
-    rep(df_par$alpha*exp(-df_par$beta*(tse*d_age-1)),n_age) )) ))
-    ll[[k_cntr]][[k_visa]] <- m_coeff
-    rm(t_k,t_yr,t_yr_eff)
-}
-print(paste0(k_cntr,": ",k_visa))
-}
-}
-rm(k_cntr,k_visa,m_coeff)
+list_cntr_spec_par <- fcn_create_emigr_matrs(
+                       list_cntr_spec_par = list_cntr_spec_par,
+                       list_data = l_input,
+                        joint_params = joint_params)
 
-# weighted average
-list_cntr_spec_par <- Map(function(x, cntr_name) {
-  x$K_emigr <- with(list(visa_prop=l_input$visa_type_proportions %>%
-  filter(region %in% cntr_name) %>%
-  ungroup() %>%
-  select(year,prop,visa_cat_broad) %>%
-  distinct() %>%
-  pivot_wider(values_from=prop,
-              names_from=visa_cat_broad)),
-    lapply( unique(l_input$immigr_agedistrib_aggr$India$Visa),
-      function(sel_visa)
-      sweep(ll[[cntr_name]][[sel_visa]],MARGIN=1,
-      STATS=c(rep(visa_prop[[sel_visa]][1], 
-              with(joint_params,imm_data_start_year-imm_flow_sim_start_yr)),
-                  visa_prop[[sel_visa]]),FUN="*"))
-    )
-  names(x$K_emigr) <- unique(l_input$immigr_agedistrib_aggr$India$Visa)
-  x$K_emigr$all <- Reduce(`+`,x$K_emigr)
-  # Assign based on country name
-  x
-}, list_cntr_spec_par, names(list_cntr_spec_par))
-
-rm(ll)
 
 if (F) {
 # calculate modelled values
