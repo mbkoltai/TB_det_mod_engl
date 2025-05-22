@@ -35,24 +35,11 @@ source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 map_chr(l_params$cntr_spec, pluck, "assumed_imm_flow")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# ETS data shld be in line w/ model settings
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
+# check if parameters consistent wth imm start year setting
+# l_params$joint$imm_flow_sim_start_yr
+l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 
-if (max(l_params$data$l_ets_plot_multi_cntr$India$matr_ets$n_tse) != 
-    with(l_params$joint,(sim_end_yr-imm_flow_sim_start_yr)/d_age) ) {
-l_params$data$l_ets_plot_multi_cntr <- fcn_create_ets_data_struct(joint_pars = l_params$joint)
-}
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-## Emigration matrices - check dimension
-
-if ( with(l_params$joint, (sim_end_yr-imm_flow_sim_start_yr)/d_age) !=
-with(l_params, ncol(cntr_spec$India$K_emigr$all)/joint$n_age) ) {
-
-l_params$cntr_spec <- fcn_create_emigr_matrs(list_cntr_spec_par = l_params$cntr_spec,
-                       list_data = l_params$data,
-                        joint_params = l_params$joint)
-}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -66,9 +53,9 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
                   tail(l_mcmc_loop$df_mcmc_params,200)} else {NA},
     prior_means=c( 0.38, 0.22, 0.14,
                 c(0.0017,0.0016,0.0027,0.0017), # FOI_UK
-                c(0.0016,0.0016, 0.0011,0.0023), # FOI_CoB
-                c(2005,0.15), # uk_trend
-                c(1983,0.036) # cob_trend
+                c(0.0016,0.0016, 0.0011,0.0023)*3, # FOI_CoB
+                c(2005,0.15/100), # uk_trend
+                c(1983,0.036/10) # cob_trend
                 ), 
     joint_params = l_params$joint,
     folder_path = "output/inflow_progr_immigr/mcmc/", # transmission_model/joint_fits/

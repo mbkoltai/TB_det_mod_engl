@@ -5,39 +5,10 @@ source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 
 # l_params$joint$nonlin_flag <- list(CoB=F,UK=F)
 
-# BACKGROUND EMIGR RATE 
-if ( length(l_params$cntr_spec$India$backgr_emig$rate) != 
-     with(l_params$joint,(sim_end_yr-imm_flow_sim_start_yr)*n_age/d_age) ) {
-
-# check rates (backgr_emig_rate)
-# unlist(lapply(names(l_params$cntr_spec), \(x) unique(l_params$cntr_spec[[x]]$backgr_emig$rate)))
-l_params$cntr_spec <- fcn_assign_backgr_em_rates(
-  list_pars = l_params  )
-
-  # start_yr=list("India"=2009,"Pakistan"=2011,"Bangladesh"=2009, "Sub_Saharan_Africa"=2004),
-  # stop_yr=list("India"=2018,"Pakistan"=2014,"Bangladesh"=2014,"Sub_Saharan_Africa"=2014), 
-  # max_n_tse=1,start_age_gr = 1,
-  # em_rate_vals=c("India"=0,"Pakistan"=0,"Bangladesh"=0,"Sub_Saharan_Africa"=0)
-}
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# ETS data shld be in line w/ model settings
-
-if (max(l_params$data$l_ets_plot_multi_cntr$India$matr_ets$n_tse) != 
-    with(l_params$joint,(sim_end_yr-imm_flow_sim_start_yr)/d_age) ) {
-l_params$data$l_ets_plot_multi_cntr <- fcn_create_ets_data_struct(joint_pars = l_params$joint)
-}
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-## Emigration matrices - check dimension
-
-if ( with(l_params$joint, (sim_end_yr-imm_flow_sim_start_yr)/d_age) !=
-with(l_params, ncol(cntr_spec$India$K_emigr$all)/joint$n_age) ) {
-
-l_params$cntr_spec <- fcn_create_emigr_matrs(list_cntr_spec_par = l_params$cntr_spec,
-                       list_data = l_params$data,
-                        joint_params = l_params$joint)
-}
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
+# check if parameters consistent wth imm start year setting
+# l_params$joint$imm_flow_sim_start_yr
+l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -111,7 +82,7 @@ if (F) {
   # TSE/AGE distribution by YEAR
   fcn_plot_dyn_panels_age_tse_years(
     panels_by_yr=T,
-    sel_var=c("n_tse","age")[2],
+    sel_var=c("n_tse","age")[1],
     sel_yrs = c(2006:2011, seq.default(2012,2018,2)),
     list_single_run=l_singlerun,
     y_scale = "fixed",  

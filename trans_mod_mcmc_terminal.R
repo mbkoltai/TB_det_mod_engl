@@ -211,26 +211,11 @@ l_params$joint$LLH_age_struct <- list("calc"=command_arg_vals[["LLH_age_struct_c
 
 
 
-
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# ETS data shld be in line w/ model settings
-
-if (max(l_params$data$l_ets_plot_multi_cntr$India$matr_ets$n_tse) != 
-    with(l_params$joint,(sim_end_yr-imm_flow_sim_start_yr)/d_age) ) {
-l_params$data$l_ets_plot_multi_cntr <- fcn_create_ets_data_struct(joint_pars = l_params$joint)
-}
-
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-## Emigration matrices - check dimension
+# ETS data and emigr matrices (dimensions) shld be in line w/ model settings
 
-if ( with(l_params$joint, (sim_end_yr-imm_flow_sim_start_yr)/d_age) !=
-with(l_params, ncol(cntr_spec$India$K_emigr$all)/joint$n_age) ) {
-
-l_params$cntr_spec <- fcn_create_emigr_matrs(list_cntr_spec_par = l_params$cntr_spec,
-                       list_data = l_params$data,
-                        joint_params = l_params$joint)
-}
-
+l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 

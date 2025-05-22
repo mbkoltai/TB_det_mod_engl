@@ -1784,9 +1784,11 @@ for (t_k in 1:with(joint_params,sim_end_yr-imm_flow_sim_start_yr+1)) {
                     migr_journ_start_year,
                     ifelse(t_yr>max(list_data$re_emigr_coeffs[[k_cntr]]$year_issued),
                             max(list_data$re_emigr_coeffs[[k_cntr]]$year_issued),t_yr)))
+  
   m_coeff[t_k,] <- unlist(with(joint_params,
     lapply((1:(max_t_from_imm/d_age)), function(tse)
       with(list(df_par=list_data$re_emigr_coeffs[[k_cntr]] %>%
+                    ungroup() %>%
                     filter(visa_cat %in% k_visa & 
                            year_issued %in% t_yr_eff)),
     rep(df_par$alpha*exp(-df_par$beta*(tse*d_age-1)),n_age) )) ))
