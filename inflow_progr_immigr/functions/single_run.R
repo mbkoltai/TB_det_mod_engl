@@ -3,11 +3,13 @@
 load(file="inflow_progr_immigr/l_params.Rdata")
 source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 
-if (F) {
-l_params$joint$nonlin_flag <- list(CoB=F,UK=F)
+# l_params$joint$nonlin_flag <- list(CoB=F,UK=F)
 
-# BACKGROUND EMIGR RATE
-# check rates
+# BACKGROUND EMIGR RATE 
+if ( length(l_params$cntr_spec$India$backgr_emig$rate) != 
+     with(l_params$joint,(sim_end_yr-imm_flow_sim_start_yr)*n_age/d_age) ) {
+
+# check rates (backgr_emig_rate)
 # unlist(lapply(names(l_params$cntr_spec), \(x) unique(l_params$cntr_spec[[x]]$backgr_emig$rate)))
 l_params$cntr_spec <- fcn_assign_backgr_em_rates(
   list_pars = l_params # ,

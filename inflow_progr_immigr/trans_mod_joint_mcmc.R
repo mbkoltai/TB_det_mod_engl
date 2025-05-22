@@ -60,15 +60,15 @@ l_params$cntr_spec <- fcn_create_emigr_matrs(list_cntr_spec_par = l_params$cntr_
 # l_mcmc_loop <- list()
 
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
-    niter=2e3,
+    niter=1e3,
     type=c("manual","last_mcmc")[1],
     df_mcmc = if (exists("l_mcmc_loop")) {
                   tail(l_mcmc_loop$df_mcmc_params,200)} else {NA},
-    prior_means=c( 0.38, 0.22, 0.12,
-                c(0.0012,0.0022,0.0028,0.0015), # FOI_UK
-                c(0.0022,0.0023, 0.0016,0.0034), # FOI_CoB
-                c(1999,0.11), # uk_trend
-                c(1980,0.056) # cob_trend
+    prior_means=c( 0.38, 0.22, 0.14,
+                c(0.0017,0.0016,0.0027,0.0017), # FOI_UK
+                c(0.0016,0.0016, 0.0011,0.0023), # FOI_CoB
+                c(2005,0.15), # uk_trend
+                c(1983,0.036) # cob_trend
                 ), 
     joint_params = l_params$joint,
     folder_path = "output/inflow_progr_immigr/mcmc/", # transmission_model/joint_fits/

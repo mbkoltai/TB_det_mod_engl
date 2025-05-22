@@ -1134,6 +1134,7 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     t_step_uk=joint_pars$t_step_uk,
     t_step_CoB=joint_pars$t_step_CoB,
     t_max_ODE=joint_pars$t_max_ODE,
+    n_vars=length(joint_pars$var_types),
     CoB_model_type=joint_pars$CoB_model_type,
     n_dim=with(joint_pars,n_age*(sim_end_yr-imm_flow_sim_start_yr)/d_age),
     d_age=joint_pars$d_age,
@@ -1195,10 +1196,6 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     LLH_age_struct=joint_pars$LLH_age_struct,
     census_years=joint_pars$census_years
     )
-  # sparse matrices
-  # ll_pop_params$K_age_sparse <- as.numeric(with(joint_pars, 
-  #                                 c(rep(0,n_age+1),rep(1/d_age,n_dim-n_age))))
-    # Matrix(joint_pars$K_age,sparse=T)
   
   # RUN
     run_joint_alg_dde_model(
@@ -1364,7 +1361,7 @@ run_joint_alg_dde_model <- function(l_pop_params,
       # RUN DDE
       if (model_type %in% "dde") {
       dde_sol <- matrix(0,nrow=(1/t_step_CoB)*length(agestr_data_start_yr:sim_end_yr),
-                          ncol=n_age*5)
+                          ncol=n_age*n_vars)
       dde_sol[1,] <- sum(pop_struct_CoB_sim_start)*alg_sol/sum(alg_sol)
       # print(round(dde_sol[1,]/1e6,3))
       
@@ -1443,7 +1440,7 @@ run_joint_alg_dde_model <- function(l_pop_params,
       # order of variables: 1) S_vect, 2) Ls_vect, 3) Lf_vect, I_vect, R_vect
       m_cob_pop_age_struct <- matrix(
                     unlist(lapply(1:n_age, function(x) 
-                    rowSums(CoB_dyn_sol[,x+(0:4)*n_age]))),
+                    rowSums(CoB_dyn_sol[,x+(0:(n_vars-1))*n_age]))),
                     nrow=nrow(CoB_dyn_sol))
     
     # print(matrix(tail(round(CoB_dyn_sol/1e6,1),1),ncol=5))
@@ -1644,18 +1641,15 @@ run_joint_alg_dde_model <- function(l_pop_params,
         # print(paste0("rep_K_death: ", length(rep_K_death)  ))
       } else {
         rep_K_death <- as.numeric(rep(K_death_rates_uk[t_round_prev,], n_tse))
-        # print("bigger")
-        # print(paste0("rep_K_death: ", length(rep_K_death)  ))
-        # print(paste0("t_round: ",t_round))
-        # print(paste0("t_round_prev: ",t_round_prev))
+        # print("bigger") # print(paste0("rep_K_death: ", length(rep_K_death) ))
       }
-      # print(paste0("t_round: ",t_round))
-      # print(paste0("t_round_prev: ",t_round_prev))
+      
       K_emigr_yr <- as.numeric(K_emigr_coeffs[t_round,])
       
-      # print(paste0("K_emigr_yr: ", length(K_emigr_yr)  ))
-      # print(paste0("K_death_rates_uk: ",length(K_death_rates_uk[1,])))
-      # print(paste0("n_tse: ",n_tse))
+      # if (length(K_emigr_yr) != length(rep_K_death)) {
+      #   print(t_round)
+      #   print( paste0(c("vect lengths", length(K_emigr_yr), length(rep_K_death)),collapse=" ") )
+      # }
       
       vect_demogr_terms <- as.numeric(K_emigr_yr + rep_K_death + 1/d_age + backgr_emig_rate) #  
       
@@ -1668,10 +1662,7 @@ run_joint_alg_dde_model <- function(l_pop_params,
       
       # Lf
       Lf_age_in_vect <- as.numeric( rep_ageing_coeff*c(rep_zeros_age, Lfdom_vect[age_inds_uk] ) )
-      # if (length(inflow_Lf_volume) != length(Lf_age_in_vect)) {
-      #   print(t_round)
-      #   print( paste0(c("vect lengths",length(inflow_Lf_volume),length(Lf_age_in_vect)),collapse=" ") )
-      # }
+      
       dLfdom_dt <- as.numeric( inflow_Lf_volume + Lf_age_in_vect -
           ( vect_demogr_terms + sigma_F )*Lfdom_vect +  p_F*(new_inf_vector) ) #  + eps_latent
       
