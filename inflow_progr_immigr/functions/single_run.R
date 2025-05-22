@@ -85,7 +85,7 @@ if (F) {
     sel_var=c("n_tse","age")[1],
     sel_yrs = c(2006:2011, seq.default(2012,2018,2)),
     list_single_run=l_singlerun,
-    y_scale = "fixed",  
+    y_scale = "fixed", # plot_pars=list(alpha=1/3,size=1.5),
     list_params=l_params,
     save_flag=F)
 }
@@ -97,7 +97,7 @@ fcn_plot_dyn_panels_age_tse_years(
     list_single_run=l_singlerun,
     list_params=l_params, y_scale="fixed",
     sel_var_plot_max=15,
-    save_flag=T)
+    save_flag=F)
 }
 
 

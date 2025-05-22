@@ -2420,12 +2420,13 @@ toc()
 
 color_palette <- colorRampPalette(colors=c("blue", "red"))(length(sel_years))
 
-df_plot <- lapply(names(xx), function(matr_sel) lapply(1:5, function(x) {
+df_plot <- lapply(names(xx), function(matr_sel)
+  lapply(1:length(list_par$joint$var_types), function(x) {
   splits <- fcn_split_matrix_vert(mat=xx[[matr_sel]],
                                   n_split=length(list_par$joint$var_types))
   (splits[[x]]/Reduce("+", splits)) %>% data.frame() %>%
     mutate(varname=list_par$joint$var_types[[x]],
-          year=list_par$joint$imm_flow_sim_start_yr:list_par$joint$sim_end_yr,
+          year=with(list_par$joint,agestr_data_start_yr:sim_end_yr),
           eth=matr_sel)} ) ) %>%
   bind_rows() %>%
   filter(year %in% sel_years) %>% # sel_years
@@ -2433,7 +2434,7 @@ df_plot <- lapply(names(xx), function(matr_sel) lapply(1:5, function(x) {
   mutate(age=as.numeric(gsub("X","",age))*list_par$joint$d_age,
          varname=factor(varname,
                     levels=list_par$joint$var_types),
-    eth=fcn_shorten_geogr_names(your_string = eth))
+    eth=fcn_shorten_geogr_names(your_string=eth))
 
 df_dummy_ylims <- df_plot %>% 
   group_by(varname,eth,year) %>%
@@ -2474,6 +2475,7 @@ fcn_plot_dyn_panels_age_tse_years <- function(
     sel_var_plot_max=NA, 
     y_scale="free_y",
     y_log=F,
+    plot_pars=list(alpha=1/3,size=1.5),
     save_flag=F) {
   
   if (all(is.na(sel_yrs))) { sel_yrs <- unique(list_params$data$l_ets_plot_multi_cntr$India$df_ets_plot$year) }
@@ -2508,7 +2510,7 @@ p <- df_plot %>%
 ggplot(aes(x=get(sel_var))) + 
   facet_grid(eth~year,scale=y_scale) + 
   geom_line(aes(y=simulated,group=1)) + # ,color=get(sel_var),group=get(sel_var)
-  geom_point(aes(y=data),color="red",alpha=1/2,size=1.5) +
+  geom_point(aes(y=data),color="red",alpha=plot_pars$alpha,size=plot_pars$size) +
   geom_line(aes(y=data,group=1),color="red",linewidth=1/2,alpha=1/2,linetype="dashed") + 
   xlab("") + ylab("case number") + 
   labs(caption = list_single_run$fit_par_caption )  +
