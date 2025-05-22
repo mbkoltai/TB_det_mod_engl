@@ -91,7 +91,7 @@ if (T) {
         list_par = l_params,
         sel_eth = l_params$joint$cntr_names[x],
         list_singlerun = l_singlerun, 
-        # y_scale_val="fixed",
+        y_scale_val="fixed",
         sel_yrs = seq(2006,2018,2),
         save_flag=T )
     )
