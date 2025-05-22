@@ -130,6 +130,13 @@ print(unlist(l_params$joint$fixed_param_vals))
 l_params$joint$nonlin_flag$CoB <- (command_arg_vals[["nonlin_flag_CoB"]]==1)
 l_params$joint$nonlin_flag$UK <- (command_arg_vals[["nonlin_flag_UK"]]==1)
 
+# start year of immigr
+if ( any(grepl("imm_flow_sim_start_yr",names(command_arg_vals))) ) {
+  
+  l_params$joint$imm_flow_sim_start_yr <- command_arg_vals[["imm_flow_sim_start_yr"]]
+  
+}
+
 # background emigration rate
 # background emigr rates: if, when, from what age
 if ( any(grepl("backgr_emig_truthval",names(command_arg_vals))) ) {
@@ -155,7 +162,7 @@ if (backgr_emig_truthval){
                  "Bangladesh"=command_arg_vals[["backgr_emig_rate_BGD"]],
                  "Sub_Saharan_Africa"=command_arg_vals[["backgr_emig_rate_SSA"]] )   )
 } else {
-# set to zero if no option spec'd  
+# set to zero if set to false
 l_params$cntr_spec <- fcn_assign_backgr_em_rates(list_pars = l_params)
 }
 # set to zero if no option spec'd
@@ -202,7 +209,31 @@ l_params$joint$LLH_age_struct <- list("calc"=command_arg_vals[["LLH_age_struct_c
                                       "LLH"=command_arg_vals[["LLH_age_struct_incl_LLH"]])
 }
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+
+
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# ETS data shld be in line w/ model settings
+
+if (max(l_params$data$l_ets_plot_multi_cntr$India$matr_ets$n_tse) != 
+    with(l_params$joint,(sim_end_yr-imm_flow_sim_start_yr)/d_age) ) {
+l_params$data$l_ets_plot_multi_cntr <- fcn_create_ets_data_struct(joint_pars = l_params$joint)
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+## Emigration matrices - check dimension
+
+if ( with(l_params$joint, (sim_end_yr-imm_flow_sim_start_yr)/d_age) !=
+with(l_params, ncol(cntr_spec$India$K_emigr$all)/joint$n_age) ) {
+
+l_params$cntr_spec <- fcn_create_emigr_matrs(list_cntr_spec_par = l_params$cntr_spec,
+                       list_data = l_params$data,
+                        joint_params = l_params$joint)
+}
+
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 
 ### PRINT
 print("fixed_param_vals: "); print(l_params$joint$fixed_param_vals)
@@ -212,6 +243,9 @@ print("fit_param_names: "); print(l_params$joint$fit_param_names)
 print("fit param init values:")
 print(init_guess[grep(paste0(c(l_params$joint$fit_param_names),collapse="|"),
                       names(init_guess),value=T)])
+
+print("immigration flow start yr in model:")
+print(l_params$joint$imm_flow_sim_start_yr)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # TRUNCATE the data? 

@@ -12,14 +12,14 @@ if ( length(l_params$cntr_spec$India$backgr_emig$rate) !=
 # check rates (backgr_emig_rate)
 # unlist(lapply(names(l_params$cntr_spec), \(x) unique(l_params$cntr_spec[[x]]$backgr_emig$rate)))
 l_params$cntr_spec <- fcn_assign_backgr_em_rates(
-  list_pars = l_params # ,
+  list_pars = l_params  )
+
   # start_yr=list("India"=2009,"Pakistan"=2011,"Bangladesh"=2009, "Sub_Saharan_Africa"=2004),
   # stop_yr=list("India"=2018,"Pakistan"=2014,"Bangladesh"=2014,"Sub_Saharan_Africa"=2014), 
   # max_n_tse=1,start_age_gr = 1,
   # em_rate_vals=c("India"=0,"Pakistan"=0,"Bangladesh"=0,"Sub_Saharan_Africa"=0)
-  )
-
 }
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # ETS data shld be in line w/ model settings
 
