@@ -246,6 +246,12 @@ print(init_guess[grep(paste0(c(l_params$joint$fit_param_names),collapse="|"),
 
 print("immigration flow start yr in model:")
 print(l_params$joint$imm_flow_sim_start_yr)
+print("max t_since_imm")
+print(with(l_params$joint, (sim_end_yr-imm_flow_sim_start_yr)/d_age))
+print("dim emigr matrix")
+print(with(l_params, dim(cntr_spec$India$K_emigr$all) ))
+print("max n_tse in ETS data")
+print(max(l_params$data$l_ets_plot_multi_cntr$India$matr_ets$n_tse))
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # TRUNCATE the data? 
