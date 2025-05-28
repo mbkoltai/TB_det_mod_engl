@@ -402,8 +402,9 @@ l_input$TB_predict$ntest_cutoff <- 2
 l_input$TB_predict$average_lag <- mean(l_input$TB_predict$positivity$yearsinuk[
                 grepl("India|Bangl|Pakis|Afric",l_input$TB_predict$positivity$ethnicity) & 
                 l_input$TB_predict$positivity$yearsinuk<=5])
-l_input$TB_predict$average_testyear <- round(mean(l_input$TB_predict$positivity$yearoftest[
-                              grepl("India|Bangl|Pakis|Afric",l_input$TB_predict$positivity$ethnicity)]))
+l_input$TB_predict$average_testyear <- round(
+                  mean(l_input$TB_predict$positivity$yearoftest[
+                        grepl("India|Bangl|Pakis|Afric",l_input$TB_predict$positivity$ethnicity)]))
 
 # aggregated
 l_input$TB_predict$df_aggreg <- l_input$TB_predict$positivity %>%
@@ -447,6 +448,87 @@ l_input$TB_predict$df_eth_age_2yr <- l_input$TB_predict$df_aggreg_eth_age %>%
 # 
 # with(l_input$TB_predict$df_eth_age_2yr, plot(age[grepl("Ind",ethnicity)],
 #   prop_pos[grepl("Ind",ethnicity)],col="red",type="b") )
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# Latent TB prevalence data from Tuberculosis in England, 2024 report 
+# gov.uk/government/publications/tuberculosis-in-england-2024-report/tuberculosis-prevention-england-2023
+
+l_params$data$latent_testing_2019_2023 <- read_csv(
+  "data/Tuberculosis-in-England-reports/latent_testing_2019_2023.csv") %>%
+  filter(grepl("Number|Positive",name)) %>%
+  group_by(categ,year,name) %>%
+  summarise(value=sum(value,na.rm = T)) %>%
+  pivot_wider(names_from="name") %>%
+  mutate(prop_tested=`Number of eligible new entrant migrants tested`/
+          `Number of eligible new entrant migrants`,
+    positivity=`Positive tests`/
+      `Number of eligible new entrant migrants tested`) %>%
+  pivot_longer(!c(categ,year)) %>%
+  filter(grepl("SSA|India|Pakis|Bangl",categ)) %>%
+  mutate(categ=ifelse(categ %in% "SSA","Sub_Saharan_Africa",categ)) %>%
+  rename(CoB=categ)
+
+# PLOT
+if (F) {
+l_params$data$latent_testing_2019_2023 %>%
+    mutate(var_categ=ifelse(grepl("migrants tested|Positive",name),"n_test",name),
+           var_categ=ifelse(grepl("positivity|prop_tested",name),
+             "proportion tested/\npositive",var_categ),
+           var_categ=gsub("Number of eligible","Number of eligible\n",var_categ)  ) %>%
+ggplot(aes(x=year,y=value,group=name,fill=name)) + # 
+  facet_grid(var_categ~CoB,scale="free_y") +
+  geom_bar(stat="identity",position="dodge",color="black") + labs(fill="") +
+  xlab("") + ylab("") + guides(fill=guide_legend(nrow=2)) +
+  scale_x_continuous(breaks=unique(l_params$data$latent_testing_2019_2023$year)) + 
+  scale_y_continuous(limits=c(0,NA)) +
+  theme_bw() + l_params$joint$standard_theme + ggtitle("latent TB testing") +
+  theme(legend.position="top")
+  # SAVE
+  "output/demogr_migration_data_plots/Tuberculosis-in-England-reports/latent_testing_2019_2023.pdf" %>% 
+      ggsave(width=40,height=30,units="cm")
+}
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# prevalence of positive chest x-rays (CXR)
+
+subsah_afr_list <- c("Nigeria", "South Africa", "Ghana", "Zimbabwe", "Kenya", "Uganda", "Sudan",
+  "Zambia", "Cameroon", "Ethiopia", "Botswana", "Malawi",
+  "Tanzania, United Republic Of", "Sierra Leone", "Gambia, The", "Namibia",
+  "Rwanda", "Angola", "Côte d'Ivoire", "Congo, The Democratic Republic Of",
+  "Mozambique", "Senegal", "Madagascar", "Burundi")
+
+l_params$data$cxr_preentry_data <- read_csv(
+  "data/Tuberculosis-in-England-reports/CXR_tests_positive_2021_2023_by_cntr.csv") %>%
+  filter(`Country of screening` %in% c("India","Pakistan","Bangladesh", subsah_afr_list)) %>%
+  mutate(CoB=ifelse(`Country of screening` %in% subsah_afr_list,
+              "Sub_Saharan_Africa",`Country of screening`)) %>%
+  pivot_longer(!c(`Country of screening`,year,CoB,`IOM or non-IOM`)) %>%
+  group_by(CoB,year,name) %>%
+  summarise(value=sum(value)) %>%
+  pivot_wider(names_from = "name") %>%
+  mutate(positivity=`Number of people with confirmed TB`/`Number of people screened`)
+  
+# plot
+if (F){
+  l_params$data$cxr_preentry_data %>%
+    pivot_longer(!c(CoB,year)) %>%
+    mutate(categ=ifelse(grepl("confirmed|posit",name),"positive","n_test")) %>%
+    mutate(categ=ifelse(grepl("confirmed",name),"n_positive",categ),
+           categ=ifelse(grepl("positivity",name),"rate \nper 100k",categ) ) %>%
+ggplot(aes(x=year,y=value*ifelse(grepl("positivity",name),1e5,1),group=name,fill=name)) + 
+  facet_grid(categ~CoB,scale="free_y") + 
+  geom_bar(stat="identity",position="dodge") + labs(fill="") +
+  xlab("") + ylab("") + guides(fill=guide_legend(nrow=2)) +
+  scale_x_continuous(breaks=unique(l_params$data$cxr_preentry_data$year)) + 
+  scale_y_continuous(limits=c(0,NA)) +
+  theme_bw() + l_params$joint$standard_theme + ggtitle("pre-entry CXR") +
+  theme(legend.position="top")
+  # SAVE
+  "output/demogr_migration_data_plots/Tuberculosis-in-England-reports/CXR_2021_2023.pdf" %>% 
+      ggsave(width=40,height=20,units="cm")
+  
+}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###

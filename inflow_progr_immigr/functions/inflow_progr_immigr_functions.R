@@ -2002,14 +2002,18 @@ fcn_calc_log_llh <- function(list_sol,
   
   # simulated preval
   m_cob_pop_age_struct <- matrix(unlist(lapply(1:n_age, function(x) 
-                    		rowSums(list_sol$CoB_dyn_sol[,x+(0:4)*n_age]))),
+                    		rowSums(list_sol$CoB_dyn_sol[,x+c(0:2,4)*n_age]))),
 								          nrow=nrow(list_sol$CoB_dyn_sol))
   
   Ls_preval <- (list_sol$CoB_dyn_sol[,n_age+(1:n_age)]/m_cob_pop_age_struct)[
                       prev_data_yrs,prev_data$age_bracket]
   Lf_preval <- (list_sol$CoB_dyn_sol[,2*n_age+(1:n_age)]/m_cob_pop_age_struct)[
                       prev_data_yrs,prev_data$age_bracket]
-  sim_preval <- Ls_preval + Lf_preval
+  # I_preval <- (list_sol$CoB_dyn_sol[,3*n_age+(1:n_age)]/m_cob_pop_age_struct)[
+  #                     prev_data_yrs,prev_data$age_bracket]
+  R_preval <- (list_sol$CoB_dyn_sol[,4*n_age+(1:n_age)]/m_cob_pop_age_struct)[
+                      prev_data_yrs,prev_data$age_bracket]
+  sim_preval <- Ls_preval + Lf_preval + R_preval # m_cob_pop_age_struct
   
   # LLHs
   LLH_preval_dbinom <- sum(unlist(lapply(1:nrow(sim_preval), function(x)
@@ -2968,6 +2972,19 @@ fcn_sample_poster_run_sims <- function(sample_size,
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+
+if (F) {
+subsah_afr_list <- c("Angola", "Benin", "Botswana", "Burkina Faso", "Burundi", "Cabo Verde", 
+  "Cameroon", "Central African Republic", "Chad", "Comoros", "Congo", 
+  "Democratic Republic Of The Congo", "Djibouti", "Equatorial Guinea", 
+  "Eritrea", "Eswatini", "Ethiopia", "Gabon", "Gambia", "Ghana", "Guinea", 
+  "Guinea-Bissau", "Ivory Coast", "Kenya", "Lesotho", "Liberia", 
+  "Madagascar", "Malawi", "Mali", "Mauritania", "Mauritius", "Mozambique", 
+  "Namibia", "Niger", "Nigeria", "Rwanda", "Sao Tome And Principe", 
+  "Senegal", "Seychelles", "Sierra Leone", "Somalia", "South Africa", 
+  "South Sudan", "Sudan", "Tanzania", "Togo", "Uganda", "Zambia", "Zimbabwe")
+}
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # reshape matrix of output into dataframe -----------------
 
@@ -3084,7 +3101,8 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
              list_mcmc_loop$acc_params_signif, sep="",collapse="," )), 
       "\n", "default: ", 
       fcn_shorten_geogr_names(fixed_par_names_string),",",
-      paste0("\npre1975imm:",unique(unlist(assumed_imm_flow))),"\n",
+      paste0("\npre1975imm:",unique(unlist(assumed_imm_flow))),", ",
+      paste0("imm.start:",joint_par$imm_flow_sim_start_yr), "\n",
       ifelse(any(unlist(lapply(list_pars$cntr_spec, 
         function(x) { any(x$backgr_emig$rate>0) }))),
         fcn_backgr_emig_string(list_par = list_pars) ,""),
@@ -3691,12 +3709,13 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
                        list_fit_param$fit_par_caption)
     
   # nonlin flag
-  list_fit_param$fit_par_caption <- paste0(
+  list_fit_param$fit_par_caption <- gsub("trend","",paste0(
                         list_fit_param$fit_par_caption, "\n nonlin: ",
                         fcn_print_hier_list(list_pars$joint$nonlin_flag),
                         ifelse(is.null(joint_pars$eps_latent),"",
                           ifelse(joint_pars$eps_latent==0,"",
-                              paste0(", eps: ",joint_pars$eps_latent) )) )
+                              paste0(", eps: ",joint_pars$eps_latent) )), ", ",
+                        paste0("imm:",joint_pars$imm_flow_sim_start_yr) ))
   
   filtered_string <- gsub("yr_rate_age_tse","",
                           gsub(",|-","_",
