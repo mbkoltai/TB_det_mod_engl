@@ -481,13 +481,45 @@ ggplot(aes(x=year,y=value,group=name,fill=name)) + #
   geom_bar(stat="identity",position="dodge",color="black") + labs(fill="") +
   xlab("") + ylab("") + guides(fill=guide_legend(nrow=2)) +
   scale_x_continuous(breaks=unique(l_params$data$latent_testing_2019_2023$year)) + 
-  scale_y_continuous(limits=c(0,NA)) +
-  theme_bw() + l_params$joint$standard_theme + ggtitle("latent TB testing") +
+  scale_y_continuous(limits=c(0,NA)) + ggtitle("latent TB testing") +
+  theme_bw() + l_params$joint$standard_theme + 
   theme(legend.position="top")
   # SAVE
   "output/demogr_migration_data_plots/Tuberculosis-in-England-reports/latent_testing_2019_2023.pdf" %>% 
       ggsave(width=40,height=30,units="cm")
 }
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# data on CXR+sputum positivity 2005-2019
+
+l_params$joint$preentry_cxr_2005_2019 <- with(list(
+  preentry_cxr_2005_2019=read_csv("data/Tuberculosis-in-England-reports/preentry_screening_reports_extract.csv")),
+bind_rows(
+preentry_cxr_2005_2019 %>% 
+  filter(year %in% "2005-2013") %>%
+  slice(rep(1, length(2005:2013))) %>%
+  mutate(across(where(is.numeric), ~ ./length(2005:2013) ),
+         rate_per_100k=1e5*n_TB_posit/n_applicants,
+         year=2005:2013),
+preentry_cxr_2005_2019 %>% 
+  mutate(year=as.numeric(year)) %>%
+  filter(!is.na(year)) 
+  ) ) %>%
+  mutate(prop_pos=rate_per_100k/1e5) %>%
+  select(!rate_per_100k)
+
+if (F) {
+  l_params$joint$preentry_cxr_2005_2019 %>%
+    ggplot(aes(x=year,y=prop_pos*100)) + 
+    geom_bar(stat = "identity") + # geom_point() +
+    xlab("") + ylab("% TB positive") +
+    scale_x_continuous(breaks=2005:2019) +
+    theme_bw() + l_params$joint$standard_theme
+    # SAVE
+  "output/demogr_migration_data_plots/Tuberculosis-in-England-reports/preentry_cxr_2005_2019.pdf" %>% 
+      ggsave(width=40,height=20,units="cm")
+}
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # prevalence of positive chest x-rays (CXR)
@@ -498,7 +530,7 @@ subsah_afr_list <- c("Nigeria", "South Africa", "Ghana", "Zimbabwe", "Kenya", "U
   "Rwanda", "Angola", "Côte d'Ivoire", "Congo, The Democratic Republic Of",
   "Mozambique", "Senegal", "Madagascar", "Burundi")
 
-l_params$data$cxr_preentry_data <- read_csv(
+l_params$data$cxr_preentry_2021_2023 <- read_csv(
   "data/Tuberculosis-in-England-reports/CXR_tests_positive_2021_2023_by_cntr.csv") %>%
   filter(`Country of screening` %in% c("India","Pakistan","Bangladesh", subsah_afr_list)) %>%
   mutate(CoB=ifelse(`Country of screening` %in% subsah_afr_list,
