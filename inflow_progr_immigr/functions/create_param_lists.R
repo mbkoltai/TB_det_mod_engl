@@ -492,8 +492,9 @@ ggplot(aes(x=year,y=value,group=name,fill=name)) + #
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # data on CXR+sputum positivity 2005-2019
 
-l_params$joint$preentry_cxr_2005_2019 <- with(list(
-  preentry_cxr_2005_2019=read_csv("data/Tuberculosis-in-England-reports/preentry_screening_reports_extract.csv")),
+l_params$data$preentry_cxr_2005_2019 <- with(list(
+  preentry_cxr_2005_2019=read_csv(
+    "data/Tuberculosis-in-England-reports/preentry_screening_reports_extract.csv")),
 bind_rows(
 preentry_cxr_2005_2019 %>% 
   filter(year %in% "2005-2013") %>%
@@ -509,7 +510,7 @@ preentry_cxr_2005_2019 %>%
   select(!rate_per_100k)
 
 if (F) {
-  l_params$joint$preentry_cxr_2005_2019 %>%
+  l_params$data$preentry_cxr_2005_2019 %>%
     ggplot(aes(x=year,y=prop_pos*100)) + 
     geom_bar(stat = "identity") + # geom_point() +
     xlab("") + ylab("% TB positive") +
