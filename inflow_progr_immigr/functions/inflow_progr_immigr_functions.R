@@ -333,57 +333,6 @@ fcn_linear_interp_matrix <- function(mat, n, type="zero") {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# append years 1950-1974 to inflow matrices
-
-fcn_append_pre1975yrs_to_m_inflow_total_volumes <- function(
-    cntr_spec_par, 
-    joint_pars,
-    assumed_imm_flow=NA) {
-  
-  if (!is.list(assumed_imm_flow)) { assumed_imm_flow <- joint_pars$assumed_imm_flow }
-  
-if ( (!identical(lapply(cntr_spec_par, `[[`, "assumed_imm_flow"),
-      assumed_imm_flow)) | 
-    any(unlist(lapply(lapply(cntr_spec_par, `[[`, "m_inflow_total_volumes"), nrow)) < 
-        with(joint_pars,sim_end_yr-imm_flow_sim_start_yr)+1)
-  ) {
-  
-for (cntr_name in names(cntr_spec_par) ) {
-  
-  mat_inflow <- cntr_spec_par[[cntr_name]]$m_inflow_total_volumes
-  if (nrow(mat_inflow) == with(joint_pars,sim_end_yr-imm_flow_sim_start_yr+1)) {
-    print(paste0("inflow matrix already has years 1950-1974 imputed ", 
-                "but trend not consistent with global settings"))
-    # mat_inflow <- mat_inflow[-(1:with(joint_pars,imm_data_start_year-imm_flow_sim_start_yr)),]
-  } else {
-    
-    if (nrow(mat_inflow) == with(joint_pars,sim_end_yr-imm_data_start_year+1)) {
-            mat_inflow <- rbind( matrix(NA,
-                           nrow=with(joint_pars,imm_data_start_year-imm_flow_sim_start_yr),
-                           ncol=ncol(mat_inflow)),
-                           mat_inflow)} else { 
-                             print("number of rows incorrect, check")  }
-      }
-  
-  print("appending years 1950-1974")
-   cntr_spec_par[[cntr_name]]$m_inflow_total_volumes <- fcn_linear_interp_matrix(
-      mat=mat_inflow,
-      n=with(joint_pars,imm_data_start_year-imm_flow_sim_start_yr+1),
-      type=assumed_imm_flow[[cntr_name]] )
-   # name
-    cntr_spec_par[[cntr_name]]$assumed_imm_flow <- assumed_imm_flow[[cntr_name]]
-}
-
-} else {
-  print("inflow matrix already has years 1950-1974 imputed, consistent with global setting")
-}
-  
-  cntr_spec_par
-  
-}
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # add extra columns and rows to contact matrix  -----------
 
 fcn_add_extra_cols_cont_matr <- function(cont_matr,n_add) {
@@ -1144,6 +1093,7 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     sim_end_yr=joint_pars$sim_end_yr,
     agestr_data_start_yr=joint_pars$agestr_data_start_yr,
     imm_flow_sim_start_yr=joint_pars$imm_flow_sim_start_yr,
+    assumed_imm_flow=joint_pars$assumed_imm_flow,
     imm_data_start_year=joint_pars$imm_data_start_year,
     vect_infness=joint_pars$vect_infness,
     # emigration scaling params - PRE-2004
@@ -1532,8 +1482,17 @@ run_joint_alg_dde_model <- function(l_pop_params,
       # l_params$joint$imm_data_start_year
       if (imm_flow_sim_start_yr+t_round <= imm_data_start_year) {
         yr_curr <- imm_flow_sim_start_yr+t_round
-        lin_scale <- (yr_curr-imm_flow_sim_start_yr+1)/(imm_data_start_year-imm_flow_sim_start_yr+1)
-        m_inflow_yr <- as.numeric(m_inflow_total_volumes[1,]*lin_scale )
+        if (grepl("grad|lin",assumed_imm_flow)){
+            lin_scale <- (yr_curr-imm_flow_sim_start_yr+1)/(imm_data_start_year-imm_flow_sim_start_yr+1)
+            m_inflow_yr <- as.numeric(m_inflow_total_volumes[1,]*lin_scale ) 
+        } 
+        if (grepl("zero",assumed_imm_flow)){
+          m_inflow_yr <- as.numeric(m_inflow_total_volumes[1,]*0 ) 
+        }
+        if (grepl("same",assumed_imm_flow)){
+          m_inflow_yr <- as.numeric(m_inflow_total_volumes[1,]) 
+        }
+        
       } else {
         m_inflow_yr <- as.numeric(m_inflow_total_volumes[t_round-t_diff_imm_flow,])  
       }
@@ -1987,9 +1946,8 @@ fcn_calc_log_llh <- function(list_sol,
                              joint_pars, # ,
                              new_params,
                              LLH_age_struct=NA) {
-  # print(new_params$sigma_S)
-  n_age <- joint_pars$n_age
   
+  n_age <- joint_pars$n_age
   l_prev_data <- list_data$TB_predict
   ets_data_yrs <- unique(list_ets$df_ets_plot$year)
   tb_predict_data_yrs <- l_prev_data$TB_predict$test_years
@@ -2026,26 +1984,32 @@ fcn_calc_log_llh <- function(list_sol,
     print("NaN in binom LLH for prevalence")
   }
   
-  
   n_tse_val <- with(joint_pars, (sim_end_yr-imm_flow_sim_start_yr)/d_age)
-  # if (is.null(joint_pars$epsilon)) {joint_pars$epsilon <- 0}
-  matrix_model <- fcn_reshape_modeloutput_matrix(
+  
+  # reshape matrix
+  l_reshape_output <- fcn_reshape_modeloutput_matrix(
     model_output=list_sol$df_dom, 
     param_list=list( n_dim=joint_pars$n_age*n_tse_val, 
                      n_age=joint_pars$n_age,
                      sigma_S=new_params$sigma_S,
                      sigma_F=new_params$sigma_F),
-    row_inds=list_ets$ets_row_inds)
-  # ,epsilon=joint_pars$epsilon
-  
+    row_inds=ets_data_yrs-with(joint_pars,imm_flow_sim_start_yr)+1 )
+  matrix_model <- l_reshape_output$matr_incid
+
+  # print(paste0("dim matr model:",paste0(dim(matrix_model),collapse = " ")))
+    
   
   max_t_from_imm <- with(joint_pars, sim_end_yr - imm_flow_sim_start_yr)
-  # print(dim(matrix_model))
+  
   if (!is.null(dim(matrix_model))) {
   # LIKELIHOOD CALCULATION
-  ets_array <- c(as.matrix(
-    ( list_ets$matr_ets %>% 
-        filter(n_tse <= max_t_from_imm/joint_pars$d_age))[,-(1:2)] ) )
+  ets_matrix <- as.matrix( ( list_ets$matr_ets %>% 
+        filter(n_tse <= max_t_from_imm/joint_pars$d_age))[,-(1:2)] )
+  ets_matrix[is.na(ets_matrix)] <- 0
+  ets_array <- c(ets_matrix)
+  
+  # print(paste0("dim ets:",paste0(dim(ets_matrix),collapse=" ")))
+  
   # some cells in the data are NA, these shld be removed
   valid_inds <- !is.na(ets_array) & c(matrix_model)!=0
   if (sum(valid_inds,na.rm = T)>0) {
@@ -2056,12 +2020,17 @@ fcn_calc_log_llh <- function(list_sol,
     LOG_LLH_VAL = NA 
   }
   
-  if (with(LLH_age_struct,LLH & calc)) {
+  if (all(is.na(LLH_age_struct))) { truthval_LLH_age <- F } else {
+          truthval_LLH_age <- with(LLH_age_struct,LLH & calc) }
+  if (truthval_LLH_age) {
     LLH_pop_age_struct <- dpois(
           x=round( (list_data$l_ONS_data$ons_2011_2021_eth_age %>% 
                   filter(ethn %in% new_params$sel_eth_group) )$value),
           lambda=c(t(list_sol$df_tot_pop)),log=T)
   } else { LLH_pop_age_struct <- 0 }
+  
+  # include sum totals as separate terms
+  # print(round(l_reshape_output$array_tot_incid))
   
   # print(sum(LOG_LLH_VAL)) #  print(LLH_preval_dbinom)
   return( sum(LOG_LLH_VAL) + LLH_preval_dbinom + sum(LLH_pop_age_struct) )
@@ -2351,6 +2320,7 @@ p <- df_plot %>%
 fcn_plot_time_trend_allcases <- function(
                                 list_par,
                                 list_singlerun,
+                                y_fixed=F,
                                 save_flag=F) {
 
   data_years <- unique(list_par$data$l_ets_plot_multi_cntr$India$df_ets_plot$year)
@@ -2370,7 +2340,7 @@ p <-  left_join(
     ) %>% # left_join end
   # mutate(ratio_modelist_par=simulated/data) %>%
 ggplot(aes(x=year)) + 
-  facet_wrap(~eth,scale="free_y") + 
+  facet_wrap(~eth,scale=ifelse(y_fixed,"fixed","free_y")) + 
   geom_line(aes(y=simulated)) + 
   geom_point(aes(y=data),color="red",alpha=1/2,size=3) + 
   geom_line(aes(y=data),color="red",linewidth=1/2,alpha=1/2,linetype="dashed") + 
@@ -2991,32 +2961,30 @@ subsah_afr_list <- c("Angola", "Benin", "Botswana", "Burkina Faso", "Burundi", "
 fcn_reshape_modeloutput_matrix <- function(model_output,
                                               param_list,
                                               row_inds) {
-  # ,epsilon=0
-  # message(paste0(dim(model_output),collapse = ","))
-  
+
   if (!is.null(dim(model_output))) {
   mm <-  model_output[row_inds,]
 
   # first n_age*t_max cols = Ls, 2nd block = Lf
-  # columns are: 1->36 age groups of given time since entry
-   # L_s -> convert to incidence
+  # columns are: 1 -> n_age age groups of given time since entry
+  # L_s -> convert to incidence
   
-  mm_incid <- (sweep(
+  mm_incid <- sweep(
     matrix(t( mm[,1:param_list$n_dim]),
           ncol=param_list$n_age,byrow=T),2,
           param_list$sigma_S,"*" ) +
     matrix(t( mm[,(1:(param_list$n_dim))+param_list$n_dim]), # L_f
-           ncol=param_list$n_age,byrow=T)*param_list$sigma_F) 
-  # + epsilon
+           ncol=param_list$n_age,byrow=T)*param_list$sigma_F
   
   colnames(mm_incid)=rownames(mm_incid)=c()
   
-  } else { mm_incid = NA}
-  return(mm_incid)
-}
-
-
+  # totals by year
+  mod_totals <- colSums(matrix(rowSums(mm_incid,na.rm=T),nrow=with(param_list,n_dim/n_age) ))
   
+  } else { mm_incid = NA}
+  
+  return(list(matr_incid=mm_incid,array_tot_incid=mod_totals))
+}
 
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -3709,13 +3677,14 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
                        list_fit_param$fit_par_caption)
     
   # nonlin flag
-  list_fit_param$fit_par_caption <- gsub("trend","",paste0(
-                        list_fit_param$fit_par_caption, "\n nonlin: ",
+  list_fit_param$fit_par_caption <- gsub("trend","",
+              paste0(   list_fit_param$fit_par_caption, "\n nonlin: ",
                         fcn_print_hier_list(list_pars$joint$nonlin_flag),
                         ifelse(is.null(joint_pars$eps_latent),"",
                           ifelse(joint_pars$eps_latent==0,"",
                               paste0(", eps: ",joint_pars$eps_latent) )), ", ",
-                        paste0("imm:",joint_pars$imm_flow_sim_start_yr) ))
+                        paste0("imm:",joint_pars$imm_flow_sim_start_yr,",",joint_pars$assumed_imm_flow) )
+              )
   
   filtered_string <- gsub("yr_rate_age_tse","",
                           gsub(",|-","_",
@@ -3724,7 +3693,8 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
                                   list_fit_param$fit_par_caption),
                                 ) ) )
   print(filtered_string)
-  list_fit_param$full_path <- paste0( c("output/inflow_progr_immigr/manual_fits/", filtered_string,"/"), 
+  list_fit_param$full_path <- paste0( 
+              c("output/inflow_progr_immigr/manual_fits/", filtered_string,"/"), 
                                     collapse="")
   list_fit_param$nonlin_flag <- joint_pars$nonlin_flag
   
@@ -4135,6 +4105,58 @@ fcn_CoB_prevalence_plot <- function(list_joint_fit_captions,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # RETIRED FUNCTIONS
+
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# append years 1950-1974 to inflow matrices
+
+# fcn_append_pre1975yrs_to_m_inflow_total_volumes <- function(
+#     cntr_spec_par, 
+#     joint_pars,
+#     assumed_imm_flow=NA) {
+#   
+#   if (!is.list(assumed_imm_flow)) { assumed_imm_flow <- joint_pars$assumed_imm_flow }
+#   
+#   if ( (!identical(lapply(cntr_spec_par, `[[`, "assumed_imm_flow"),
+#                    assumed_imm_flow)) | 
+#        any(unlist(lapply(lapply(cntr_spec_par, `[[`, "m_inflow_total_volumes"), nrow)) < 
+#            with(joint_pars,sim_end_yr-imm_flow_sim_start_yr)+1)
+#   ) {
+#     
+#     for (cntr_name in names(cntr_spec_par) ) {
+#       
+#       mat_inflow <- cntr_spec_par[[cntr_name]]$m_inflow_total_volumes
+#       if (nrow(mat_inflow) == with(joint_pars,sim_end_yr-imm_flow_sim_start_yr+1)) {
+#         print(paste0("inflow matrix already has years 1950-1974 imputed ", 
+#                      "but trend not consistent with global settings"))
+#         # mat_inflow <- mat_inflow[-(1:with(joint_pars,imm_data_start_year-imm_flow_sim_start_yr)),]
+#       } else {
+#         
+#         if (nrow(mat_inflow) == with(joint_pars,sim_end_yr-imm_data_start_year+1)) {
+#           mat_inflow <- rbind( matrix(NA,
+#                                       nrow=with(joint_pars,imm_data_start_year-imm_flow_sim_start_yr),
+#                                       ncol=ncol(mat_inflow)),
+#                                mat_inflow)} else { 
+#                                  print("number of rows incorrect, check")  }
+#       }
+#       
+#       print("appending years 1950-1974")
+#       cntr_spec_par[[cntr_name]]$m_inflow_total_volumes <- fcn_linear_interp_matrix(
+#         mat=mat_inflow,
+#         n=with(joint_pars,imm_data_start_year-imm_flow_sim_start_yr+1),
+#         type=assumed_imm_flow[[cntr_name]] )
+#       # name
+#       cntr_spec_par[[cntr_name]]$assumed_imm_flow <- assumed_imm_flow[[cntr_name]]
+#     }
+#     
+#   } else {
+#     print("inflow matrix already has years 1950-1974 imputed, consistent with global setting")
+#   }
+#   
+#   cntr_spec_par
+#   
+# }
 
 
 # name for file to store mcmc results --------------------------

@@ -32,7 +32,7 @@ load(file="inflow_progr_immigr/l_params.Rdata")
 source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 
 # check inflow type
-map_chr(l_params$cntr_spec, pluck, "assumed_imm_flow")
+l_params$joint$assumed_imm_flow
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
@@ -47,13 +47,13 @@ l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 # l_mcmc_loop <- list()
 
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
-    niter=200,
-    type=c("manual","last_mcmc")[2],
+    niter=1e3,
+    type=c("manual","last_mcmc")[1],
     df_mcmc = if (exists("l_mcmc_loop")) {
                   tail(l_mcmc_loop$df_mcmc_params,200)} else {NA},
     prior_means=c( 0.32, 0.3, 0.14,
-                c(0.0017,0.0016,0.0027,0.0017), # FOI_UK
-                c(0.0016,0.0016, 0.0011,0.0023)*3, # FOI_CoB
+                c(2,2,2,2)/1e4, # FOI_UK
+                c(2,2,2,2)/1e3, # FOI_CoB
                 c(2005,0.01), # uk_trend
                 c(1990,0.05) # cob_trend
                 ), 

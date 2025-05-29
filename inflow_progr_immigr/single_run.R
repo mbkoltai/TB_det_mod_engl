@@ -17,13 +17,13 @@ if (F) {
 l_singlerun <- fcn_add_caption_l_fit_param(
   list_pars = l_params,
   list_fit_param = create_named_param_list(
-    single_val_pars = c("p_F"=0.39,"sigma_F"=0.16,
+    single_val_pars = c("p_F"=0.3,"sigma_F"=0.28,
       "slowprogr_baseval"=1e-4,"slow_progr_expdep"=0.16,
       "k_recov"=1/2, "k_TB_death"=0 ), 
-    foi_uk = c(5.6,4.9,1,5.2)/1e4,
-    foi_cob = c(8.8,10,5.5,13)/1e4,
-    uk_trend = c(2015,0.0087), 
-    cob_trend = c(1995,0.058)   )
+    foi_uk = c(17,19,18,15)/1e4,
+    foi_cob = c(12,12,7,14)/1e4,
+    uk_trend = c(1997,0.025), 
+    cob_trend = c(1994,0.095)   )
   )
 }
 
@@ -59,21 +59,20 @@ unlist(lapply(l_singlerun$l_incid_age_tfrom_imm, `[[`, "LLH")) %>% sum()
 # TSE or age-groups separately, dynamics by year
 
 if (T) {
-  lapply(1:4, function(x)
+  lapply(list(1:4,3)[[2]], function(x)
     fcn_plot_tse_age_year_sel_eth(
         list_par = l_params,
         sel_eth = l_params$joint$cntr_names[x],
         list_singlerun = l_singlerun, 
-        y_scale_val="fixed",
+        # y_scale_val="fixed",
         sel_yrs = seq(2006,2018,2),
-        save_flag=T )
-    )
+        save_flag=F)   )
 }
 
 if (F) {
 # TREND of ALL cases (sim vs ETS)
 fcn_plot_time_trend_allcases(
-  list_par=l_params,
+  list_par=l_params, y_fixed=T,
   list_singlerun=l_singlerun,
   save_flag=F)
 }
@@ -85,7 +84,7 @@ if (F) {
     sel_var=c("n_tse","age")[1],
     sel_yrs = c(2006:2011, seq.default(2012,2018,2)),
     list_single_run=l_singlerun,
-    y_scale = "fixed", # plot_pars=list(alpha=1/3,size=1.5),
+    # y_scale = "fixed", # plot_pars=list(alpha=1/3,size=1.5),
     list_params=l_params,
     save_flag=F)
 }
@@ -97,16 +96,16 @@ fcn_plot_dyn_panels_age_tse_years(
     list_single_run=l_singlerun,
     list_params=l_params, y_scale="fixed",
     sel_var_plot_max=15,
-    save_flag=F)
+    save_flag=T)
 }
 
-
+# PREVALENCE
 if (F) {
   fcn_plot_cob_preval_dyn(
     list_par=l_params,
     list_single_run=l_singlerun,
     y_uplim_val=1/10,sel_years = c(2e3,2010,2018),
-    save_flag=F)
+    save_flag=T)
 }
 
 if (F) {
