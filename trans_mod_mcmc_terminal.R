@@ -191,18 +191,11 @@ l_params$joint$fixed_param_vals$k_recov_uk_scale <- command_arg_vals[["k_recov_u
 # from starting point of (England simul) 
 
 if ( any(grepl("assumed_imm_flow",names(command_arg_vals))) ) {
-infl_type <- c("grad","zero","same")
-  l_params$joint$assumed_imm_flow <- list(
-                        India=infl_type[command_arg_vals[["assumed_imm_flow_IND"]]],
-                        Pakistan=infl_type[command_arg_vals[["assumed_imm_flow_PAK"]]],
-                        Bangladesh=infl_type[command_arg_vals[["assumed_imm_flow_BGD"]]],
-                        Sub_Saharan_Africa=infl_type[command_arg_vals[["assumed_imm_flow_SSA"]]])
+  infl_type <- c("grad","zero","same")
+  l_params$joint$assumed_imm_flow <- infl_type[command_arg_vals[["assumed_imm_flow_IND"]] ]
 
-l_params$cntr_spec <- fcn_append_pre1975yrs_to_m_inflow_total_volumes(
-    cntr_spec_par = l_params$cntr_spec,
-    joint_pars = l_params$joint)
-# l_params$joint$assumed_imm_flow <- lapply(l_params$cntr_spec, `[[`, "assumed_imm_flow")
-}
+} else {
+  l_params$joint$assumed_imm_flow <- "gradual" }
 
 if ( any(grepl("LLH_age_struct",names(command_arg_vals))) ) {
 l_params$joint$LLH_age_struct <- list("calc"=command_arg_vals[["LLH_age_struct_calc"]],
