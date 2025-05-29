@@ -63,13 +63,14 @@ l_singlerun_params$l_incid_age_tfrom_imm <- fcn_calc_joint_params_all_groups(
   LLH_age_struct=list(calc=F,LLH=F))
 toc()
 
-### ### ### ### ### ### ### ### ### ### ### ### 
+########################## ########################## ##########################
 # run with and without FoI in the UK
+if (F) {
 l_singlerun_params$l_comp <- fcn_simul_comp_uk_foi(
                                 joint_pars=l_params$joint, 
                                 list_cntr_spec=l_params$cntr_spec,
                                 list_single_run=l_singlerun_params)
-
+}
 ########################## ########################## ##########################
 ########################## ########################## ##########################
 

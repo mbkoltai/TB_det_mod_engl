@@ -17,13 +17,13 @@ if (F) {
 l_singlerun <- fcn_add_caption_l_fit_param(
   list_pars = l_params,
   list_fit_param = create_named_param_list(
-    single_val_pars = c("p_F"=0.379,"sigma_F"=0.22,
-      "slowprogr_baseval"=1e-4,"slow_progr_expdep"=0.125,
+    single_val_pars = c("p_F"=0.39,"sigma_F"=0.16,
+      "slowprogr_baseval"=1e-4,"slow_progr_expdep"=0.16,
       "k_recov"=1/2, "k_TB_death"=0 ), 
-    foi_uk = c(11.9,22.2,28.2,15.5)/1e4,
-    foi_cob = c(22,23.4,15.7,33.8)/1e4, 
-    uk_trend = c(1998.78,0.11), 
-    cob_trend = c(1979.5,0.0556)   )
+    foi_uk = c(5.6,4.9,1,5.2)/1e4,
+    foi_cob = c(8.8,10,5.5,13)/1e4,
+    uk_trend = c(2015,0.0087), 
+    cob_trend = c(1995,0.058)   )
   )
 }
 

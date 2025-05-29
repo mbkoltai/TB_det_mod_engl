@@ -65,7 +65,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     upper_lim_pars = c( "p_F"=1, "sigma_F"=1,
         "slow_progr_expdep"=min(with(l_params$joint,log(3/fixed_param_vals$slowprogr_baseval)/n_age),1/2), #
         "foi_cob"=7/1e3, "foi_uk"=6/1e3,
-        "uk_trend.yr"=2018L, "uk_trend.coeff"=2, 
+        "uk_trend.yr"=2018L, "uk_trend.coeff"=2,
         "cob_trend.yr"=2018L, "cob_trend.coeff"=2),
     l_step_size=list(sd_scale=1, rel_step_size_scalar=3/1e3),
     # COVAR matrix

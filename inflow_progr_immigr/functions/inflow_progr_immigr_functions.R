@@ -1845,7 +1845,7 @@ list_param$cntr_spec <- fcn_assign_backgr_em_rates( list_pars = list_param )
   # stop_yr=list("India"=2018,"Pakistan"=2014,"Bangladesh"=2014,"Sub_Saharan_Africa"=2014), 
   # max_n_tse=1,start_age_gr = 1,
   # em_rate_vals=c("India"=0,"Pakistan"=0,"Bangladesh"=0,"Sub_Saharan_Africa"=0)
-}
+} else {print("backgr emigr rate OK")}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # ETS data shld be in line w/ model settings
@@ -1854,7 +1854,7 @@ if ( max(list_param$data$l_ets_plot_multi_cntr$India$matr_ets$n_tse) !=
      with(list_param$joint,(sim_end_yr-imm_flow_sim_start_yr)/d_age) ) {
   print("rebuild ETS data matrices")
   list_param$data$l_ets_plot_multi_cntr <- fcn_create_ets_data_struct(joint_pars = list_param$joint)
-}
+} else {print("ETS data dimension OK")}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ## Emigration matrices - check dimension
@@ -1867,11 +1867,11 @@ list_param$cntr_spec <- fcn_create_emigr_matrs(
                        list_cntr_spec_par = list_param$cntr_spec,
                        list_data = list_param$data,
                        joint_params = list_param$joint)
-}
+} else {print("emigr matrices dimension OK")}
 
 return(list_param)
   
-  }
+}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # assign values and create named fitting param vector -----------------
