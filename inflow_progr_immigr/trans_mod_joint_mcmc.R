@@ -51,7 +51,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     type=c("manual","last_mcmc")[2],
     df_mcmc = if (exists("l_mcmc_loop")) {
                   tail(l_mcmc_loop$df_mcmc_params,200)} else {NA},
-    prior_means=c( 0.33, 0.15, 0.07,
+    prior_means=c( 0.33, 0.3, 0.05,
                 c(7,5,3,3.5)/1e4, # FOI_UK
                 c(5,5,4,9)/1e4, # FOI_CoB
                 c(2010,0.02), # uk_trend
@@ -135,7 +135,7 @@ if (F){
 plot(l_mcmc_loop$df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 150 # ; dev.off() # round(0.2*nrow(l_mcmc_loop$df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 120 # ; dev.off() # round(0.2*nrow(l_mcmc_loop$df_mcmc_params))
 with(l_mcmc_loop, plot( (n_burn_in+1):nrow(l_mcmc_loop$df_mcmc_params),
       l_mcmc_loop$df_mcmc_params[-(1:n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5))
