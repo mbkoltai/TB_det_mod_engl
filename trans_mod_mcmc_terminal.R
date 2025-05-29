@@ -192,10 +192,9 @@ l_params$joint$fixed_param_vals$k_recov_uk_scale <- command_arg_vals[["k_recov_u
 
 if ( any(grepl("assumed_imm_flow",names(command_arg_vals))) ) {
   infl_type <- c("grad","zero","same")
-  l_params$joint$assumed_imm_flow <- infl_type[command_arg_vals[["assumed_imm_flow_IND"]] ]
+  l_params$joint$assumed_imm_flow <- infl_type[command_arg_vals[["assumed_imm_flow"]] ]
 
-} else {
-  l_params$joint$assumed_imm_flow <- "gradual" }
+} # else { l_params$joint$assumed_imm_flow <- "gradual" }
 
 if ( any(grepl("LLH_age_struct",names(command_arg_vals))) ) {
 l_params$joint$LLH_age_struct <- list("calc"=command_arg_vals[["LLH_age_struct_calc"]],
