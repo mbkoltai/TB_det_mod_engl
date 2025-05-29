@@ -17,13 +17,13 @@ if (F) {
 l_singlerun <- fcn_add_caption_l_fit_param(
   list_pars = l_params,
   list_fit_param = create_named_param_list(
-    single_val_pars = c("p_F"=0.3,"sigma_F"=0.28,
-      "slowprogr_baseval"=1e-4,"slow_progr_expdep"=0.16,
+    single_val_pars = c("p_F"=0.6,"sigma_F"=0.55,
+      "slowprogr_baseval"=1e-4,"slow_progr_expdep"=0.105,
       "k_recov"=1/2, "k_TB_death"=0 ), 
-    foi_uk = c(17,19,18,15)/1e4,
-    foi_cob = c(12,12,7,14)/1e4,
-    uk_trend = c(1997,0.025), 
-    cob_trend = c(1994,0.095)   )
+    foi_uk = c(4.8,4.2,2.5,4.3)/1e4,
+    foi_cob = c(6.4,7,5,10)/1e4,
+    uk_trend = c(2010.7,0.12), 
+    cob_trend = c(2005,0.15)   )
   )
 }
 
@@ -74,7 +74,7 @@ if (F) {
 fcn_plot_time_trend_allcases(
   list_par=l_params, # y_fixed=T,
   list_singlerun=l_singlerun,
-  save_flag=T)
+  save_flag=F)
 }
 
 if (F) {
@@ -104,7 +104,7 @@ if (F) {
   fcn_plot_cob_preval_dyn(
     list_par=l_params,
     list_single_run=l_singlerun,
-    y_uplim_val=1/10,sel_years=c(2e3,2010,2018),
+    y_uplim_val=0.02,sel_years=c(2e3,2010,2018),
     save_flag=T)
 }
 
