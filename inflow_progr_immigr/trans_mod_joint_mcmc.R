@@ -48,14 +48,14 @@ l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     niter=1e3,
-    type=c("manual","last_mcmc")[1],
+    type=c("manual","last_mcmc")[2],
     df_mcmc = if (exists("l_mcmc_loop")) {
                   tail(l_mcmc_loop$df_mcmc_params,200)} else {NA},
-    prior_means=c( 0.32, 0.3, 0.14,
-                c(2,2,2,2)/1e4, # FOI_UK
-                c(2,2,2,2)/1e3, # FOI_CoB
-                c(2005,0.01), # uk_trend
-                c(1990,0.05) # cob_trend
+    prior_means=c( 0.33, 0.15, 0.07,
+                c(7,5,3,3.5)/1e4, # FOI_UK
+                c(5,5,4,9)/1e4, # FOI_CoB
+                c(2010,0.02), # uk_trend
+                c(1984,0.02) # cob_trend
                 ), 
     joint_params = l_params$joint,
     folder_path = "output/inflow_progr_immigr/mcmc/", # transmission_model/joint_fits/
@@ -135,7 +135,7 @@ if (F){
 plot(l_mcmc_loop$df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 6500 # ; dev.off() # round(0.2*nrow(l_mcmc_loop$df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 150 # ; dev.off() # round(0.2*nrow(l_mcmc_loop$df_mcmc_params))
 with(l_mcmc_loop, plot( (n_burn_in+1):nrow(l_mcmc_loop$df_mcmc_params),
       l_mcmc_loop$df_mcmc_params[-(1:n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5))
