@@ -494,11 +494,11 @@ ggplot(aes(x=year,y=value,group=name,fill=name)) + #
 
 l_params$data$preentry_cxr_2005_2019 <- with(list(
   preentry_cxr_2005_2019=read_csv(
-    "data/Tuberculosis-in-England-reports/preentry_screening_reports_extract.csv")),
+    "data/Tuberculosis-in-England-reports/preentry_screening_reports_extract.csv") ),
 bind_rows(
 preentry_cxr_2005_2019 %>% 
   filter(year %in% "2005-2013") %>%
-  slice(rep(1, length(2005:2013))) %>%
+  slice(rep(1,length(2005:2013))) %>%
   mutate(across(where(is.numeric), ~ ./length(2005:2013) ),
          rate_per_100k=1e5*n_TB_posit/n_applicants,
          year=2005:2013),
