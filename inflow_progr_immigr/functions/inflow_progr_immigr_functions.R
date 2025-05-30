@@ -842,13 +842,16 @@ fcn_set_l_mcmc_all_param <- function(niter,
                                 l_adapt, # use_trunc_distrib,
                                 upper_lim_pars=NA,
                                 lower_lim_pars=NA,
-                                fit_param_names=NA,
+                                fit_pars_name_dim=NA,
                                 unif_distr_max=NA,
                                 covar_names=c(
                                   "covar_use_flag","covar_start",
                                   "covar_def_weight", 
                                   "covar_matr_def","use_trunc_distrib",
                                   "min_eig_val") ) {
+  
+  if (all(is.na(cntr_names))) { cntr_names <- joint_params$cntr_names }
+  # print(cntr_names)
   
   if (grepl("last|mcmc",type) & is.data.frame(df_mcmc)) {
       l_prior_means <- fcn_array_to_nested_list(colMeans(
@@ -861,31 +864,35 @@ fcn_set_l_mcmc_all_param <- function(niter,
               switching to manual assignment") }
     
     # means
-    if (all(is.na(fit_param_names))) { fit_param_names <- joint_params$fit_param_names  }
+    if (all(is.na(fit_pars_name_dim))) { 
+      fit_pars_name_dim <- joint_params$fit_pars_name_dim
+      # fit_param_names <- names(joint_params$fit_pars_name_dim)
+      }
+    
     prior_means <- fcn_named_param_vect(
                         vals = prior_means, 
-                        fit_param_names=fit_param_names )
+                        fit_pars_name_dim=fit_pars_name_dim )
     
-    uk_trend_vals <- if (sum(grepl("uk_trend",names(prior_means)))==0) {NULL} else {
-      as.numeric(prior_means[grepl("uk_trend",names(prior_means))]) }
-    cob_trend_vals <- if (sum(grepl("cob_trend",names(prior_means)))==0) {NULL} else {
-      as.numeric(prior_means[grepl("cob_trend",names(prior_means) )]) }
+    # print(prior_means)
     
     l_prior_means <- create_named_param_list(
-    single_val_pars = prior_means[grep("foi|trend",names(prior_means),invert=T)], 
-    foi_uk = as.numeric(prior_means[grep("foi_uk",names(prior_means))]), 
-    foi_cob = as.numeric(prior_means[grep("foi_cob",names(prior_means))]), 
-    uk_trend = uk_trend_vals,
-    cob_trend = cob_trend_vals )
+      joint_params=joint_params,
+      single_val_pars = prior_means[grep("foi",names(prior_means),invert=T)], 
+      foi_cob = as.numeric(prior_means[grep("foi_cob",names(prior_means))]),
+      foi_uk = as.numeric(prior_means[grep("foi_uk",names(prior_means))])
+      # uk_trend = uk_trend_vals,
+      # cob_trend = cob_trend_vals 
+      )
     
   }
   
   # create basic struct of list
-  list_mcmc_loop <- fcn_create_l_mcmc(fit_param_names=fit_param_names, 
+  list_mcmc_loop <- fcn_create_l_mcmc(fit_param_names=names(fit_pars_name_dim), 
                                       folder_path=folder_path, # foi_sel_opt=foi_sel_opt,
                                       CoB_model_type = CoB_model_type,
                                       cntr_names = cntr_names, # names(l_cntr_spec_params),
                                       list_prior_means = l_prior_means )
+  
   
   list_mcmc_loop$priors[c("param_lower_lims","param_upper_lims")] <- fcn_set_par_lims( 
                                      l_prior_means=unlist(l_prior_means),
@@ -895,7 +902,7 @@ fcn_set_l_mcmc_all_param <- function(niter,
   df_mcmc_input_for_stepsize <- if (grepl("man",type) | !is.data.frame(df_mcmc)) {
                                     NA } else { 
                                       df_mcmc %>% 
-                                        select(contains(fit_param_names)) 
+                                        select(contains(names(fit_pars_name_dim))) 
                                               }
   
   step_size_val <- fcn_calc_mcmc_sd(step_opt=type,
@@ -914,7 +921,7 @@ fcn_set_l_mcmc_all_param <- function(niter,
   # covariance matrix from previous run
   if (grepl("last|mcmc",type))  {
           list_mcmc_loop$covar_matr_def <- cov((df_mcmc %>% # log
-            select(contains(fit_param_names))))
+            select(contains(names(fit_pars_name_dim)))))
     }
   
   # col names of dataframe
@@ -1842,17 +1849,21 @@ return(list_param)
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # assign values and create named fitting param vector -----------------
 
-fcn_named_param_vect <- function(vals, fit_param_names) {
+fcn_named_param_vect <- function(vals,
+                                 fit_pars_name_dim) {
 
+  fit_param_names <- names(fit_pars_name_dim)
+  
   setNames( vals, 
-    unlist(lapply(fit_param_names,
-              function(x) {
-                if (grepl("foi_cob|foi_uk", x)) {
-                  rep(x, 4)
-                } else if (grepl("trend", x)) {
-                  rep(x, 2)
-                } else { x }
-              }))
+    unlist(lapply(fit_param_names, function(x)
+            rep(x, fit_pars_name_dim[x])
+              # function(x) {
+              #   if (grepl("foi_cob|foi_uk", x)) {
+              #     rep(x, fit_pars_name_dim[x])
+              #   } # else if (grepl("trend", x)) { rep(x, 2) } 
+              #   else { x }
+              # } 
+      ))
     )
   
   }
@@ -1885,7 +1896,7 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
     joint_params$fixed_param_vals[common_pars] <- fit_params[common_pars]
   }
     
-  fit_params <- c(fit_params[joint_params$fit_param_names],
+  fit_params <- c(fit_params[names(joint_params$fit_pars_name_dim)],
                   joint_params$fixed_param_vals) 
   # RUN
   list_incid_age_tfrom_imm <- list()
@@ -3490,29 +3501,32 @@ fcn_assign_single_paramvect_from_mcmc <- function(datafr_mcmc,
 # create list of parameters from a numeric array and names ------------------
 
 create_named_param_list <- function(single_val_pars,
+  joint_params,
   foi_uk,
   foi_cob,
-  uk_trend=NULL,
-  cob_trend=NULL,
+  # uk_trend=NULL,
+  # cob_trend=NULL,
   cntr_names=NA,
   trend_par_names=NA) {
   
-  if (is.na(cntr_names)) {cntr_names <- c("India", "Pakistan", "Bangladesh","Sub_Saharan_Africa")}
+  if (is.na(cntr_names)) {cntr_names <- joint_params$cntr_names }
   if (is.null(names(foi_cob))) { names(foi_cob) <- cntr_names }
   if (is.null(names(foi_uk))) { names(foi_uk) <- cntr_names }
-  if (is.na(trend_par_names)) {trend_par_names <- c("yr","coeff")}
-  if (!is.null(uk_trend)) { 
-    uk_trend <- as.list(uk_trend)
-    if (is.null(names(uk_trend))) { names(uk_trend) <- trend_par_names }  }
-  if (!is.null(cob_trend)) { 
-    cob_trend <- as.list(cob_trend)
-    if (is.null(names(cob_trend))) { names(cob_trend) <- trend_par_names }  } 
+  # if (is.na(trend_par_names)) {trend_par_names <- c("yr","coeff")}
+  # if (!is.null(uk_trend)) { 
+  #   uk_trend <- as.list(uk_trend)
+  #   if (is.null(names(uk_trend))) { names(uk_trend) <- trend_par_names }  }
+  # if (!is.null(cob_trend)) { 
+  #   cob_trend <- as.list(cob_trend)
+  #   if (is.null(names(cob_trend))) { names(cob_trend) <- trend_par_names }  } 
   
-compact(c(as.list(single_val_pars),
-        list("foi_uk"=as.list(foi_uk)),
-        list("foi_cob"=as.list(foi_cob) ),
-        list("uk_trend"=uk_trend),
-        list("cob_trend"=cob_trend) ) )
+compact(
+  c(as.list(single_val_pars),
+  list("foi_cob"=as.list(foi_cob) ),
+  list("foi_uk"=as.list(foi_uk))
+        # list("uk_trend"=uk_trend),
+        # list("cob_trend"=cob_trend) 
+  ) )
 
 }
 
@@ -3879,7 +3893,8 @@ fcn_joint_fit_caption_df_llh <- function(
 
   l_joint_fit <- list()
   list_fit_params_caption <- list_fit_params[
-    grep(pattern="foi_cob|foi_uk",x=joint_params$fit_param_names,value=T,invert=T)]
+    grep(pattern="foi_cob|foi_uk",
+      x=names(joint_params$fit_pars_name_dim),value=T,invert=T)]
   # 
   
   l_joint_fit$caption_str <- paste0( 
