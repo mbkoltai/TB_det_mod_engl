@@ -100,13 +100,13 @@ init_guess = c(    "p_F"=command_arg_vals[["p_F"]], # 0.23
                     # uk_trend
                     "uk_trend_yr"=ifelse(any(grepl("uk_trend_yr",names(command_arg_vals))),
                                         command_arg_vals[["uk_trend_yr"]], NA), 
-                    "uk_trend_coef"=ifelse(any(grepl("uk_trend_coef",names(command_arg_vals))),
-                                        command_arg_vals[["uk_trend_coef"]],NA),
+                    "uk_trend_coef"=ifelse(any(grepl("uk_trend_coeff",names(command_arg_vals))),
+                                        command_arg_vals[["uk_trend_coeff"]],NA),
                     # cob_trend
                     "cob_trend_yr"=ifelse(any(grepl("cob_trend_yr",names(command_arg_vals))),
                                         command_arg_vals[["cob_trend_yr"]],NA),
-                    "cob_trend_coef"=ifelse(any(grepl("cob_trend_coef",names(command_arg_vals))),
-                                        command_arg_vals[["cob_trend_coef"]],NA) 
+                    "cob_trend_coef"=ifelse(any(grepl("cob_trend_coeff",names(command_arg_vals))),
+                                        command_arg_vals[["cob_trend_coeff"]],NA) 
                     )
 
 init_guess <- init_guess[!is.na(init_guess)]
