@@ -221,10 +221,10 @@ l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 ### PRINT
 print("fixed_param_vals: "); print(l_params$joint$fixed_param_vals)
 
-print("fit_param_names: "); print(l_params$joint$fit_param_names)
+print("fit_param_names: "); print(names(l_params$joint$fit_pars_name_dim))
 
 print("fit param init values:")
-print(init_guess[grep(paste0(c(l_params$joint$fit_param_names),collapse="|"),
+print(init_guess[grep(paste0(c(names(l_params$joint$fit_pars_name_dim)),collapse="|"),
                       names(init_guess),value=T)])
 
 print("immigration flow start yr in model:")
@@ -273,7 +273,7 @@ l_params$joint$vect_infness <- with(list(
 
 # START MCMC
 if (T) {
-  init_guess_means <- init_guess[grep(paste0(c(l_params$joint$fit_param_names),collapse="|"),
+  init_guess_means <- init_guess[grep(paste0(c(names(l_params$joint$fit_pars_name_dim)),collapse="|"),
                       names(init_guess),value=T)]
   print("prior means:")
   print(init_guess_means)
