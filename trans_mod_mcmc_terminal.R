@@ -278,6 +278,29 @@ if (T) {
   print("prior means:")
   print(init_guess_means)
   
+  # lower lim par vals
+  if (any(grepl("trend_yr|trend_coef",names(command_arg_vals)))) {
+  lower_lim_vals <- c("uk_trend.yr"=1950,
+                     "uk_trend.coeff"=-2,
+                     "cob_trend.yr"=1950,
+                      "cob_trend.coeff"=-2) } else {
+  lower_lim_vals <- NA }
+  
+  # upper lim par vals
+  upper_lim_vals <- c(
+      "p_F"=command_arg_vals[["p_F_uplim"]],
+      "sigma_F"=command_arg_vals[["sigma_F_uplim"]],
+      "slow_progr_expdep"=min(with(l_params$joint,log(3/fixed_param_vals$slowprogr_baseval)/n_age),1/2),
+      "foi_cob"=command_arg_vals[["foi_cob_uplim"]], # 70/1e4
+		  "foi_uk"=command_arg_vals[["foi_uk_uplim"]], # 30/1e4
+      "uk_trend.yr"=2018L, 
+		  "uk_trend.coeff"=2, 
+      "cob_trend.yr"=2018L, 
+		  "cob_trend.coeff"=2)
+  if (!any(grepl("trend",names(command_arg_vals)))) {
+  upper_lim_vals <- upper_lim_vals[!grepl("trend",names(upper_lim_vals))]
+    }
+  
 # set up all MCMC params
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     niter=command_arg_vals[["niter"]],
@@ -287,20 +310,8 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     joint_params = l_params$joint,
     folder_path = "output/inflow_progr_immigr/mcmc/",
     cntr_names = names(l_params$cntr_spec),
-    lower_lim_pars=c("uk_trend.yr"=1950,
-                     "uk_trend.coeff"=-2,
-                     "cob_trend.yr"=1950,
-                      "cob_trend.coeff"=-2),
-    upper_lim_pars=c(
-      "p_F"=command_arg_vals[["p_F_uplim"]],
-      "sigma_F"=command_arg_vals[["sigma_F_uplim"]],
-      "slow_progr_expdep"=min(with(l_params$joint,log(3/fixed_param_vals$slowprogr_baseval)/n_age),1/2),
-      "foi_cob"=command_arg_vals[["foi_cob_uplim"]], # 70/1e4
-		  "foi_uk"=command_arg_vals[["foi_uk_uplim"]], # 30/1e4
-      "uk_trend.yr"=2018L, 
-		  "uk_trend.coeff"=2, 
-      "cob_trend.yr"=2018L, 
-		  "cob_trend.coeff"=2),
+    lower_lim_pars=lower_lim_vals,
+    upper_lim_pars=upper_lim_vals,
     l_step_size=list(sd_scale=1,
                      rel_step_size_scalar=command_arg_vals[["rel_step_size"]]),
     # COVAR matrix settings

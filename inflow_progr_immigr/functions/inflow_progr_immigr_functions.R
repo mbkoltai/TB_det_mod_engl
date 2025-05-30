@@ -840,8 +840,9 @@ fcn_set_l_mcmc_all_param <- function(niter,
                                 l_step_size, 
                                 l_covar,
                                 l_adapt, # use_trunc_distrib,
-                                upper_lim_pars,
-                                lower_lim_pars,
+                                upper_lim_pars=NA,
+                                lower_lim_pars=NA,
+                                fit_param_names=NA,
                                 unif_distr_max=NA,
                                 covar_names=c(
                                   "covar_use_flag","covar_start",
@@ -860,9 +861,10 @@ fcn_set_l_mcmc_all_param <- function(niter,
               switching to manual assignment") }
     
     # means
+    if (all(is.na(fit_param_names))) { fit_param_names <- joint_params$fit_param_names  }
     prior_means <- fcn_named_param_vect(
                         vals = prior_means, 
-                        fit_param_names=joint_params$fit_param_names )
+                        fit_param_names=fit_param_names )
     
     uk_trend_vals <- if (sum(grepl("uk_trend",names(prior_means)))==0) {NULL} else {
       as.numeric(prior_means[grepl("uk_trend",names(prior_means))]) }
@@ -879,7 +881,7 @@ fcn_set_l_mcmc_all_param <- function(niter,
   }
   
   # create basic struct of list
-  list_mcmc_loop <- fcn_create_l_mcmc(fit_param_names=joint_params$fit_param_names, 
+  list_mcmc_loop <- fcn_create_l_mcmc(fit_param_names=fit_param_names, 
                                       folder_path=folder_path, # foi_sel_opt=foi_sel_opt,
                                       CoB_model_type = CoB_model_type,
                                       cntr_names = cntr_names, # names(l_cntr_spec_params),
@@ -892,7 +894,8 @@ fcn_set_l_mcmc_all_param <- function(niter,
   
   df_mcmc_input_for_stepsize <- if (grepl("man",type) | !is.data.frame(df_mcmc)) {
                                     NA } else { 
-                                      df_mcmc %>% select(contains(joint_params$fit_param_names)) 
+                                      df_mcmc %>% 
+                                        select(contains(fit_param_names)) 
                                               }
   
   step_size_val <- fcn_calc_mcmc_sd(step_opt=type,
@@ -911,7 +914,7 @@ fcn_set_l_mcmc_all_param <- function(niter,
   # covariance matrix from previous run
   if (grepl("last|mcmc",type))  {
           list_mcmc_loop$covar_matr_def <- cov((df_mcmc %>% # log
-            select(contains(joint_params$fit_param_names))))
+            select(contains(fit_param_names))))
     }
   
   # col names of dataframe
@@ -1020,18 +1023,22 @@ fcn_set_par_lims <- function(l_prior_means,
   l$param_lower_lims <- unlist(l_prior_means)*0
   l$param_upper_lims <- unlist(l_prior_means)*Inf
   
+  if (length(lower_lim_pars)>0 & !all(is.na(lower_lim_pars)) ) {
   for (k_par in 1:length(lower_lim_pars)) {
     if (any(grepl(names(lower_lim_pars)[k_par],names_out_pars))) {
     l$param_lower_lims[grepl(names(lower_lim_pars)[k_par],names_out_pars)] <- lower_lim_pars[k_par]
       }
   }
+  }
   
+  if (length(upper_lim_pars)>0 & !all(is.na(upper_lim_pars)) ) {
   for (k_par in 1:length(upper_lim_pars)) {
     if (any(grepl(names(upper_lim_pars)[k_par],names_out_pars))) {
     l$param_upper_lims[grepl(names(upper_lim_pars)[k_par],names_out_pars)] <- upper_lim_pars[k_par]
       }
   }
-    
+  }
+  
   return(l)
   
 }
