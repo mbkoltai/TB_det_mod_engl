@@ -58,7 +58,7 @@ unlist(lapply(l_singlerun$l_incid_age_tfrom_imm, `[[`, "LLH")) %>% sum()
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # TSE or age-groups separately, dynamics by year
 
-if (T) {
+if (F) {
   lapply(list(1:4,1)[[1]], function(x)
     fcn_plot_tse_age_year_sel_eth(
         list_par = l_params,
@@ -74,7 +74,7 @@ if (F) {
 fcn_plot_time_trend_allcases(
   list_par=l_params, # y_fixed=T,
   list_singlerun=l_singlerun,
-  save_flag=F)
+  save_flag=T)
 }
 
 if (F) {

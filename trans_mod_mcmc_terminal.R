@@ -98,12 +98,18 @@ init_guess = c(    "p_F"=command_arg_vals[["p_F"]], # 0.23
                     "foi_cob_Sub_Saharan_Africa"=command_arg_vals[["foi_SSA"]], # 0.25
                     #####
                     # uk_trend
-                    "uk_trend_yr"=command_arg_vals[["uk_trend_yr"]], 
-                    "uk_trend_coef"=command_arg_vals[["uk_trend_coef"]], 
+                    "uk_trend_yr"=ifelse(any(grepl("uk_trend_yr",names(command_arg_vals))),
+                                        command_arg_vals[["uk_trend_yr"]], NA), 
+                    "uk_trend_coef"=ifelse(any(grepl("uk_trend_coef",names(command_arg_vals))),
+                                        command_arg_vals[["uk_trend_coef"]],NA),
                     # cob_trend
-                    "cob_trend_yr"=command_arg_vals[["cob_trend_yr"]],
-                    "cob_trend_coef"=command_arg_vals[["cob_trend_coef"]] 
+                    "cob_trend_yr"=ifelse(any(grepl("cob_trend_yr",names(command_arg_vals))),
+                                        command_arg_vals[["cob_trend_yr"]],NA),
+                    "cob_trend_coef"=ifelse(any(grepl("cob_trend_coef",names(command_arg_vals))),
+                                        command_arg_vals[["cob_trend_coef"]],NA) 
                     )
+
+init_guess <- init_guess[!is.na(init_guess)]
 
 print("init_guess:")
 print(init_guess)
