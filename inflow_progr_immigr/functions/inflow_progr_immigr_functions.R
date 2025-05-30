@@ -1858,17 +1858,16 @@ fcn_named_param_vect <- function(vals,
   
   setNames( vals, 
     unlist(lapply(fit_param_names, function(x)
-            rep(x, fit_pars_name_dim[x])
-              # function(x) {
+            rep(x, fit_pars_name_dim[x]) ))
+    )
+  }
+
+                # function(x) {
               #   if (grepl("foi_cob|foi_uk", x)) {
               #     rep(x, fit_pars_name_dim[x])
               #   } # else if (grepl("trend", x)) { rep(x, 2) } 
               #   else { x }
-              # } 
-      ))
-    )
-  
-  }
+              # }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###

@@ -293,6 +293,7 @@ if (T) {
 		  "foi_uk"=command_arg_vals[["foi_uk_uplim"]], # 30/1e4
 		  "uk_trend_coeff"=2, 
 		  "cob_trend_coeff"=2)
+  
   if (!any(grepl("trend",names(command_arg_vals)))) {
   upper_lim_vals <- upper_lim_vals[!grepl("trend",names(upper_lim_vals))]
     }
