@@ -304,11 +304,14 @@ if (T) {
   print("lower_lim_vals:"); print(lower_lim_vals)
   print("upper_lim_vals:"); print(upper_lim_vals)
   
+  print("fit_param_names:"); print(fit_param_names)
+  
 # set up all MCMC params
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     niter=command_arg_vals[["niter"]],
     type=c("manual","last_mcmc")[command_arg_vals[["mcmc_type"]] ],
     df_mcmc = NA,
+    fit_param_names = fit_param_names,
     prior_means=init_guess_means,
     joint_params = l_params$joint,
     folder_path = "output/inflow_progr_immigr/mcmc/",
