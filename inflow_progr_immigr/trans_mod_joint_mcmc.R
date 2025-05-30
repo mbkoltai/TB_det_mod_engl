@@ -56,11 +56,11 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     folder_path = "output/inflow_progr_immigr/mcmc/", # transmission_model/joint_fits/
     # FITTING PARAMS
     # fit_param_names = names(l_params$joint$fit_pars_name_dim),
-    prior_means=c( 0.33, 0.3, 0.05,
-                c(5,5,4,9)/1e4, # FOI_CoB          
-                c(7,5,3,3.5)/1e4, # FOI_UK
-                0.02, # cob_trend
-                0.02 # uk_trend
+    prior_means=c( 0.77, 0.53, 0.14,
+                c(5.2,5.5,4,7)/1e4, # FOI_CoB          
+                c(3.3,2.9,1.7,2.8)/1e4, # FOI_UK
+                0.076, # cob_trend
+                0.14 # uk_trend
                 ), 
     lower_lim_pars = c("uk_trend_coeff"=-2, # "uk_trend.yr"=1950, 
                        "cob_trend_coeff"=-2), # "cob_trend.yr"=1950, 
@@ -71,7 +71,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
         "foi_uk"=0.01,
         "cob_trend_coeff"=2,
         "uk_trend_coeff"=2 ),
-    l_step_size=list(sd_scale=1, rel_step_size_scalar=0.01),
+    l_step_size=list(sd_scale=1, rel_step_size_scalar=1e-3),
     # COVAR matrix
     l_covar=list(covar_use_flag=T,
                  block_covar=F,
@@ -139,7 +139,7 @@ if (F){
 plot(l_mcmc_loop$df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 4650 # ; dev.off() # round(0.2*nrow(l_mcmc_loop$df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 500 # ; dev.off() # round(0.2*nrow(l_mcmc_loop$df_mcmc_params))
 with(l_mcmc_loop, plot( (n_burn_in+1):nrow(l_mcmc_loop$df_mcmc_params),
       l_mcmc_loop$df_mcmc_params[-(1:n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5))

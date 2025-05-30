@@ -852,6 +852,11 @@ fcn_set_l_mcmc_all_param <- function(niter,
   
   if (all(is.na(cntr_names))) { cntr_names <- joint_params$cntr_names }
   # print(cntr_names)
+  if (all(is.na(fit_pars_name_dim))) { 
+      fit_pars_name_dim <- joint_params$fit_pars_name_dim
+      # fit_param_names <- names(joint_params$fit_pars_name_dim)
+      }
+  
   
   if (grepl("last|mcmc",type) & is.data.frame(df_mcmc)) {
       l_prior_means <- fcn_array_to_nested_list(colMeans(
@@ -864,11 +869,6 @@ fcn_set_l_mcmc_all_param <- function(niter,
               switching to manual assignment") }
     
     # means
-    if (all(is.na(fit_pars_name_dim))) { 
-      fit_pars_name_dim <- joint_params$fit_pars_name_dim
-      # fit_param_names <- names(joint_params$fit_pars_name_dim)
-      }
-    
     prior_means <- fcn_named_param_vect(
                         vals = prior_means, 
                         fit_pars_name_dim=fit_pars_name_dim )
@@ -1130,10 +1130,12 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     # FOI trend
     # foi exp decay in CoBs
     foi_cob_exp_truthval=ifelse(is.null(fit_params$cob_trend),F,T),
-    foi_cob_exp_pars=fit_params$cob_trend,
+    foi_cob_exp_coef=fit_params$cob_trend_coeff,
+    foi_cob_exp_yr=fit_params$cob_trend_yr,
     # foi exp decay in UK
     foi_uk_exp_truthval=ifelse(is.null(fit_params$uk_trend),F,T),
-    foi_uk_exp_pars=fit_params$uk_trend,
+    foi_uk_exp_coef=fit_params$uk_trend_coeff,
+    foi_uk_exp_yr=fit_params$uk_trend_yr,
     # country-specific demogr/FOI params
     scaling_fact_initguess=joint_pars$scaling_fact_initguess,
     pop_struct_CoB_sim_start=list_cntr_spec_pars[[sel_eth]]$pop_struct_CoB_sim_start,
@@ -1333,13 +1335,13 @@ run_joint_alg_dde_model <- function(l_pop_params,
         
         if (foi_cob_exp_truthval) {
           t_yr <- as.numeric(agestr_data_start_yr+t_k*t_step_CoB)
-          if (t_yr<foi_cob_exp_pars$yr) {
+          if (t_yr<foi_cob_exp_yr) {
             foi_coeff <- 1
             # print("cob-foi decl, but not on YET")
           } else {
             # print(imm_flow_sim_start_yr+t_k*t_step_CoB)
             # print("cob-foi decl")
-            foi_coeff <- exp(-foi_cob_exp_pars$coeff*(t_yr-foi_cob_exp_pars$yr) )
+            foi_coeff <- exp(-foi_cob_exp_coef*(t_yr-foi_cob_exp_yr) )
           }
         } else {
             foi_coeff <- 1
@@ -1563,12 +1565,12 @@ run_joint_alg_dde_model <- function(l_pop_params,
       
       if (foi_uk_exp_truthval) {
         t_yr <- as.numeric(imm_flow_sim_start_yr+t_k*t_step_uk)
-	      if (t_yr<foi_uk_exp_pars$yr) {
+	      if (t_yr<foi_uk_exp_yr) {
             foi_coeff_uk <- 1 } else {
               # print("uk foi falling")
               # print(t_yr)
-            foi_coeff_uk <- exp(-foi_uk_exp_pars$coeff*(
-                          t_yr-foi_uk_exp_pars$yr))
+            foi_coeff_uk <- exp(-foi_uk_exp_coef*(
+                          t_yr-foi_uk_exp_yr))
           }
         } else {
             foi_coeff_uk <- 1
@@ -3056,26 +3058,31 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
     string_fixed_pars <- with(joint_par,gsub("r_baseval|_","",
                               lapply(grep("recov|death",names(fixed_param_vals),value=T,invert=T),
                                      function(x) paste0(x,fixed_param_vals[[x]]) )))
-
-  list_mcmc_loop$param_subfolder <- gsub("=","",gsub(":|\\[|\\]","",
-    gsub("\\[yr,rate,age,tse\\]|,{2,}", "", 
-      gsub("__","_",
-        with(joint_par,
-            paste0(
+    
+    
+    backgr_emigr_string <- ifelse(any(unlist(lapply(list_pars$cntr_spec, 
+                  function(x) {any(x$backgr_emig$rate>0) }))),
+                  gsub("[- .=]", "",fcn_backgr_emig_string(list_par=list_pars)),"")
+    
+    combined_string <- with(joint_par, paste0( c(
               subfold_name_pars, 
                  imm_scale_str,
                  string_fixed_pars,
-                ifelse(any(unlist(lapply(list_pars$cntr_spec, 
-                  function(x) {any(x$backgr_emig$rate>0) }))),
-                  gsub("[- .=]", "",fcn_backgr_emig_string(list_par=list_pars)),""),
+                  backgr_emigr_string,
                 "nonlin",fcn_print_hier_list(nonlin_flag),
                 # inflow pre-1975 type
-                "pre1975imm",joint_par$assumed_imm_flow,
+                "pre1975imm",assumed_imm_flow),
+                collapse="_"  ) )
+    
                 # epsilon inf rate
-                ifelse(is.null(joint_par$eps_latent),"",
-                        ifelse(eps_latent==0,"",paste0("eps",eps_latent) ) ),
-                collapse="_"  )
-                ) ) ) ) )
+                # ifelse(is.null(joint_par$eps_latent),"",
+                #         ifelse(eps_latent==0,"",paste0("eps",eps_latent) ) ),
+    
+    # print(combined_string)
+    
+  list_mcmc_loop$param_subfolder <- gsub("=","",gsub(":|\\[|\\]","",
+    gsub("\\[yr,rate,age,tse\\]|,{2,}", "", 
+      gsub("__","_", combined_string ) ) ) )
 
   # parameter caption
   fixed_par_names_string <- fcn_print_name_vals(
@@ -3325,20 +3332,6 @@ fcn_run_mcmc <- function(df_prev=NULL,
   
     # restruct as hierarch list
     l_int_mcmc$l_prop_distr <- fcn_array_to_nested_list(l_int_mcmc$proposedx)
-    # if (any(grepl("foi_cob|foi_uk",joint_params$fit_param_names))) {
-    # l_int_mcmc$l_prop_distr <- c(
-    #   l_int_mcmc$proposedx[setdiff(joint_params$fit_param_names, c("foi_cob","foi_uk"))],
-    #   list(foi_cob=as.list(l_int_mcmc$proposedx[grepl("foi_cob",names(l_int_mcmc$proposedx))])),
-    #   list(foi_uk=as.list(l_int_mcmc$proposedx[grepl("foi_uk",names(l_int_mcmc$proposedx))])) )
-    # 
-    # names(l_int_mcmc$l_prop_distr$foi_cob) <- gsub("foi_cob.","",names(l_int_mcmc$l_prop_distr$foi_cob))
-    # names(l_int_mcmc$l_prop_distr$foi_uk) <- gsub("foi_uk.","",names(l_int_mcmc$l_prop_distr$foi_uk))
-    # 
-    # } else {
-    #   l_int_mcmc$l_prop_distr <- l_int_mcmc$proposedx
-    # }
-    
-    # print(l_int_mcmc$proposedx)
     
     # SOLVE
     l_int_mcmc$l_incid_age_tfrom_imm <- fcn_calc_joint_params_all_groups(
@@ -3500,7 +3493,8 @@ fcn_assign_single_paramvect_from_mcmc <- function(datafr_mcmc,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # create list of parameters from a numeric array and names ------------------
 
-create_named_param_list <- function(single_val_pars,
+create_named_param_list <- function(
+  single_val_pars,
   joint_params,
   foi_uk,
   foi_cob,
@@ -3658,24 +3652,26 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
                                         list_pars) {
   
   joint_pars <- list_pars$joint
-  
   fit_params_unlist <- unlist(list_fit_param) # [joint_pars$all_adj_params])
   
   par_edit_names <- gsub("_","", 
     gsub("foi.cob.","cob_",gsub("foi.uk.","uk_", 
           fcn_shorten_geogr_names(names(fit_params_unlist)) )
                                    ) )
-    
+  
    list_fit_param$fit_par_caption <- paste0(
     paste0(par_edit_names,"=", fcn_signif_small_vals(fit_params_unlist,2) ), 
      collapse="_")
    
-   list_fit_param$fit_par_caption <- sub(
-     "_(uk[^_]*?)_", "\n\\1_", 
-     sub("_(cob[^_]*?)_", "\n\\1_", 
-        sub("_(uktrend[^_]*?)_", "\n\\1_",
-      list_fit_param$fit_par_caption,perl=T), perl=TRUE) )
-  
+   # print(list_fit_param$fit_par_caption)
+   
+   for (pattern in c("cobtrendyr","cobIND", "ukIND")) {
+      list_fit_param$fit_par_caption <- sub(pattern, 
+            paste0("\n", pattern), list_fit_param$fit_par_caption)
+    }
+   
+    # print(list_fit_param$fit_par_caption)
+   
    fixed_param_names <- gsub("_","",names(joint_pars$fixed_param_vals))
    list_fit_param$fit_par_caption <- gsub(
                 paste0(",",fixed_param_names[[1]]), paste0("\n",fixed_param_names[[1]]),
@@ -3703,18 +3699,19 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
   list_fit_param$fit_par_caption <- gsub("trend","",
               paste0(   list_fit_param$fit_par_caption, "\n nonlin: ",
                         fcn_print_hier_list(list_pars$joint$nonlin_flag),
-                        ifelse(is.null(joint_pars$eps_latent),"",
-                          ifelse(joint_pars$eps_latent==0,"",
-                              paste0(", eps: ",joint_pars$eps_latent) )), ", ",
-                        paste0("imm:",joint_pars$imm_flow_sim_start_yr,",",joint_pars$assumed_imm_flow) )
+                        # ifelse(is.null(joint_pars$eps_latent),"",
+                          # ifelse(joint_pars$eps_latent==0,"",
+                          #     paste0(", eps: ",joint_pars$eps_latent) )), ", ",
+                        paste0("imm:",joint_pars$imm_flow_sim_start_yr,",",
+                          joint_pars$assumed_imm_flow) )
               )
   
-  filtered_string <- gsub("yr_rate_age_tse","",
+  filtered_string <- gsub("__","_",gsub("yr_rate_age_tse","",
                           gsub(",|-","_",
                             gsub("=| |:|val|\\[yr_rate_age_tse\\]|\\[|\\]","",
                                 gsub("\n","_",
                                   list_fit_param$fit_par_caption),
-                                ) ) )
+                                ) ) ))
   print(filtered_string)
   list_fit_param$full_path <- paste0( 
               c("output/inflow_progr_immigr/manual_fits/", filtered_string,"/"), 
