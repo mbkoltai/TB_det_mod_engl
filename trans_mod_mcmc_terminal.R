@@ -301,6 +301,9 @@ if (T) {
   upper_lim_vals <- upper_lim_vals[!grepl("trend",names(upper_lim_vals))]
     }
   
+  print("lower_lim_vals:"); print(lower_lim_vals)
+  print("upper_lim_vals:"); print(upper_lim_vals)
+  
 # set up all MCMC params
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     niter=command_arg_vals[["niter"]],
