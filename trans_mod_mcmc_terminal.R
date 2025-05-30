@@ -223,8 +223,10 @@ print("fixed_param_vals: "); print(l_params$joint$fixed_param_vals)
 
 print("fit_param_names: "); print(names(l_params$joint$fit_pars_name_dim))
 
+print("init_guess:"); print(init_guess)
+
 print("fit param init values:")
-print(init_guess[grep(paste0(c(names(l_params$joint$fit_pars_name_dim)),collapse="|"),
+print(init_guess[grep(paste0(names(l_params$joint$fit_pars_name_dim),collapse="|"),
                       names(init_guess),value=T)])
 
 print("immigration flow start yr in model:")
