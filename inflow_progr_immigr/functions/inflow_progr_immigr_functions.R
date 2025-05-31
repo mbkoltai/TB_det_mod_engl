@@ -3240,8 +3240,9 @@ fcn_run_mcmc <- function(df_prev=NULL,
       l_int_mcmc$currentx = unlist(c(mcmc_dataframe[k_iter, list_mcmc_params$fit_col_names,drop=F]))
       l_int_mcmc$proposedx=l_int_mcmc$currentx
       list_mcmc_params$l_adapt$scaling_fact=1
-      # print(paste0("k_iter:", k_iter))
-      # print(paste0(names(l_int_mcmc$currentx),": ",l_int_mcmc$currentx))
+      
+      print( paste0( c(paste0("k_iter: #", k_iter), 
+                     paste0(names(l_int_mcmc$currentx),": ",l_int_mcmc$currentx)) ) )
     } else {
       # >1 ITERATIONS
       # print(k_iter)
@@ -3431,10 +3432,8 @@ fcn_run_mcmc <- function(df_prev=NULL,
       # REJECTED
       if (print_flags_acc_rej[2]) {
         if ( (k_iter-(l_int_mcmc$k_acc+l_int_mcmc$k_nan)) %% print_freq_every_nth[2] == 0) {
-          message( paste0("- (",
-                          k_iter-(l_int_mcmc$k_acc+l_int_mcmc$k_nan),"/",
-                          k_iter,"). postLLH: ",
-              round(mcmc_dataframe[k_iter,"post_LLH"],1),
+          index_string <- paste0("- (",k_iter-(l_int_mcmc$k_acc+l_int_mcmc$k_nan),"/",k_iter,"). postLLH: ")
+          message( paste0(index_string, round(mcmc_dataframe[k_iter,"post_LLH"],1),
                     l_int_mcmc$par_string_round ) )
         } # print reject (every nth)
       } # print ANY rejected parset?
