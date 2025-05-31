@@ -56,11 +56,11 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     folder_path = "output/inflow_progr_immigr/mcmc/", # transmission_model/joint_fits/
     # FITTING PARAMS
     # fit_param_names = names(l_params$joint$fit_pars_name_dim),
-    prior_means=c( 0.77, 0.53, 0.14,
-                c(5.2,5.5,4,7)/1e4, # FOI_CoB          
-                c(3.3,2.9,1.7,2.8)/1e4, # FOI_UK
-                0.076, # cob_trend
-                0.14 # uk_trend
+    prior_means=c(0.651,0.22,0.13,
+                c(4.6,4.95,3.78,7.02)/1e4, # FOI_CoB          
+                c(2.46,2,1.09,1.5)/1e4, # FOI_UK
+                0.0727, # cob_trend
+                0.117 # uk_trend
                 ), 
     lower_lim_pars = c("uk_trend_coeff"=-2, # "uk_trend.yr"=1950, 
                        "cob_trend_coeff"=-2), # "cob_trend.yr"=1950, 
