@@ -398,7 +398,6 @@ print("MCMC run finished")
 
 if (T) {
   
-  
   mcmc_filename <- gsub(",","_",
     paste0(l_mcmc_loop$folder_path,
            fcn_appendto_l_mcmc_loop(
