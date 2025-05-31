@@ -3041,6 +3041,7 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
     df_mcmc_results[-filt_rows,list_mcmc_loop$fit_col_names])
   list_mcmc_loop$acc_params_signif <- fcn_signif_small_vals(colmean_vals, n_sig=2)
   
+  print("acc_params_signif: ")
   print(list_mcmc_loop$acc_params_signif)
   
   # subfolder name
@@ -3083,6 +3084,7 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
     gsub("\\[yr,rate,age,tse\\]|,{2,}", "", 
       gsub("__","_", combined_string ) ) ) )
   
+  print("param_subfolder:")
   print(list_mcmc_loop$param_subfolder)
   
   # parameter caption
