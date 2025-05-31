@@ -51,19 +51,6 @@ print("# values:"); print(paste0(command_arg_vals,collapse=" | "))
   flag_init_cond_corr <- command_arg_vals[["flag_init_cond_corr"]]==1
 
 # parameters
-all_adj_params <- c("p_F",               # 1
-                    "sigma_F",           # 2
-                    "slowprogr_baseval", # 3
-                    "slow_progr_expdep", # 4
-                    "k_recov",           # 5
-                    "k_TB_death",        # 6
-                    "foi_uk",            # 7
-                    "foi_cob",            # 8 (8-11)
-                    "uk_trend",
-                    "cob_trend")
-
-  print("all_adj_params: "); print(all_adj_params)
-  # fit params
   fit_param_names <- gsub("_FIT_ON","",grep("_FIT_ON",names(command_arg_vals),value = T))
   
   print("fit_param_names: "); print(fit_param_names)
