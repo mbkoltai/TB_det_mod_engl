@@ -62,12 +62,13 @@ unlist(lapply(l_singlerun$l_incid_age_tfrom_imm, `[[`, "LLH")) %>% sum()
 # TSE or age-groups separately, dynamics by year
 
 if (F) {
-  lapply(list(1:4,1)[[2]], function(x)
+  lapply(list(1:4,4)[[2]], function(x)
     fcn_plot_tse_age_year_sel_eth(
         list_par = l_params,
         sel_eth = l_params$joint$cntr_names[x],
         list_singlerun = l_singlerun, 
-        y_scale_val="fixed",
+        # y_scale_val="fixed",
+      y_axes_up_lim = 10,
         sel_yrs = seq(2006,2018,2),
         save_flag=F)   )
 }
@@ -84,7 +85,7 @@ if (F) {
   # TSE/AGE distribution by YEAR
   fcn_plot_dyn_panels_age_tse_years(
     panels_by_yr=T,
-    sel_var=c("n_tse","age")[2],
+    sel_var=c("n_tse","age")[1],
     sel_yrs = c(2006:2011, seq.default(2012,2018,2)),
     list_single_run=l_singlerun,
     # y_scale = "fixed", # plot_pars=list(alpha=1/3,size=1.5),

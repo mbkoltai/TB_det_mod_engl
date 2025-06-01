@@ -100,6 +100,16 @@ print("init_guess:")
 print(init_guess)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# time trend for FoIs
+if (any(grepl("foi_cob_exp_truthval",names(command_arg_vals)))) {
+  l_params$joint$foi_cob_exp_truthval <- (command_arg_vals[["foi_cob_exp_truthval"]]==1)
+} else {  l_params$joint$foi_cob_exp_truthval <- NULL }
+
+if (any(grepl("foi_uk_exp_truthval",names(command_arg_vals)))) {
+  l_params$joint$foi_uk_exp_truthval <- (command_arg_vals[["foi_uk_exp_truthval"]]==11)
+} else {  l_params$joint$foi_uk_exp_truthval <- NULL }
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # ASSIGN FIXED PARAMS
 # FOIs
 if (any( grepl("foi", names(l_params$joint$fixed_param_vals) ) )) {

@@ -4,27 +4,6 @@
 # "cont_matr", "K_death", "m_CoB_deaths_by_age", "CoB_pop_dyn", "birth_rate_pre1950",
 # "ann_births", "m_inflow_total_volumes", "K_emigr"
 
-# load country-specific params into the list `l_params$cntr_spec`
-# should we use an initial condition for 1975?
-# should census data of 1981 be adjusted by subtracting 1975-1980 immigration
-# if (F) {
-# flag_init_cond=F; flag_init_cond_corr=F
-# all_adj_params <- c("p_F",             # 1
-#                     "sigma_F",           # 2
-#                     "slowprogr_baseval", # 3
-#                     "slow_progr_expdep", # 4
-#                     "k_recov",           # 5
-#                     "k_TB_death",        # 6
-#                     "foi_uk",            # 7-10
-#                     "foi_cob"          # 11-14
-#                     )
-# fit_param_names <- grep("p_F|sigma|slow_progr_expdep|foi",all_adj_params,value=T) # |foi
-# # shld params be re-created or loaded from file?
-# create_params_from_scratch=F
-# # create params
-# source("inflow_progr_immigr/functions/create_multicntr_param_list.R")
-# }
-
 # LOAD data inputs
 # or LOAD all params from saved files
 # source("inflow_progr_immigr/functions/create_param_lists.R")
@@ -40,7 +19,6 @@ l_params$joint$assumed_imm_flow
 # check if parameters consistent wth imm start year setting
 # l_params$joint$imm_flow_sim_start_yr
 l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
-
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -139,7 +117,7 @@ if (F){
 plot(l_mcmc_loop$df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 500 # ; dev.off() # round(0.2*nrow(l_mcmc_loop$df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 7e3 # ; dev.off() # round(0.2*nrow(l_mcmc_loop$df_mcmc_params))
 with(l_mcmc_loop, plot( (n_burn_in+1):nrow(l_mcmc_loop$df_mcmc_params),
       l_mcmc_loop$df_mcmc_params[-(1:n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5))

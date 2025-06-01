@@ -1129,11 +1129,11 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     foi_uk=fit_params$foi_uk[[sel_eth]],
     # FOI trend
     # foi exp decay in CoBs
-    foi_cob_exp_truthval=ifelse(is.null(fit_params$cob_trend),F,T),
+    foi_cob_exp_truthval=ifelse(is.null(joint_pars$foi_cob_exp_truthval),F,T),
     foi_cob_exp_coef=fit_params$cob_trend_coeff,
     foi_cob_exp_yr=fit_params$cob_trend_yr,
     # foi exp decay in UK
-    foi_uk_exp_truthval=ifelse(is.null(fit_params$uk_trend),F,T),
+    foi_uk_exp_truthval=ifelse(is.null(joint_pars$foi_uk_exp_truthval),F,T),
     foi_uk_exp_coef=fit_params$uk_trend_coeff,
     foi_uk_exp_yr=fit_params$uk_trend_yr,
     # country-specific demogr/FOI params
@@ -1564,6 +1564,7 @@ run_joint_alg_dde_model <- function(l_pop_params,
       # exp decay of UK FOI
       
       if (foi_uk_exp_truthval) {
+        # print("uk foi trend!")
         t_yr <- as.numeric(imm_flow_sim_start_yr+t_k*t_step_uk)
 	      if (t_yr<foi_uk_exp_yr) {
             foi_coeff_uk <- 1 } else {
@@ -3666,7 +3667,7 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
    
    # print(list_fit_param$fit_par_caption)
    
-   for (pattern in c("cobtrendyr","cobIND", "ukIND")) {
+   for (pattern in c("cobIND", "ukIND")) {
       list_fit_param$fit_par_caption <- sub(pattern, 
             paste0("\n", pattern), list_fit_param$fit_par_caption)
     }
