@@ -106,7 +106,7 @@ if (any(grepl("foi_cob_exp_truthval",names(command_arg_vals)))) {
 } else {  l_params$joint$foi_cob_exp_truthval <- NULL }
 
 if (any(grepl("foi_uk_exp_truthval",names(command_arg_vals)))) {
-  l_params$joint$foi_uk_exp_truthval <- (command_arg_vals[["foi_uk_exp_truthval"]]==11)
+  l_params$joint$foi_uk_exp_truthval <- (command_arg_vals[["foi_uk_exp_truthval"]]==1)
 } else {  l_params$joint$foi_uk_exp_truthval <- NULL }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
