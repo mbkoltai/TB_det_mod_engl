@@ -79,10 +79,10 @@ init_guess = c(    "p_F"=command_arg_vals[["p_F"]], # 0.23
                     "foi_uk_Bangladesh"=command_arg_vals[["foi_uk_BGD"]],
                     "foi_uk_Sub_Saharan_Africa"=command_arg_vals[["foi_uk_SSA"]],
                     #####
-                    "foi_cob_India"=command_arg_vals[["foi_IND"]], # 0.3
-                    "foi_cob_Pakistan"=command_arg_vals[["foi_PAK"]], # 0.33
-                    "foi_cob_Bangladesh"=command_arg_vals[["foi_BGD"]], # 0.08
-                    "foi_cob_Sub_Saharan_Africa"=command_arg_vals[["foi_SSA"]], # 0.25
+                    "foi_cob_India"=command_arg_vals[["foi_cob_IND"]], # 0.3
+                    "foi_cob_Pakistan"=command_arg_vals[["foi_cob_PAK"]], # 0.33
+                    "foi_cob_Bangladesh"=command_arg_vals[["foi_cob_BGD"]], # 0.08
+                    "foi_cob_Sub_Saharan_Africa"=command_arg_vals[["foi_cob_SSA"]], # 0.25
                     #####
                     # uk_trend
                     "uk_trend_yr"=ifelse(any(grepl("uk_trend_yr",names(command_arg_vals))),
