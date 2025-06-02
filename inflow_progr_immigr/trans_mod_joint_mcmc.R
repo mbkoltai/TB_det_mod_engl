@@ -117,7 +117,7 @@ if (F){
 plot(l_mcmc_loop$df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 7e3 # ; dev.off() # round(0.2*nrow(l_mcmc_loop$df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 6500 # ; dev.off() # round(0.2*nrow(l_mcmc_loop$df_mcmc_params))
 with(l_mcmc_loop, plot( (n_burn_in+1):nrow(l_mcmc_loop$df_mcmc_params),
       l_mcmc_loop$df_mcmc_params[-(1:n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5))
@@ -176,7 +176,7 @@ if (F) {
 # FoIs: CoB/UK ratio (not comparable if one is NONLIN and other is LIN!!)
 lapply(list(1:4,5:8), function(x) with(l_mcmc_loop, 
   colMeans(l_mcmc_loop$df_mcmc_params[-(1:n_burn_in),] %>%
-      select(contains("foi")) )[x])) |> (\(x) x[[2]] / x[[1]])()
+      select(contains("foi")) )[x])) |> (\(x) x[[1]] / x[[2]])()
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # histograms of parameters  ---------------
