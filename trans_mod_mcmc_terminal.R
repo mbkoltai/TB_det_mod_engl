@@ -66,11 +66,11 @@ print(l_set$init_guess)
 # shld there be a time trend for FoIs
 if (any(grepl("foi_cob_exp_truthval",names(command_arg_vals)))) {
   l_params$joint$foi_cob_exp_truthval <- (command_arg_vals[["foi_cob_exp_truthval"]]==1)
-} else {  l_params$joint$foi_cob_exp_truthval <- NULL }
+} else {  l_params$joint$foi_cob_exp_truthval <- F }
 
 if (any(grepl("foi_uk_exp_truthval",names(command_arg_vals)))) {
   l_params$joint$foi_uk_exp_truthval <- (command_arg_vals[["foi_uk_exp_truthval"]]==1)
-} else {  l_params$joint$foi_uk_exp_truthval <- NULL }
+} else {  l_params$joint$foi_uk_exp_truthval <- F }
 
 # if this is set as a fitting param, but global param was set to F,
 # it shld be force to T
