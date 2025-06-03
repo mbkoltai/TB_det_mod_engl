@@ -36,6 +36,7 @@ l_singlerun <- fcn_assign_single_paramvect_from_mcmc(
     datafr_mcmc=l_mcmc_loop$df_mcmc_params, 
     list_par=l_params,
     sel_opt=list("type"=c("last_n","range")[1],"n_sel"=50))
+    #    
     # %>% mutate(across(contains("foi_uk"),~0)), 
     # mutate(across(contains("foi_cob"),~0)), 
 }
@@ -85,7 +86,7 @@ if (F) {
   # TSE/AGE distribution by YEAR
   fcn_plot_dyn_panels_age_tse_years(
     panels_by_yr=T,
-    sel_var=c("n_tse","age")[2],
+    sel_var=c("n_tse","age")[1],
     sel_yrs = c(2006:2011, seq.default(2012,2018,2)),
     list_single_run=l_singlerun,
     # y_scale = "fixed", # plot_pars=list(alpha=1/3,size=1.5),
@@ -96,7 +97,7 @@ if (F) {
 if (F) {
 # time trend, faceted by TSE/age
 fcn_plot_dyn_panels_age_tse_years(
-    sel_var=c("n_tse","age")[2],
+    sel_var=c("n_tse","age")[1],
     list_single_run=l_singlerun,
     list_params=l_params, # y_scale="fixed",
     sel_var_plot_max=12,

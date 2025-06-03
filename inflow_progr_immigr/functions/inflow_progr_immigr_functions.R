@@ -3678,7 +3678,7 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
     gsub("foi.cob.","cob_",gsub("foi.uk.","uk_", 
           fcn_shorten_geogr_names(names(fit_params_unlist)) )
                                    ) )
-  
+    # print(fit_params_unlist)
    list_fit_param$fit_par_caption <- paste0(
     paste0(par_edit_names,"=", fcn_signif_small_vals(fit_params_unlist,2) ), 
      collapse="_")
