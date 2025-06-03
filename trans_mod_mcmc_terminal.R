@@ -177,7 +177,7 @@ l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 ### PRINT
 print("fixed_param_vals: "); print(l_params$joint$fixed_param_vals)
 
-print("init_guess:"); print(init_guess)
+print("init_guess:"); print(l_set$init_guess)
 
 print("immigration flow start yr in model:")
 print(l_params$joint$imm_flow_sim_start_yr)
