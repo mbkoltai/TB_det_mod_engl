@@ -352,7 +352,7 @@ if (T) {
       (is.null(dim(x)) || length(dim(x)) == 1) }, l_params$joint) )
   message(l_set$mcmc_filename)
   # save all objects
-  save(list = c("l_params","l_mcmc_loop"), file = mcmc_filename )
+  save(list = c("l_params","l_mcmc_loop"), file = l_set$mcmc_filename )
 }
 
 } # IF gate
