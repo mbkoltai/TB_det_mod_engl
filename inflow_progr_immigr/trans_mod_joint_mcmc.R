@@ -96,19 +96,9 @@ if (T) {
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # read in results from existing run
-
-if (F){
-  # FILENAME
-  Rdata_filename <- grep(pattern = "slowprog1e-06",
-       list.files(path = "output/inflow_progr_immigr/mcmc", 
-             pattern=".Rdata",full.names=T),value=T)[3]
-  # LOAD
-  if (!exists("l_mcmc_loop")) {l_mcmc_loop <- list()}
-  l_mcmc_loop$Rdata_filename <- Rdata_filename; rm(Rdata_filename)
-  load(l_mcmc_loop$Rdata_filename) # l_mcmc_loop$folder_path,
-}
-
+# load(...)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # EVALUATE MCMC results ---------------

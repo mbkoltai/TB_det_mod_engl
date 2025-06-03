@@ -852,17 +852,31 @@ fcn_set_l_mcmc_all_param <- function(niter,
   
   if (all(is.na(cntr_names))) { cntr_names <- joint_params$cntr_names }
   
+  if (joint_params$foi_uk_exp_truthval==F) {
+    joint_params$fixed_param_vals[grepl("uk_trend",names(joint_params$fixed_param_vals))] <- NULL
+    joint_params$all_adj_params <- joint_params$all_adj_params[!grepl("uk_trend",joint_params$all_adj_params)]
+  }
+  
+  if (joint_params$foi_cob_exp_truthval==F) {
+    joint_params$fixed_param_vals[grepl("cob_trend",names(joint_params$fixed_param_vals))] <- NULL
+    joint_params$all_adj_params <- joint_params$all_adj_params[!grepl("cob_trend",joint_params$all_adj_params)]
+  }
+  
+  # print(unlist(joint_params$fixed_param_vals))
+  # print(joint_params$all_adj_params)
+  
   if (is.null(names(prior_means))) {
-    names(prior_means) <- unlist(lapply( with(joint_params, setdiff(all_adj_params,names(fixed_param_vals))), 
-      \(x) if (grepl("foi_cob|foi_uk",x)) { paste0(x,"_", joint_params$cntr_names)} else {x} ))
+    names(prior_means) <- unlist(lapply( with(joint_params,
+            setdiff(all_adj_params,names(fixed_param_vals))), 
+            \(x) if (grepl("foi_cob|foi_uk",x)) { 
+              paste0(x,"_", joint_params$cntr_names)} else {x} ))
   }
   if (all(is.na(fit_pars_name_dim))) {
       fit_pars_name_dim <- unlist(lapply(joint_params$all_adj_params, \(x) 
         setNames(sum(grepl(x,names(prior_means))),nm = x) ))
       fit_pars_name_dim <- fit_pars_name_dim[fit_pars_name_dim>0]
-        # names(prior_means)
       }
-  print(fit_pars_name_dim)
+  # print(fit_pars_name_dim)
   
   if (grepl("last|mcmc",type) & is.data.frame(df_mcmc)) {
       l_prior_means <- fcn_array_to_nested_list(colMeans(
@@ -3108,8 +3122,10 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
         paste( c(fcn_shorten_geogr_names(names(list_mcmc_loop$acc_params_signif))),"=",
              list_mcmc_loop$acc_params_signif, sep="",collapse="," )), 
       "\n", "default: ", 
-      fcn_shorten_geogr_names(string_fixed_pars),",",
-      paste0("\npre1975imm:",assumed_imm_flow),", ",
+      gsub("uk_trend_yr","\nuk_trend_yr",
+          with(joint_par, paste0(paste0(names(unlist(fixed_param_vals)),"=", 
+            unlist(unlist(fixed_param_vals))),collapse=","))),"\n",
+      paste0("pre1975imm:",assumed_imm_flow),", ",
       paste0("imm.start:",joint_par$imm_flow_sim_start_yr), "\n",
       ifelse(any(unlist(lapply(list_pars$cntr_spec, 
         function(x) { any(x$backgr_emig$rate>0) }))),
