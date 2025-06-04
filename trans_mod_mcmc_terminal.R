@@ -339,13 +339,13 @@ if (T) {
   print("filename:"); print(l_set$mcmc_filename)
   
   # Check if the file exists and modify the filename if necessary
-  if (file.exists(l_set$mcmc_filename)) {
-    base <- tools::file_path_sans_ext(l_set$mcmc_filename) # Remove extension
-    ext <- tools::file_ext(l_set$mcmc_filename)           # Get extension
-    timestamp <- format(Sys.time(), "%Y%m%d_%H%M%S")
-    l_set$mcmc_filename <- paste0(base, "_", timestamp, ".", ext)
-    rm(timestamp,base,ext)
-  }
+  # if (file.exists(l_set$mcmc_filename)) {
+  #   base <- tools::file_path_sans_ext(l_set$mcmc_filename) # Remove extension
+  #   ext <- tools::file_ext(l_set$mcmc_filename)           # Get extension
+  #   timestamp <- format(Sys.time(), "%Y%m%d_%H%M%S")
+  #   l_set$mcmc_filename <- paste0(base, "_", timestamp, ".", ext)
+  #   rm(timestamp,base,ext)
+  # }
   
   # print settings into log file
   print( Filter(function(x) { (is.numeric(x) | is.character(x) | is.logical(x)) && 

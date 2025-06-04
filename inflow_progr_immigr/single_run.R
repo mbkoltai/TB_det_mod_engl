@@ -122,8 +122,9 @@ if (F) {
         cntr_spec=l_params$cntr_spec,
         data=l_params$data),
     plot_flag=T)
-  # ggsave(paste0(l_singlerun$full_path,"/popul_age_struct.pdf"),
-  #    width=44,height=22,units="cm")
+  # SAVE
+  ggsave(paste0(l_singlerun$full_path,"/popul_age_struct.pdf"),
+     width=44,height=22,units="cm")
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
