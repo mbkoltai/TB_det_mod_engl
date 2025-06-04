@@ -229,8 +229,8 @@ if (T) {
   
   # lower lim par vals
   if (any(grepl("trend_yr|trend_coef",names(command_arg_vals)))) {
-  l_set$lower_lim_vals <- c("uk_trend_coeff"=-2,
-                     "cob_trend_coeff"=-2) } else {
+  l_set$lower_lim_vals <- c("cob_trend_coeff"=-2,
+                          "uk_trend_coeff"=-2) } else {
   l_set$lower_lim_vals <- NA }
   
   # upper lim par vals
@@ -239,9 +239,9 @@ if (T) {
       "sigma_F"=command_arg_vals[["sigma_F_uplim"]],
       "slow_progr_expdep"=min(with(l_params$joint,log(3/fixed_param_vals$slowprogr_baseval)/n_age),1/2),
       "foi_cob"=command_arg_vals[["foi_cob_uplim"]], # 70/1e4
-		  "foi_uk"=command_arg_vals[["foi_uk_uplim"]], # 30/1e4
-		  "uk_trend_coeff"=2, 
-		  "cob_trend_coeff"=2)
+		  "foi_uk"=command_arg_vals[["foi_uk_uplim"]], # 30/1e4, 
+		  "cob_trend_coeff"=2,
+      "uk_trend_coeff"=2)
   
   if (!any(grepl("trend",l_set$fit_param_names))) {
       l_set$upper_lim_vals <- l_set$upper_lim_vals[!grepl("trend",names(l_set$upper_lim_vals))]
