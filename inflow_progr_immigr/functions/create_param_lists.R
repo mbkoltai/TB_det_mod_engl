@@ -135,23 +135,26 @@ joint_params$standard_theme <- theme( # for publ plots
   joint_params$all_adj_params <- c("p_F","sigma_F",
                                    "slowprogr_baseval","slow_progr_expdep",
                                    "k_recov","k_TB_death",
-                                   "foi_uk","foi_cob")
-  joint_params$fit_param_names <- c("p_F","sigma_F",
-                                    "slow_progr_expdep",
-                                    "foi_uk","foi_cob")
+                                   "foi_cob","foi_uk",
+                                    "cob_trend_coeff", "uk_trend_coeff", 
+                                    "cob_trend_yr", "uk_trend_yr")
+  # joint_params$fit_param_names <- c("p_F","sigma_F",
+  #                                   "slow_progr_expdep",
+  #                                   "foi_uk","foi_cob")
   
   # fixed params
-  joint_params$fixed_param_vals <- as.list(grep(pattern="foi",
-    with(joint_params,setdiff(all_adj_params,fit_param_names)),value=T,invert=T))
-  names(joint_params$fixed_param_vals) <- grep(pattern="foi",
-                             with(joint_params,setdiff(all_adj_params,fit_param_names)),
-                             value=T,invert=T)
-  fix_param_values <- c("slowprogr_baseval"=1e-6,"k_recov"=0.5,"k_TB_death"=0)
+  # joint_params$fixed_param_vals <- as.list(grep(pattern="foi",
+  #   with(joint_params,setdiff(all_adj_params,fit_param_names)),value=T,invert=T))
+  # names(joint_params$fixed_param_vals) <- grep(pattern="foi",
+  #                            with(joint_params,setdiff(all_adj_params,fit_param_names)),
+  #                            value=T,invert=T)
+  # fix_param_values <- c("slowprogr_baseval"=1e-6,"k_recov"=0.5,"k_TB_death"=0)
   # Assign the corresponding values to joint_params$fixed_param_vals
-  joint_params$fixed_param_vals[intersect(names(fix_param_values),
-                    names(joint_params$fixed_param_vals))] <- fix_param_values[
-                      intersect( names(fix_param_values),
-                                 names(joint_params$fixed_param_vals) )]
+  joint_params$fixed_param_vals <- c("slowprogr_baseval"=1e-6,"k_recov"=0.5,"k_TB_death"=0)
+  # [intersect(names(fix_param_values),
+  #                   names(joint_params$fixed_param_vals))] <- fix_param_values[
+  #                     intersect( names(fix_param_values),
+  #                                names(joint_params$fixed_param_vals) )]
   rm(fix_param_values)
   
   # SET FOI by CoBs

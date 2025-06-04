@@ -865,17 +865,25 @@ fcn_set_l_mcmc_all_param <- function(niter,
   # print(unlist(joint_params$fixed_param_vals))
   # print(joint_params$all_adj_params)
   
+  # print(names(prior_means))
   if (is.null(names(prior_means))) {
     names(prior_means) <- unlist(lapply( with(joint_params,
             setdiff(all_adj_params,names(fixed_param_vals))), 
             \(x) if (grepl("foi_cob|foi_uk",x)) { 
               paste0(x,"_", joint_params$cntr_names)} else {x} ))
   }
+  
+  # print(unlist(prior_means))
+  
   if (all(is.na(fit_pars_name_dim))) {
-      fit_pars_name_dim <- unlist(lapply(joint_params$all_adj_params, \(x) 
+      par_names <- unique(gsub(paste0(paste0("_",names(joint_params$cntr_names)),collapse = "|"),"",
+                          names(prior_means)))
+      fit_pars_name_dim <- unlist(lapply(par_names, \(x) 
         setNames(sum(grepl(x,names(prior_means))),nm = x) ))
+      # print(names(fit_pars_name_dim))
       fit_pars_name_dim <- fit_pars_name_dim[fit_pars_name_dim>0]
-      }
+  }
+  
   # print(fit_pars_name_dim)
   
   if (grepl("last|mcmc",type) & is.data.frame(df_mcmc)) {
@@ -888,12 +896,14 @@ fcn_set_l_mcmc_all_param <- function(niter,
       print("last mcmc option selected, but no output dataframe exists; 
               switching to manual assignment") }
     
+    # print(names(prior_means))
+    # print(names(fit_pars_name_dim))
     # means
     prior_means <- fcn_named_param_vect(
-                        vals = prior_means, 
+                        vals = prior_means,
                         fit_pars_name_dim=fit_pars_name_dim )
     
-    # print(prior_means)
+    # print(unlist(prior_means))
     
     l_prior_means <- create_named_param_list(
       joint_params=joint_params,
@@ -3260,8 +3270,8 @@ fcn_run_mcmc <- function(df_prev=NULL,
       l_int_mcmc$proposedx=l_int_mcmc$currentx
       list_mcmc_params$l_adapt$scaling_fact=1
       
-      print( paste0( c(paste0("k_iter: #", k_iter), 
-                     paste0(names(l_int_mcmc$currentx),": ",l_int_mcmc$currentx)) ) )
+      # print( paste0( c("initial condition:", 
+      #                paste0(names(l_int_mcmc$currentx),": ",l_int_mcmc$currentx)), collapse=", ") )
     } else {
       # >1 ITERATIONS
       # print(k_iter)
@@ -3349,7 +3359,7 @@ fcn_run_mcmc <- function(df_prev=NULL,
         names(l_int_mcmc$proposedx)=list_mcmc_params$fit_col_names
       }
       
-    }
+    } # end of else (k_iter>1)
     
   
     # restruct as hierarch list
@@ -3459,6 +3469,12 @@ fcn_run_mcmc <- function(df_prev=NULL,
       mcmc_dataframe[k_iter,] = mcmc_dataframe[k_iter-1,]
       mcmc_dataframe$ACCEPT[k_iter]=F
     } # proposal rejected
+    
+    if (k_iter==1) {
+      message(paste0("initial estimate, postLLH: ",
+                         round(mcmc_dataframe[k_iter,"post_LLH"],1),
+                         l_int_mcmc$par_string_round ) )
+    }
     
   } # END of whole loop
   

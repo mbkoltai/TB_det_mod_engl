@@ -68,7 +68,7 @@ if (F) {
         list_par = l_params,
         sel_eth = l_params$joint$cntr_names[x],
         list_singlerun = l_singlerun, 
-        # y_scale_val="fixed",
+        y_scale_val="fixed",
       y_axes_up_lim = 10,
         sel_yrs = seq(2006,2018,2),
         save_flag=T)   )
@@ -84,24 +84,24 @@ fcn_plot_time_trend_allcases(
 
 if (F) {
   # TSE/AGE distribution by YEAR
-  fcn_plot_dyn_panels_age_tse_years(
+  lapply(1:2, \(x) fcn_plot_dyn_panels_age_tse_years(
     panels_by_yr=T,
-    sel_var=c("n_tse","age")[1],
+    sel_var=c("n_tse","age")[x],
     sel_yrs = c(2006:2011, seq.default(2012,2018,2)),
     list_single_run=l_singlerun,
     # y_scale = "fixed", # plot_pars=list(alpha=1/3,size=1.5),
     list_params=l_params,
-    save_flag=T)
+    save_flag=T) )
 }
 
 if (F) {
 # time trend, faceted by TSE/age
-fcn_plot_dyn_panels_age_tse_years(
-    sel_var=c("n_tse","age")[1],
+lapply(1:2, \(x) fcn_plot_dyn_panels_age_tse_years(
+    sel_var=c("n_tse","age")[x],
     list_single_run=l_singlerun,
     list_params=l_params, # y_scale="fixed",
     sel_var_plot_max=12,
-    save_flag=T)
+    save_flag=T) )
 }
 
 # PREVALENCE
