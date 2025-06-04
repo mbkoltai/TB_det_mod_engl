@@ -26,27 +26,27 @@ l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 # l_mcmc_loop <- list()
 
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
-    niter=2e3,
-    type=c("manual","last_mcmc")[2],
+    niter=200,
+    type=c("manual","last_mcmc")[1],
     df_mcmc = if (exists("l_mcmc_loop")) {
                   tail(l_mcmc_loop$df_mcmc_params,200)} else {NA},
     joint_params = l_params$joint,
     folder_path = "output/inflow_progr_immigr/mcmc/", # transmission_model/joint_fits/
     # FITTING PARAMS
     # fit_param_names = names(l_params$joint$fit_pars_name_dim),
-    prior_means=c(0.568,0.129,0.111,
-                c(6.21,6.43,4.77,9.12)/1e4, # FOI_CoB          
-                c(5.57,3.69,1.82,1.97)/1e4, # FOI_UK
-                0.3, # cob_trend
-                0.3 # uk_trend
+    prior_means=c(0.465,0.142,0.0854,
+                c(5.13,5.87,4.77,8.54)/1e4, # FOI_CoB          
+                c(8.33,4.98,2.71,3.34)/1e4, # /1e4, # FOI_UK
+                 0.00823, # cob_trend
+                 0.247 # uk_trend
                 ), 
     lower_lim_pars = c("uk_trend_coeff"=-2, # "uk_trend.yr"=1950, 
                        "cob_trend_coeff"=-2), # "cob_trend.yr"=1950, 
     upper_lim_pars = c(
-        "p_F"=1, "sigma_F"=1,
+        "p_F"=1, "sigma_F"=2,
         "slow_progr_expdep"=min(with(l_params$joint,log(3/fixed_param_vals$slowprogr_baseval)/n_age),1/2), #
-        "foi_cob"=0.01, 
-        "foi_uk"=0.01,
+        "foi_cob"=0.05,
+        "foi_uk"=0.05,
         "cob_trend_coeff"=2,
         "uk_trend_coeff"=2 ),
     l_step_size=list(sd_scale=1, rel_step_size_scalar=1e-3),
