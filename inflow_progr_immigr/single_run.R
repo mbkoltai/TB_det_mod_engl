@@ -37,7 +37,7 @@ l_singlerun <- fcn_assign_single_paramvect_from_mcmc(
     datafr_mcmc=l_mcmc_loop$df_mcmc_params, 
     list_par=l_params,
     sel_opt=list("type"=c("last_n","range")[1],"n_sel"=50))
-    #    
+
     # %>% mutate(across(contains("foi_uk"),~0)), 
     # mutate(across(contains("foi_cob"),~0)), 
 }
@@ -80,7 +80,7 @@ if (F) {
 fcn_plot_time_trend_allcases(
   list_par=l_params, # y_fixed=T,
   list_singlerun=l_singlerun,
-  save_flag=T)
+  save_flag=F)
 }
 
 if (F) {
