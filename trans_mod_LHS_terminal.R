@@ -113,7 +113,8 @@ toc()
 # SAVE 
 l_lhs$filename <- gsub("_trend_","trend",gsub("slow_progr_expdep","slowprogr",gsub("foi_","",with(
   list(x=fcn_signif_small_vals(colMeans(l_lhs$param_samples %>% select(!contains("LLH")) ),n_sig=2)), 
-  paste0( gsub("\\.","",fcn_shorten_geogr_names(gsub("_","",names(x))) ),x,collapse ="_") ))))
+  paste0( gsub("\\.","",fcn_shorten_geogr_names( gsub("SubSaharanAfrica","Sub_Saharan_Africa",
+    gsub("_","",names(x))) ) ),x,collapse ="_") ))))
 
   print(paste0("save: ",l_lhs$filename))
   save(list=c("l_params","l_lhs"),
