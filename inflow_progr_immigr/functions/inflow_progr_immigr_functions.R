@@ -3070,7 +3070,7 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
   joint_par <- list_pars$joint
   # mean of accepted params
   if (is.null(list_mcmc_loop$n_burn_in)) {list_mcmc_loop$n_burn_in <- 1}
-  if (1>list_mcmc_loop$n_burn_in) {filt_rows <- -(1:list_mcmc_loop$n_burn_in)} else {filt_rows <- 1}
+  if (list_mcmc_loop$n_burn_in>1) {filt_rows <- -(1:list_mcmc_loop$n_burn_in)} else {filt_rows <- 1}
   filt_cols <- list_mcmc_loop$fit_col_names
   # signif values
   list_mcmc_loop$acc_params_signif <- fcn_signif_small_vals(
@@ -3125,16 +3125,16 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
               gsub("__","_", combined_string ) ) ) )
   
   # CAPTION
-  list_mcmc_loop$param_caption <-  gsub(",{2,}", ",", with(
+  list_mcmc_loop$param_caption <-  gsub(",{2,}", ",", 
+    # gsub("cob_trend.yr","\ncob_trend.yr",
+    with(
     joint_par, 
-    paste0("fitted: ",
-      gsub("uk_trend.yr","\nuk_trend.yr",
+    paste0("FITTED: \n",
         paste( c(fcn_shorten_geogr_names(names(list_mcmc_loop$acc_params_signif))),"=",
-             list_mcmc_loop$acc_params_signif, sep="",collapse="," )), 
-      "\n", "default: ", 
-      gsub("uk_trend_yr","\nuk_trend_yr",
+             list_mcmc_loop$acc_params_signif, sep="",collapse="," ), 
+      "\n", "FIXED: \n", 
           with(joint_par, paste0(paste0(names(unlist(fixed_param_vals)),"=", 
-            unlist(unlist(fixed_param_vals))),collapse=","))),"\n",
+            unlist(unlist(fixed_param_vals))),collapse=",")),"\n",
       paste0("pre1975imm:",assumed_imm_flow),", ",
       paste0("imm.start:",joint_par$imm_flow_sim_start_yr), "\n",
       ifelse(any(unlist(lapply(list_pars$cntr_spec, 
@@ -3758,7 +3758,7 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
                                 gsub("\n","_",
                                   list_fit_param$fit_par_caption),
                                 ) ) ))
-  print(filtered_string)
+  # print(filtered_string)
   list_fit_param$full_path <- paste0( 
               c("output/inflow_progr_immigr/manual_fits/", filtered_string,"/"), 
                                     collapse="")
