@@ -106,7 +106,8 @@ ll$run <- fcn_calc_joint_params_all_groups(
 
 # all likelihoods
 l_lhs$param_samples$post_LLH[k_row] <- unlist(lapply(ll$run, `[[`, "LLH")) %>% sum()
-if (k_row %% 10 == 0) {print(k_row) }
+if (k_row %% 50 == 0) {print(k_row); print("LLH:"); print(round(l_lhs$param_samples$post_LLH[k_row])) }
+
 }
 toc()
 
