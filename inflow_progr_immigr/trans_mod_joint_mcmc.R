@@ -107,23 +107,28 @@ if (T) {
 plot(l_mcmc_loop$df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 8e3 # ; dev.off() # round(0.2*nrow(l_mcmc_loop$df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 1e3 # ; dev.off() # round(0.2*nrow(l_mcmc_loop$df_mcmc_params))
 with(l_mcmc_loop, plot( (n_burn_in+1):nrow(l_mcmc_loop$df_mcmc_params),
       l_mcmc_loop$df_mcmc_params[-(1:n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5))
 # abline(v=l_mcmc_loop$n_burn_in,col="red")
-# mean of accepted params, folder names...
+# CREATE PATH and CAPTION
 l_mcmc_loop <- fcn_appendto_l_mcmc_loop(
                     list_mcmc_loop=l_mcmc_loop, # df_mcmc_results=,
                     list_pars=l_params)
+# convert to new terminal prompt
+# fcn_path_to_term_input(l_mcmc_loop$full_path)
+
+### ### ### 
 # ESS plot
+if (F) {
 fcn_plot_ess(df_mcmc = l_mcmc_loop$df_mcmc_params,
               list_mcmc = l_mcmc_loop,
               joint_params = l_params$joint)
-if (F) {
+
 paste0(l_mcmc_loop$full_path,"ESS_plot.pdf") %>%
     ggsave(width=33,height=16,units="cm")
-  } 
+} 
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # autocorrelation plot
@@ -171,7 +176,7 @@ lapply(list(1:4,5:8), function(x) with(l_mcmc_loop,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # histograms of parameters  ---------------
 fcn_plot_mcmc_posterior_histogr(
-        datafr_mcmc=l_mcmc_loop$df_mcmc_params, #  %>% select(!foi_uk.Sub_Saharan_Africa)
+        datafr_mcmc=l_mcmc_loop$df_mcmc_params,
         list_mcmc=l_mcmc_loop,
         joint_params=l_params$joint,
         facet_scales="free",
@@ -183,6 +188,28 @@ if (F) {
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# correlations? scatter plots
+
+local({
+  log_flag=F; save_flag=T
+  df_input <- with(l_mcmc_loop,
+      l_mcmc_loop$df_mcmc_params[-(1:n_burn_in),fit_col_names] %>%
+      setNames(fcn_shorten_geogr_names(your_string=fit_col_names)))
+  if (log_flag) { df_input <- log(df_input)}
+  ifelse(loadedNamespaces() %in% "psych", "",  library(psych) )
+  if (save_flag) {
+  png(paste0(l_mcmc_loop$full_path, paste0("corr_plots",ifelse(log_flag,"_log",""),".png")),
+      width=44,height=25,units="cm",res=85) } # 
+  pairs.panels( df_input,
+                method="pearson", # correlation method
+                hist.col="lightgrey",cex.labels=1.3,
+                density=T, # show density plots
+                ellipses=T,cex.cor=2/3,cex=2/3,alpha=1/3) # cex.cor adjust?
+  if (save_flag) {dev.off()}
+})
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # FoIs/LLHs separately
 
 local({
@@ -218,28 +245,8 @@ if (save_flag) {
 # # dev.off()
 # }
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# correlations? scatter plots
 
-local({
-  log_flag=F; save_flag=T
-  df_input <- with(l_mcmc_loop,
-      l_mcmc_loop$df_mcmc_params[-(1:n_burn_in),fit_col_names] %>%
-      setNames(fcn_shorten_geogr_names(your_string=fit_col_names)))
-  if (log_flag) { df_input <- log(df_input)}
-  ifelse(loadedNamespaces() %in% "psych", "",  library(psych) )
-  if (save_flag) {
-  png(paste0(l_mcmc_loop$full_path, paste0("corr_plots",ifelse(log_flag,"_log",""),".png")),
-      width=44,height=25,units="cm",res=85) } # 
-  pairs.panels( df_input,
-                method="pearson", # correlation method
-                hist.col="lightgrey",cex.labels=1.3,
-                density=T, # show density plots
-                ellipses=T,cex.cor=2/3,cex=2/3,alpha=1/3) # cex.cor adjust?
-  if (save_flag) {dev.off()}
-})
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 
 # sample from posterior distrib

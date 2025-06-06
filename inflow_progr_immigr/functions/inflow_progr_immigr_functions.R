@@ -267,6 +267,65 @@ fcn_scale_vector_nth_elem <- function(x,n) { x/x[n] }
 fcn_seq_range <- function(x,n_s=1) {seq(x[1], x[2],by=n_s)}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+
+fcn_path_to_term_input <- function(input_str) {
+  # Helper: extract value based on pattern
+  extract_val <- function(pat) {
+    val <- sub(paste0(".*", pat, "([0-9.eE-]+).*"), "\\1", input_str)
+    if (grepl(pat, input_str)) return(val) else return(NULL)
+  }
+
+  # Extract values
+  out <- list(
+    p_F = extract_val("pF"),
+    sigma_F = extract_val("sigmaF"),
+    slow_progr_expdep = extract_val("expdep"),
+    
+    foi_cob_IND = extract_val("cobIND"),
+    foi_cob_PAK = extract_val("cobPAK"),
+    foi_cob_BGD = extract_val("cobBGD"),
+    foi_cob_SSA = extract_val("cobSSA"),
+    
+    foi_uk_IND = extract_val("ukIND"),
+    foi_uk_PAK = extract_val("ukPAK"),
+    foi_uk_BGD = extract_val("ukBGD"),
+    foi_uk_SSA = extract_val("ukSSA"),
+    
+    cob_trend_coeff = extract_val("cobtrendcoeff"),
+    uk_trend_coeff = extract_val("uktrendcoeff"),
+    
+    cob_trend_yr = extract_val("cobtrendyr"),
+    uk_trend_yr = extract_val("uktrendyr"),
+    
+    foi_cob_exp_truthval = 1,
+    foi_uk_exp_truthval = 1,
+    slowprogr_baseval = "1e-4",
+    k_recov = 0.5,
+    k_TB_death = 0,
+    nonlin_flag_CoB = 0,
+    nonlin_flag_UK = 0
+  )
+
+  # Format as key=value string lines
+  glue_lines <- function(fields) {
+    paste(sapply(fields, function(name) {
+      val <- out[[name]]
+      if (!is.null(val)) paste0(name, "=", val)
+    }), collapse = " ")
+  }
+
+  cat(
+    glue_lines(c("p_F", "sigma_F", "slow_progr_expdep")), "\\\n",
+    glue_lines(c("foi_cob_IND", "foi_cob_PAK", "foi_cob_BGD", "foi_cob_SSA")), "\\\n",
+    glue_lines(c("foi_uk_IND", "foi_uk_PAK", "foi_uk_BGD", "foi_uk_SSA")), "\\\n",
+    glue_lines(c("cob_trend_coeff", "uk_trend_coeff")), "\\\n",
+    glue_lines(c("cob_trend_yr", "uk_trend_yr")), "\\\n",
+    glue_lines(c("foi_cob_exp_truthval", "foi_uk_exp_truthval")), "\\\n",
+    glue_lines(c("slowprogr_baseval", "k_recov", "k_TB_death")), "\\\n",
+    glue_lines(c("nonlin_flag_CoB", "nonlin_flag_UK")) , "\\\n"
+  )
+}
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # split a matrix into equal (size) parts along vertic axis and store as list ---------
 # option: stack them with rbind OR sum them

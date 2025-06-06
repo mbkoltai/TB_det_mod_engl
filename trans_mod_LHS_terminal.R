@@ -66,7 +66,7 @@ if (F) {
 l_lhs$param_samples %>%
   pivot_longer(cols=everything(),names_to="parameter",values_to="value") %>%
   ggplot(aes(x=value)) +
-  geom_density(fill="steelblue", alpha=0.5) +
+  geom_density(fill="steelblue",alpha=0.5) +
   facet_wrap(~parameter, scales="free") +
   theme_minimal()
 }

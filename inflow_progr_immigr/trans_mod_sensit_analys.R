@@ -89,6 +89,86 @@ save_flag=T
 })
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# evaluate LHS run
+
+
+load(with(list(x_pars=paste0(
+  "pF0.5_sigmaF0.75_slowprogr0.13_cobtrendcoeff0.5_uktrendcoeff0.5_cobtrendyr2007_uktrendyr2008_",
+  "foicobIND0.00055_foicobPAK0.00055_foicobBGD0.00055_foicobSSA0.00055_",
+  "foiukIND0.00055_foiukPAK0.00055_foiukBGD0.00055_foiukSSA0.00055")),
+    paste0("output/inflow_progr_immigr/LHS/",x_pars,".Rdata") ) )
+
+l_lhs$param_samples_long <- l_lhs$param_samples %>%
+  mutate(top_1pt_LLH=post_LLH>=quantile(post_LLH,probs=0.99)) %>%
+  # select(!post_LLH) %>%
+  pivot_longer(cols=!c(top_1pt_LLH,post_LLH),
+    names_to="parameter",values_to="value")
+
+# distrib of probabs
+hist(unlist(lapply(l_lhs$param_samples$post_LLH, \(x) x[x>-80e3])))
+
+# histograms
+# left_join(
+# l_lhs$param_info %>% rename(parameter=name)) %>%
+# mutate(trans_val=ifelse(grepl("log",type),log(value),value))
+l_lhs$df_p_vals <- l_lhs$param_samples_long %>% 
+    group_by(parameter) %>% 
+    summarise(p_value=wilcox.test(value ~ top_1pt_LLH)$p.value,
+              y_pos_pval=quantile(value,probs=0.95),
+              y_pos_mean_sel=fcn_signif_small_vals(mean(value[top_1pt_LLH]),n_sig=2),
+              y_pos_mean_all=fcn_signif_small_vals(mean(value),n_sig=2)) %>%
+    mutate(label=paste0("p=", signif(p_value,3)))
+
+# PLOT
+l_lhs$param_samples_long %>%
+ggplot(aes(x=top_1pt_LLH,y=value,group=top_1pt_LLH,color=top_1pt_LLH)) +
+  # geom_violin(trim = F,alpha=0.4) +
+  geom_boxplot(width=1/3,alpha=2/3) +
+  geom_text(data=l_lhs$df_p_vals %>% filter(p_value<0.01),
+    aes(x=1.5,y=y_pos_pval, label=label), inherit.aes=F) + # ,color="red"
+  geom_text(data=l_lhs$df_p_vals %>% filter(p_value<0.01),
+    aes(x=1,y=y_pos_mean_all, label=y_pos_mean_all),size=3,inherit.aes=F) +
+  geom_text(data=l_lhs$df_p_vals %>% filter(p_value<0.01),
+    aes(x=2,y=y_pos_mean_sel, label=y_pos_mean_sel),size=3,inherit.aes=F) +
+  facet_wrap(~parameter, scales="free") + 
+  xlab("") + theme_bw() # + l_params$joint$standard_theme 
+# SAVE
+if (F) {
+  paste0("output/inflow_progr_immigr/LHS/boxplots.pdf") %>% 
+      ggsave(width=40,height=20,units="cm")
+}
+
+
+# pairwise plots
+pairs.panels(
+  l_lhs$param_samples %>%
+  filter(post_LLH>=quantile(post_LLH,probs=0.99)) %>%
+  setNames(fcn_shorten_geogr_names(your_string=colnames(l_lhs$param_samples))) %>%
+  select(!post_LLH),
+  method="pearson", # correlation method
+  hist.col="lightgrey",cex.labels=1.3,
+  density=T, # show density plots
+  ellipses=T,cex.cor=2/3,cex=2/3,alpha=1/3)
+
+# PRCC
+library(sensitivity)
+l_lhs$prcc_out <- pcc(X=l_lhs$param_samples %>% select(!post_LLH), y=l_lhs$param_samples$post_LLH, rank=T)
+# plot
+l_lhs$prcc_out$PRCC %>% rownames_to_column(var = "param") %>%
+  rename(PRCC=original) %>%
+ggplot(aes(x=reorder(param, PRCC), y=PRCC)) +
+  geom_col(fill="steelblue") +
+  geom_hline(yintercept = c(-0.1,0.1),color="red") +
+  coord_flip() +  labs(x="Parameter", y="PRCC",title="Part Rank Corr coeffs") +
+  theme_bw() + l_params$joint$standard_theme
+
+# random forest (this takes forever)
+# l_lhs$random_for_out <- randomForest(post_LLH ~ ., data = l_lhs$param_samples)
+
+
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # contact matrix rescaling for immigrants
 
 # load Prem matrices
