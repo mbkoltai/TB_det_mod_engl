@@ -2418,7 +2418,8 @@ p <- df_plot %>%
   scale_color_manual(values=c("prior"="blue","mean of \nposterior"="red")) + 
   labs(color="",caption=list_mcmc$param_caption ) + # strsplit(, "\n")[[1]][2]
   xlab("") + ylab("n_samples") + 
-  theme_bw() + joint_params$standard_theme + theme(legend.position="none")
+  theme_bw() + joint_params$standard_theme + 
+  theme(legend.position="none",    axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1))
   
   if (x_log) { p <- p + scale_x_log10() }
 
