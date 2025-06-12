@@ -129,6 +129,34 @@ if (F) {
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# TB case numbers 2019-2024
+if (F) {
+read_csv(
+  "data/Tuberculosis-in-England-reports/England_TB_totals_2019_2025_monthly.csv") %>%
+  pivot_longer(!Month,names_to = "year") %>%
+  mutate(year=as.numeric(gsub(" \\(number\\)","",year)),
+        year_month=my(paste0(Month,year))) %>%
+  arrange(year_month) %>%
+  complete(year_month=seq(min(year_month),max(year_month),by="1 month")) %>%
+  filter(year_month <= max(year_month[!is.na(value)])) %>%
+  group_by(year) %>%
+  mutate(year_total=sum(value,na.rm=T)) %>%
+  pivot_longer(!c(year_month,year,Month),names_to="var_type") %>%
+  filter(var_type == "value" | (var_type %in% "year_total" & Month %in% "June" & year<2025) ) %>%
+  mutate(bar_width = ifelse(var_type %in% "year_total", 200, 25),
+        var_type=ifelse(var_type %in% "year_total","yearly total","by month")  ) %>%
+ggplot(aes(x=year_month,y=value,fill=var_type)) + 
+  facet_wrap(~var_type,scale="free_y") +
+  geom_col(aes(width=bar_width),position="identity",alpha=1/2) +
+  scale_x_date(date_breaks="12 months") + 
+  xlab("") + ylab("TB cases in England") + labs(fill="") +
+  theme_bw() + l_params$joint$standard_theme
+# save
+ggsave(paste0("output/ETS_plots","/TB_cases_2019_2025.pdf"),
+     width=44,height=22,units="cm")
+}
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # inspect age distribs
 

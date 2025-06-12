@@ -107,7 +107,7 @@ if (T) {
 plot(l_mcmc_loop$df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 1e3 # ; dev.off() # round(0.2*nrow(l_mcmc_loop$df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 7e3 # ; dev.off() # round(0.2*nrow(l_mcmc_loop$df_mcmc_params))
 with(l_mcmc_loop, plot( (n_burn_in+1):nrow(l_mcmc_loop$df_mcmc_params),
       l_mcmc_loop$df_mcmc_params[-(1:n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5))
@@ -159,6 +159,7 @@ fcn_caterpillar_plot(datafr_mcmc = l_mcmc_loop$df_mcmc_params,
                      list_mcmc = l_mcmc_loop,
                      joint_params = l_params$joint,
                      cntr_names = names(l_params$cntr_spec),
+                     alpha_val = 2/3,
                      plot_opts=list(show_LLH=F,
                                     geom_point=F,
                                     mean_norm=F,
