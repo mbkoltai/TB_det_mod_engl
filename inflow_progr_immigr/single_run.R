@@ -114,6 +114,25 @@ if (F) {
     save_flag=T)
 }
 
+# prevalence of all latent
+if (F) {
+with(list(df_TB_pred=l_params$data$TB_predict$df_eth_age_2yr %>% 
+            rename(value=prop_pos,eth=ethnicity) %>% 
+            mutate(eth=fcn_shorten_geogr_names(eth))),
+fcn_plot_cob_preval_dyn(
+  list_par=l_params,
+  list_single_run=l_singlerun,
+  y_uplim_val=0.02,
+  plot_flag=F) %>%
+  filter(year %in% 2006:2018 & varname %in% c("Ls","Lf")) %>%
+  group_by(year,eth,age) %>%
+  summarise(value=sum(value)) %>%
+ggplot(aes(x=age,y=100*value,group=year,color=year)) + facet_wrap(~eth) +
+  geom_line() + 
+  # geom_point(data=df_TB_pred,aes(x=age,y=100*value),inherit.aes = F) +
+  ylab("% LTBI") + theme_bw() + l_params$joint$standard_theme )
+}
+
 if (F) {
   fcn_calc_plot_age_distr_census(
     list_single_run=c(l_singlerun[setdiff(names(l_singlerun),"p_F")],p_F=0),

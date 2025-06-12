@@ -18,6 +18,188 @@
 #   mutate(age=)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# data by ethnicity and CoB (UK/nonUK)
+
+England_totals_by_ethn_uk_foreign_born_2002_2023 <- read_csv(
+  "data/Tuberculosis_in_England_data/England_totals_by_ethn_uk_foreign_born_2002_2023.csv")
+
+England_totals_by_ethn_uk_foreign_born_2002_2023 %>%
+  filter(grepl("Pakist|Indian|Bangl|Black-Afric",`Ethnic group`) ) %>% # # & UK_born==F
+  ggplot(aes(x=Year,y=number,group=UK_born,color=UK_born)) +
+  facet_wrap(~`Ethnic group`,scale="free_y") +
+  geom_line() + geom_point() +
+  annotate("rect",xmin=2010,xmax=2013,ymin=-Inf,ymax=Inf,fill="red",alpha=0.2) +
+  scale_x_continuous(breaks=seq.default(2002,2023,2)) +
+  scale_y_continuous(limits=c(0,NA)) + 
+  xlab("") + ylab("number of TB notifications") +
+  theme_bw() + l_params$joint$standard_theme
+if (F) {
+  paste0("data/Tuberculosis_in_England_data/four_ethns_uk_for_born_2002_2023.pdf") %>% 
+    ggsave(width=48,height=22,units="cm")
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# by UKHSA region
+total_numbers_by_UKHSA_regions_2000_2023 <- read_csv(
+  "data/Tuberculosis_in_England_data/total_numbers_by_UKHSA_regions_2000_2023.csv" )
+
+# "number of notifications", "rate per 100,000", "lower CI", "upper CI"
+with(list(v_typ=c("number of notifications","rate per 100,000","lower CI","upper CI")), 
+total_numbers_by_UKHSA_regions_2000_2023 %>%
+  pivot_longer(!Year) %>%
+  mutate(var_type=map_chr(name, function(nm) {
+    matched <- v_typ[str_detect(nm,v_typ)]
+    if (length(matched)) matched[1] else NA_character_ }) ) ) %>%
+  rowwise() %>%
+ mutate(region=gsub(paste0(" ",var_type),"",name)) %>%
+  select(!name) %>%
+  pivot_wider(names_from=var_type) %>%
+ggplot(aes(x=Year,y=`number of notifications`)) + 
+  facet_wrap(~region,scales="free_y") + #  expand_limits(y=1e3) +
+  geom_line() + 
+  annotate("rect",xmin=2010,xmax=2012,ymin=-Inf,ymax=Inf,
+           fill="red",alpha=0.2) +
+  scale_x_continuous(breaks=seq.default(2000,2023,2)) +
+  scale_y_continuous(limits=c(0,NA)) + 
+  xlab("") + ylab("TB notifications (all cases)") +
+  theme_bw() + l_params$joint$standard_theme
+if (F) {
+  paste0("data/Tuberculosis_in_England_data/totals_ukhsa_regions_2002_2023.pdf") %>% 
+    ggsave(width=33,height=22,units="cm")
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# ukhsa regions, foreign vs uk born
+
+with(list(v_typ=c("number of notifications","rate per 100,000","lower CI","upper CI")), 
+     read_csv("data/Tuberculosis_in_England_data/totals_ukhsa_region_uk_for_born.csv") %>%
+       pivot_longer(!Year) %>%
+       mutate(
+         var_type=map_chr(name, function(nm) {
+            matched <- v_typ[str_detect(nm,v_typ)]
+            if (length(matched)) matched[1] else NA_character_ }),
+         uk_born=ifelse(grepl("Non-UK",name),"Non-UK born","UK born") ) ) %>%
+  rowwise() %>%
+  mutate(region=gsub(paste0(uk_born," "),"",gsub(paste0(" ",var_type),"",name)) ) %>%
+  select(!name) %>%
+  pivot_wider(names_from=var_type) %>%
+ggplot(aes(x=Year,y=`number of notifications`,group=uk_born,color=uk_born)) + 
+  facet_wrap(~region,scales="free_y") + #  expand_limits(y=1e3) +
+  geom_line() + 
+  annotate("rect",xmin=2010,xmax=2012,ymin=-Inf,ymax=Inf,fill="red",alpha=0.2) +
+  geom_vline(xintercept = 2020,linewidth=1/2,alpha=1/2) +
+  scale_x_continuous(breaks=seq.default(2000,2023,2)) +
+  scale_y_continuous(limits=c(0,NA)) + labs(color="") +
+  xlab("") + ylab("TB notifications (all cases)") +
+  theme_bw() + l_params$joint$standard_theme +
+  theme(legend.position = "top")
+if (F) {
+  paste0("data/Tuberculosis_in_England_data/totals_ukhsa_regions_uk_nonuk_born_2002_2023.pdf") %>% 
+    ggsave(width=33,height=20,units="cm")
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# foreign-born totals by country
+
+with(list(df_plot=read_csv("data/Tuberculosis_in_England_data/foreign_born_totals_by_cntr_2000_2023.csv") %>%
+  select(!contains("percent")) %>%
+  pivot_longer(!Year,names_to="CoB") %>%
+  filter(!CoB %in% "Total") %>%
+  mutate(CoB=gsub(" \\(number\\)","",CoB),
+        cont=countrycode(CoB,origin="country.name",destination="continent"),
+        CoB_cont=paste0(CoB," (",substr(cont,1,3),")") ) %>%
+  arrange(cont, CoB) %>%  # order first by continent, then country
+  mutate(CoB_cont=factor(CoB_cont, levels=unique(CoB_cont)),
+         CoB=factor(CoB,levels=unique(CoB) ) ) ),
+  df_plot %>%
+ggplot(aes(x=Year,y=value,color=cont)) + # ,group=CoB,color=CoB
+  facet_wrap(~CoB,scale="free_y",ncol=7) + expand_limits(y=300) +
+  geom_line() + 
+  geom_point(data=df_plot %>% filter(Year %in% c(2006,2010,2020)) ) +
+  geom_hline(yintercept = 300,linewidth=1/2,alpha=1/2,linetype="dashed") +
+  # annotate("rect",xmin=2010,xmax=2012,ymin=-Inf,ymax=Inf,fill="red",alpha=0.2) +
+  # geom_vline(xintercept=c(2006,2010,2020),linewidth=1/2,alpha=1/2,linetype="dashed") +
+  scale_x_continuous(breaks=seq.default(2000,2023,4)) +
+  scale_y_continuous(limits=c(0,NA)) + labs(color="") +
+  xlab("") + ylab("TB notifications (foreign born)") +
+  theme_bw() + l_params$joint$standard_theme +
+  theme(legend.position="top") )
+if (F) {
+  paste0("data/Tuberculosis_in_England_data/nonuk_born_by_cntr_2002_2023.pdf") %>% 
+    ggsave(width=44,height=20,units="cm")
+}
+
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# Migrant Journey by country
+# "background/GOVUK_UKHSA_reports/migrant-journey-detailed-datasets.xlsx"
+
+# End of year leave category and immigration status by year of initial grant and leave type - dataset
+
+read_csv(
+  "data/demogr_migration_data/MigrantJourney/migrant-journey-detailed-datasets-2024_MJ_D01.csv",skip=1) %>%
+  filter(Nationality %in% c("India","Bangladesh","Pakistan") |
+           grepl("Sub-Saharan",Region) ) %>%
+  filter( `Years into journey` %in% "00 to 01 years" & 
+           `Year of initial leave`==Year)  %>%
+  group_by(Nationality,`Year of initial leave`,Region) %>%
+  summarise(year_imm=as.numeric(unique(`Year of initial leave`)),
+            value=sum(Journeys,na.rm = T)) %>%
+  ungroup() %>%
+  mutate(cont=countrycode(Nationality,origin="country.name",destination="continent"),
+         Nationality=ifelse(grepl("Congo \\(Democratic Republic\\)",Nationality),"DRC",Nationality),
+         eth=ifelse(grepl("Sahar",Region),"SSA",fcn_shorten_geogr_names(Nationality))) %>%
+  group_by(eth,year_imm) %>%
+  summarise(value=sum(value),cont=unique(cont)) %>%
+  # filter(max(value)>1e3) %>%
+ggplot(aes(x=year_imm,y=value/1e3,color=cont)) + 
+  facet_wrap(~eth,scale="free_y") + 
+  expand_limits(y=100) + geom_hline(yintercept=100,alpha=1/2,linetype="dashed") +
+  geom_line() + geom_point() +
+  scale_x_continuous(breaks=seq.default(2004,2024,2)) +
+  scale_y_continuous(limits = c(0,NA)) +
+  xlab("") + ylab("thousand immigrants") + labs(color="") +
+  theme_bw() + l_params$joint$standard_theme
+if (F) {
+  paste0("data/demogr_migration_data/MigrantJourney/immigr_by_4eth.pdf") %>% 
+    ggsave(width=48,height=22,units="cm")
+  }
+
+# by 4 eths and continents
+read_csv(
+  "data/demogr_migration_data/MigrantJourney/migrant-journey-detailed-datasets-2024_MJ_D01.csv",skip=1) %>%
+  # filter(Nationality %in% c("India","Bangladesh","Pakistan") |
+  #          grepl("Sub-Saharan",Region) ) %>%
+  filter( `Years into journey` %in% "00 to 01 years" & 
+            `Year of initial leave`==Year)  %>%
+  group_by(Nationality,`Year of initial leave`,Region) %>%
+  summarise(year_imm=as.numeric(unique(`Year of initial leave`)),
+            value=sum(Journeys,na.rm = T)) %>%
+  ungroup() %>%
+  mutate(cont=countrycode(Nationality,origin="country.name",destination="continent"),
+         Nationality=ifelse(grepl("Congo \\(Democratic Republic\\)",Nationality),"DRC",Nationality),
+         eth=case_when(grepl("Sahar",Region) ~ Region,
+                       grepl("India|Pakistan|Banglad",Nationality) ~ Nationality,
+                       .default = cont)) %>%
+  group_by(eth,year_imm) %>%
+  summarise(value=sum(value),cont=unique(cont)) %>%
+  filter(!is.na(eth)) %>%
+ggplot(aes(x=year_imm,y=value/1e3,color=cont)) + 
+  facet_wrap(~eth,scale="free_y") + 
+  expand_limits(y=100) + geom_hline(yintercept=100,alpha=1/2,linetype="dashed") +
+  geom_line() + geom_point() +
+  scale_x_continuous(breaks=seq.default(2004,2024,2)) +
+  scale_y_continuous(limits = c(0,NA)) +
+  xlab("") + ylab("thousand immigrants") + labs(color="") +
+  theme_bw() + l_params$joint$standard_theme
+if (F) {
+  paste0("data/demogr_migration_data/MigrantJourney/immigr_conts_4eths.pdf") %>% 
+    ggsave(width=48,height=22,units="cm")
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # plot ETS data (grouped into 5-yr brackets)
 

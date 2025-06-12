@@ -2487,6 +2487,7 @@ fcn_plot_cob_preval_dyn <- function(x_sel=NA,
                                 sel_years=c(1950,1970,1990,2010,2020),
                                 nonlin_flag=NA,
                                 y_uplim_val=0.1,
+                                plot_flag=T,
                                 save_flag=F) {
  
   fit_params <- list_single_run[list_par$joint$all_adj_params]
@@ -2515,19 +2516,23 @@ df_plot <- lapply(names(xx), function(matr_sel)
     mutate(varname=list_par$joint$var_types[[x]],
           year=with(list_par$joint,agestr_data_start_yr:sim_end_yr),
           eth=matr_sel)} ) ) %>%
-  bind_rows() %>%
-  filter(year %in% sel_years) %>% # sel_years
+  bind_rows() %>% # sel_years
   pivot_longer(!c(year,varname,eth),names_to="age") %>%
   mutate(age=as.numeric(gsub("X","",age))*list_par$joint$d_age,
          varname=factor(varname,
                     levels=list_par$joint$var_types),
     eth=fcn_shorten_geogr_names(your_string=eth))
 
-df_dummy_ylims <- df_plot %>% 
-  group_by(varname,eth,year) %>%
-  summarise(value=y_uplim_val,
-            age=10)
-
+if (plot_flag) {
+  
+  df_plot <- df_plot %>%
+    filter(year %in% sel_years)
+  
+    df_dummy_ylims <- df_plot %>% 
+      group_by(varname,eth,year) %>%
+      summarise(value=y_uplim_val,
+              age=10)
+  
 p <- df_plot %>%
 ggplot(aes(x=age,y=value*100,color=factor(year),group=year)) + 
   facet_grid(varname~eth,scales="free_y") + # 
@@ -2546,7 +2551,9 @@ if (save_flag) {
 paste0(list_single_run$full_path,"preval_CoB.pdf") %>% 
   ggsave(width=33,height=22,units="cm")
 }
-
+} else {
+  df_plot
+}
 
 }
 
