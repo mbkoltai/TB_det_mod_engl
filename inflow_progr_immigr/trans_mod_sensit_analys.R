@@ -102,7 +102,8 @@ if (F) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # foreign-born totals by country
 
-with(list(df_plot=read_csv("data/Tuberculosis_in_England_data/foreign_born_totals_by_cntr_2000_2023.csv") %>%
+with(list(df_plot=read_csv(
+  "data/Tuberculosis_in_England_data/foreign_born_totals_by_cntr_2000_2023.csv") %>%
   select(!contains("percent")) %>%
   pivot_longer(!Year,names_to="CoB") %>%
   filter(!CoB %in% "Total") %>%
@@ -196,6 +197,60 @@ ggplot(aes(x=year_imm,y=value/1e3,color=cont)) +
   theme_bw() + l_params$joint$standard_theme
 if (F) {
   paste0("data/demogr_migration_data/MigrantJourney/immigr_conts_4eths.pdf") %>% 
+    ggsave(width=48,height=22,units="cm")
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# compare case #s and immigr flows
+
+l_data$case_by_cntr_2000_2023 <- read_csv(
+  "data/Tuberculosis_in_England_data/foreign_born_totals_by_cntr_2000_2023.csv") %>%
+  select(!contains("percent")) %>%
+  pivot_longer(!Year,names_to="CoB") %>%
+  filter(!CoB %in% "Total") %>%
+  mutate(CoB=gsub(" \\(number\\)","",CoB),
+        CoB=gsub("Srilanka","Sri Lanka",CoB),
+        cont=countrycode(CoB,origin="country.name",destination="continent"),
+        CoB_cont=paste0(CoB," (",substr(cont,1,5),")") ) %>%
+  arrange(cont, CoB) %>%  # order first by continent, then country
+  mutate(CoB_cont=factor(CoB_cont, levels=unique(CoB_cont)),
+         CoB=factor(CoB,levels=unique(CoB) ) )
+
+l_data$migr_journ <- read_csv(
+  "data/demogr_migration_data/MigrantJourney/migrant-journey-detailed-datasets-2024_MJ_D01.csv",skip=1) %>%
+  filter( `Years into journey` %in% "00 to 01 years" & 
+           `Year of initial leave`==Year)  %>%
+  group_by(Nationality,`Year of initial leave`,Region) %>%
+  summarise(year_imm=as.numeric(unique(`Year of initial leave`)),
+            value=sum(Journeys,na.rm=T)) %>%
+  ungroup() %>%
+  mutate(cont=countrycode(Nationality,origin="country.name",destination="continent")) %>%
+  group_by(Nationality,year_imm) %>%
+  summarise(value=sum(value),cont=unique(cont)) %>%
+  filter(!is.na(cont))
+
+# plot
+left_join(
+  l_data$case_by_cntr_2000_2023 %>% filter(!is.na(cont)), # CoB
+  l_data$migr_journ %>% rename(CoB=Nationality,Year=year_imm,value_imm=value)
+  ) %>%
+  pivot_longer(c(value,value_imm),names_to="type") %>%
+  mutate(type=ifelse(grepl("imm",type),"immigr","TB case") # (hundred)
+         # value=ifelse(grepl("imm",type),value/100,value)
+         ) %>%
+  filter(!grepl("Europ",cont)) %>%
+  group_by(CoB,type) %>%
+  mutate(norm_val=value/max(value,na.rm=T)) %>%
+ggplot(aes(x=Year,y=norm_val,group=type,color=type)) + 
+  facet_wrap(~CoB_cont,scale="free_y") +
+  geom_line() + labs(color="") +
+  xlab("") + ylab("value normalised by max.") +
+  scale_y_continuous(limits=c(0,NA)) +
+  theme_bw() + l_params$joint$standard_theme + 
+  theme(legend.position="top")
+if (F) {
+  paste0("data/Tuberculosis_in_England_data/immigr_vs_TB_cases_norm_by_cntr.pdf") %>% 
     ggsave(width=48,height=22,units="cm")
 }
 

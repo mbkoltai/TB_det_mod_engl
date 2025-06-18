@@ -116,21 +116,41 @@ if (F) {
 
 # prevalence of all latent
 if (F) {
-with(list(df_TB_pred=l_params$data$TB_predict$df_eth_age_2yr %>% 
-            rename(value=prop_pos,eth=ethnicity) %>% 
-            mutate(eth=fcn_shorten_geogr_names(eth))),
+  
+# data
+with(list(df_TB_pred=l_params$data$TB_predict$df_aggreg_eth_age %>%
+  filter(n_test>5) %>%
+  mutate(ethnicity=substr(ethnicity,1,nchar(ethnicity)-1),
+    ethnicity=ifelse(grepl("Afric",ethnicity),"SSA",ethnicity),
+    eth=fcn_shorten_geogr_names(ethnicity)) %>%
+  rename(value=prop_pos),
+  latent_testing=l_params$data$latent_testing_2019_2023 %>% 
+    mutate(eth=fcn_shorten_geogr_names(CoB)) %>%
+    filter(grepl("positivit",name)) ),
+  # modelled
 fcn_plot_cob_preval_dyn(
   list_par=l_params,
   list_single_run=l_singlerun,
   y_uplim_val=0.02,
   plot_flag=F) %>%
-  filter(year %in% 2006:2018 & varname %in% c("Ls","Lf")) %>%
+  filter(year %in% seq.default(2006,2018,4) & varname %in% c("Ls","Lf")) %>%
   group_by(year,eth,age) %>%
   summarise(value=sum(value)) %>%
-ggplot(aes(x=age,y=100*value,group=year,color=year)) + facet_wrap(~eth) +
-  geom_line() + 
-  # geom_point(data=df_TB_pred,aes(x=age,y=100*value),inherit.aes = F) +
-  ylab("% LTBI") + theme_bw() + l_params$joint$standard_theme )
+ggplot(aes(x=age,y=100*value)) + facet_wrap(~eth) +
+  geom_line(aes(group=year,color=year)) + 
+  # geom_point(data=df_TB_pred,aes(x=age,y=100*value,size=n_test),inherit.aes=F,alpha=1/3) +
+  geom_hline(data=latent_testing, aes(yintercept=value*100,linetype=factor(year)),
+    color="black",alpha=1/2,linewidth=1) +
+  guides(linetype=guide_legend(title="LTBI data", order=2) ) +
+  ylab("% LTBI") + labs(color="modelled prevalence") +
+  theme_bw() + l_params$joint$standard_theme # + theme(legend.)
+  )
+  
+  if (F) {
+    ggsave(paste0(l_singlerun$full_path,"/LTBI_preval_with_TB_report_data.pdf"),
+          width=44,height=22,units="cm")
+    }
+    
 }
 
 if (F) {
