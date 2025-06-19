@@ -37,18 +37,19 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     prior_means=c(0.465,0.142,0.0854,
                 c(5.13,5.87,4.77,8.54)/1e4, # FOI_CoB          
                 c(8.33,4.98,2.71,3.34)/1e4, # /1e4, # FOI_UK
-                 0.00823, # cob_trend
-                 0.247 # uk_trend
+                 0.00823 # , # cob_trend
+                 # 0.247 # uk_trend
                 ), 
-    lower_lim_pars = c("uk_trend_coeff"=-2, # "uk_trend.yr"=1950, 
+    lower_lim_pars = c( # "uk_trend_coeff"=-2, # "uk_trend.yr"=1950, 
                        "cob_trend_coeff"=-2), # "cob_trend.yr"=1950, 
     upper_lim_pars = c(
         "p_F"=1, "sigma_F"=2,
         "slow_progr_expdep"=min(with(l_params$joint,log(3/fixed_param_vals$slowprogr_baseval)/n_age),1/2), #
         "foi_cob"=0.05,
         "foi_uk"=0.05,
-        "cob_trend_coeff"=2,
-        "uk_trend_coeff"=2 ),
+        "cob_trend_coeff"=2 # ,
+        # "uk_trend_coeff"=2 
+        ),
     l_step_size=list(sd_scale=1, rel_step_size_scalar=1e-3),
     # COVAR matrix
     l_covar=list(covar_use_flag=T,
@@ -107,7 +108,7 @@ if (T) {
 plot(l_mcmc_loop$df_mcmc_params$post_LLH,type="b",ylab="logLLH",cex=1/3)
 
 # select burn-in threshold
-l_mcmc_loop$n_burn_in <- 7e3 # ; dev.off() # round(0.2*nrow(l_mcmc_loop$df_mcmc_params))
+l_mcmc_loop$n_burn_in <- 15e3 # ; dev.off() # round(0.2*nrow(l_mcmc_loop$df_mcmc_params))
 with(l_mcmc_loop, plot( (n_burn_in+1):nrow(l_mcmc_loop$df_mcmc_params),
       l_mcmc_loop$df_mcmc_params[-(1:n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="b",ylab="logLLH",cex=1/5))
@@ -185,7 +186,7 @@ fcn_plot_mcmc_posterior_histogr(
 
 if (F) {
   paste0(l_mcmc_loop$full_path,"param_histograms.pdf") %>%
-    ggsave(width=33,height=25,units="cm", device=cairo_pdf)
+    ggsave(width=35,height=25,units="cm", device=cairo_pdf)
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 

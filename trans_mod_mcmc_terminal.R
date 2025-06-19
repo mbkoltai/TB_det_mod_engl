@@ -7,29 +7,34 @@ options(dplyr.summarise.inform=FALSE)
 ### ### ### ### ### ### ### ### ### ### ### ### 
 ## CMD LINE ARGS
 # nohup Rscript --vanilla trans_mod_mcmc_terminal.R \
-# niter=3e4 mcmc_type=1 cov_matr_preload=0 \
+# niter=20e3 mcmc_type=1 cov_matr_preload=0 \
 # p_F_FIT_ON=1 sigma_F_FIT_ON=1 slow_progr_expdep_FIT_ON=1 \
-# foi_uk_FIT_ON=1 foi_cob_FIT_ON=1 \
-# uk_trend_coeff_FIT_ON=1 cob_trend_coeff_FIT_ON=1 \
-# p_F=0.5 sigma_F=0.132 slow_progr_expdep=0.112 \
-# foi_cob_IND=0.00052 foi_cob_PAK=0.00055 foi_cob_BGD=0.00044 foi_cob_SSA=0.00085 \
-# foi_uk_IND=0.00035 foi_uk_PAK=0.00023 foi_uk_BGD=0.00014 foi_uk_SSA=0.00012 \
-# foi_cob_exp_truthval=1 foi_uk_exp_truthval=1 \
-# cob_trend_coeff=0.1 uk_trend_coeff=0.1  \
-# cob_trend_yr=2006 uk_trend_yr=2006 \
+# foi_cob_IND_FIT_ON=1 foi_cob_PAK_FIT_ON=1 foi_cob_BGD_FIT_ON=1 foi_cob_SSA_FIT_ON=1 \
+# foi_uk_IND_FIT_ON=1 foi_uk_PAK_FIT_ON=1 foi_uk_BGD_FIT_ON=1 foi_uk_SSA_FIT_ON=1 \
+# cob_trend_coeff_FIT_ON=1 \
+# uk_trend_coeff_FIT_ON=1 \
+# p_F=0.64 sigma_F=0.14 slow_progr_expdep=0.12 \
+# foi_cob_IND=0.00063 foi_cob_PAK=0.00066 foi_cob_BGD=0.00051 foi_cob_SSA=0.00092 \
+# foi_uk_IND=0.00043 foi_uk_PAK=0.00028 foi_uk_BGD=0.00014 foi_uk_SSA=0.00014 \
+# cob_trend_coeff=0.087 \
+# uk_trend_coeff=0.33 \
+# cob_trend_yr=2000 uk_trend_yr=2008 \
+# foi_cob_exp_truthval=1 \
+# foi_uk_exp_truthval=1 \
 # slowprogr_baseval=1e-4 k_recov=0.5 k_TB_death=0 \
-# assumed_imm_flow=1 \
 # nonlin_flag_CoB=0 nonlin_flag_UK=0 \
+# assumed_imm_flow=1 \
 # backgr_emig_truthval=0 \
-# slowprogrexpdep_uplim=0.5 p_F_uplim=1 sigma_F_uplim=1 \
-# foi_cob_uplim=1e-2 foi_uk_uplim=1e-2 \
+# slowprogrexpdep_uplim=0.5 p_F_uplim=1 sigma_F_uplim=2 \
+# foi_cob_uplim=0.05 foi_uk_uplim=0.05 \
 # rel_step_size=1e-3 exp_acc_rate=0.234 \
 # covar_use_flag=1 covar_start=100 covar_def_weight=0.01 \
-# use_trunc_distrib=1 adapt_start=3 adapt_epsilon=1e-4 adapt_max_scaling=10 \
-# flag_init_cond=0 flag_init_cond_corr=0 \
-# print_freq_every_nth_acc=10 print_freq_every_nth_all=10 \
+# use_trunc_distrib=1 \
+# adapt_start=3 adapt_epsilon=1e-4 adapt_max_scaling=10 \
+# print_freq_every_nth_acc=10 print_freq_every_nth_all=100 \
 # print_flags_acc=1 print_flags_rej=1 > \
-# output/inflow_progr_immigr/mcmc/logs/nonlin_gradinflow_CoBtrend_2006.log 2>&1 &
+# output/inflow_progr_immigr/mcmc/logs/FILE_NAME.log 2>&1 &
+
 
 ### ### ### ### ### ### ### ### ### ### ### ### 
 
@@ -78,6 +83,7 @@ if (any(grepl("cob_trend_coeff", l_set$fit_param_names ))) {
   l_params$joint$foi_cob_exp_truthval <- T
   print("cob trend coeff is a fitting param, but foi_cob_exp_truthval was set to F, forcing to T")
 }
+
 if (any(grepl("uk_trend_coeff", l_set$fit_param_names ))) {
   l_params$joint$foi_uk_exp_truthval <- T
   print("uk trend coeff is a fitting param, but foi_uk_exp_truthval was set to F, forcing to T")
@@ -243,8 +249,13 @@ if (T) {
 		  "cob_trend_coeff"=2,
       "uk_trend_coeff"=2)
   
-  if (!any(grepl("trend",l_set$fit_param_names))) {
-      l_set$upper_lim_vals <- l_set$upper_lim_vals[!grepl("trend",names(l_set$upper_lim_vals))]
+  if (!any(grepl("cob_trend",l_set$fit_param_names))) {
+      l_set$upper_lim_vals <- l_set$upper_lim_vals[!grepl("cob_trend",names(l_set$upper_lim_vals))]
+      l_set$lower_lim_vals <- l_set$lower_lim_vals[!grepl("cob_trend",names(l_set$lower_lim_vals))]
+    }
+  if (!any(grepl("uk_trend",l_set$fit_param_names))) {
+      l_set$upper_lim_vals <- l_set$upper_lim_vals[!grepl("uk_trend",names(l_set$upper_lim_vals))]
+      l_set$lower_lim_vals <- l_set$lower_lim_vals[!grepl("uk_trend",names(l_set$lower_lim_vals))]
     }
   
   print("lower_lim_vals:"); print(l_set$lower_lim_vals)
