@@ -258,6 +258,9 @@ if (T) {
       l_set$lower_lim_vals <- l_set$lower_lim_vals[!grepl("uk_trend",names(l_set$lower_lim_vals))]
     }
   
+  # remove NAs
+  l_params$joint$fixed_param_vals <- l_params$joint$fixed_param_vals[!is.na(l_params$joint$fixed_param_vals)]
+  
   print("lower_lim_vals:"); print(l_set$lower_lim_vals)
   print("upper_lim_vals:"); print(l_set$upper_lim_vals)
   

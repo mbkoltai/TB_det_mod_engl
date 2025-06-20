@@ -267,67 +267,99 @@ fcn_scale_vector_nth_elem <- function(x,n) { x/x[n] }
 fcn_seq_range <- function(x,n_s=1) {seq(x[1], x[2],by=n_s)}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# creat terminal command to launch MCMC from folderpath 
 
-fcn_path_to_term_input <- function(input_str) {
-  # Helper: extract value based on pattern
+fcn_path_to_term_input <- function(input_str, list_par) {
+  # Helper: extract numeric value for named pattern
   extract_val <- function(pat) {
-    val <- sub(paste0(".*", pat, "([0-9.eE-]+).*"), "\\1", input_str)
-    if (grepl(pat, input_str)) return(val) else return(NULL)
+    if (grepl(pat, input_str)) {
+      val <- sub(paste0(".*", pat, "([0-9.eE-]+).*"), "\\1", input_str)
+      return(val)
+    } else {
+      return(NULL)
+    }
   }
 
-  # Extract values
+  # Extract nonlin flags using regex
+  nonlin_matches <- regmatches(input_str, regexec("nonlin_CoB([01]),UK([01])", input_str))[[1]]
+  if (length(nonlin_matches) == 3) {
+    nonlin_flag_CoB <- as.integer(nonlin_matches[2])
+    nonlin_flag_UK  <- as.integer(nonlin_matches[3])
+  } else {
+    stop("Missing or malformed nonlin_CoB/UK section in input_str")
+  }
+
+  # Check for trendcoeffs
+  has_cobtrendcoeff <- grepl("cobtrendcoeff", input_str)
+  has_uktrendcoeff  <- grepl("uktrendcoeff", input_str)
+
+  # Fixed parameters from list_par
+  fixed_vals <- list_par$joint$fixed_param_vals
+
+  # Construct full param list
   out <- list(
     p_F = extract_val("pF"),
     sigma_F = extract_val("sigmaF"),
     slow_progr_expdep = extract_val("expdep"),
-    
+
     foi_cob_IND = extract_val("cobIND"),
     foi_cob_PAK = extract_val("cobPAK"),
     foi_cob_BGD = extract_val("cobBGD"),
     foi_cob_SSA = extract_val("cobSSA"),
-    
+
     foi_uk_IND = extract_val("ukIND"),
     foi_uk_PAK = extract_val("ukPAK"),
     foi_uk_BGD = extract_val("ukBGD"),
     foi_uk_SSA = extract_val("ukSSA"),
-    
+
     cob_trend_coeff = extract_val("cobtrendcoeff"),
     uk_trend_coeff = extract_val("uktrendcoeff"),
-    
+
     cob_trend_yr = extract_val("cobtrendyr"),
     uk_trend_yr = extract_val("uktrendyr"),
-    
-    foi_cob_exp_truthval = 1,
-    foi_uk_exp_truthval = 1,
-    slowprogr_baseval = "1e-4",
-    k_recov = 0.5,
-    k_TB_death = 0,
-    nonlin_flag_CoB = 0,
-    nonlin_flag_UK = 0
+
+    foi_cob_exp_truthval = as.integer(has_cobtrendcoeff),
+    foi_uk_exp_truthval  = as.integer(has_uktrendcoeff),
+
+    slowprogr_baseval = fixed_vals$slowprogr_baseval,
+    k_recov            = fixed_vals$k_recov,
+    k_TB_death         = fixed_vals$k_TB_death,
+
+    nonlin_flag_CoB = nonlin_flag_CoB,
+    nonlin_flag_UK  = nonlin_flag_UK
   )
 
-  # Format as key=value string lines
+  # Format key=val lines, skipping NULLs
   glue_lines <- function(fields) {
-    paste(sapply(fields, function(name) {
-      val <- out[[name]]
-      if (!is.null(val)) paste0(name, "=", val)
-    }), collapse = " ")
+    vals <- unlist(
+      lapply(fields, function(name) {
+        val <- out[[name]]
+        if (!is.null(val)) paste0(name, "=", val) else NULL
+      })
+    )
+    if (length(vals) > 0) paste(vals, collapse = " ") else NULL
   }
 
-  cat(
-    glue_lines(c("p_F", "sigma_F", "slow_progr_expdep")), "\\\n",
-    glue_lines(c("foi_cob_IND", "foi_cob_PAK", "foi_cob_BGD", "foi_cob_SSA")), "\\\n",
-    glue_lines(c("foi_uk_IND", "foi_uk_PAK", "foi_uk_BGD", "foi_uk_SSA")), "\\\n",
-    glue_lines(c("cob_trend_coeff", "uk_trend_coeff")), "\\\n",
-    glue_lines(c("cob_trend_yr", "uk_trend_yr")), "\\\n",
-    glue_lines(c("foi_cob_exp_truthval", "foi_uk_exp_truthval")), "\\\n",
-    glue_lines(c("slowprogr_baseval", "k_recov", "k_TB_death")), "\\\n",
-    glue_lines(c("nonlin_flag_CoB", "nonlin_flag_UK")) , "\\\n"
-  )
+  # Compose clean lines with no leading spaces
+  lines <- Filter(Negate(is.null), list(
+    glue_lines(c("p_F", "sigma_F", "slow_progr_expdep")),
+    glue_lines(c("foi_cob_IND", "foi_cob_PAK", "foi_cob_BGD", "foi_cob_SSA")),
+    glue_lines(c("foi_uk_IND", "foi_uk_PAK", "foi_uk_BGD", "foi_uk_SSA")),
+    glue_lines(c("cob_trend_coeff", "uk_trend_coeff")),
+    glue_lines(c("cob_trend_yr", "uk_trend_yr")),
+    glue_lines(c("foi_cob_exp_truthval", "foi_uk_exp_truthval")),
+    glue_lines(c("slowprogr_baseval", "k_recov", "k_TB_death")),
+    glue_lines(c("nonlin_flag_CoB", "nonlin_flag_UK"))
+  ))
+
+  # Output with no leading spaces
+  cat(paste(lines, collapse = " \\\n"), "\\\n")
 }
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# split a matrix into equal (size) parts along vertic axis and store as list ---------
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
+# split matrix into equal (size) parts along vert axis & store as list ---------
 # option: stack them with rbind OR sum them
 
 fcn_split_matrix_vert <- function(mat,
@@ -3186,10 +3218,16 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
                 "pre1975imm",assumed_imm_flow),
                 collapse="_"  ) )
 
-  list_mcmc_loop$param_subfolder <- gsub("=","",
+  list_mcmc_loop$param_subfolder <- gsub("_NA","",
+    gsub("=","",
           gsub(":|\\[|\\]","",
             gsub("\\[yr,rate,age,tse\\]|,{2,}", "",
-              gsub("__","_", combined_string ) ) ) )
+              gsub("__","_", combined_string ) ) ) ) )
+  
+  joint_par$fixed_param_vals <- joint_par$fixed_param_vals[!is.na(joint_par$fixed_param_vals)]
+  fixed_par_name_string <-  with(joint_par, 
+    paste0(paste0(names(unlist(fixed_param_vals)),"=", 
+            unlist(unlist(fixed_param_vals))),collapse=","))
   
   # CAPTION
   list_mcmc_loop$param_caption <-  gsub(",{2,}", ",", 
@@ -3200,8 +3238,7 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
         paste( c(fcn_shorten_geogr_names(names(list_mcmc_loop$acc_params_signif))),"=",
              list_mcmc_loop$acc_params_signif, sep="",collapse="," ), 
       "\n", "FIXED: \n", 
-          with(joint_par, paste0(paste0(names(unlist(fixed_param_vals)),"=", 
-            unlist(unlist(fixed_param_vals))),collapse=",")),"\n",
+          fixed_par_name_string,"\n",
       paste0("pre1975imm:",assumed_imm_flow),", ",
       paste0("imm.start:",joint_par$imm_flow_sim_start_yr), "\n",
       ifelse(any(unlist(lapply(list_pars$cntr_spec, 

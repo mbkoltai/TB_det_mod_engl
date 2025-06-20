@@ -185,7 +185,7 @@ l_comp <- fcn_simul_comp_uk_foi(
 # w/ vs w/o UK infections
 
 local({
-  sel_var=c("n_tse","age")[2]
+    sel_var=c("n_tse","age")[1]
   sel_yrs <- c(2006,2008,2010,2012:2018)
   save_flag=T
   
@@ -216,7 +216,7 @@ ggplot(aes(x=get(sel_var),y=value)) +
     xlab(ifelse(grepl("age",sel_var),sel_var,"t-since-entry")) + ylab("# cases") + 
     labs(caption = l_singlerun$fit_par_caption ) +
     theme_bw() + l_params$joint$standard_theme + 
-    theme(legend.position="top",legend.title=element_blank())
+    theme(legend.position="top",legend.title=element_blank() )
   if (grepl("age",sel_var)) { p <- p + scale_x_discrete(breaks=show_every_nth(n=6))}
   p
   # SAVE
@@ -224,7 +224,9 @@ ggplot(aes(x=get(sel_var),y=value)) +
     with(l_singlerun, 
       paste0(full_path, "foi_comp/n_case_by_",sel_var,"_fit_comp.pdf",collapse="")) %>%
       ggsave(width=36,height=20,units="cm") }
+
   p
+  
 })
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -232,7 +234,7 @@ ggplot(aes(x=get(sel_var),y=value)) +
 # by TSE and age (x-axis) all years on ONE panel
 
 local({
-  sel_var_plot_y=c("prop","n_inf")[2]
+  sel_var_plot_y=c("prop","n_inf")[1]
   save_flag=T
   
   df_plot <- lapply(c("age","n_tse"), function(sel_var)
