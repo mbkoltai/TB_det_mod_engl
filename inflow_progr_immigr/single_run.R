@@ -185,7 +185,7 @@ l_comp <- fcn_simul_comp_uk_foi(
 # w/ vs w/o UK infections
 
 local({
-    sel_var=c("n_tse","age")[1]
+    sel_var=c("n_tse","age")[2]
   sel_yrs <- c(2006,2008,2010,2012:2018)
   save_flag=T
   
@@ -234,7 +234,7 @@ ggplot(aes(x=get(sel_var),y=value)) +
 # by TSE and age (x-axis) all years on ONE panel
 
 local({
-  sel_var_plot_y=c("prop","n_inf")[1]
+  sel_var_plot_y=c("prop","n_inf")[2]
   save_flag=T
   
   df_plot <- lapply(c("age","n_tse"), function(sel_var)

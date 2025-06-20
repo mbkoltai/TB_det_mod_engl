@@ -141,6 +141,9 @@ if (F) {
     ggsave(width=33,height=22,units="cm")
 }
 
+# THINNING
+l_mcmc_loop$df_mcmc_params <- l_mcmc_loop$df_mcmc_params %>% slice(seq(1,n(),by=5))
+l_mcmc_loop$n_burn_in <- 300
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # save mcmc evolution ---------------

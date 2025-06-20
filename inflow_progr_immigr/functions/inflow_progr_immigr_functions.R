@@ -2248,16 +2248,20 @@ ggplot(aes(x=n_it,y=value_prop)) + facet_wrap(~name,scales="free_y") +
 # autocorrel plot
 
 fcn_plot_autocorr_mcmc <- function(l_mcmc,
+  df_mcmc=NA,
   joint_params,  
   color_vals=c("joint"="black",
       "India"="red",
       "Pakistan"="darkorange",
       "Bangladesh"="violet",
       "Sub_Saharan_Africa"="blue")) {
-  # df_mcmc_params
+  
+  if (!is.data.frame(df_mcmc)) {
+    if (is.na(df_mcmc)) { df_mcmc <- l_mcmc$df_mcmc_params[-(1:l_mcmc$n_burn_in),] }
+  }
+  
 lapply(l_mcmc$fit_col_names, function(x)
-          as.numeric((acf(
-            l_mcmc$df_mcmc_params[-(1:l_mcmc$n_burn_in),x],plot=F))$acf)) %>%
+          as.numeric( (acf(df_mcmc[,x],plot=F))$acf) ) %>%
   bind_cols() %>% setNames(l_mcmc$fit_col_names) %>%
   mutate(n_lag=row_number()) %>%
   pivot_longer(!n_lag) %>%
