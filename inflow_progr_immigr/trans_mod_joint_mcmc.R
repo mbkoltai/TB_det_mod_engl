@@ -27,17 +27,17 @@ l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 
 l_mcmc_loop <- fcn_set_l_mcmc_all_param(
     niter=200,
-    type=c("manual","last_mcmc")[1],
+    type=c("manual","last_mcmc")[2],
     df_mcmc = if (exists("l_mcmc_loop")) {
-                  tail(l_mcmc_loop$df_mcmc_params,200)} else {NA},
+                  tail(l_mcmc_loop$df_mcmc_params,50)} else {NA},
     joint_params = l_params$joint,
     folder_path = "output/inflow_progr_immigr/mcmc/", # transmission_model/joint_fits/
     # FITTING PARAMS
     # fit_param_names = names(l_params$joint$fit_pars_name_dim),
-    prior_means=c(0.465,0.142,0.0854,
-                c(5.13,5.87,4.77,8.54)/1e4, # FOI_CoB          
-                c(8.33,4.98,2.71,3.34)/1e4, # /1e4, # FOI_UK
-                 0.00823 # , # cob_trend
+    prior_means=c(0.5,0.14,0.1,
+                c(5,6,5,8)/1e4, # FOI_CoB          
+                c(3,4,3,2)/1e4, # /1e4, # FOI_UK
+                 0.08 # , # cob_trend
                  # 0.247 # uk_trend
                 ), 
     lower_lim_pars = c( # "uk_trend_coeff"=-2, # "uk_trend.yr"=1950, 
@@ -50,7 +50,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
         "cob_trend_coeff"=2 # ,
         # "uk_trend_coeff"=2 
         ),
-    l_step_size=list(sd_scale=1, rel_step_size_scalar=1e-3),
+    l_step_size=list(sd_scale=1, rel_step_size_scalar=0.01),
     # COVAR matrix
     l_covar=list(covar_use_flag=T,
                  block_covar=F,
@@ -59,7 +59,7 @@ l_mcmc_loop <- fcn_set_l_mcmc_all_param(
                  min_eig_val=1e-8, use_trunc_distrib=T),
   # ADAPTIVE step size
     l_adapt=list("adapt_T_F"=T,
-                 "epsilon"=1e-4,
+                 "epsilon"=3e-3,
                  "exp_acc_rate"=0.234,
                  "start"=2,
                  "max_scaling"=10)

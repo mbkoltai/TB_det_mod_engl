@@ -105,13 +105,31 @@ lapply(list(1:2,1)[[T]], \(x) fcn_plot_dyn_panels_age_tse_years(
     save_flag=T) )
 }
 
-# PREVALENCE
+# PREVALENCE BY AGE
 if (F) {
   fcn_plot_cob_preval_dyn(
     list_par=l_params,
     list_single_run=l_singlerun,
     y_uplim_val=0.02,sel_years=c(2e3,2010,2018),
     save_flag=T)
+}
+
+# prevalence dynamics
+if (F) {
+fcn_plot_cob_preval_dyn(
+  list_par=l_params,
+  list_single_run=l_singlerun,
+  y_uplim_val=0.02,
+  plot_flag=F) %>%
+  filter(varname %in% c("Ls","Lf") & year>1990) %>% # year %in% seq.default(2006,2018,4) & 
+ggplot(aes(x=year,y=value*100,group=age,color=age)) + #
+  facet_grid(varname~eth,scale="free_y") +
+  geom_line() + 
+  xlab("") + ylab("% population") + labs(caption=l_singlerun$fit_par_caption) +
+  theme_bw() + l_params$joint$standard_theme # +theme(legend.position="top")
+  # save
+  ggsave(paste0(l_singlerun$full_path,"/latent_preval_dyn.pdf"),
+          width=44,height=22,units="cm")
 }
 
 # prevalence of all latent
@@ -185,7 +203,7 @@ l_comp <- fcn_simul_comp_uk_foi(
 # w/ vs w/o UK infections
 
 local({
-    sel_var=c("n_tse","age")[2]
+    sel_var=c("n_tse","age")[1]
   sel_yrs <- c(2006,2008,2010,2012:2018)
   save_flag=T
   
@@ -367,6 +385,7 @@ ggplot(aes(x=year,y=prop_uk_acq*100,group = n_tse,color=factor(n_tse))) +
   p
 })
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # TB case numbers 2019-2024
 if (F) {
