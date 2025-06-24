@@ -183,14 +183,17 @@ fcn_plot_cob_preval_dyn(
   group_by(eth,year) %>%
   summarise(value=sum(value)) %>%
   mutate(eth=fcn_shorten_geogr_names(eth)) %>%
-  filter(year>2010) %>%
-ggplot(aes(x=year,y=value)) + facet_wrap(~eth) +
+  filter(year>2012) %>%
+ggplot(aes(x=year,y=value*100,color="Model")) + facet_wrap(~eth) +
   geom_line(linewidth=1,alpha=2/3) +
   geom_point(data=l_params$data$latent_testing_2019_2023 %>% 
     mutate(eth=fcn_shorten_geogr_names(CoB)) %>%
-    filter(grepl("positivit",name)),size=5,alpha=1/2,color="blue") +
-  scale_x_continuous(breaks = 2000:2024) +
-  scale_y_continuous(limits = c(0,NA)) +
+    filter(grepl("positivit",name)),aes(color="Data"),size=5,alpha=1/2) +
+  scale_color_manual(name="", values = c("Model"="black", "Data" = "blue")) +
+  xlab("") + ylab("% LTBI positive") + 
+  labs(caption="Data from Tuberculosis in England, 2024 report.\nModelled prevalence=Ls+Lf+R") +
+  scale_x_continuous(breaks=2000:2024) +
+  scale_y_continuous(limits=c(0,NA)) +
   theme_bw() + l_params$joint$standard_theme
   if (F) {
     ggsave(paste0(l_singlerun$full_path,"/LTBI_preval_no_age_model_report.pdf"),
