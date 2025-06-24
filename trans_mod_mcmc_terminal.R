@@ -61,7 +61,7 @@ l_set$fit_param_names <- gsub("_FIT_ON","",grep("_FIT_ON",names(command_arg_vals
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # assign the fitting params
-# l_mcmc_loop <- list()
+# l_mcmc <- list()
 l_set$init_guess <- command_arg_vals[l_set$fit_param_names]
 
 print("init_guess:")
@@ -265,7 +265,7 @@ if (T) {
   print("upper_lim_vals:"); print(l_set$upper_lim_vals)
   
 # set up all MCMC params
-l_mcmc_loop <- fcn_set_l_mcmc_all_param(
+l_mcmc <- fcn_set_l_mcmc_all_param(
     niter=command_arg_vals[["niter"]],
     type=c("manual","last_mcmc")[command_arg_vals[["mcmc_type"]] ],
     df_mcmc = NA,
@@ -297,34 +297,34 @@ if ( any(grepl("cov_matr_preload",names(command_arg_vals))) ) {
   if (command_arg_vals[["cov_matr_preload"]]==1) {
     print("load prev cov matr estimate")
     load("inflow_progr_immigr/cov_matr_log_preload.Rdata")
-    l_mcmc_loop$l_covar$covar_matr_def <- cov_matr_log
-    print(signif(l_mcmc_loop$l_covar$covar_matr_def,3))
+    l_mcmc$l_covar$covar_matr_def <- cov_matr_log
+    print(signif(l_mcmc$l_covar$covar_matr_def,3))
   }
 }
 
-# message("l_mcmc_loop created")
-print("l_mcmc_loop$l_covar$block_covar:")
-print(l_mcmc_loop$l_covar$block_covar)
+# message("l_mcmc created")
+print("l_mcmc$l_covar$block_covar:")
+print(l_mcmc$l_covar$block_covar)
 ##
-print("l_mcmc_loop$l_covar$covar_use_flag:")
-print(l_mcmc_loop$l_covar$covar_use_flag)
+print("l_mcmc$l_covar$covar_use_flag:")
+print(l_mcmc$l_covar$covar_use_flag)
 ##
 print("param_upper_lims:")
-print(l_mcmc_loop$priors$param_upper_lims)
+print(l_mcmc$priors$param_upper_lims)
 ##
 print("param_lower_lims:")
-print(l_mcmc_loop$priors$param_lower_lims)
+print(l_mcmc$priors$param_lower_lims)
 ##
-print("l_mcmc_loop$priors$means:")
-print(unlist(l_mcmc_loop$priors$means))
+print("l_mcmc$priors$means:")
+print(unlist(l_mcmc$priors$means))
 ##
-print("l_mcmc_loop$priors$SD:")
-print(unlist(l_mcmc_loop$priors$SD))
+print("l_mcmc$priors$SD:")
+print(unlist(l_mcmc$priors$SD))
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # RUN
-l_mcmc_loop$df_mcmc_params <- fcn_run_mcmc(
-  list_mcmc_params = l_mcmc_loop,
+l_mcmc$df_mcmc_params <- fcn_run_mcmc(
+  list_mcmc_params = l_mcmc,
   joint_params = l_params$joint,
   # !!!! FULL DATASET OR TRUNCATED?
   list_data=l_params$data,
@@ -344,9 +344,9 @@ print("MCMC run finished")
 if (T) {
   
   l_set$mcmc_filename <- gsub(",","_",
-    paste0(l_mcmc_loop$folder_path,
-           fcn_appendto_l_mcmc_loop(
-             list_mcmc_loop=l_mcmc_loop, 
+    paste0(l_mcmc$folder_path,
+           fcn_appendto_l_mcmc(
+             list_mcmc_loop=l_mcmc, 
              list_pars=l_params)$param_subfolder,
       ".Rdata") )
 
@@ -366,7 +366,7 @@ if (T) {
       (is.null(dim(x)) || length(dim(x)) == 1) }, l_params$joint) )
   message(l_set$mcmc_filename)
   # save all objects
-  save(list = c("l_params","l_mcmc_loop"), file = l_set$mcmc_filename )
+  save(list = c("l_params","l_mcmc"), file = l_set$mcmc_filename )
 }
 
 } # IF gate

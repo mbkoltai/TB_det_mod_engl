@@ -34,7 +34,7 @@ l_singlerun <- fcn_add_caption_l_fit_param(
 # from mcmc
 if (F) {
 l_singlerun <- fcn_assign_single_paramvect_from_mcmc(
-    datafr_mcmc=l_mcmc_loop$df_mcmc_params, 
+    datafr_mcmc=l_mcmc$df_mcmc_params, 
     list_par=l_params,
     sel_opt=list("type"=c("last_n","range")[1],"n_sel"=50) )
     # %>% mutate(across(contains("foi_uk"),~0)), 
@@ -514,7 +514,7 @@ ggsave(paste0("output/ETS_plots","/TB_cases_2019_2025.pdf"),
 # 
 # if (T) {
 # l_singlerun <- fcn_assign_single_paramvect_from_mcmc(
-#     datafr_mcmc=l_mcmc_loop$df_mcmc_params, #  %>% mutate(across(contains("foi_cob.Bangladesh"),~3e-4))
+#     datafr_mcmc=l_mcmc$df_mcmc_params, #  %>% mutate(across(contains("foi_cob.Bangladesh"),~3e-4))
 #     # %>% mutate(across(contains("foi_uk"),~0)), 
 #     list_par=l_params,
 #     sel_opt=list("type"=c("last_n","range")[1],"n_sel"=40))
