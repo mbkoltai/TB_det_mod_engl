@@ -26,20 +26,19 @@ l_singlerun <- fcn_add_caption_l_fit_param(
       "uk_trend_yr" = l_params$joint$fixed_param_vals$uk_trend_yr,
       "slowprogr_baseval"=1e-4, "k_recov"=1/2, "k_TB_death"=0),
     foi_cob = c(5.2,5.5,4,7)/1e4, 
-    foi_uk = c(3.3,2.9,1.7,2.8)/1e4   ) 
+    foi_uk = c(3.3,2.9,1.7,2.8)/1e4   )
   )
 
 }
 
 # from mcmc
-if (F) {
 l_singlerun <- fcn_assign_single_paramvect_from_mcmc(
     datafr_mcmc=l_mcmc$df_mcmc_params, 
     list_par=l_params,
     sel_opt=list("type"=c("last_n","range")[1],"n_sel"=50) )
-    # %>% mutate(across(contains("foi_uk"),~0)), 
-    # mutate(across(contains("foi_cob"),~0)), 
-}
+
+# %>% mutate(across(contains("foi_uk"),~0)), 
+# mutate(across(contains("foi_cob"),~0)), 
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -126,7 +125,7 @@ ggplot(aes(x=year,y=value*100,group=age,color=age)) + #
   geom_line() + 
   xlab("") + ylab("% population") + labs(caption=l_singlerun$fit_par_caption) +
     ggtitle("% latent prevalence among new immigrants") +
-  theme_bw() + l_params$joint$standard_theme # +theme(legend.position="top")
+  theme_bw() + l_params$joint$standard_theme # + theme(legend.position="top")
   # save
   ggsave(paste0(l_singlerun$full_path,"/latent_preval_dyn.pdf"),
           width=44,height=22,units="cm")

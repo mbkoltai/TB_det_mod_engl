@@ -2470,24 +2470,27 @@ fcn_plot_time_trend_allcases <- function(
                                 list_par,
                                 list_singlerun,
                                 y_fixed=F,
+                                plot_flag=T,
                                 save_flag=F) {
 
   data_years <- unique(list_par$data$l_ets_plot_multi_cntr$India$df_ets_plot$year)
   
-p <-  left_join(
-  lapply(names(list_par$data$l_ets_plot_multi_cntr), 
-    function(x) list_singlerun$l_incid_age_tfrom_imm[[x]]$result %>% 
-      group_by(year) %>% 
-      summarise(eth=x,value=sum(value,na.rm=T)) %>% 
-      filter(year %in% data_years)) %>% 
+  df_plot <- left_join(
+    lapply(names(list_par$data$l_ets_plot_multi_cntr), 
+           function(x) list_singlerun$l_incid_age_tfrom_imm[[x]]$result %>% 
+             group_by(year) %>% 
+             summarise(eth=x,value=sum(value,na.rm=T)) %>% 
+             filter(year %in% data_years)) %>% 
       bind_rows() %>% rename(simulated=value), 
-  lapply(names(list_par$data$l_ets_plot_multi_cntr), 
-    function(x) list_par$data$l_ets_plot_multi_cntr[[x]]$df_ets_plot %>% 
-    group_by(year) %>% 
-    summarise(eth=x,value=sum(value,na.rm=T))) %>% 
-    bind_rows() %>% rename(data=value)  
-    ) %>% # left_join end
-  # mutate(ratio_modelist_par=simulated/data) %>%
+    lapply(names(list_par$data$l_ets_plot_multi_cntr), 
+           function(x) list_par$data$l_ets_plot_multi_cntr[[x]]$df_ets_plot %>% 
+             group_by(year) %>% 
+             summarise(eth=x,value=sum(value,na.rm=T))) %>% 
+      bind_rows() %>% rename(data=value)  
+  )
+  
+  if (plot_flag) {
+p <- df_plot %>% # left_join end
 ggplot(aes(x=year)) + 
   facet_wrap(~eth,scale=ifelse(y_fixed,"fixed","free_y")) + 
   geom_line(aes(y=simulated)) + 
@@ -2511,6 +2514,13 @@ ggplot(aes(x=year)) +
     paste0(list_singlerun$full_path,"n_case_all_sim_ETS.pdf") %>%
       ggsave(width=33,height=22,units="cm",device = cairo_pdf)
   }
+  
+  } else {
+    
+    df_plot
+    
+  }
+  
   }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
