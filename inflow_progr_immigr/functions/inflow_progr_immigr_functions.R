@@ -2524,6 +2524,7 @@ fcn_plot_cob_preval_dyn <- function(x_sel=NA,
                                 nonlin_flag=NA,
                                 y_uplim_val=0.1,
                                 plot_flag=T,
+                                age_spec_preval=T,
                                 save_flag=F) {
  
   fit_params <- list_single_run[list_par$joint$all_adj_params]
@@ -2542,12 +2543,14 @@ xx[[k_sel]] <- fcn_single_run_joint_alg_dde_model(
 toc()
 }
 
+if (age_spec_preval) {
 color_palette <- colorRampPalette(colors=c("blue", "red"))(length(sel_years))
 
 df_plot <- lapply(names(xx), function(matr_sel)
   lapply(1:length(list_par$joint$var_types), function(x) {
   splits <- fcn_split_matrix_vert(mat=xx[[matr_sel]],
                                   n_split=length(list_par$joint$var_types))
+  
   (splits[[x]]/Reduce("+", splits)) %>% data.frame() %>%
     mutate(varname=list_par$joint$var_types[[x]],
           year=with(list_par$joint,agestr_data_start_yr:sim_end_yr),
@@ -2589,6 +2592,37 @@ paste0(list_single_run$full_path,"preval_CoB.pdf") %>%
 }
 } else {
   df_plot
+}
+
+} # if not age specific preval, but total
+else { 
+  
+  # age distrib of immigr flows
+  x_imm_age_distr <- lapply(names(list_par$cntr_spec), \(x_eth) 
+    with(list(x=list_par$cntr_spec[[x_eth]]$m_inflow_total_volumes), x/rowSums(x)) )
+  names(x_imm_age_distr) <- names(list_par$cntr_spec)
+  rows_to_remove <- 1:(length(with(list_par$joint,agestr_data_start_yr:imm_data_start_year))-1)
+  ll <- lapply(names(xx), function(matr_sel)
+      lapply(1:length(list_par$joint$var_types), function(x) {
+        
+  # rowSums(splits[[x]]/rowSums(Reduce("+", splits))) %>% data.frame() 
+        ((fcn_split_matrix_vert(mat=xx[[matr_sel]],
+          n_split=length(list_par$joint$var_types))[[x]] %>% data.frame() )[-rows_to_remove,])*x_imm_age_distr[[matr_sel]]
+  }
+  ) )
+  names(ll) <- names(xx)
+  ll <- lapply(ll, function(x) { names(x) <- list_par$joint$var_types;  x })
+  # 
+  # lapply(ll, \(x) setNames(bind_cols(x),nm=list_par$joint$var_types) %>% 
+  #           mutate(year=with(list_par$joint,agestr_data_start_yr:sim_end_yr) ) ) %>% 
+  #           bind_rows(.id="eth")
+  # ll <- lapply(ll, \(x) x/rowSums(Reduce("+",x)) )
+  lapply(ll, \(x_eth) setNames(lapply(names(x_eth), 
+    \(x_var) rowSums(x_eth[[x_var]]/rowSums(Reduce("+",x_eth))) ) %>% 
+      bind_cols, nm=list_par$joint$var_types) %>% 
+      mutate(year=with(list_par$joint,imm_data_start_year:sim_end_yr)) ) %>% 
+      bind_rows(.id="eth")
+  
 }
 
 }
