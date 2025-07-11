@@ -14,21 +14,20 @@ l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # manual setting
 if (F) {
+# l_params$joint$fixed_param_vals[c("cob_trend_yr","uk_trend_yr")] <- list(2012,2012)
 l_singlerun <- fcn_add_caption_l_fit_param(
   list_pars = l_params,
   list_fit_param = create_named_param_list(
     joint_params = l_params$joint,
-    single_val_pars = c("p_F"=0.57,"sigma_F"=0.3,
-      "slow_progr_expdep"=0.11,
-      "cob_trend_coeff" = 0.15,
-      "uk_trend_coeff" = 0, 
+    single_val_pars = c("p_F"=0.53,"sigma_F"=0.13,
+      "slow_progr_expdep"=0.12,
+      "cob_trend_coeff" = 0.1,
+      "uk_trend_coeff" = 0.2,
       "cob_trend_yr" = l_params$joint$fixed_param_vals$cob_trend_yr, 
-      "uk_trend_yr" = l_params$joint$fixed_param_vals$uk_trend_yr,
+      "uk_trend_yr" = l_params$joint$fixed_param_vals$uk_trend_yr, # 
       "slowprogr_baseval"=1e-4, "k_recov"=1/2, "k_TB_death"=0),
-    foi_cob = c(6,6,5,8)/1e4,
-    foi_uk = c(5,4,2,2)/1e4   ) 
-  )
-
+    foi_cob = c(5.3,5.5,4.5,8.3)/1e4,
+    foi_uk = c(3,2.2,1.2,1.1)/1e4)  )
 }
 
 # from mcmc
@@ -36,16 +35,7 @@ l_singlerun <- fcn_assign_single_paramvect_from_mcmc(
     datafr_mcmc=l_mcmc$df_mcmc_params, 
     list_par=l_params,
     sel_opt=list("type"=c("last_n","range")[1],"n_sel"=50) )
-<<<<<<< HEAD
 
-# %>% mutate(across(contains("foi_uk"),~0)), 
-# mutate(across(contains("foi_cob"),~0)), 
-=======
-    #
-    # %>% mutate(across(contains("foi_uk"),~0)), 
-    # mutate(across(contains("foi_cob"),~0)), 
-}
->>>>>>> 7ba158a (for CoB prevalence directly reduced)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -91,24 +81,24 @@ if (F) {
 
 if (F) {
   # TSE/AGE distribution by YEAR
-  lapply(list(1:2,1)[[1]], \(x) fcn_plot_dyn_panels_age_tse_years(
+  lapply(list(1:2,1)[[2]], \(x) fcn_plot_dyn_panels_age_tse_years(
     panels_by_yr=T,
     sel_var=c("n_tse","age")[x],
     sel_yrs = c(2006:2011, seq.default(2012,2018,2)),
     list_single_run=l_singlerun,
     # y_scale = "fixed", # plot_pars=list(alpha=1/3,size=1.5),
     list_params=l_params,
-    save_flag=T) )
+    save_flag=F) )
 }
 
 if (F) {
 # time trend, faceted by TSE/age
-lapply(list(1:2,1)[[T]], \(x) fcn_plot_dyn_panels_age_tse_years(
+lapply(list(1:2,1)[[2]], \(x) fcn_plot_dyn_panels_age_tse_years(
     sel_var=c("n_tse","age")[x],
     list_single_run=l_singlerun,
     list_params=l_params, # y_scale="fixed",
     sel_var_plot_max=12,
-    save_flag=T) )
+    save_flag=F) )
 }
 
 # PREVALENCE BY AGE
@@ -120,67 +110,10 @@ if (F) {
     save_flag=F)
 }
 
-# prevalence dynamics
-if (F) {
-fcn_plot_cob_preval_dyn(
-  list_par=l_params,
-  list_single_run=l_singlerun,
-  y_uplim_val=0.02,
-  plot_flag=F) %>%
-  filter(varname %in% c("Ls","Lf") & year>1990) %>% # year %in% seq.default(2006,2018,4) & 
-ggplot(aes(x=year,y=value*100,group=age,color=age)) + #
-  facet_grid(varname~eth,scale="free_y") +
-  geom_line() + 
-  xlab("") + ylab("% population") + labs(caption=l_singlerun$fit_par_caption) +
-    ggtitle("% latent prevalence among new immigrants") +
-  theme_bw() + l_params$joint$standard_theme # + theme(legend.position="top")
-  # save
-  ggsave(paste0(l_singlerun$full_path,"/latent_preval_dyn.pdf"),
-          width=44,height=22,units="cm")
-}
-
-# prevalence of all latent by age vs LTBI data
-if (F) {
-# data
-with(list(df_TB_pred=l_params$data$TB_predict$df_aggreg_eth_age %>%
-  filter(n_test>5) %>%
-  mutate(ethnicity=substr(ethnicity,1,nchar(ethnicity)-1),
-    ethnicity=ifelse(grepl("Afric",ethnicity),"SSA",ethnicity),
-    eth=fcn_shorten_geogr_names(ethnicity)) %>%
-  rename(value=prop_pos),
-  latent_testing=l_params$data$latent_testing_2019_2023 %>% 
-    mutate(eth=fcn_shorten_geogr_names(CoB)) %>%
-    filter(grepl("positivit",name)) ),
-  # modelled
-fcn_plot_cob_preval_dyn(
-  list_par=l_params,
-  list_single_run=l_singlerun,
-  y_uplim_val=0.02,
-  plot_flag=F) %>%
-  filter(year %in% seq.default(2006,2018,4) & varname %in% c("Ls","Lf")) %>%
-  group_by(year,eth,age) %>%
-  summarise(value=sum(value)) %>%
-ggplot(aes(x=age,y=100*value)) + facet_wrap(~eth) +
-  geom_line(aes(group=year,color=year)) + 
-  # geom_point(data=df_TB_pred,aes(x=age,y=100*value,size=n_test),inherit.aes=F,alpha=1/3) +
-  geom_hline(data=latent_testing, aes(yintercept=value*100,linetype=factor(year)),
-             color="black",alpha=1/2,linewidth=1) +
-  guides(linetype=guide_legend(title="LTBI data",order=2) ) +
-  scale_y_continuous(breaks = seq.default(0,30,5)) +
-  ylab("% LTBI") + labs(color="modelled prevalence") +
-  theme_bw() + l_params$joint$standard_theme # + theme(legend.)
-  )
-  
-  if (F) {
-    ggsave(paste0(l_singlerun$full_path,"/LTBI_preval_with_TB_report_data.pdf"),
-          width=44,height=22,units="cm")
-    }
-    
-}
-
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # overall prevalence (whole pop) 
+
 fcn_plot_cob_preval_dyn(
   list_par=l_params,
   list_single_run=l_singlerun,age_spec_preval = F,
@@ -190,19 +123,19 @@ fcn_plot_cob_preval_dyn(
   group_by(eth,year) %>%
   summarise(value=sum(value)) %>%
   mutate(eth=fcn_shorten_geogr_names(eth)) %>%
-  filter(year>2012) %>%
+  filter(year>2010) %>%
 ggplot(aes(x=year,y=value*100,color="Model")) + facet_wrap(~eth) +
   geom_line(linewidth=1,alpha=2/3) +
   geom_point(data=l_params$data$latent_testing_2019_2023 %>% 
     mutate(eth=fcn_shorten_geogr_names(CoB)) %>%
     filter(grepl("positivit",name)),aes(color="Data"),size=5,alpha=1/2) +
-  scale_color_manual(name="", values = c("Model"="black", "Data" = "blue")) +
+  scale_color_manual(name="", values = c("Model"="black","Data"="blue")) +
   xlab("") + ylab("% LTBI positive") + 
   labs(caption="Data from Tuberculosis in England, 2024 report.\nModelled prevalence=Ls+Lf+R") +
   scale_x_continuous(breaks=2000:2024) +
   scale_y_continuous(limits=c(0,NA)) +
   theme_bw() + l_params$joint$standard_theme
-  if (F) {
+if (F) {
     ggsave(paste0(l_singlerun$full_path,"/LTBI_preval_no_age_model_report.pdf"),
           width=44,height=22,units="cm")
   }
@@ -223,6 +156,65 @@ if (F) {
   ggsave(paste0(l_singlerun$full_path,"/popul_age_struct.pdf"),
      width=44,height=22,units="cm")
 }
+
+# # prevalence dynamics
+# if (F) {
+# fcn_plot_cob_preval_dyn(
+#   list_par=l_params,
+#   list_single_run=l_singlerun,
+#   y_uplim_val=0.02,
+#   plot_flag=F) %>%
+#   filter(varname %in% c("Ls","Lf") & year>1990) %>% # year %in% seq.default(2006,2018,4) & 
+# ggplot(aes(x=year,y=value*100,group=age,color=age)) + #
+#   facet_grid(varname~eth,scale="free_y") +
+#   geom_line() + 
+#   xlab("") + ylab("% population") + labs(caption=l_singlerun$fit_par_caption) +
+#     ggtitle("% latent prevalence among new immigrants") +
+#   theme_bw() + l_params$joint$standard_theme # + theme(legend.position="top")
+#   # save
+#   ggsave(paste0(l_singlerun$full_path,"/latent_preval_dyn.pdf"),
+#           width=44,height=22,units="cm")
+# }
+# 
+# # prevalence of all latent by age vs LTBI data
+# if (F) {
+# # data
+# with(list(df_TB_pred=l_params$data$TB_predict$df_aggreg_eth_age %>%
+#   filter(n_test>5) %>%
+#   mutate(ethnicity=substr(ethnicity,1,nchar(ethnicity)-1),
+#     ethnicity=ifelse(grepl("Afric",ethnicity),"SSA",ethnicity),
+#     eth=fcn_shorten_geogr_names(ethnicity)) %>%
+#   rename(value=prop_pos),
+#   latent_testing=l_params$data$latent_testing_2019_2023 %>% 
+#     mutate(eth=fcn_shorten_geogr_names(CoB)) %>%
+#     filter(grepl("positivit",name)) ),
+#   # modelled
+# fcn_plot_cob_preval_dyn(
+#   list_par=l_params,
+#   list_single_run=l_singlerun,
+#   y_uplim_val=0.02,
+#   plot_flag=F) %>%
+#   filter(year %in% seq.default(2006,2018,4) & varname %in% c("Ls","Lf")) %>%
+#   group_by(year,eth,age) %>%
+#   summarise(value=sum(value)) %>%
+# ggplot(aes(x=age,y=100*value)) + facet_wrap(~eth) +
+#   geom_line(aes(group=year,color=year)) + 
+#   # geom_point(data=df_TB_pred,aes(x=age,y=100*value,size=n_test),inherit.aes=F,alpha=1/3) +
+#   geom_hline(data=latent_testing, aes(yintercept=value*100,linetype=factor(year)),
+#              color="black",alpha=1/2,linewidth=1) +
+#   guides(linetype=guide_legend(title="LTBI data",order=2) ) +
+#   scale_y_continuous(breaks = seq.default(0,30,5)) +
+#   ylab("% LTBI") + labs(color="modelled prevalence") +
+#   theme_bw() + l_params$joint$standard_theme # + theme(legend.)
+#   )
+#   
+#   if (F) {
+#     ggsave(paste0(l_singlerun$full_path,"/LTBI_preval_with_TB_report_data.pdf"),
+#           width=44,height=22,units="cm")
+#     }
+#     
+# }
+
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -351,7 +343,7 @@ local({
 
 local({
   # sel_var_y=c("value_tot","value_imp_inf")[1]
-  save_flag <- c(csv=F,plot=T)
+  save_flag <- c(csv=F,plot=F)
   # all cases or only TSE < 5, 10..
   
   df_prop <- lapply(c(5,10,30,70), function(x_tse)

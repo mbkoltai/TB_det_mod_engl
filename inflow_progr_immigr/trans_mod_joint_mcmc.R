@@ -26,19 +26,19 @@ l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 # l_mcmc <- list()
 
 l_mcmc <- fcn_set_l_mcmc_all_param(
-    niter=200,
-    type=c("manual","last_mcmc")[1],
+    niter=2e3,
+    type=c("manual","last_mcmc")[2],
     df_mcmc = if (exists("l_mcmc_loop")) {
                   tail(l_mcmc_loop$df_mcmc_params,50)} else {NA},
     joint_params = l_params$joint,
     folder_path = "output/inflow_progr_immigr/mcmc/", # transmission_model/joint_fits/
     # FITTING PARAMS
     # fit_param_names = names(l_params$joint$fit_pars_name_dim),
-    prior_means=c(0.5,0.25,0.1,
-                c(5,6,5,8)/1e4, # FOI_CoB          
-                c(3,4,3,2)/1e4, # /1e4, # FOI_UK
-                 0.2 # , # cob_trend
-                 # 0.247 # uk_trend
+    prior_means=c(0.5,0.29,0.11,
+                c(6,7,4,9)/1e4, # FOI_CoB          
+                c(4,3,2,3)/1e4, # /1e4, # FOI_UK
+                c(0.1,0.1,0.1,0.1) # , # cob_trend
+                # 0.247 # uk_trend
                 ), 
     lower_lim_pars = c( # "uk_trend_coeff"=-2, # "uk_trend.yr"=1950, 
                        "cob_trend_coeff"=-2), # "cob_trend.yr"=1950, 

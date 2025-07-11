@@ -960,7 +960,7 @@ fcn_set_l_mcmc_all_param <- function(niter,
   if (is.null(names(prior_means))) {
     names(prior_means) <- unlist(lapply( with(joint_params,
             setdiff(all_adj_params,names(fixed_param_vals))), 
-            \(x) if (grepl("foi_cob|foi_uk",x)) { 
+            \(x) if (grepl("foi_cob|foi_uk|cob_trend_coeff",x)) { 
               paste0(x,"_", joint_params$cntr_names)} else {x} ))
   }
   
@@ -994,15 +994,15 @@ fcn_set_l_mcmc_all_param <- function(niter,
                         vals = prior_means,
                         fit_pars_name_dim=fit_pars_name_dim )
     
-    # print(unlist(prior_means))
+    print(unlist(prior_means))
     
     l_prior_means <- create_named_param_list(
       joint_params=joint_params,
       single_val_pars = prior_means[grep("foi",names(prior_means),invert=T)], 
       foi_cob = as.numeric(prior_means[grep("foi_cob",names(prior_means))]),
-      foi_uk = as.numeric(prior_means[grep("foi_uk",names(prior_means))])
+      foi_uk = as.numeric(prior_means[grep("foi_uk",names(prior_means))]),
       # uk_trend = uk_trend_vals,
-      # cob_trend = cob_trend_vals 
+      cob_trend_coeff = as.numeric(prior_means[grep("cob_trend_coeff",names(prior_means))]) 
       )
     
   }
@@ -1251,8 +1251,8 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     # FOI trend
     # foi exp decay in CoBs
     foi_cob_exp_truthval=ifelse(is.null(joint_pars$foi_cob_exp_truthval),F,joint_pars$foi_cob_exp_truthval),
-    foi_cob_exp_coef=fit_params$cob_trend_coeff,
-    foi_cob_exp_yr=fit_params$cob_trend_yr,
+    foi_cob_exp_coef=fit_params$cob_trend_coeff[[sel_eth]],
+    foi_cob_exp_yr=fit_params$cob_trend_yr[[sel_eth]],
     # foi exp decay in UK
     foi_uk_exp_truthval=ifelse(is.null(joint_pars$foi_uk_exp_truthval),F,joint_pars$foi_uk_exp_truthval),
     foi_uk_exp_coef=fit_params$uk_trend_coeff,
@@ -1458,24 +1458,24 @@ run_joint_alg_dde_model <- function(l_pop_params,
       
       for (t_k in 2:nrow(dde_sol) ) {
         
-        if (foi_cob_exp_truthval) {
-          t_yr <- as.numeric(agestr_data_start_yr+t_k*t_step_CoB)
-          # print("cob-foi decl")
-          
-          if (t_yr<foi_cob_exp_yr) {
-            foi_coeff <- 1
-            # print("cob-foi decl, but not on YET")
-          } else {
-            
-            foi_coeff <- exp(-foi_cob_exp_coef*(t_yr-foi_cob_exp_yr) )
-            # print(t_yr); print("cob-foi decl")
-            # print(foi_coeff)
-          }
-        } else {
-            foi_coeff <- 1
-            # print("no cob-foi decl")
-            # print(foi_cob_exp_truthval)
-        }
+        # if (foi_cob_exp_truthval) {
+        #   t_yr <- as.numeric(agestr_data_start_yr+t_k*t_step_CoB)
+        #   # print("cob-foi decl")
+        #   
+        #   if (t_yr<foi_cob_exp_yr) {
+        #     foi_coeff <- 1
+        #     # print("cob-foi decl, but not on YET")
+        #   } else {
+        #     
+        #     foi_coeff <- exp(-foi_cob_exp_coef*(t_yr-foi_cob_exp_yr) )
+        #     # print(t_yr); print("cob-foi decl")
+        #     # print(foi_coeff)
+        #   }
+        # } else {
+        #     foi_coeff <- 1
+        #     # print("no cob-foi decl")
+        #     # print(foi_cob_exp_truthval)
+        # }
         
         # print(eth_name)
         # print(foi_coeff)
@@ -1550,10 +1550,13 @@ run_joint_alg_dde_model <- function(l_pop_params,
     Ls_preval <- CoB_dyn_sol[,n_age+(1:n_age)]/m_cob_pop_age_struct
     Lf_preval <- CoB_dyn_sol[,2*n_age+(1:n_age)]/m_cob_pop_age_struct
     # pre-entry screening filtering out fast latent cases
+    if (foi_cob_exp_truthval) {
     start_screen_yr <- foi_cob_exp_yr-agestr_data_start_yr+1
+    screen_yr_range <- start_screen_yr:nrow(Lf_preval)
     scale_vector <- exp(-foi_cob_exp_coef*(1:(sim_end_yr-foi_cob_exp_yr+1)) )
-    Lf_preval[start_screen_yr:nrow(Lf_preval),] <- Lf_preval[start_screen_yr:nrow(Lf_preval),]*scale_vector
-    
+    Lf_preval[screen_yr_range,] <- Lf_preval[screen_yr_range,]*scale_vector
+    CoB_dyn_sol[screen_yr_range,2*n_age+(1:n_age)] <- CoB_dyn_sol[screen_yr_range,2*n_age+(1:n_age)]*scale_vector
+    }
     
     # I (no I inflow) # I_preval = CoB_dyn_sol[,3*n_age+(1:n_age)]/m_cob_pop_age_struct
     # R prevalence
@@ -3696,13 +3699,14 @@ create_named_param_list <- function(
   foi_uk,
   foi_cob,
   # uk_trend=NULL,
-  # cob_trend=NULL,
+  cob_trend_coeff=NULL,
   cntr_names=NA,
   trend_par_names=NA) {
   
   if (is.na(cntr_names)) {cntr_names <- joint_params$cntr_names }
   if (is.null(names(foi_cob))) { names(foi_cob) <- cntr_names }
   if (is.null(names(foi_uk))) { names(foi_uk) <- cntr_names }
+  if (is.null(names(cob_trend_coeff))) { names(cob_trend_coeff) <- cntr_names }
   # if (is.na(trend_par_names)) {trend_par_names <- c("yr","coeff")}
   # if (!is.null(uk_trend)) { 
   #   uk_trend <- as.list(uk_trend)
@@ -3714,9 +3718,9 @@ create_named_param_list <- function(
 compact(
   c(as.list(single_val_pars),
   list("foi_cob"=as.list(foi_cob) ),
-  list("foi_uk"=as.list(foi_uk))
+  list("foi_uk"=as.list(foi_uk)),
         # list("uk_trend"=uk_trend),
-        # list("cob_trend"=cob_trend) 
+  list("cob_trend_coeff"=as.list(cob_trend_coeff) )
   ) )
 
 }
@@ -3891,7 +3895,8 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
   
   list_fit_param$fit_par_caption <- gsub("slow_progr|slowprogr","slow",
                        list_fit_param$fit_par_caption)
-    
+
+  # print(list_fit_param$fit_par_caption)
   # nonlin flag
   list_fit_param$fit_par_caption <- gsub("trend","",
               paste0(   list_fit_param$fit_par_caption, "\n nonlin: ",
@@ -3903,15 +3908,20 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
                           joint_pars$assumed_imm_flow) )
               )
   
+  
+  
   if (joint_pars$foi_cob_exp_truthval==F | is.null(joint_pars$foi_cob_exp_truthval)) {
     list_fit_param$fit_par_caption <- gsub("cobcoeff=[^,]+,", "", list_fit_param$fit_par_caption)
     list_fit_param$fit_par_caption <- gsub(",cobyr=[^,\\s]+", "", list_fit_param$fit_par_caption)
   }
   
+  # print(list_fit_param$fit_par_caption)
   if (joint_pars$foi_uk_exp_truthval==F | is.null(joint_pars$foi_uk_exp_truthval)) {
     list_fit_param$fit_par_caption <- gsub("ukcoeff=[^,]+,", "", list_fit_param$fit_par_caption)
-    list_fit_param$fit_par_caption <- gsub(",ukyr=[^,\\s]+", "", list_fit_param$fit_par_caption)
+    list_fit_param$fit_par_caption <- gsub(",ukyr=[^,\\s]+(?=\\n|,|$)", "", list_fit_param$fit_par_caption,perl=T)
   }
+  
+  
   
   filtered_string <- gsub("__","_",gsub("yr_rate_age_tse","",
                           gsub(",|-","_",
