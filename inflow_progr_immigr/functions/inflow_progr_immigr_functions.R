@@ -1461,12 +1461,15 @@ run_joint_alg_dde_model <- function(l_pop_params,
         if (foi_cob_exp_truthval) {
           t_yr <- as.numeric(agestr_data_start_yr+t_k*t_step_CoB)
           # print("cob-foi decl")
+          
           if (t_yr<foi_cob_exp_yr) {
             foi_coeff <- 1
             # print("cob-foi decl, but not on YET")
           } else {
-            # print(t_yr); print("cob-foi decl")
+            
             foi_coeff <- exp(-foi_cob_exp_coef*(t_yr-foi_cob_exp_yr) )
+            # print(t_yr); print("cob-foi decl")
+            # print(foi_coeff)
           }
         } else {
             foi_coeff <- 1
@@ -1484,7 +1487,7 @@ run_joint_alg_dde_model <- function(l_pop_params,
               parms = list(
               n_age=n_age, 
               d_age=d_age,
-              foi_cob=foi_cob*foi_coeff,
+              foi_cob=foi_cob, # foi_coeff
               vect_infness=vect_infness,
               # fitting
               p_F=p_F, 
@@ -1546,6 +1549,12 @@ run_joint_alg_dde_model <- function(l_pop_params,
     # latents
     Ls_preval <- CoB_dyn_sol[,n_age+(1:n_age)]/m_cob_pop_age_struct
     Lf_preval <- CoB_dyn_sol[,2*n_age+(1:n_age)]/m_cob_pop_age_struct
+    # pre-entry screening filtering out fast latent cases
+    start_screen_yr <- foi_cob_exp_yr-agestr_data_start_yr+1
+    scale_vector <- exp(-foi_cob_exp_coef*(1:(sim_end_yr-foi_cob_exp_yr+1)) )
+    Lf_preval[start_screen_yr:nrow(Lf_preval),] <- Lf_preval[start_screen_yr:nrow(Lf_preval),]*scale_vector
+    
+    
     # I (no I inflow) # I_preval = CoB_dyn_sol[,3*n_age+(1:n_age)]/m_cob_pop_age_struct
     # R prevalence
     R_preval <- CoB_dyn_sol[,4*n_age+(1:n_age)]/m_cob_pop_age_struct
