@@ -3,39 +3,6 @@
 load(file="inflow_progr_immigr/l_params.Rdata")
 source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 options(dplyr.summarise.inform=FALSE)
-
-### ### ### ### ### ### ### ### ### ### ### ### 
-## CMD LINE ARGS
-# nohup Rscript --vanilla trans_mod_mcmc_terminal.R \
-# niter=20e3 mcmc_type=1 cov_matr_preload=0 \
-# p_F_FIT_ON=1 sigma_F_FIT_ON=1 slow_progr_expdep_FIT_ON=1 \
-# foi_cob_IND_FIT_ON=1 foi_cob_PAK_FIT_ON=1 foi_cob_BGD_FIT_ON=1 foi_cob_SSA_FIT_ON=1 \
-# foi_uk_IND_FIT_ON=1 foi_uk_PAK_FIT_ON=1 foi_uk_BGD_FIT_ON=1 foi_uk_SSA_FIT_ON=1 \
-# cob_trend_coeff_FIT_ON=1 \
-# uk_trend_coeff_FIT_ON=1 \
-# p_F=0.64 sigma_F=0.14 slow_progr_expdep=0.12 \
-# foi_cob_IND=0.00063 foi_cob_PAK=0.00066 foi_cob_BGD=0.00051 foi_cob_SSA=0.00092 \
-# foi_uk_IND=0.00043 foi_uk_PAK=0.00028 foi_uk_BGD=0.00014 foi_uk_SSA=0.00014 \
-# cob_trend_coeff=0.087 \
-# uk_trend_coeff=0.33 \
-# cob_trend_yr=2000 uk_trend_yr=2008 \
-# foi_cob_exp_truthval=1 \
-# foi_uk_exp_truthval=1 \
-# slowprogr_baseval=1e-4 k_recov=0.5 k_TB_death=0 \
-# nonlin_flag_CoB=0 nonlin_flag_UK=0 \
-# assumed_imm_flow=1 \
-# backgr_emig_truthval=0 \
-# slowprogrexpdep_uplim=0.5 p_F_uplim=1 sigma_F_uplim=2 \
-# foi_cob_uplim=0.05 foi_uk_uplim=0.05 \
-# rel_step_size=1e-3 exp_acc_rate=0.234 \
-# covar_use_flag=1 covar_start=100 covar_def_weight=0.01 \
-# use_trunc_distrib=1 \
-# adapt_start=3 adapt_epsilon=1e-4 adapt_max_scaling=10 \
-# print_freq_every_nth_acc=10 print_freq_every_nth_all=100 \
-# print_flags_acc=1 print_flags_rej=1 > \
-# output/inflow_progr_immigr/mcmc/logs/FILE_NAME.log 2>&1 &
-
-
 ### ### ### ### ### ### ### ### ### ### ### ### 
 
 # print arguments
@@ -79,23 +46,44 @@ if (any(grepl("foi_uk_exp_truthval",names(command_arg_vals)))) {
 
 # if this is set as a fitting param, but global param was set to F,
 # it shld be force to T
-if (any(grepl("cob_trend_coeff", l_set$fit_param_names ))) {
+if (any(grepl("cob_trend_coeff", l_set$fit_param_names )) & 
+    l_params$joint$foi_cob_exp_truthval==F    ) {
   l_params$joint$foi_cob_exp_truthval <- T
   print("cob trend coeff is a fitting param, but foi_cob_exp_truthval was set to F, forcing to T")
 }
 
-if (any(grepl("uk_trend_coeff", l_set$fit_param_names ))) {
+if ( any(grepl("uk_trend_coeff", l_set$fit_param_names )) & 
+    l_params$joint$foi_uk_exp_truthval==F ) {
   l_params$joint$foi_uk_exp_truthval <- T
   print("uk trend coeff is a fitting param, but foi_uk_exp_truthval was set to F, forcing to T")
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+rewrite_region <- function(code) {
+  mapping <- c(
+    IND = "India",
+    PAK = "Pakistan",
+    BGD = "Bangladesh",
+    SSA = "Sub_Saharan_Africa"
+  )
+  return(unname(mapping[code]))
+}
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # ASSIGN FIXED PARAMS
-l_params$joint$fixed_param_vals <- with(
+fixed_param_vals <- with(
       list(fixed_par_names=setdiff(l_params$joint$all_adj_params,
-        unique(gsub("_BGD|_IND|_PAK|_SSA","",l_set$fit_param_names)) )),
-      as.list(command_arg_vals[fixed_par_names]))
+        unique(gsub("_BGD|_IND|_PAK|_SSA","",l_set$fit_param_names)) ) ),
+      as.list(command_arg_vals[fixed_par_names]) )
+
+fixed_param_vals <- fixed_param_vals[!is.na(fixed_param_vals)]
+if (any(grepl("cob_trend_yr",names(command_arg_vals))) & 
+    !any(grepl("cob_trend_yr",l_set$fit_param_names)) ) {
+  fixed_param_vals$cob_trend_yr <- as.list(command_arg_vals[grep("cob_trend_yr",names(command_arg_vals))])
+  names(fixed_param_vals$cob_trend_yr) <- rewrite_region(gsub("cob_trend_yr_","",names(fixed_param_vals$cob_trend_yr)))
+}
+
+l_params$joint$fixed_param_vals <- fixed_param_vals
 
 print("fixed param:")
 print(unlist(l_params$joint$fixed_param_vals))
