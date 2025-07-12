@@ -27,7 +27,7 @@ l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 
 l_mcmc <- fcn_set_l_mcmc_all_param(
     niter=2e3,
-    type=c("manual","last_mcmc")[2],
+    type=c("manual","last_mcmc")[1],
     df_mcmc = if (exists("l_mcmc_loop")) {
                   tail(l_mcmc_loop$df_mcmc_params,50)} else {NA},
     joint_params = l_params$joint,

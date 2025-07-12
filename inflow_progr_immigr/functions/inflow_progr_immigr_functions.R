@@ -994,16 +994,19 @@ fcn_set_l_mcmc_all_param <- function(niter,
                         vals = prior_means,
                         fit_pars_name_dim=fit_pars_name_dim )
     
-    print(unlist(prior_means))
+    # print(unlist(prior_means))
     
     l_prior_means <- create_named_param_list(
       joint_params=joint_params,
-      single_val_pars = prior_means[grep("foi",names(prior_means),invert=T)], 
+      single_val_pars = prior_means[grep("foi|cob_trend",names(prior_means),invert=T)], 
       foi_cob = as.numeric(prior_means[grep("foi_cob",names(prior_means))]),
       foi_uk = as.numeric(prior_means[grep("foi_uk",names(prior_means))]),
       # uk_trend = uk_trend_vals,
       cob_trend_coeff = as.numeric(prior_means[grep("cob_trend_coeff",names(prior_means))]) 
       )
+    
+    # print("\n after:")
+    # print(unlist(l_prior_means))
     
   }
   

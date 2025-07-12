@@ -237,11 +237,12 @@ if (T) {
 		  "cob_trend_coeff"=2,
       "uk_trend_coeff"=2)
   
-  if (!any(grepl("cob_trend",l_set$fit_param_names))) {
+  if ( !any(grepl("cob_trend",l_set$fit_param_names)) ) {
       l_set$upper_lim_vals <- l_set$upper_lim_vals[!grepl("cob_trend",names(l_set$upper_lim_vals))]
       l_set$lower_lim_vals <- l_set$lower_lim_vals[!grepl("cob_trend",names(l_set$lower_lim_vals))]
-    }
-  if (!any(grepl("uk_trend",l_set$fit_param_names))) {
+  }
+  
+  if ( !any(grepl("uk_trend",l_set$fit_param_names)) ) {
       l_set$upper_lim_vals <- l_set$upper_lim_vals[!grepl("uk_trend",names(l_set$upper_lim_vals))]
       l_set$lower_lim_vals <- l_set$lower_lim_vals[!grepl("uk_trend",names(l_set$lower_lim_vals))]
     }
