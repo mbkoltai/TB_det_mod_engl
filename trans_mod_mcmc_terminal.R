@@ -334,7 +334,7 @@ if (T) {
   
   l_set$mcmc_filename <- gsub(",","_",
     paste0(l_mcmc$folder_path,
-           fcn_appendto_l_mcmc(
+           fcn_appendto_l_mcmc_loop(
              list_mcmc_loop=l_mcmc, 
              list_pars=l_params)$param_subfolder,
       ".Rdata") )
