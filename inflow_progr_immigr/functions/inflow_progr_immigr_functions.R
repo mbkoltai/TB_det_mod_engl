@@ -3254,16 +3254,21 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
         imm_scale_str<-""}
     
     l_fixed_param_vals <- joint_par$fixed_param_vals
+    
     if (joint_par$foi_cob_exp_truthval==F) {
       l_fixed_param_vals <- l_fixed_param_vals[!grepl("cob_trend", 
                         names(l_fixed_param_vals))] } 
     if (joint_par$foi_uk_exp_truthval==F) {
+      
       l_fixed_param_vals <- l_fixed_param_vals[!grepl("uk_trend", 
                         names(l_fixed_param_vals))] }
     
     string_fixed_pars <- gsub("r_baseval|_","",
-                              lapply(grep("recov|death",names(l_fixed_param_vals),value=T,invert=T),
+                              lapply(grep("recov|death|cob_trend_yr",
+                                names(l_fixed_param_vals),value=T,invert=T),
                                      function(x) paste0(x,l_fixed_param_vals[[x]]) ))
+    
+    # print(string_fixed_pars)
     
     backgr_emigr_string <- ifelse(any(unlist(lapply(list_pars$cntr_spec, 
                   function(x) {any(x$backgr_emig$rate>0) }))),
@@ -3281,13 +3286,35 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
                 "pre1975imm",assumed_imm_flow),
                 collapse="_"  ) )
 
-  list_mcmc_loop$param_subfolder <- gsub("_NA","",
+  folder <- gsub("_NA","",
     gsub("=","",
           gsub(":|\\[|\\]","",
             gsub("\\[yr,rate,age,tse\\]|,{2,}", "",
               gsub("__","_", combined_string ) ) ) ) )
   
+  
+  
+  cob_level <- regmatches(folder, gregexpr("cob[A-Z]{3}\\d+e-\\d+", folder))[[1]]
+  uk_level <- regmatches(folder, gregexpr("uk[A-Z]{3}\\d+e-\\d+", folder))[[1]]
+  cobtrend <- regmatches(folder, gregexpr("cobtrendcoeff[A-Z]{3}\\d+\\.\\d+", folder))[[1]]
+
+# 2. Remove those matches from the string
+  folder_cleaned <- folder
+  folder_cleaned <- gsub(paste(c(cob_level, uk_level, cobtrend), collapse=","), "", folder_cleaned)
+  folder_cleaned <- gsub(",,+", ",", folder_cleaned)  # Remove extra commas
+  folder_cleaned <- gsub(",$", "", folder_cleaned)    # Remove trailing comma
+
+# 3. Reconstruct compact names
+compact_cob <- paste0("cob_level_", paste(sub("cob", "", cob_level), collapse = "_"))
+compact_uk  <- paste0("uk_level_", paste(sub("uk", "", uk_level), collapse = "_"))
+compact_trend <- paste0("cobtrend_", paste(sub("cobtrendcoeff", "", cobtrend), collapse = "_"))
+
+# 4. Recombine into final compact string
+list_mcmc_loop$param_subfolder <- paste(folder_cleaned, compact_cob, compact_uk, compact_trend, sep = ",")
+
+  
   joint_par$fixed_param_vals <- joint_par$fixed_param_vals[!is.na(joint_par$fixed_param_vals)]
+  
   fixed_par_name_string <-  with(joint_par, 
     paste0(paste0(names(unlist(fixed_param_vals)),"=", 
             unlist(unlist(fixed_param_vals))),collapse=","))
@@ -3313,6 +3340,7 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
       ) )
   
   list_mcmc_loop$param_caption <- gsub("foi.cob","foi_cob",list_mcmc_loop$param_caption)
+  list_mcmc_loop$param_caption <- fcn_shorten_geogr_names(list_mcmc_loop$param_caption)
   
   list_mcmc_loop$full_path <- with(list_mcmc_loop,paste0(folder_path,
                                           param_subfolder,"/"))
