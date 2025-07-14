@@ -2317,16 +2317,16 @@ df_caterpillar <- datafr_mcmc[-(1:list_mcmc$n_burn_in),] %>%
     pivot_longer(!c(n_it,post_LLH)) %>% # post_LLH,
     filter(name %in% filter_vars) %>%
     mutate(type=case_when(
-              grepl("LLH|foi_cob|foi_uk",name) ~ gsub("\\..*$", "",name),
-              grepl("trend.yr",name) ~ "FoI-decline-start-yr",
-              grepl("trend.coeff",name) ~ "FoI-decline-exp",
+              grepl("LLH|foi_cob|foi_uk|cob_trend_coeff",name) ~ gsub("\\..*$", "",name),
+              # grepl("trend.yr",name) ~ "FoI-decline-start-yr",
+              # grepl("trend.coeff",name) ~ "FoI-decline-exp",
               .default=name),
            ethn=factor( case_when(
-                          grepl("foi_cob|foi_uk|LLH",name) ~  gsub(".*\\.", "", name),
+                          grepl("foi_cob|foi_uk|LLH|cob_trend",name) ~  gsub(".*\\.", "", name),
                           grepl("uk_trend",name) ~  "uk_joint",
-                          grepl("cob_trend",name) ~  "CoB_joint",
+                          # grepl("cob_trend",name) ~  "CoB_joint",
                           .default="JOINT"), # 
-                       levels=c("JOINT","uk_joint","CoB_joint",cntr_names )) )
+                       levels=c("JOINT","uk_joint",cntr_names )) ) # "CoB_joint"
 
 
   if (!plot_opts$show_LLH) {
@@ -2359,12 +2359,14 @@ ggplot(aes(x=n_it,y=value,group=name,color=ethn)) +
     facet_wrap(~type,scales="free_y") +
     geom_line(linewidth=width_val,alpha=alpha_val) + # 
     xlab("") + 
-    labs(caption=gsub(
-            "foi_cob.IND","\nfoi_cob.IND",
-            gsub("foi_uk.IND","\nfoi_uk.IND", # gsub("foi_exp_last_yrs.India","\nfoi_exp_last_yrs.India",
-            list_mcmc$param_caption)),color="") +
+    labs(caption=list_mcmc$param_caption,
+      # gsub(
+      #       "foi_cob.IND","\nfoi_cob.IND",
+      #       gsub("foi_uk.IND","\nfoi_uk.IND") ),
+      color="") +
     scale_color_manual(values=c("JOINT"="black",
-      "uk_joint"="darkgrey","CoB_joint"="darkgreen",
+      "uk_joint"="darkgrey",
+      "CoB_joint"="darkgreen",
       "India"="red",
       "Pakistan"="darkorange",
       "Bangladesh"="violet",
@@ -3270,49 +3272,49 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
     
     # print(string_fixed_pars)
     
-    backgr_emigr_string <- ifelse(any(unlist(lapply(list_pars$cntr_spec, 
-                  function(x) {any(x$backgr_emig$rate>0) }))),
-                  gsub("[- .=]", "",fcn_backgr_emig_string(list_par=list_pars)),"")
-    
-    # print(string_fixed_pars)
-    
-    combined_string <- with(joint_par, paste0( c(
-              subfold_name_pars, 
-                 imm_scale_str,
-                 string_fixed_pars,
-                  backgr_emigr_string,
-                "nonlin",fcn_print_hier_list(nonlin_flag),
-                # inflow pre-1975 type
-                "pre1975imm",assumed_imm_flow),
-                collapse="_"  ) )
-
-  folder <- gsub("_NA","",
-    gsub("=","",
-          gsub(":|\\[|\\]","",
-            gsub("\\[yr,rate,age,tse\\]|,{2,}", "",
-              gsub("__","_", combined_string ) ) ) ) )
-  
-  ### ### ### ### ### ### ### 
-  # shorten folder name
-  cob_level <- regmatches(folder, gregexpr("cob[A-Z]{3}\\d+e-\\d+", folder))[[1]]
-  uk_level <- regmatches(folder, gregexpr("uk[A-Z]{3}\\d+e-\\d+", folder))[[1]]
-  cobtrend <- regmatches(folder, gregexpr("cobtrendcoeff[A-Z]{3}\\d+\\.\\d+", folder))[[1]]
-
-  # 2. Remove those matches from the string
-  folder_cleaned <- folder
-  folder_cleaned <- gsub(paste(c(cob_level, uk_level, cobtrend), collapse=","), "", folder_cleaned)
-  folder_cleaned <- gsub(",,+", ",", folder_cleaned)  # Remove extra commas
-  folder_cleaned <- gsub(",$", "", folder_cleaned)    # Remove trailing comma
-
-  # 3. Reconstruct compact names
-  compact_cob <- paste0("cob_level_", paste(sub("cob", "", cob_level), collapse = "_"))
-  compact_uk  <- paste0("uk_level_", paste(sub("uk", "", uk_level), collapse = "_"))
-  compact_trend <- paste0("cobtrend_", paste(sub("cobtrendcoeff", "", cobtrend), collapse = "_"))
-####
-  
-  # 4. Recombine into final compact string
-  list_mcmc_loop$param_subfolder <- paste(folder_cleaned, compact_cob, compact_uk, compact_trend, sep = ",")
-  list_mcmc_loop$param_subfolder <- remove_trailing_zero_exp(reorder_slowprog_nonlin(list_mcmc_loop$param_subfolder))
+#     backgr_emigr_string <- ifelse(any(unlist(lapply(list_pars$cntr_spec, 
+#                   function(x) {any(x$backgr_emig$rate>0) }))),
+#                   gsub("[- .=]", "",fcn_backgr_emig_string(list_par=list_pars)),"")
+#     
+#     # print(string_fixed_pars)
+#     
+#     combined_string <- with(joint_par, paste0( c(
+#               subfold_name_pars, 
+#                  imm_scale_str,
+#                  string_fixed_pars,
+#                   backgr_emigr_string,
+#                 "nonlin",fcn_print_hier_list(nonlin_flag),
+#                 # inflow pre-1975 type
+#                 "pre1975imm",assumed_imm_flow),
+#                 collapse="_"  ) )
+# 
+#   folder <- gsub("_NA","",
+#     gsub("=","",
+#           gsub(":|\\[|\\]","",
+#             gsub("\\[yr,rate,age,tse\\]|,{2,}", "",
+#               gsub("__","_", combined_string ) ) ) ) )
+#   
+#   ### ### ### ### ### ### ### 
+#   # shorten folder name
+#   cob_level <- regmatches(folder, gregexpr("cob[A-Z]{3}\\d+e-\\d+", folder))[[1]]
+#   uk_level <- regmatches(folder, gregexpr("uk[A-Z]{3}\\d+e-\\d+", folder))[[1]]
+#   cobtrend <- regmatches(folder, gregexpr("cobtrendcoeff[A-Z]{3}\\d+\\.\\d+", folder))[[1]]
+# 
+#   # 2. Remove those matches from the string
+#   folder_cleaned <- folder
+#   folder_cleaned <- gsub(paste(c(cob_level, uk_level, cobtrend), collapse=","), "", folder_cleaned)
+#   folder_cleaned <- gsub(",,+", ",", folder_cleaned)  # Remove extra commas
+#   folder_cleaned <- gsub(",$", "", folder_cleaned)    # Remove trailing comma
+# 
+#   # 3. Reconstruct compact names
+#   compact_cob <- paste0("cob_level_", paste(sub("cob", "", cob_level), collapse = "_"))
+#   compact_uk  <- paste0("uk_level_", paste(sub("uk", "", uk_level), collapse = "_"))
+#   compact_trend <- paste0("cobtrend_", paste(sub("cobtrendcoeff", "", cobtrend), collapse = "_"))
+# ####
+#   
+#   # 4. Recombine into final compact string
+#   list_mcmc_loop$param_subfolder <- paste(folder_cleaned, compact_cob, compact_uk, compact_trend, sep = ",")
+#   list_mcmc_loop$param_subfolder <- remove_trailing_zero_exp(reorder_slowprog_nonlin(list_mcmc_loop$param_subfolder))
   
   joint_par$fixed_param_vals <- joint_par$fixed_param_vals[!is.na(joint_par$fixed_param_vals)]
   
@@ -3349,6 +3351,22 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
   list_mcmc_loop$param_caption <- fcn_shorten_caption_str(text_caption, "cob_trend_coeff")
   list_mcmc_loop$param_caption <- clean_and_order_caption(list_mcmc_loop$param_caption)
   list_mcmc_loop$param_caption <- remove_trailing_zero_exp(list_mcmc_loop$param_caption)
+  
+  
+  text_part <- strsplit(list_mcmc_loop$param_caption, "FIXED:")[[1]][1]
+
+  # Apply transformations
+  text_clean <- gsub("FITTED: *", "", text_part)                       # Remove "FITTED:"
+  text_clean <- gsub("\n", ",", text_clean)                           # Replace newlines with commas
+  text_clean <- gsub(":", "_", text_clean)                            # Replace ":" with "_"
+  text_clean <- gsub("=|_| ", "", text_clean)                         # Remove =, _, and spaces
+  text_clean <- gsub("(?<=[a-zA-Z])\\.(?=[a-zA-Z])", "", text_clean, perl=TRUE)  # Remove dots inside words
+  text_clean <- gsub("slowprogrbaseval", "slowprog", text_clean)     # Replace slowprogrbaseval
+  text_clean <- gsub("slowprogrexpdep", "expdep", text_clean)         # Replace slowprogrexpdep
+  text_clean <- gsub("^,", "", text_clean)                            # Remove leading comma
+  text_clean <- gsub(",+", ",", text_clean)                           # Collapse multiple commas
+  list_mcmc_loop$param_subfolder <- gsub(",$", "", text_clean) # Remove trailing comma
+  
   # full path
   list_mcmc_loop$full_path <- with(list_mcmc_loop,paste0(folder_path,
                                           param_subfolder,"/"))
@@ -3860,8 +3878,23 @@ fcn_assign_single_paramvect_from_mcmc <- function(datafr_mcmc,
   list_fit_param <- fcn_add_caption_l_fit_param(
     list_fit_param = list_fit_param,
       list_pars = list_par)
+# Add newline before first "cobyr." (remove preceding comma)  
+  text <- list_fit_param$fit_par_caption
+  text <- sub(",?cobcoeff\\.", "\ncobcoeff.", text)
+  list_fit_param$fit_par_caption <- sub(",?cobyr\\.", "\ncobyr.", text)
+  # nonlin flag
   list_fit_param$nonlin_flag <- joint_param$nonlin_flag
   
+  # path
+  text <- list_fit_param$full_path
+  for (k_var in c("cob","uk","cobcoeff.","cobyr.")) {
+      for (k_cntr in c("BGD","PAK","SSA")) {
+          text <- gsub(paste0(k_var,k_cntr),k_cntr,text)
+      }
+    }
+  text <- gsub("cobcoeff\\.","cobcoeff",gsub("cobyr\\.","cobyr",text) )
+  list_fit_param$full_path <- sub("_nonlinCoB[^/]*","",gsub("IND","_IND",text))
+
   return(list_fit_param)
 }
 

@@ -107,16 +107,27 @@ if (T) {
 # trace LLH of accepted parsets
 plot(l_mcmc$df_mcmc_params$post_LLH,type="l",ylab="logLLH",cex=1/3)
 
+# THINNING
+if (F) {
+l_mcmc$df_mcmc_params <- l_mcmc$df_mcmc_params %>% slice(seq(1,n(),by=5))
+l_mcmc$n_burn_in <- 1700
+l_mcmc <- fcn_appendto_l_mcmc_loop(
+                    list_mcmc_loop=l_mcmc, # df_mcmc_results=,
+                    list_pars=l_params)
+}
+
 # select burn-in threshold
-l_mcmc$n_burn_in <- 2e3 # ; dev.off() # round(0.2*nrow(l_mcmc$df_mcmc_params))
+# l_mcmc$n_burn_in <- 10e3 # ; dev.off() # round(0.2*nrow(l_mcmc$df_mcmc_params))
 with(l_mcmc, plot( (n_burn_in+1):nrow(l_mcmc$df_mcmc_params),
       l_mcmc$df_mcmc_params[-(1:n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="l",ylab="logLLH",cex=1/5))
+
+
 # abline(v=l_mcmc$n_burn_in,col="red")
 # CREATE PATH and CAPTION
-l_mcmc <- fcn_appendto_l_mcmc(
-                    list_mcmc_loop=l_mcmc, # df_mcmc_results=,
-                    list_pars=l_params)
+# l_mcmc <- fcn_appendto_l_mcmc_loop(
+#                     list_mcmc_loop=l_mcmc, # df_mcmc_results=,
+#                     list_pars=l_params)
 # convert to new terminal prompt
 # fcn_path_to_term_input(l_mcmc$full_path)
 
@@ -139,15 +150,6 @@ fcn_plot_autocorr_mcmc(l_mcmc=l_mcmc,
 if (F) {
   paste0(l_mcmc$full_path,"autocorr.pdf") %>%
     ggsave(width=33,height=22,units="cm")
-}
-
-# THINNING
-if (F) {
-l_mcmc$df_mcmc_params <- l_mcmc$df_mcmc_params %>% slice(seq(1,n(),by=5))
-l_mcmc$n_burn_in <- 300
-l_mcmc <- fcn_appendto_l_mcmc(
-                    list_mcmc_loop=l_mcmc, # df_mcmc_results=,
-                    list_pars=l_params)
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
