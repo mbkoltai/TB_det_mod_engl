@@ -19,15 +19,16 @@ l_singlerun <- fcn_add_caption_l_fit_param(
   list_pars = l_params,
   list_fit_param = create_named_param_list(
     joint_params = l_params$joint,
-    single_val_pars = c("p_F"=0.53,"sigma_F"=0.13,
-      "slow_progr_expdep"=0.12,
-      "cob_trend_coeff" = 0.1,
-      "uk_trend_coeff" = 0.2,
-      "cob_trend_yr" = l_params$joint$fixed_param_vals$cob_trend_yr, 
-      "uk_trend_yr" = l_params$joint$fixed_param_vals$uk_trend_yr, # 
-      "slowprogr_baseval"=1e-4, "k_recov"=1/2, "k_TB_death"=0),
+    single_val_pars = c("p_F"=0.55,"sigma_F"=0.14,
+        "slow_progr_expdep"=0.12,
+        "uk_trend_coeff" = 0.2,
+        "uk_trend_yr" = l_params$joint$fixed_param_vals$uk_trend_yr, # 
+        "slowprogr_baseval"=1e-4, "k_recov"=1/2, "k_TB_death"=0),
+    cob_trend_coeff = c(0.23,0.14,0.11,0.05),
+    cob_trend_yr = setNames(object=list(2014,2014,2012,2006),nm=l_params$joint$cntr_names),
+      # l_params$joint$fixed_param_vals$cob_trend_yr,
     foi_cob = c(5.3,5.5,4.5,8.3)/1e4,
-    foi_uk = c(3,2.2,1.2,1.1)/1e4)  )
+    foi_uk = c(3,2.2,1.2,1.1)/1e4 )  )
 }
 
 # from mcmc
@@ -62,7 +63,7 @@ if (F) {
 fcn_plot_time_trend_allcases(
   list_par=l_params, # y_fixed=T,
   list_singlerun=l_singlerun,
-  save_flag=T)
+  save_flag=F)
 }
 
 

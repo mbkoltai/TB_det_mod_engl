@@ -37,18 +37,18 @@ l_mcmc <- fcn_set_l_mcmc_all_param(
     prior_means=c(0.5,0.29,0.11,
                 c(6,7,4,9)/1e4, # FOI_CoB          
                 c(4,3,2,3)/1e4, # /1e4, # FOI_UK
-                c(0.1,0.1,0.1,0.1) # , # cob_trend
-                # 0.247 # uk_trend
+                c(0.1,0.1,0.1,0.1), # , # cob_trend (decline)
+                0.1 # uk_trend
                 ), 
-    lower_lim_pars = c( # "uk_trend_coeff"=-2, # "uk_trend.yr"=1950, 
+    lower_lim_pars = c("uk_trend_coeff"=-2, # "uk_trend.yr"=1950, 
                        "cob_trend_coeff"=-2), # "cob_trend.yr"=1950, 
     upper_lim_pars = c(
         "p_F"=1, "sigma_F"=2,
         "slow_progr_expdep"=min(with(l_params$joint,log(3/fixed_param_vals$slowprogr_baseval)/n_age),1/2), #
         "foi_cob"=0.1,
         "foi_uk"=0.1,
-        "cob_trend_coeff"=2 # ,
-        # "uk_trend_coeff"=2 
+        "cob_trend_coeff"=2,
+        "uk_trend_coeff"=2 
         ),
     l_step_size=list(sd_scale=1, rel_step_size_scalar=0.01),
     # COVAR matrix

@@ -1002,7 +1002,8 @@ fcn_set_l_mcmc_all_param <- function(niter,
       foi_cob = as.numeric(prior_means[grep("foi_cob",names(prior_means))]),
       foi_uk = as.numeric(prior_means[grep("foi_uk",names(prior_means))]),
       # uk_trend = uk_trend_vals,
-      cob_trend_coeff = as.numeric(prior_means[grep("cob_trend_coeff",names(prior_means))]) 
+      cob_trend_coeff = as.numeric(prior_means[grep("cob_trend_coeff",names(prior_means))]),
+      cob_trend_yr = joint_params$fixed_param_vals$cob_trend_yr
       )
     
     # print("\n after:")
@@ -3909,6 +3910,7 @@ create_named_param_list <- function(
   foi_cob,
   # uk_trend=NULL,
   cob_trend_coeff=NULL,
+  cob_trend_yr=NULL,
   cntr_names=NA,
   trend_par_names=NA) {
   
@@ -3916,6 +3918,7 @@ create_named_param_list <- function(
   if (is.null(names(foi_cob))) { names(foi_cob) <- cntr_names }
   if (is.null(names(foi_uk))) { names(foi_uk) <- cntr_names }
   if (is.null(names(cob_trend_coeff))) { names(cob_trend_coeff) <- cntr_names }
+  if (is.null(names(cob_trend_yr))) { names(cob_trend_yr) <- cntr_names }
   # if (is.na(trend_par_names)) {trend_par_names <- c("yr","coeff")}
   # if (!is.null(uk_trend)) { 
   #   uk_trend <- as.list(uk_trend)
@@ -3929,7 +3932,8 @@ compact(
   list("foi_cob"=as.list(foi_cob) ),
   list("foi_uk"=as.list(foi_uk)),
         # list("uk_trend"=uk_trend),
-  list("cob_trend_coeff"=as.list(cob_trend_coeff) )
+  list("cob_trend_coeff"=as.list(cob_trend_coeff) ),
+  list("cob_trend_yr"=as.list(cob_trend_yr) )
   ) )
 
 }
@@ -4130,15 +4134,25 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
     list_fit_param$fit_par_caption <- gsub(",ukyr=[^,\\s]+(?=\\n|,|$)", "", list_fit_param$fit_par_caption,perl=T)
   }
   
-  
+  list_fit_param$fit_par_caption <- sub("cobyr", "\ncobyr",sub("cobcoeff", "\ncobcoeff",list_fit_param$fit_par_caption))
   
   filtered_string <- gsub("__","_",gsub("yr_rate_age_tse","",
-                          gsub(",|-","_",
+                          gsub("-0","-",gsub(",","_",
                             gsub("=| |:|val|\\[yr_rate_age_tse\\]|\\[|\\]","",
                                 gsub("\n","_",
                                   list_fit_param$fit_par_caption),
-                                ) ) ))
+                                ) ) ) ))
   # print(filtered_string)
+  text <- filtered_string
+  for (k_var in c("cob","uk","cobcoeff.","cobyr.")) {
+      for (k_cntr in c("BGD","PAK","SSA")) {
+          text <- gsub(paste0(k_var,k_cntr),"",text)
+      }
+    }
+  text <- gsub("ukcoeff","uktr",gsub("cobcoeff\\.","cobtr",gsub("cobyr\\.","cobyr",text) ))
+  filtered_string <- sub("_nonlinCoB[^/]*","",gsub("IND","",text)) # _IND
+  # _slowbase1e_04_krecov0.5_kTBdeath0
+  
   list_fit_param$full_path <- paste0( 
               c("output/inflow_progr_immigr/manual_fits/", filtered_string,"/"), 
                                     collapse="")
