@@ -1006,6 +1006,8 @@ fcn_set_l_mcmc_all_param <- function(niter,
       cob_trend_yr = joint_params$fixed_param_vals$cob_trend_yr
       )
     
+    l_prior_means$cob_trend_yr = NULL
+    
     # print("\n after:")
     # print(unlist(l_prior_means))
     
