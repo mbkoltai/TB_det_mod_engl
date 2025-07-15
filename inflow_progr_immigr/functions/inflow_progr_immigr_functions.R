@@ -3885,6 +3885,7 @@ fcn_assign_single_paramvect_from_mcmc <- function(datafr_mcmc,
   text <- list_fit_param$fit_par_caption
   text <- sub(",?cobcoeff\\.", "\ncobcoeff.", text)
   list_fit_param$fit_par_caption <- sub(",?cobyr\\.", "\ncobyr.", text)
+  list_fit_param$fit_par_caption <- gsub("\n\n|\n ","\n",list_fit_param$fit_par_caption)
   # nonlin flag
   list_fit_param$nonlin_flag <- joint_param$nonlin_flag
   
@@ -4136,7 +4137,9 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
     list_fit_param$fit_par_caption <- gsub(",ukyr=[^,\\s]+(?=\\n|,|$)", "", list_fit_param$fit_par_caption,perl=T)
   }
   
-  list_fit_param$fit_par_caption <- sub("cobyr", "\ncobyr",sub("cobcoeff", "\ncobcoeff",list_fit_param$fit_par_caption))
+  list_fit_param$fit_par_caption <- sub("cobyr", "\ncobyr",sub("cobcoeff", "\ncobcoeff",
+                                      list_fit_param$fit_par_caption))
+  list_fit_param$fit_par_caption <- gsub("\n\n","\n",list_fit_param$fit_par_caption)
   
   filtered_string <- gsub("__","_",gsub("yr_rate_age_tse","",
                           gsub("-0","-",gsub(",","_",

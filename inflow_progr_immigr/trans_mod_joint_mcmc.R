@@ -110,11 +110,12 @@ plot(l_mcmc$df_mcmc_params$post_LLH,type="l",ylab="logLLH",cex=1/3)
 # THINNING
 if (F) {
 l_mcmc$df_mcmc_params <- l_mcmc$df_mcmc_params %>% slice(seq(1,n(),by=5))
-l_mcmc$n_burn_in <- 1700
+l_mcmc$n_burn_in <- 2200
+}
 l_mcmc <- fcn_appendto_l_mcmc_loop(
                     list_mcmc_loop=l_mcmc, # df_mcmc_results=,
                     list_pars=l_params)
-}
+
 
 # select burn-in threshold
 # l_mcmc$n_burn_in <- 10e3 # ; dev.off() # round(0.2*nrow(l_mcmc$df_mcmc_params))
