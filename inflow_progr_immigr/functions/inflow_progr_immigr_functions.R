@@ -1202,9 +1202,9 @@ fcn_create_df_mcmc <- function(list_mcmc_loop,
   # initial condition for parameters
   initial_cond <- with(list_mcmc_loop, 
 	rtmvnorm(n=1,
-    mean=unlist(l_mcmc$priors$SD), # log
+    mean=unlist(l_mcmc$priors$means), # log
     # scale SD!
-    sigma=diag(unlist(l_mcmc$priors$SD))*l_mcmc$init_cond_sd_scale,
+    sigma=diag(unlist(l_mcmc$priors$SD)^2)*l_mcmc$init_cond_sd_scale,
     lower=priors$param_lower_lims, # log(
     upper=priors$param_upper_lims,
     algorithm=alg_type) )
@@ -3644,7 +3644,8 @@ fcn_run_mcmc <- function(df_prev=NULL,
       alg_type=rtmv_alg_type ) %>%
     mutate(adapt_exp_term=NA,adapt_scale_fact=NA,acc_rate=NA)
   
-  # print(mcmc_dataframe[1,1:length(unlist(list_mcmc_params$priors$means))])
+  print("init cond:\n")
+  print(signif(mcmc_dataframe[1,1:length(unlist(list_mcmc_params$priors$means))],3))
   
   message("### ### ### ### ### ###")
   
