@@ -23,18 +23,24 @@ conflicted::conflict_prefer("filter", "dplyr",quiet=T)
 conflicted::conflict_prefer("lag", "dplyr",quiet=T)
 
 if (!exists("parse_args")) { 
-  parse_args <- function(args) {
+parse_args <- function(args) {
   # Split each argument at '=' and create a named list
   arg_list <- strsplit(args, "=")
-  arg_names <- sapply(arg_list, `[`, 1)  # Get argument names
-  arg_vals <- sapply(arg_list, `[`, 2)   # Get argument values
+  arg_names <- sapply(arg_list, `[`, 1)
+  arg_vals_raw <- sapply(arg_list, `[`, 2)
   
-  # Convert the values to numeric where possible, keeping names intact
-  numeric_args <- setNames(as.numeric(arg_vals), arg_names)
+  # Convert only numeric-looking values to numeric
+  arg_vals <- lapply(arg_vals_raw, function(val) {
+    if (grepl("^[+-]?[0-9.]+([eE][+-]?[0-9]+)?$", val)) {
+      as.numeric(val)
+    } else {
+      val
+    }
+  })
   
-  return(numeric_args)
+  return(setNames(arg_vals, arg_names))
 }
-  }
+}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ###  download file from private github repo  --------------

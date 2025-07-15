@@ -264,7 +264,10 @@ l_mcmc <- fcn_set_l_mcmc_all_param(
     lower_lim_pars=l_set$lower_lim_vals,
     upper_lim_pars=l_set$upper_lim_vals,
     l_step_size=list(sd_scale=1,
-                     rel_step_size_scalar=command_arg_vals[["rel_step_size"]]),
+                     rel_step_size_scalar=command_arg_vals[["rel_step_size"]],
+                     sd_as_prop_of_mean=command_arg_vals[["sd_as_prop_of_mean"]],
+                     init_cond_sd_scale=command_arg_vals[["init_cond_sd_scale"]],
+                     unif_distr_pars=command_arg_vals[["unif_distr_pars"]]    ),
     # COVAR matrix settings
     l_covar=list( covar_use_flag=command_arg_vals[["covar_use_flag"]]==1,
                   block_covar=F, # if T then NO covariance btwn FOIs
