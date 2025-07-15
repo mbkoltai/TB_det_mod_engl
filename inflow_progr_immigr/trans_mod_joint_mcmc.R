@@ -26,7 +26,7 @@ l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 # l_mcmc <- list()
 
 l_mcmc <- fcn_set_l_mcmc_all_param(
-    niter=50,
+    niter=500,
     type=c("manual","last_mcmc")[1],
     df_mcmc = if (exists("l_mcmc_loop")) {
                   tail(l_mcmc_loop$df_mcmc_params,50)} else {NA},
@@ -37,20 +37,25 @@ l_mcmc <- fcn_set_l_mcmc_all_param(
     prior_means=c(0.5,0.29,0.11,
                 c(6,7,4,9)/1e4, # FOI_CoB          
                 c(4,3,2,3)/1e4, # /1e4, # FOI_UK
-                c(0.1,0.1,0.1,0.1), # , # cob_trend (decline)
-                0.1 # uk_trend
-                ), 
+                c(0.1,0.1,0.1,0.1), # cob_trend (decline)
+                0.05 # uk_trend
+                ),
     lower_lim_pars = c("uk_trend_coeff"=-2, # "uk_trend.yr"=1950, 
                        "cob_trend_coeff"=-2), # "cob_trend.yr"=1950, 
     upper_lim_pars = c(
         "p_F"=1, "sigma_F"=2,
-        "slow_progr_expdep"=min(with(l_params$joint,log(3/fixed_param_vals$slowprogr_baseval)/n_age),1/2), #
+        "slow_progr_expdep"=0.22, 
+        # min(with(l_params$joint,log(3/fixed_param_vals$slowprogr_baseval)/n_age),1/2)
         "foi_cob"=0.1,
         "foi_uk"=0.1,
         "cob_trend_coeff"=2,
         "uk_trend_coeff"=2 
         ),
-    l_step_size=list(sd_scale=1, rel_step_size_scalar=0.01),
+    # step size, standard dev wrt prior, params that are unif distrib # sd_scale=1
+    l_step_size=list(sd_as_prop_of_mean=1/4, # this is the SD to calc LLHs wrt prior 
+                     init_cond_sd_scale=0.1, # for init cond what SD to use from mean
+                     rel_step_size_scalar=1e-2,
+                     unif_distr_pars="foi"), # |expdep|p_F|sigma_F|trend
     # COVAR matrix
     l_covar=list(covar_use_flag=T,
                  block_covar=F,
@@ -78,7 +83,7 @@ l_mcmc$df_mcmc_params <- fcn_run_mcmc(
                    list_cntr_spec=l_params$cntr_spec,
                    # !!!! FULL DATASET OR TRUNCATED?
                    list_data=l_params$data,
-                   print_freq_every_nth = c(1,20), # show every nth acc / rejected parsets
+                   print_freq_every_nth = c(1,1), # show every nth acc / rejected parsets
                    print_flags_acc_rej=c(T,T),
                    rtmv_alg_type=c("rejection","gibbs")[1])
 toc()

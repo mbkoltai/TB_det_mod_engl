@@ -860,21 +860,21 @@ fcn_create_l_mcmc <- function(fit_param_names,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # add params to mcmc re covar matrix, step size --------------
 fcn_set_l_mcmc_covar_params <- function(list_mcmc,
-                                        rel_step_size, # SD_per_param,
+                                        rel_step_size, 
+                                        sd_as_prop_of_mean,
                                         covar_use_flag,
-                                        covar_start,
-                                        # covar_range,
-                                        covar_def_weight,
-                                        # scaling_fact,
+                                        covar_start, # covar_range,
+                                        covar_def_weight, # scaling_fact,
                                         use_trunc_distrib) {
   # list_mcmc <- list()
   list_mcmc$rel_step_size <- rel_step_size # 0.0001/5 # 5e-06
-  if (length(rel_step_size)==1) {
+  list_mcmc$sd_as_prop_of_mean <- sd_as_prop_of_mean
+  if (length(sd_as_prop_of_mean)==1) {
     list_mcmc$priors$SD <- with(list_mcmc, lapply( priors$means, function(x) if (length(x)>1) { 
-      lapply(x, function(x_l) x_l*rel_step_size)} else { x*rel_step_size } ))
+      lapply(x, function(x_l) x_l*sd_as_prop_of_mean)} else { x*sd_as_prop_of_mean } ))
   } else {
     # print(rel_step_size)
-    list_mcmc$priors$SD <- fcn_array_to_nested_list(rel_step_size)
+    list_mcmc$priors$SD <- fcn_array_to_nested_list(sd_as_prop_of_mean)
   }
   
   # covariance matrix: shld it be used?
@@ -884,12 +884,12 @@ fcn_set_l_mcmc_covar_params <- function(list_mcmc,
   # list_mcmc$covar_range <- covar_range # 10
   list_mcmc$covar_def_weight <- covar_def_weight # 0.05
   # list_mcmc$scaling_fact <- scaling_fact # 0.65
-  if (length(list_mcmc$priors$SD)>1) {
-  list_mcmc$covar_matr_def <- diag(as.numeric( unlist(list_mcmc$priors$SD )) ) 
+  if (length(list_mcmc$priors$means)>1) {
+  list_mcmc$covar_matr_def <- diag(as.numeric( unlist(list_mcmc$priors$means ))*rel_step_size ) 
   # for log-normal
   # log(1 + (unlist(list_mcmc$priors$SD)^2)/(unlist(list_mcmc$priors$means)^2) )
   } else {
-  list_mcmc$covar_matr_def <-  as.numeric( unlist(list_mcmc$priors$SD) )
+  list_mcmc$covar_matr_def <-  as.numeric( unlist(list_mcmc$priors$means)*rel_step_size )
   }
   
   # list_mcmc$covar_matr_mcmc <- matrix(0,ncol=length(list_mcmc$fit_col_names),
@@ -907,11 +907,11 @@ fcn_calc_mcmc_sd <- function(df_mcmc,
                               fit_param_names,
                               step_opt,
                               step_size,
-                              sd_scale=1) {
+                              sd_scale=NULL) {
 if (grepl("man",step_opt)) {
           out_step_size <- step_size   # # 1/3.5e6 # 1/6e8
       } else { 
-          out_step_size <- apply(df_mcmc,2,sd)*sd_scale
+          out_step_size <- apply(df_mcmc,2,mean)*step_size
       }
   return(out_step_size)
 }
@@ -1039,6 +1039,7 @@ fcn_set_l_mcmc_all_param <- function(niter,
   
   list_mcmc_loop <- fcn_set_l_mcmc_covar_params(list_mcmc = list_mcmc_loop,
                                                 rel_step_size=step_size_val,
+                                                sd_as_prop_of_mean=l_step_size$sd_as_prop_of_mean,
                                                 covar_use_flag=l_covar$covar_use_flag,
                                                 covar_start=l_covar$covar_start,
                                                 # covar_range=l_covar$covar_range,
@@ -1063,7 +1064,9 @@ fcn_set_l_mcmc_all_param <- function(niter,
   if (any(grepl("block_covar",names(l_covar)))) {
     list_mcmc_loop$l_covar$block_covar <- l_covar$block_covar
   }
-
+  
+  list_mcmc_loop$priors$unif_distr_pars <- l_step_size$unif_distr_pars
+  list_mcmc_loop$init_cond_sd_scale <- l_step_size$init_cond_sd_scale
   list_mcmc_loop$niter <- niter
   list_mcmc_loop$l_adapt <- l_adapt
   
@@ -1093,6 +1096,7 @@ fcn_prop_distrib_covar <- function(use_calc_cov,
       prop_distr <- with(list_mcmc_loop, # exp
                        rtmvnorm(n=1,
                                 mean=as.numeric(list_int_mcmc$currentx), # log
+                                # scale SD!
                                 sigma=l_adapt$scaling_fact*l_covar$covar_matr_def,
                                 lower=priors$param_lower_lims, # log(
                                 upper=priors$param_upper_lims,
@@ -1182,7 +1186,10 @@ fcn_set_par_lims <- function(l_prior_means,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # create dataframe for mcmc results
 
-fcn_create_df_mcmc <- function(list_mcmc_loop,niter,cntr_names) {
+fcn_create_df_mcmc <- function(list_mcmc_loop,
+                                niter,
+                                cntr_names,
+                                alg_type) {
   
   df_mcmc_out <- data.frame(matrix(NA,nrow=niter,
                                    ncol=length(c(names(unlist(list_mcmc_loop$priors$means)),
@@ -1193,7 +1200,17 @@ fcn_create_df_mcmc <- function(list_mcmc_loop,niter,cntr_names) {
                                 paste0("LLH.",cntr_names), 
                                 "prior_LLH","LLH_sum", "post_LLH","ACCEPT")
   # initial condition for parameters
-  df_mcmc_out[1,names(unlist(list_mcmc_loop$priors$means))] <- c(unlist(list_mcmc_loop$priors$means))
+  initial_cond <- with(list_mcmc_loop, 
+	rtmvnorm(n=1,
+    mean=unlist(l_mcmc$priors$SD), # log
+    # scale SD!
+    sigma=diag(unlist(l_mcmc$priors$SD))*l_mcmc$init_cond_sd_scale,
+    lower=priors$param_lower_lims, # log(
+    upper=priors$param_upper_lims,
+    algorithm=alg_type) )
+  
+  df_mcmc_out[1,names(unlist(list_mcmc_loop$priors$means))] <- initial_cond
+    
   class(df_mcmc_out$ACCEPT) <- "logical"
   
   df_mcmc_out
@@ -3517,20 +3534,30 @@ remove_trailing_zero_exp <- function(str) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### calculate param LLHs from priors -------------------
 
-calc_prior_prob <- function(prop_par,
+calc_prior_prob <- function(unif_distr_pars=NULL, 
+                          prop_par,
                           priors,
                           alpha_par=2) {
   probs <- c()
+  if (length(unif_distr_pars)==0) { unif_distr_pars <- "foi|expdep|p_F|sigma_F|trend" }
+  # print(priors$means)
   for (k_name in names(prop_par) ) {
+    # print(k_name)
     # FOI and exp_dep uniform
-    if (grepl("foi|expdep|p_F|sigma_F|trend",k_name)) {
+    if (grepl(unif_distr_pars,k_name)) {
     probs[k_name] <- dunif(prop_par[k_name],
                           min=priors$param_lower_lims[k_name], 
-                          max=priors$param_upper_lims[k_name]) #  unif_distr_max param_upper_lims
+                          max=priors$param_upper_lims[k_name],
+                          log=T) #  unif_distr_max param_upper_lims
     } else {
     # others log-normal
-    probs[k_name] <- dnorm(x=log(prop_par[k_name]),mean=log(priors$means[k_name]),
-                           sd=1)
+      # print(k_name); 
+      # print(unlist(priors$means)[k_name] )
+      # print(unlist(priors$SD)[k_name] )
+    probs[k_name] <- dnorm(x=prop_par[k_name],
+                           mean=unlist(priors$means)[k_name], 
+                           sd=unlist(priors$SD)[k_name],
+                           log=T)
   }
     }
   return(probs)
@@ -3613,10 +3640,11 @@ fcn_run_mcmc <- function(df_prev=NULL,
   mcmc_dataframe <- fcn_create_df_mcmc(
       list_mcmc_loop = list_mcmc_params,
       niter=niter,
-      cntr_names = names(list_cntr_spec) ) %>%
+      cntr_names = names(list_cntr_spec),
+      alg_type=rtmv_alg_type ) %>%
     mutate(adapt_exp_term=NA,adapt_scale_fact=NA,acc_rate=NA)
   
-  # print(mcmc_dataframe[1:3,])
+  # print(mcmc_dataframe[1,1:length(unlist(list_mcmc_params$priors$means))])
   
   message("### ### ### ### ### ###")
   
@@ -3776,9 +3804,12 @@ fcn_run_mcmc <- function(df_prev=NULL,
       lapply(l_int_mcmc$l_incid_age_tfrom_imm, function(x) x$LLH))
 
     # probability wrt priors
-    all_prior_LLHs <- log(calc_prior_prob(
-                           prop_par=l_int_mcmc$proposedx, 
-                           priors=list_mcmc_params$priors ) )
+    # print(list_mcmc_params$priors$unif_distr_pars)
+    all_prior_LLHs <- calc_prior_prob(unif_distr_pars=list_mcmc_params$priors$unif_distr_pars,
+                                  prop_par=l_int_mcmc$proposedx, 
+                                  priors=list_mcmc_params$priors )
+    
+    # print("\n ###"); print(round(all_prior_LLHs,1))
     
     if (any(is.infinite(all_prior_LLHs))) {
       print("infinite prob from prior")
