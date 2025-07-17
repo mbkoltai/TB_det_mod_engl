@@ -1573,7 +1573,7 @@ run_joint_alg_dde_model <- function(l_pop_params,
         rep(tail(foi_cob_preentr_vals_filter, 1), n_missing)
       )
     }
-    print(foi_cob_preentr_vals_filter)
+    # print(foi_cob_preentr_vals_filter)
     scale_vector <- foi_cob_exp_coef*foi_cob_preentr_vals_filter
     #  exp(-foi_cob_exp_coef*(1:(sim_end_yr-foi_cob_exp_yr+1)) )
     # foi_cob_exp_coef
