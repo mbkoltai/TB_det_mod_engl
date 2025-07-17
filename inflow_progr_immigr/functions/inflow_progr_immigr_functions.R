@@ -1582,8 +1582,9 @@ run_joint_alg_dde_model <- function(l_pop_params,
     if (foi_cob_exp_truthval) {
     start_screen_yr <- foi_cob_exp_yr-agestr_data_start_yr+1
     screen_yr_range <- start_screen_yr:nrow(Lf_preval)
-    scale_vector <- foi_cob_exp_coef
-      # exp(-foi_cob_exp_coef*(1:(sim_end_yr-foi_cob_exp_yr+1)) )
+    scale_vector <- exp(-foi_cob_exp_coef*(1:(sim_end_yr-foi_cob_exp_yr+1)) )
+    # foi_cob_exp_coef
+   
     Lf_preval[screen_yr_range,] <- Lf_preval[screen_yr_range,]*scale_vector
     CoB_dyn_sol[screen_yr_range,2*n_age+(1:n_age)] <- CoB_dyn_sol[screen_yr_range,2*n_age+(1:n_age)]*scale_vector
     }
