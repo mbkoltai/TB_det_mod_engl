@@ -1273,9 +1273,45 @@ list_cntr_spec_par <- lapply(list_cntr_spec_par,
                        function(x) if (is.list(x)) "list" else class(x)[1], 
                        character(1)), names(sublist))] })
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# data on rollout of pre-entry screening
+
+
+
+l_input$pre_entry_screening_rollout <- left_join(
+  # screening data
+  read_csv("data/E_DETECT_TB/E_DETECT_TB_joined_update_6oct.csv") %>%
+    filter(country %in% unname(joint_params$cntr_names) & 
+             !(year %in% "missing") ) %>%
+    group_by(country,year) %>%
+    summarise(n_screened=sum(n_screened,na.rm=T)) %>%
+    mutate(year=as.numeric(year)), 
+  # imm data
+  lapply(names(l_input$inflow_total_volumes), 
+         \(x) l_input$inflow_total_volumes[[x]] %>%
+           group_by(year) %>% summarise(tot_imm=sum(value,na.rm=T) ) %>%
+           mutate(country=x) ) %>%
+    bind_rows() ) %>%
+  group_by(country) %>%
+  mutate(r_screen_to_imm_final=n_screened[year==2018]/tot_imm[year==2018],
+         r_screen_imm=n_screened/tot_imm,
+         r_screen_imm_norm=(n_screened/tot_imm)/max(r_screen_imm)) 
+
+
+for (k_cntr in unname(joint_params$cntr_names)) {
+  list_cntr_spec_par[[k_cntr]]$pre_entry_scr_ind <- setNames(
+    object = lapply( unname(joint_params$cntr_names), \(x) 
+                     c(l_input$pre_entry_screening_rollout %>%
+                         filter(country %in% x & r_screen_imm_norm>0) %>% 
+                         ungroup() %>%
+                         select(year,r_screen_imm_norm))  ), 
+    nm=unname(joint_params$cntr_names))[[k_cntr]]
+}
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# put everything into a single list
+# put everything into single list
 
 l_params <- list("data"=l_input,
                  "joint"=joint_params,

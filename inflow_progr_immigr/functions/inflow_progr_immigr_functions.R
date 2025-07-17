@@ -1274,12 +1274,14 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     k_recov_uk_scale=ifelse(is.null(fit_params$k_recov_uk_scale),1,fit_params$k_recov_uk_scale),
     k_TB_death=fit_params$k_TB_death,
     # country-SPECIFIC fitting params
-    # FOI levels
+    # FOI levels cntr_spec
     foi_cob=fit_params$foi_cob[[sel_eth]], # vect_foi=l_vect_foi,
     foi_uk=fit_params$foi_uk[[sel_eth]],
     # FOI trend
     # foi exp decay in CoBs
     foi_cob_exp_truthval=ifelse(is.null(joint_pars$foi_cob_exp_truthval),F,joint_pars$foi_cob_exp_truthval),
+    foi_cob_preentr_vals=list_cntr_spec_pars[[sel_eth]]$pre_entry_scr_ind$r_screen_imm_norm,
+    foi_cob_preentr_yrs=list_cntr_spec_pars[[sel_eth]]$pre_entry_scr_ind$year,
     foi_cob_exp_coef=fit_params$cob_trend_coeff[[sel_eth]],
     foi_cob_exp_yr=fit_params$cob_trend_yr[[sel_eth]],
     # foi exp decay in UK
@@ -1487,28 +1489,6 @@ run_joint_alg_dde_model <- function(l_pop_params,
       
       for (t_k in 2:nrow(dde_sol) ) {
         
-        # if (foi_cob_exp_truthval) {
-        #   t_yr <- as.numeric(agestr_data_start_yr+t_k*t_step_CoB)
-        #   # print("cob-foi decl")
-        #   
-        #   if (t_yr<foi_cob_exp_yr) {
-        #     foi_coeff <- 1
-        #     # print("cob-foi decl, but not on YET")
-        #   } else {
-        #     
-        #     foi_coeff <- exp(-foi_cob_exp_coef*(t_yr-foi_cob_exp_yr) )
-        #     # print(t_yr); print("cob-foi decl")
-        #     # print(foi_coeff)
-        #   }
-        # } else {
-        #     foi_coeff <- 1
-        #     # print("no cob-foi decl")
-        #     # print(foi_cob_exp_truthval)
-        # }
-        
-        # print(eth_name)
-        # print(foi_coeff)
-        
         deriv_dde <- as.numeric(dde_seir_CoB(
               nonlin_mod_flag=nonlin_flag$CoB,
               t_round = ceiling(t_k*t_step_CoB),
@@ -1578,11 +1558,24 @@ run_joint_alg_dde_model <- function(l_pop_params,
     # latents
     Ls_preval <- CoB_dyn_sol[,n_age+(1:n_age)]/m_cob_pop_age_struct
     Lf_preval <- CoB_dyn_sol[,2*n_age+(1:n_age)]/m_cob_pop_age_struct
+    
     # pre-entry screening filtering out fast latent cases
     if (foi_cob_exp_truthval) {
-    start_screen_yr <- foi_cob_exp_yr-agestr_data_start_yr+1
+    # foi_cob_exp_yr
+    start_screen_yr <- min(foi_cob_preentr_yrs)-agestr_data_start_yr+1
     screen_yr_range <- start_screen_yr:nrow(Lf_preval)
-    scale_vector <- exp(-foi_cob_exp_coef*(1:(sim_end_yr-foi_cob_exp_yr+1)) )
+    foi_cob_preentr_vals_filter <- (1/foi_cob_preentr_vals)/max(1/foi_cob_preentr_vals)
+    
+    n_missing <- length(screen_yr_range) - length(foi_cob_preentr_vals_filter)
+    if (n_missing>0) {
+      foi_cob_preentr_vals_filter <- c(
+        foi_cob_preentr_vals_filter,
+        rep(tail(foi_cob_preentr_vals_filter, 1), n_missing)
+      )
+    }
+    print(foi_cob_preentr_vals_filter)
+    scale_vector <- foi_cob_exp_coef*foi_cob_preentr_vals_filter
+    #  exp(-foi_cob_exp_coef*(1:(sim_end_yr-foi_cob_exp_yr+1)) )
     # foi_cob_exp_coef
    
     Lf_preval[screen_yr_range,] <- Lf_preval[screen_yr_range,]*scale_vector
@@ -1863,6 +1856,30 @@ run_joint_alg_dde_model <- function(l_pop_params,
   })
 }
 
+
+# if decl trend is by reducing beta (transmissib) param in CoB:
+
+# if (foi_cob_exp_truthval) {
+#   t_yr <- as.numeric(agestr_data_start_yr+t_k*t_step_CoB)
+#   # print("cob-foi decl")
+#   
+#   if (t_yr<foi_cob_exp_yr) {
+#     foi_coeff <- 1
+#     # print("cob-foi decl, but not on YET")
+#   } else {
+#     
+#     foi_coeff <- exp(-foi_cob_exp_coef*(t_yr-foi_cob_exp_yr) )
+#     # print(t_yr); print("cob-foi decl")
+#     # print(foi_coeff)
+#   }
+# } else {
+#     foi_coeff <- 1
+#     # print("no cob-foi decl")
+#     # print(foi_cob_exp_truthval)
+# }
+
+# print(eth_name)
+# print(foi_coeff)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
