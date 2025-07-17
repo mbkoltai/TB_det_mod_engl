@@ -115,7 +115,8 @@ plot(l_mcmc$df_mcmc_params$post_LLH,type="l",ylab="logLLH",cex=1/3)
 # THINNING
 if (F) {
 l_mcmc$df_mcmc_params <- l_mcmc$df_mcmc_params %>% slice(seq(1,n(),by=5))
-l_mcmc$n_burn_in <- 1500
+plot(l_mcmc$df_mcmc_params$post_LLH,type="l",ylab="logLLH",cex=1/3)
+l_mcmc$n_burn_in <- 2e3
 }
 l_mcmc <- fcn_appendto_l_mcmc_loop(
                     list_mcmc_loop=l_mcmc, # df_mcmc_results=,
@@ -232,7 +233,7 @@ local({
 # FoIs/LLHs separately
 
 local({
-  sel_var=c("LLH","foi")[1]
+  sel_var=c("LLH","foi")[2]
   save_flag=T
 p <- l_mcmc$df_mcmc_params[-(1:l_mcmc$n_burn_in),] %>%
   select(contains(sel_var)) %>% 
@@ -245,7 +246,7 @@ ggplot(aes(x=n_it,y=value,group=1)) +
   facet_wrap(~name,scales="free_y",ncol=4) +
   labs(caption=gsub("(foi_(cob|uk)\\.IND)", "\n\\1", l_mcmc$param_caption, perl=T)) +
   geom_line(alpha=2/3,linewidth=1/4) + # geom_point(shape=21,alpha=1/3) +
-  ylab(sel_var) + # scale_y_log10() + 
+  xlab("") + ylab(sel_var) + # scale_y_log10() + 
   theme_bw() + l_params$joint$standard_theme
 print(p)
 if (save_flag) {

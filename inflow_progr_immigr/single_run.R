@@ -63,7 +63,7 @@ if (F) {
 fcn_plot_time_trend_allcases(
   list_par=l_params, # y_fixed=T,
   list_singlerun=l_singlerun,
-  save_flag=T)
+  save_flag=F)
 }
 
 
@@ -149,7 +149,7 @@ if (F) {
     list_single_run=c(l_singlerun[setdiff(names(l_singlerun),"p_F")],p_F=0),
     list_pars=list(
         joint=c(l_params$joint[setdiff(names(l_params$joint),"nonlin_flag")],
-                list(nonlin_flag=list(CoB=T,UK=T)) ),
+                list(nonlin_flag=list(CoB=F,UK=T)) ),
         cntr_spec=l_params$cntr_spec,
         data=l_params$data),
     plot_flag=T)

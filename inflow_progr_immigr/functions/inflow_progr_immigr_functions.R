@@ -1582,7 +1582,8 @@ run_joint_alg_dde_model <- function(l_pop_params,
     if (foi_cob_exp_truthval) {
     start_screen_yr <- foi_cob_exp_yr-agestr_data_start_yr+1
     screen_yr_range <- start_screen_yr:nrow(Lf_preval)
-    scale_vector <- exp(-foi_cob_exp_coef*(1:(sim_end_yr-foi_cob_exp_yr+1)) )
+    scale_vector <- foi_cob_exp_coef
+      # exp(-foi_cob_exp_coef*(1:(sim_end_yr-foi_cob_exp_yr+1)) )
     Lf_preval[screen_yr_range,] <- Lf_preval[screen_yr_range,]*scale_vector
     CoB_dyn_sol[screen_yr_range,2*n_age+(1:n_age)] <- CoB_dyn_sol[screen_yr_range,2*n_age+(1:n_age)]*scale_vector
     }
@@ -2301,22 +2302,24 @@ fcn_plot_autocorr_mcmc <- function(l_mcmc,
     if (is.na(df_mcmc)) { df_mcmc <- l_mcmc$df_mcmc_params[-(1:l_mcmc$n_burn_in),] }
   }
   
+  names(color_vals) <- fcn_shorten_geogr_names(names(color_vals))
+  
 lapply(l_mcmc$fit_col_names, function(x)
           as.numeric( (acf(df_mcmc[,x],plot=F))$acf) ) %>%
   bind_cols() %>% setNames(l_mcmc$fit_col_names) %>%
   mutate(n_lag=row_number()) %>%
   pivot_longer(!n_lag) %>%
-  mutate(categ=case_when(
+  mutate(categ=fcn_shorten_geogr_names(case_when(
                   grepl("foi_uk",name) ~ "foi_uk",
                   grepl("foi_cob",name) ~ "foi_cob",
-                  .default=name),
-        type=ifelse(grepl("foi",name),
-              gsub("foi_uk.|foi_cob.","",name),"joint")) %>%
+                  .default=name)),
+        type=fcn_shorten_geogr_names(ifelse(grepl("foi",name),
+              gsub("foi_uk.|foi_cob.","",name),"joint")) ) %>%
 ggplot(aes(x=n_lag,y=value,color=type)) + 
   facet_wrap(~categ) +
   geom_line() + 
   geom_hline(yintercept=0,linewidth=1/2,linetype="dashed") +
-  scale_color_manual(values = color_vals) +
+  scale_color_manual(values=color_vals) +
   labs(color="",caption=gsub("(foi_(cob|uk)\\.IND)", "\n\\1", 
                       l_mcmc$param_caption,perl=T)) +
   theme_bw() + joint_params$standard_theme + 
@@ -3911,7 +3914,7 @@ fcn_assign_single_paramvect_from_mcmc <- function(datafr_mcmc,
                         grep(colnames_filter, colnames(datafr_mcmc),value=T,invert=T)] ))
     }
 
-  print( fcn_signif_small_vals(unlist(list_fit_param),n_sig = 3))
+  print( fcn_signif_small_vals(unlist(list_fit_param),n_sig=3))
   
   # add fixed params too (this is not for mcmc)
   list_fit_param <- c(list_fit_param,joint_param$fixed_param_vals)
@@ -3937,6 +3940,8 @@ fcn_assign_single_paramvect_from_mcmc <- function(datafr_mcmc,
   text <- gsub("cobcoeff\\.","cobcoeff",gsub("cobyr\\.","cobyr",text) )
   list_fit_param$full_path <- sub("_nonlinCoB[^/]*","",gsub("IND","_IND",text))
 
+  
+  list_fit_param <- Filter(Negate(is.null), list_fit_param) 
   return(list_fit_param)
 }
 
@@ -4238,15 +4243,16 @@ lapply(names(df_tot_pop), function(x)
     df_tot_pop[[x]] %>% data.frame() %>% 
     mutate(year=ons_cens_yrs,ethn=x)) %>%
   bind_rows() %>%
-  pivot_longer(!c(year,ethn),names_to = "age") %>%
+  pivot_longer(!c(year,ethn),names_to="age") %>%
   mutate(age=2*as.numeric(gsub("X","",age)),type="simul") %>%
-ggplot(aes(x=age,y=value,color=factor(year),group=year)) + 
-  facet_wrap(~ethn,scale="free_y") + 
-  geom_line(linewidth=1) + 
-  geom_point(data=df_data) + 
-  geom_line(data=df_data,linetype="dashed",alpha=1/2) +
+ggplot(aes(x=age,y=value,color=factor(year),group=year,linetype=type)) + 
+  facet_wrap(~ethn,scale="free_y") +
+  geom_line(linewidth=1) +
+  geom_point(data=df_data) +
+  geom_line(data=df_data %>% mutate(type="data"),aes(linetype=type),alpha=1/2) +
   scale_x_continuous(breaks=(1:9)*10) +
-  labs(color="year",caption=list_single_run$fit_par_caption) +
+  scale_linetype_manual(values = c(simul = "solid", data = "dashed"), name = "") +
+  labs(color="year",linetype="",caption=list_single_run$fit_par_caption) +
   theme_bw() + list_pars$joint$standard_theme )
 
 print(p)
