@@ -37,13 +37,13 @@ l_mcmc <- fcn_set_l_mcmc_all_param(
     prior_means=c(0.7,0.26,0.13,
                 c(5,6,4.6,9)/1e4, # FOI_CoB          
                 c(3,2,1.5,3.2)/1e4, # /1e4, # FOI_UK
-                c(0.4,0.87,0.72,2), # cob_trend (decline)
+                c(0.4,0.87,0.72,0.8), # cob_trend (decline)
                 0.07 # uk_trend
                 ),
     # lower_lim_pars = c("uk_trend_coeff"=0,"cob_trend_coeff"=0),
     upper_lim_pars = c(
         "p_F"=1, "sigma_F"=2,
-        "slow_progr_expdep"=0.22, 
+        "slow_progr_expdep"=0.23,
         # min(with(l_params$joint,log(3/fixed_param_vals$slowprogr_baseval)/n_age),1/2)
         "foi_cob"=0.1,
         "foi_uk"=0.1,

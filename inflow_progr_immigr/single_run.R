@@ -82,14 +82,14 @@ if (F) {
 
 if (F) {
   # TSE/AGE distribution by YEAR
-  lapply(list(1:2,1)[[1]], \(x) fcn_plot_dyn_panels_age_tse_years(
+  lapply(list(1:2,2)[[2]], \(x) fcn_plot_dyn_panels_age_tse_years(
     panels_by_yr=T,
     sel_var=c("n_tse","age")[x],
-    sel_yrs = c(2006:2011, seq.default(2012,2018,2)),
+    sel_yrs=c(2006:2011,seq.default(2012,2018,2)),
     list_single_run=l_singlerun,
     # y_scale = "fixed", # plot_pars=list(alpha=1/3,size=1.5),
     list_params=l_params,
-    save_flag=T) )
+    save_flag=F) )
 }
 
 if (F) {
