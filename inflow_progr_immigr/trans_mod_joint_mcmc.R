@@ -34,11 +34,11 @@ l_mcmc <- fcn_set_l_mcmc_all_param(
     folder_path = "output/inflow_progr_immigr/mcmc/", # transmission_model/joint_fits/
     # FITTING PARAMS
     # fit_param_names = names(l_params$joint$fit_pars_name_dim),
-    prior_means=c(0.5,0.29,0.11,
-                c(6,7,4,9)/1e4, # FOI_CoB          
-                c(4,3,2,3)/1e4, # /1e4, # FOI_UK
-                c(0.1,0.1,0.1,0.1), # cob_trend (decline)
-                0.05 # uk_trend
+    prior_means=c(0.7,0.26,0.13,
+                c(5,6,4.6,9)/1e4, # FOI_CoB          
+                c(3,2,1.5,3.2)/1e4, # /1e4, # FOI_UK
+                c(0.4,0.87,0.72,2), # cob_trend (decline)
+                0.07 # uk_trend
                 ),
     lower_lim_pars = c("uk_trend_coeff"=-2, # "uk_trend.yr"=1950, 
                        "cob_trend_coeff"=-2), # "cob_trend.yr"=1950, 
@@ -48,13 +48,13 @@ l_mcmc <- fcn_set_l_mcmc_all_param(
         # min(with(l_params$joint,log(3/fixed_param_vals$slowprogr_baseval)/n_age),1/2)
         "foi_cob"=0.1,
         "foi_uk"=0.1,
-        "cob_trend_coeff"=2,
+        "cob_trend_coeff"=4,
         "uk_trend_coeff"=2 
         ),
     # step size, standard dev wrt prior, params that are unif distrib # sd_scale=1
-    l_step_size=list(sd_as_prop_of_mean=1/4, # this is the SD to calc LLHs wrt prior 
-                     init_cond_sd_scale=0.1, # for init cond what SD to use from mean
-                     rel_step_size_scalar=1e-2,
+    l_step_size=list(sd_as_prop_of_mean=1/2, # this is the SD to calc LLHs wrt prior 
+                     init_cond_sd_scale=0.01, # for init cond what SD to use from mean
+                     rel_step_size_scalar=1e-3,
                      unif_distr_pars="foi"), # |expdep|p_F|sigma_F|trend
     # COVAR matrix
     l_covar=list(covar_use_flag=T,
@@ -116,19 +116,17 @@ plot(l_mcmc$df_mcmc_params$post_LLH,type="l",ylab="logLLH",cex=1/3)
 if (F) {
 l_mcmc$df_mcmc_params <- l_mcmc$df_mcmc_params %>% slice(seq(1,n(),by=5))
 plot(l_mcmc$df_mcmc_params$post_LLH,type="l",ylab="logLLH",cex=1/3)
-l_mcmc$n_burn_in <- 2e3
+l_mcmc$n_burn_in <- 1600
 }
 l_mcmc <- fcn_appendto_l_mcmc_loop(
                     list_mcmc_loop=l_mcmc, # df_mcmc_results=,
                     list_pars=l_params)
 
 
-# select burn-in threshold
-# l_mcmc$n_burn_in <- 10e3 # ; dev.off() # round(0.2*nrow(l_mcmc$df_mcmc_params))
+# plot LLH
 with(l_mcmc, plot( (n_burn_in+1):nrow(l_mcmc$df_mcmc_params),
       l_mcmc$df_mcmc_params[-(1:n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="l",ylab="logLLH",cex=1/5))
-
 
 # abline(v=l_mcmc$n_burn_in,col="red")
 # CREATE PATH and CAPTION

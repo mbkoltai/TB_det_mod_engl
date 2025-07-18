@@ -234,8 +234,8 @@ if (T) {
       "slow_progr_expdep"=min(with(l_params$joint,log(3/fixed_param_vals$slowprogr_baseval)/n_age),1/2),
       "foi_cob"=command_arg_vals[["foi_cob_uplim"]], # 70/1e4
 		  "foi_uk"=command_arg_vals[["foi_uk_uplim"]], # 30/1e4, 
-		  "cob_trend_coeff"=2,
-      "uk_trend_coeff"=2)
+		  "cob_trend_coeff"=command_arg_vals[["cob_trend_coeff_uplim"]],
+      "uk_trend_coeff"=command_arg_vals[["uk_trend_coeff_uplim"]] )
   
   if ( !any(grepl("cob_trend",l_set$fit_param_names)) ) {
       l_set$upper_lim_vals <- l_set$upper_lim_vals[!grepl("cob_trend",names(l_set$upper_lim_vals))]
