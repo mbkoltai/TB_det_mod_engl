@@ -19,16 +19,16 @@ l_singlerun <- fcn_add_caption_l_fit_param(
   list_pars = l_params,
   list_fit_param = create_named_param_list(
     joint_params = l_params$joint,
-    single_val_pars = c("p_F"=0.55,"sigma_F"=0.14,
+    single_val_pars = c("p_F"=0.69,"sigma_F"=0.265,
         "slow_progr_expdep"=0.12,
-        "uk_trend_coeff" = 0.2,
+        "uk_trend_coeff" = 0.05,
         "uk_trend_yr" = l_params$joint$fixed_param_vals$uk_trend_yr, # 
         "slowprogr_baseval"=1e-4, "k_recov"=1/2, "k_TB_death"=0),
-    cob_trend_coeff = c(0.23,0.14,0.11,0.05),
-    cob_trend_yr = setNames(object=list(2014,2014,2012,2006),nm=l_params$joint$cntr_names),
+    cob_trend_coeff = c(0.505,0.495,0.53,0.49),
+    cob_trend_yr = setNames(object=list(2012,2007,2006,2005),nm=l_params$joint$cntr_names),
       # l_params$joint$fixed_param_vals$cob_trend_yr,
-    foi_cob = c(5.3,5.5,4.5,8.3)/1e4,
-    foi_uk = c(3,2.2,1.2,1.1)/1e4 )  )
+    foi_cob = c(4.8,6,4.7,7.8)/1e4,
+    foi_uk = c(3.4,2.9,1.8,2.4)/1e4 )  )
 }
 
 # from mcmc
@@ -63,7 +63,7 @@ if (F) {
 fcn_plot_time_trend_allcases(
   list_par=l_params, # y_fixed=T,
   list_singlerun=l_singlerun,
-  save_flag=F)
+  save_flag=T)
 }
 
 
@@ -82,14 +82,14 @@ if (F) {
 
 if (F) {
   # TSE/AGE distribution by YEAR
-  lapply(list(1:2,2)[[2]], \(x) fcn_plot_dyn_panels_age_tse_years(
+  lapply(list(1:2,2)[[1]], \(x) fcn_plot_dyn_panels_age_tse_years(
     panels_by_yr=T,
     sel_var=c("n_tse","age")[x],
     sel_yrs=c(2006:2011,seq.default(2012,2018,2)),
     list_single_run=l_singlerun,
     # y_scale = "fixed", # plot_pars=list(alpha=1/3,size=1.5),
     list_params=l_params,
-    save_flag=F) )
+    save_flag=T) )
 }
 
 if (F) {

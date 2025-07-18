@@ -1309,6 +1309,24 @@ for (k_cntr in unname(joint_params$cntr_names)) {
     nm=unname(joint_params$cntr_names))[[k_cntr]]
 }
 
+# plot
+if (F) {
+  l_params$data$pre_entry_screening_rollout %>% 
+  group_by(country) %>%           # group by country
+  mutate(prop_red=1-ifelse(cummax(r_screen_imm_norm)>=1,1,r_screen_imm_norm) ) %>%
+  select(year,country,r_screen_imm_norm,prop_red) %>%
+  pivot_longer(!c(country,year)) %>%
+ggplot(aes(x=year,y=value,group=name,color=name)) + 
+  facet_wrap(~country,scale="free_y") + 
+  geom_line() + geom_point(size=3,alpha=1/2) + # 
+  xlab("") + ylab("ratio of pre-entry tests to immigrants") + labs(color="r") +
+  scale_x_continuous(breaks=seq.default(2004,2018,2)) +
+  theme_bw() + l_params$joint$standard_theme
+
+ggsave(paste0("data/E_DETECT_TB/pre_entry_scr_rollout.pdf"),
+          width=44,height=22,units="cm")
+}
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # put everything into single list
