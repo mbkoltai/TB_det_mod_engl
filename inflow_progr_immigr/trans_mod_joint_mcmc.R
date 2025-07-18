@@ -40,16 +40,15 @@ l_mcmc <- fcn_set_l_mcmc_all_param(
                 c(0.4,0.87,0.72,2), # cob_trend (decline)
                 0.07 # uk_trend
                 ),
-    lower_lim_pars = c("uk_trend_coeff"=-2, # "uk_trend.yr"=1950, 
-                       "cob_trend_coeff"=-2), # "cob_trend.yr"=1950, 
+    # lower_lim_pars = c("uk_trend_coeff"=0,"cob_trend_coeff"=0),
     upper_lim_pars = c(
         "p_F"=1, "sigma_F"=2,
         "slow_progr_expdep"=0.22, 
         # min(with(l_params$joint,log(3/fixed_param_vals$slowprogr_baseval)/n_age),1/2)
         "foi_cob"=0.1,
         "foi_uk"=0.1,
-        "cob_trend_coeff"=4,
-        "uk_trend_coeff"=2 
+        "cob_trend_coeff"=1,
+        "uk_trend_coeff"=1 
         ),
     # step size, standard dev wrt prior, params that are unif distrib # sd_scale=1
     l_step_size=list(sd_as_prop_of_mean=1/2, # this is the SD to calc LLHs wrt prior 

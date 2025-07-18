@@ -1564,18 +1564,21 @@ run_joint_alg_dde_model <- function(l_pop_params,
     # foi_cob_exp_yr
     start_screen_yr <- min(foi_cob_preentr_yrs)-agestr_data_start_yr+1
     screen_yr_range <- start_screen_yr:nrow(Lf_preval)
-    foi_cob_preentr_vals_filter <- (1/foi_cob_preentr_vals)/max(1/foi_cob_preentr_vals)
+    # max_recipr_val <- max(1/foi_cob_preentr_vals)
+    preentr_prop_red_prev <- foi_cob_preentr_vals
+    # print(signif(preentr_prop_red_prev,3))
     
-    n_missing <- length(screen_yr_range) - length(foi_cob_preentr_vals_filter)
+    n_missing <- length(screen_yr_range) - length(preentr_prop_red_prev)
     if (n_missing>0) {
-      foi_cob_preentr_vals_filter <- c(
-        foi_cob_preentr_vals_filter,
-        rep(tail(foi_cob_preentr_vals_filter, 1), n_missing)
+      preentr_prop_red_prev <- c(
+        preentr_prop_red_prev,
+        rep(tail(preentr_prop_red_prev, 1), n_missing)
       )
     }
-    # print(foi_cob_preentr_vals_filter)
-    scale_vector <- foi_cob_exp_coef*foi_cob_preentr_vals_filter
-    #  exp(-foi_cob_exp_coef*(1:(sim_end_yr-foi_cob_exp_yr+1)) )
+    # print(preentr_prop_red_prev); print("\n---")
+    scale_vector <- 1-foi_cob_exp_coef*preentr_prop_red_prev
+    # print(scale_vector); print("\n###")
+    # exp(-foi_cob_exp_coef*(1:(sim_end_yr-foi_cob_exp_yr+1)) )
     # foi_cob_exp_coef
    
     Lf_preval[screen_yr_range,] <- Lf_preval[screen_yr_range,]*scale_vector
