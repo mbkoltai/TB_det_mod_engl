@@ -1280,7 +1280,8 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     # FOI trend
     # foi exp decay in CoBs
     foi_cob_exp_truthval=ifelse(is.null(joint_pars$foi_cob_exp_truthval),F,joint_pars$foi_cob_exp_truthval),
-    foi_cob_preentr_vals=list_cntr_spec_pars[[sel_eth]]$pre_entry_scr_ind$r_screen_imm_norm,
+    # shld the value be changing after reaching 1 or not?
+    foi_cob_preentr_vals=list_cntr_spec_pars[[sel_eth]]$pre_entry_scr_ind$r_screen_imm_norm_cutoff,
     foi_cob_preentr_yrs=list_cntr_spec_pars[[sel_eth]]$pre_entry_scr_ind$year,
     foi_cob_exp_coef=fit_params$cob_trend_coeff[[sel_eth]],
     foi_cob_exp_yr=fit_params$cob_trend_yr[[sel_eth]],
