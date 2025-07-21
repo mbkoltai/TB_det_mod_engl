@@ -1564,7 +1564,6 @@ run_joint_alg_dde_model <- function(l_pop_params,
     # foi_cob_exp_yr
     start_screen_yr <- min(foi_cob_preentr_yrs)-agestr_data_start_yr+1
     screen_yr_range <- start_screen_yr:nrow(Lf_preval)
-    # max_recipr_val <- max(1/foi_cob_preentr_vals)
     preentr_prop_red_prev <- foi_cob_preentr_vals
     # print(signif(preentr_prop_red_prev,3))
     

@@ -63,7 +63,7 @@ if (F) {
 fcn_plot_time_trend_allcases(
   list_par=l_params, # y_fixed=T,
   list_singlerun=l_singlerun,
-  save_flag=T)
+  save_flag=F)
 }
 
 
