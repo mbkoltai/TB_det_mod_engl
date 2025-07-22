@@ -497,7 +497,7 @@ ggplot(aes(x=year,y=value,group=name,fill=name)) + #
 
 l_params$data$preentry_cxr_2005_2019 <- with(list(
   preentry_cxr_2005_2019=read_csv(
-    "data/Tuberculosis-in-England-reports/preentry_screening_reports_extract.csv") ),
+    "data/Tuberculosis_in_England_data/preentry_screening_reports_extract.csv") ),
 bind_rows(
 preentry_cxr_2005_2019 %>% 
   filter(year %in% "2005-2013") %>%
@@ -1292,7 +1292,8 @@ l_input$pre_entry_screening_rollout <- left_join(
          \(x) l_input$inflow_total_volumes[[x]] %>%
            group_by(year) %>% summarise(tot_imm=sum(value,na.rm=T) ) %>%
            mutate(country=x) ) %>%
-    bind_rows() ) %>%
+    bind_rows()
+  ) %>%
   group_by(country) %>%
   mutate(r_screen_to_imm_final=n_screened[year==2018]/tot_imm[year==2018],
          r_screen_imm=n_screened/tot_imm,
