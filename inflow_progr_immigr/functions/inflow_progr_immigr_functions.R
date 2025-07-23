@@ -4215,6 +4215,37 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### create new single param vector from existing one, changing some pars ------------------------
+
+fcn_assign_single_paramvect_from_existing <- function(l_single,
+                                                    list_par,
+                                                    par_change) {
+ list_edit <- create_named_param_list(
+    joint_params = list_par$joint,
+    single_val_pars = with(l_single, 
+      c("p_F"=p_F,"sigma_F"=sigma_F,
+        "slow_progr_expdep"=slow_progr_expdep,
+        "uk_trend_coeff" = uk_trend_coeff,
+        "uk_trend_yr" = list_par$joint$fixed_param_vals$uk_trend_yr, # 
+        "slowprogr_baseval"=slowprogr_baseval,
+        "k_recov"=k_recov, "k_TB_death"=k_TB_death) ),
+    cob_trend_coeff = l_single$cob_trend_coeff,
+    cob_trend_yr = l_single$cob_trend_yr,
+    foi_cob = l_single$foi_cob,
+    foi_uk = l_single$foi_uk )
+  
+ for (k_name in names(par_change) ) {
+   list_edit[k_name] <- par_change[k_name]
+ }
+ 
+  fcn_add_caption_l_fit_param(
+  list_pars = list_par,
+  list_fit_param = list_edit  )
+}
+
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### calc and plot fit for age structure of foreign born groups ------------------------
 
 fcn_calc_plot_age_distr_census <- function(list_single_run,

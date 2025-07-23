@@ -35,8 +35,16 @@ l_singlerun <- fcn_add_caption_l_fit_param(
 l_singlerun <- fcn_assign_single_paramvect_from_mcmc(
     datafr_mcmc=l_mcmc$df_mcmc_params,
     list_par=l_params,
-    sel_opt=list("type"=c("last_n","range")[1],"n_sel"=50) )
+    sel_opt=list("type"=c("last_n","range")[1],"n_sel"=50),show_output=T )
 
+# edit existing param vector
+if (F) {
+  l_singlerun <- fcn_assign_single_paramvect_from_existing(l_single = l_singlerun,
+                      list_par = l_params,
+                      par_change = list("uk_trend_coeff"=0,
+                                      "cob_trend_coeff"=lapply(l_singlerun$cob_trend_coeff, \(x) x*0) ) )
+      # 
+}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -137,7 +145,8 @@ ggplot(aes(x=year,y=value*100,color="Model")) + facet_wrap(~eth) +
   scale_y_continuous(limits=c(0,NA)) +
   theme_bw() + l_params$joint$standard_theme
 if (F) {
-    ggsave(paste0(l_singlerun$full_path,"/LTBI_preval_no_age_model_report.pdf"),
+    ggsave(paste0(l_singlerun$full_path,
+      "/LTBI_preval_no_age_model_report.pdf"),
           width=44,height=22,units="cm")
   }
 
@@ -421,7 +430,7 @@ ggplot(aes(x=year,y=prop_uk_acq*100,group = n_tse,color=factor(n_tse))) +
 # TB case numbers 2019-2024
 if (F) {
 read_csv(
-  "data/Tuberculosis-in-England-reports/England_TB_totals_2019_2025_monthly.csv") %>%
+  "data/Tuberculosis_in_England_data//England_TB_totals_2019_2025_monthly.csv") %>%
   pivot_longer(!Month,names_to = "year") %>%
   mutate(year=as.numeric(gsub(" \\(number\\)","",year)),
         year_month=my(paste0(Month,year))) %>%

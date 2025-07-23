@@ -96,6 +96,7 @@ ggplot(aes(x=year,y=value,color=source,group=source)) +
 ggsave(paste0("data/E_DETECT_TB/pre_entry_scr_rollout_2005_2020.pdf"),
           width=44,height=22,units="cm")
 }
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 
@@ -149,3 +150,50 @@ ggsave(paste0("data/E_DETECT_TB/pre_entry_scr_rollout.pdf"),
 }
 
 }
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# ETS: Philippines
+
+# ETS numbers
+read_csv("data/ETS files/TB_totals_philippines.csv") %>%
+  ggplot(aes(year,n)) + 
+  geom_line() + geom_point(size=2,shape=21) +
+  scale_x_continuous(breaks=2006:2018) + 
+  scale_y_continuous(limits=c(0,NA),breaks=(0:6)*20) +
+  xlab("") +
+  theme_bw() + l_params$joint$standard_theme
+# save
+ggsave(paste0("data/ETS files/Philippines.pdf"), width=44,height=22,units="cm")
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# Migr Journey
+
+right_join(
+  read_csv("data/ETS files/TB_totals_philippines.csv") %>% 
+    rename(n_TB_case=n),
+read_csv(
+  "data/demogr_migration_data/MigrantJourney/2023_report/migrant-journey-detailed-datasets-2023.csv",
+  skip=1) %>% 
+  filter(Nationality %in% c("Philippines") & !is.na(Year)) %>%
+  mutate(visa_cat_broad=case_when(grepl("Dependant",`Initial leave type group`) ~ "Family",
+                                  grepl("Safe and",`Initial leave type group`) ~ "Asylum",
+                                  grepl("Resettle",`Initial leave type group`) ~ "Asylum",
+                                  .default=`Initial leave type group`),
+         year_issued=as.numeric(`Year of initial leave`),
+         status_year_end=ifelse(`Immigration Status at end of year` %in% "Expired",
+           "Expired","Valid visa"),
+         year=Year) %>%
+  filter(year==year_issued & year_issued<2020) %>%
+  group_by(year,Nationality) %>% # year, visa_cat_broad,status_year_end
+  summarise(tot_imm_hundreds=sum(Journeys)/100) ) %>%
+  pivot_longer(!c(year,Nationality)) %>%
+ggplot(aes(year,value,color=name)) + facet_wrap(~Nationality,scales="free_y") +
+  geom_line(linewidth=1.5,alpha=1/2) + geom_point(size=3) +
+  scale_x_continuous(breaks = 2004:2020) + scale_y_continuous(limits=c(0,NA)) + 
+  xlab("") + ylab("number TB cases vs hundred immigrants") +
+  theme_bw() + l_params$joint$standard_theme + labs(color="") +
+  theme(legend.position="top")
+# save
+ggsave(paste0("data/ETS files/Philippines_n_case_immigr.pdf"),width=44,height=22,units="cm")
