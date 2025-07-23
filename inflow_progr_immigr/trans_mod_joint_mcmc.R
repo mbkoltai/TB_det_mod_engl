@@ -113,15 +113,13 @@ plot(l_mcmc$df_mcmc_params$post_LLH,type="l",ylab="logLLH",cex=1/3)
 
 # THINNING
 if (F) {
-l_mcmc$df_mcmc_params <- l_mcmc$df_mcmc_params %>% slice(seq(1,n(),by=3))
+l_mcmc$df_mcmc_params <- l_mcmc$df_mcmc_params %>% slice(seq(1,n(),by=5))
 plot(l_mcmc$df_mcmc_params$post_LLH,type="l",ylab="logLLH",cex=1/3)
-l_mcmc$n_burn_in <- 1600
+l_mcmc$n_burn_in <- 1e3
 }
 l_mcmc <- fcn_appendto_l_mcmc_loop(
                     list_mcmc_loop=l_mcmc, # df_mcmc_results=,
                     list_pars=l_params)
-
-
 # plot LLH
 with(l_mcmc, plot( (n_burn_in+1):nrow(l_mcmc$df_mcmc_params),
       l_mcmc$df_mcmc_params[-(1:n_burn_in),]$post_LLH,

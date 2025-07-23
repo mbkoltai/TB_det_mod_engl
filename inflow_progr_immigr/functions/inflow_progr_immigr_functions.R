@@ -3319,55 +3319,9 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
                               lapply(grep("recov|death|cob_trend_yr",
                                 names(l_fixed_param_vals),value=T,invert=T),
                                      function(x) paste0(x,l_fixed_param_vals[[x]]) ))
-    
-    # print(string_fixed_pars)
-    
-#     backgr_emigr_string <- ifelse(any(unlist(lapply(list_pars$cntr_spec, 
-#                   function(x) {any(x$backgr_emig$rate>0) }))),
-#                   gsub("[- .=]", "",fcn_backgr_emig_string(list_par=list_pars)),"")
-#     
-#     # print(string_fixed_pars)
-#     
-#     combined_string <- with(joint_par, paste0( c(
-#               subfold_name_pars, 
-#                  imm_scale_str,
-#                  string_fixed_pars,
-#                   backgr_emigr_string,
-#                 "nonlin",fcn_print_hier_list(nonlin_flag),
-#                 # inflow pre-1975 type
-#                 "pre1975imm",assumed_imm_flow),
-#                 collapse="_"  ) )
-# 
-#   folder <- gsub("_NA","",
-#     gsub("=","",
-#           gsub(":|\\[|\\]","",
-#             gsub("\\[yr,rate,age,tse\\]|,{2,}", "",
-#               gsub("__","_", combined_string ) ) ) ) )
-#   
-#   ### ### ### ### ### ### ### 
-#   # shorten folder name
-#   cob_level <- regmatches(folder, gregexpr("cob[A-Z]{3}\\d+e-\\d+", folder))[[1]]
-#   uk_level <- regmatches(folder, gregexpr("uk[A-Z]{3}\\d+e-\\d+", folder))[[1]]
-#   cobtrend <- regmatches(folder, gregexpr("cobtrendcoeff[A-Z]{3}\\d+\\.\\d+", folder))[[1]]
-# 
-#   # 2. Remove those matches from the string
-#   folder_cleaned <- folder
-#   folder_cleaned <- gsub(paste(c(cob_level, uk_level, cobtrend), collapse=","), "", folder_cleaned)
-#   folder_cleaned <- gsub(",,+", ",", folder_cleaned)  # Remove extra commas
-#   folder_cleaned <- gsub(",$", "", folder_cleaned)    # Remove trailing comma
-# 
-#   # 3. Reconstruct compact names
-#   compact_cob <- paste0("cob_level_", paste(sub("cob", "", cob_level), collapse = "_"))
-#   compact_uk  <- paste0("uk_level_", paste(sub("uk", "", uk_level), collapse = "_"))
-#   compact_trend <- paste0("cobtrend_", paste(sub("cobtrendcoeff", "", cobtrend), collapse = "_"))
-# ####
-#   
-#   # 4. Recombine into final compact string
-#   list_mcmc_loop$param_subfolder <- paste(folder_cleaned, compact_cob, compact_uk, compact_trend, sep = ",")
-#   list_mcmc_loop$param_subfolder <- remove_trailing_zero_exp(reorder_slowprog_nonlin(list_mcmc_loop$param_subfolder))
-  
+
   joint_par$fixed_param_vals <- joint_par$fixed_param_vals[!is.na(joint_par$fixed_param_vals)]
-  
+
   fixed_par_name_string <-  with(joint_par, 
     paste0(paste0(names(unlist(fixed_param_vals)),"=", 
             unlist(unlist(fixed_param_vals))),collapse=","))
@@ -3420,9 +3374,39 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
   # full path
   list_mcmc_loop$full_path <- with(list_mcmc_loop,paste0(folder_path,
                                           param_subfolder,"/"))
+  
+  list_mcmc_loop$DIC <- fcn_calc_DIC(list_mcmc_loop = list_mcmc_loop,
+                                      list_pars = list_pars)
+  
   return(list_mcmc_loop)
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+
+# calc DIC
+fcn_calc_DIC <- function(list_mcmc_loop,list_pars) {
+  with(
+with(list(df_mcmc_conv=list_mcmc_loop$df_mcmc_params[-(1:list_mcmc_loop$n_burn_in),]), 
+  with(list(LLH_mean=mean(df_mcmc_conv$post_LLH),
+          mean_par_vect=fcn_assign_single_paramvect_from_mcmc(
+                datafr_mcmc=df_mcmc_conv,
+                list_par=list_pars,
+                sel_opt=list("type"=c("last_n","range")[1],
+                        "n_sel"=nrow(df_mcmc_conv)) )),
+  list("LLH_mean"=LLH_mean,
+       "LLH_mean_par"=unlist(lapply( 
+         fcn_calc_joint_params_all_groups(
+  joint_params=list_pars$joint,
+  fit_params=l_singlerun,
+  list_cntr_spec_params=list_pars$cntr_spec,
+  list_data=list_pars$data, # l_ets_truncated,
+  flag_reshape=T,
+  LLH_age_struct=list(calc=F,LLH=F) ) , `[[`, "LLH")) %>% sum()) )
+), -4*LLH_mean+2*LLH_mean_par)
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # shorten caption string
 
@@ -3919,7 +3903,7 @@ fcn_run_mcmc <- function(df_prev=NULL,
 fcn_assign_single_paramvect_from_mcmc <- function(datafr_mcmc,
                                             list_par, # cntr_names,
                                             colnames_filter="LLH|adapt|acc_rate|n_it",
-                                            sel_opt) {
+                                            sel_opt, show_output=F) {
   
   joint_param <- list_par$joint
   cntr_names <- list_par$joint$cntr_names
@@ -3935,7 +3919,7 @@ fcn_assign_single_paramvect_from_mcmc <- function(datafr_mcmc,
                         grep(colnames_filter, colnames(datafr_mcmc),value=T,invert=T)] ))
     }
 
-  print( fcn_signif_small_vals(unlist(list_fit_param),n_sig=3))
+  if (show_output) {  print( fcn_signif_small_vals(unlist(list_fit_param),n_sig=3)) }
   
   # add fixed params too (this is not for mcmc)
   list_fit_param <- c(list_fit_param,joint_param$fixed_param_vals)
