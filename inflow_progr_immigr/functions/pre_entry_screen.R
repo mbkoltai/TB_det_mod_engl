@@ -1,4 +1,3 @@
-
 # from TB 2023 report
 l_params$data$preentry_ntest_by_cntr_2014_2020 <- left_join(
   read_csv(
@@ -72,8 +71,7 @@ ggplot(aes(x=year,y=value*100,group=name,color=name)) +
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # combining E-Detect TB file with TB report on pre-entry screening
 
-l_params$data$preentry_rollout_4_cntrs_2005_2020 <-
-bind_rows(
+l_params$data$preentry_rollout_4_cntrs_2005_2020 <- bind_rows(
 l_params$data$preentry_ntest_by_cntr_2014_2020 %>%
   mutate(source="TBinEngland2023report"),
 l_params$data$pre_entry_screening_rollout %>%
@@ -83,7 +81,7 @@ l_params$data$pre_entry_screening_rollout %>%
 
 # plot
 if (F) {
-l_params$data$pre_entry_screening_rollout %>%
+l_params$data$preentry_rollout_4_cntrs_2005_2020 %>%
   pivot_longer(c(n_screened,tot_imm,r_screen_imm)) %>%
   mutate(name=factor(name,levels=unique(name))) %>%
 ggplot(aes(x=year,y=value,color=source,group=source)) + 
