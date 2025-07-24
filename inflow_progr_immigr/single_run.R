@@ -41,9 +41,9 @@ l_singlerun <- fcn_assign_single_paramvect_from_mcmc(
 if (F) {
   l_singlerun <- fcn_assign_single_paramvect_from_existing(l_single = l_singlerun,
                       list_par = l_params,
-                      par_change = list("uk_trend_coeff"=0,
-                                      "cob_trend_coeff"=lapply(l_singlerun$cob_trend_coeff, \(x) x*0) ) )
-      # 
+        par_change = list("uk_trend_coeff"=0,
+            "cob_trend_coeff"=lapply(l_singlerun$cob_trend_coeff, \(x) x*0) )
+        )
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 

@@ -36,6 +36,68 @@ ggplot(aes(x=year,y=value,color=name)) + facet_wrap(~country,scale="free_y") +
 ggsave(paste0("data/Tuberculosis_in_England_data/Tuberculosis-in-England-2023-prevent/prevent_ST_6_Number.pdf"),
           width=44,height=22,units="cm")  
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# pre-entry screening by cntr, 2021-2023
+
+xx <- read_csv(paste0("data/Tuberculosis_in_England_data/Tuberculosis-in-England-2023-prevent/",
+         "prevent_ST_3_4_5_preentry_screening_by_cntr_2021_to_2023.csv")) %>%
+      mutate(ethn=ifelse(`Country of screening` %in% c("Angola", "Botswana", "Burundi", "Cameroon",
+                                           "Congo, The Democratic Republic Of The", 
+                     "Côte d'Ivoire", "Ethiopia", "Gambia (The)", "Gambia, The", "Ghana", "Kenya", 
+                     "Madagascar", "Malawi", "Mozambique", "Namibia", "Nigeria", "Rwanda", "Senegal", 
+                     "Sierra Leone", "South Africa", "Tanzania (United Republic of)", 
+                     "Tanzania, United Republic Of", "Uganda", "Zambia", "Zimbabwe"),
+                     grep("Afric",l_params$joint$cntr_names,value=T), `Country of screening`) ) %>%
+  filter(ethn %in% l_params$joint$cntr_names) %>%
+  select(matches("Number of people|Country|ethn|IOM|year",ignore.case=F)) %>%
+  pivot_longer(cols=!matches("ethn|Country|screened|year|IOM")) %>%
+  filter(!is.na(value)) %>%
+  group_by(`Country of screening`,ethn,year,name,`IOM or non-IOM`) %>%
+  summarise(value=sum(value),
+            n_screen=sum(`Number of people screened`)) %>%
+  mutate(ethn=fcn_shorten_geogr_names(ethn),
+         prop_pos=value/n_screen)
+
+# separate bars by cntr
+xx %>% filter(value>0) %>%
+ggplot(aes(x=year,y=prop_pos*100,
+           group=interaction(`IOM or non-IOM`,`Country of screening`),
+           fill=`IOM or non-IOM`)) +
+    facet_grid(ethn~name,scales="free_y") +
+    geom_bar(stat="identity",position=position_dodge(width=0.9),color="black",alpha=1/2) + 
+    geom_text(aes(label=value),position=position_dodge(width=0.9),vjust=-0.3) +
+    xlab("") + ylab("% positive") + labs(fill="") +
+    scale_y_continuous(expand = expansion(mult=c(0.01,0.2))) +
+    theme_bw() + l_params$joint$standard_theme + 
+    theme(axis.text.x=element_text(angle=0)) # legend.position="top",
+# SAVE
+ggsave(paste0("data/Tuberculosis_in_England_data/Tuberculosis-in-England-2023-prevent/",
+              "prevent_ST_3_4_5_preentryscr_2021_2023_by_ctr.pdf"),
+       width=44,height=22,units="cm")  
+
+# sub-sah afr cntrs merged
+xx %>% 
+  group_by(ethn,year,name,`IOM or non-IOM`) %>%
+  summarise(value=sum(value),
+            n_screen=sum(n_screen)) %>%
+  mutate(prop_pos=value/n_screen,
+         ratio_str=ifelse(is.na(value),"",paste0(value,"/",round(n_screen/1e3,1),"e3")) ) %>%
+ggplot(aes(x=year,y=prop_pos*100, group=`IOM or non-IOM`, fill=`IOM or non-IOM`)) +
+  facet_grid(ethn~name) + # ,scales="free_y"
+  geom_bar(stat="identity",position=position_dodge(width=0.9),color="black",alpha=1/2) + 
+  # geom_point(position=position_dodge(width=0.9),size=4,shape=21) + # color="black",
+  geom_text(aes(label=ratio_str),position=position_dodge(width=0.9),vjust=-1) +
+  # geom_text(aes(label=paste0(round(prop_pos*100,2),"%")),position=position_dodge(width=0.9),vjust=2) +
+  xlab("") + ylab("% positive") + labs(color="",fill="") +
+  scale_y_continuous(expand=expansion(mult=c(0.2,0.25)),limits=c(0,NA)) +
+  # scale_y_log10() +
+  theme_bw() + l_params$joint$standard_theme + 
+  theme(axis.text.x=element_text(angle=0)) # legend.position="top",
+# SAVE
+ggsave(paste0("data/Tuberculosis_in_England_data/Tuberculosis-in-England-2023-prevent/",
+              "prevent_ST_3_4_5_preentryscr_2021_2023_by_eth.pdf"),
+       width=44,height=22,units="cm")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -91,7 +153,8 @@ ggplot(aes(x=year,y=value,color=source,group=source)) +
   xlab("") + ylab("") +
   theme_bw() + l_params$joint$standard_theme + 
   theme(legend.position="top")
-ggsave(paste0("data/E_DETECT_TB/pre_entry_scr_rollout_2005_2020.pdf"),
+ggsave(paste0("data/Tuberculosis_in_England_data/Tuberculosis-in-England-2023-prevent/",
+              "pre_entry_scr_rollout_2005_2020.pdf"),
           width=44,height=22,units="cm")
 }
 
