@@ -3397,7 +3397,7 @@ with(list(df_mcmc_conv=list_mcmc_loop$df_mcmc_params[-(1:list_mcmc_loop$n_burn_i
        "LLH_mean_par"=unlist(lapply( 
          fcn_calc_joint_params_all_groups(
   joint_params=list_pars$joint,
-  fit_params=l_singlerun,
+  fit_params=mean_par_vect,
   list_cntr_spec_params=list_pars$cntr_spec,
   list_data=list_pars$data, # l_ets_truncated,
   flag_reshape=T,
