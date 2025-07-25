@@ -26,7 +26,7 @@ l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 # l_mcmc <- list()
 
 l_mcmc <- fcn_set_l_mcmc_all_param(
-    niter=20,
+    niter=1e2,
     type=c("manual","last_mcmc")[1],
     df_mcmc = if (exists("l_mcmc_loop")) {
                   tail(l_mcmc_loop$df_mcmc_params,50)} else {NA},
@@ -38,7 +38,7 @@ l_mcmc <- fcn_set_l_mcmc_all_param(
                 c(5,6,4.6,9)/1e4, # FOI_CoB          
                 c(3,2,1.5,3.2)/1e4, # /1e4, # FOI_UK
                 c(0.4,0.87,0.72,0.8), # cob_trend (decline)
-                0.07 # uk_trend
+                0.9 # uk_trend
                 ),
     # lower_lim_pars = c("uk_trend_coeff"=0,"cob_trend_coeff"=0),
     upper_lim_pars = c(
