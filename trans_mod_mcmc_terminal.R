@@ -36,26 +36,26 @@ print(l_set$init_guess)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # shld there be a time trend for FoIs
-if (any(grepl("foi_cob_exp_truthval",names(command_arg_vals)))) {
-  l_params$joint$foi_cob_exp_truthval <- (command_arg_vals[["foi_cob_exp_truthval"]]==1)
-} else {  l_params$joint$foi_cob_exp_truthval <- F }
+if (any(grepl("foi_cob_trend_truthval",names(command_arg_vals)))) {
+  l_params$joint$foi_cob_trend_truthval <- (command_arg_vals[["foi_cob_trend_truthval"]]==1)
+} else {  l_params$joint$foi_cob_trend_truthval <- F }
 
-if (any(grepl("foi_uk_exp_truthval",names(command_arg_vals)))) {
-  l_params$joint$foi_uk_exp_truthval <- (command_arg_vals[["foi_uk_exp_truthval"]]==1)
-} else {  l_params$joint$foi_uk_exp_truthval <- F }
+if (any(grepl("foi_uk_trend_truthval",names(command_arg_vals)))) {
+  l_params$joint$foi_uk_trend_truthval <- (command_arg_vals[["foi_uk_trend_truthval"]]==1)
+} else {  l_params$joint$foi_uk_trend_truthval <- F }
 
 # if this is set as a fitting param, but global param was set to F,
 # it shld be force to T
 if (any(grepl("cob_trend_coeff", l_set$fit_param_names )) & 
-    l_params$joint$foi_cob_exp_truthval==F    ) {
-  l_params$joint$foi_cob_exp_truthval <- T
-  print("cob trend coeff is a fitting param, but foi_cob_exp_truthval was set to F, forcing to T")
+    l_params$joint$foi_cob_trend_truthval==F    ) {
+  l_params$joint$foi_cob_trend_truthval <- T
+  print("cob trend coeff is a fitting param, but foi_cob_trend_truthval was set to F, forcing to T")
 }
 
 if ( any(grepl("uk_trend_coeff", l_set$fit_param_names )) & 
-    l_params$joint$foi_uk_exp_truthval==F ) {
-  l_params$joint$foi_uk_exp_truthval <- T
-  print("uk trend coeff is a fitting param, but foi_uk_exp_truthval was set to F, forcing to T")
+    l_params$joint$foi_uk_trend_truthval==F ) {
+  l_params$joint$foi_uk_trend_truthval <- T
+  print("uk trend coeff is a fitting param, but foi_uk_trend_truthval was set to F, forcing to T")
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
