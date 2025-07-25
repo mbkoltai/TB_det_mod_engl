@@ -3282,12 +3282,14 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
   # print(list_mcmc_loop$df_mcmc_params)
   joint_par <- list_pars$joint
   # mean of accepted params
-  if (is.null(list_mcmc_loop$n_burn_in)) {list_mcmc_loop$n_burn_in <- 1}
-  if (list_mcmc_loop$n_burn_in>1) {filt_rows <- -(1:list_mcmc_loop$n_burn_in)} else {filt_rows <- 1}
+  # if (is.null(list_mcmc_loop$n_burn_in)) {list_mcmc_loop$n_burn_in <- 0}
+  if (is.null(list_mcmc_loop$n_burn_in)) {
+    retained_rows <- 1:nrow(df_mcmc_results)
+    } else { retained_rows <- (list_mcmc_loop$n_burn_in+1):nrow(df_mcmc_results)   }
   filt_cols <- list_mcmc_loop$fit_col_names
   # signif values
   list_mcmc_loop$acc_params_signif <- fcn_signif_small_vals(
-                            colMeans(df_mcmc_results[filt_rows,filt_cols]), 
+                            colMeans(df_mcmc_results[retained_rows,filt_cols]), 
                             n_sig=2)
   
   # print("acc_params_signif: "); print(list_mcmc_loop$acc_params_signif)
@@ -3385,9 +3387,16 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
 
 # calc DIC
 fcn_calc_DIC <- function(list_mcmc_loop,list_pars) {
+  
+  if (is.null(list_mcmc_loop$n_burn_in)) {
+    ret_rows <- 1:nrow(list_mcmc_loop$df_mcmc_params)
+  } else {
+    ret_rows <- (list_mcmc_loop$n_burn_in+1):nrow(list_mcmc_loop$df_mcmc_params) 
+    }
+  
   with(
-with(list(df_mcmc_conv=list_mcmc_loop$df_mcmc_params[-(1:list_mcmc_loop$n_burn_in),]), 
-  with(list(LLH_mean=mean(df_mcmc_conv$post_LLH),
+    with(list(df_mcmc_conv=list_mcmc_loop$df_mcmc_params[ret_rows,]), 
+      with(list(LLH_mean=mean(df_mcmc_conv$post_LLH),
           mean_par_vect=fcn_assign_single_paramvect_from_mcmc(
                 datafr_mcmc=df_mcmc_conv,
                 list_par=list_pars,
@@ -3587,6 +3596,7 @@ calc_prior_prob <- function(unif_distr_pars=NULL,
 # round to n signif digits, except for integers
 
 fcn_signif_small_vals <- function(x_vals,n_sig=3) {
+  
   sapply(x_vals, \(x) if(x==round(x)|x==0) {x} else
                   {round(x, sign(x)*max(c(n_sig-ceiling(log10(abs(x))),0)) )} )
 }
