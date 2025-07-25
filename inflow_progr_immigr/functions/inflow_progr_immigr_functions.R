@@ -325,8 +325,8 @@ fcn_path_to_term_input <- function(input_str, list_par) {
     cob_trend_yr = extract_val("cobtrendyr"),
     uk_trend_yr = extract_val("uktrendyr"),
 
-    foi_cob_exp_truthval = as.integer(has_cobtrendcoeff),
-    foi_uk_exp_truthval  = as.integer(has_uktrendcoeff),
+    foi_cob_trend_truthval = as.integer(has_cobtrendcoeff),
+    foi_uk_trend_truthval  = as.integer(has_uktrendcoeff),
 
     slowprogr_baseval = fixed_vals$slowprogr_baseval,
     k_recov            = fixed_vals$k_recov,
@@ -354,7 +354,7 @@ fcn_path_to_term_input <- function(input_str, list_par) {
     glue_lines(c("foi_uk_IND", "foi_uk_PAK", "foi_uk_BGD", "foi_uk_SSA")),
     glue_lines(c("cob_trend_coeff", "uk_trend_coeff")),
     glue_lines(c("cob_trend_yr", "uk_trend_yr")),
-    glue_lines(c("foi_cob_exp_truthval", "foi_uk_exp_truthval")),
+    glue_lines(c("foi_cob_trend_truthval", "foi_uk_trend_truthval")),
     glue_lines(c("slowprogr_baseval", "k_recov", "k_TB_death")),
     glue_lines(c("nonlin_flag_CoB", "nonlin_flag_UK"))
   ))
@@ -949,12 +949,12 @@ fcn_set_l_mcmc_all_param <- function(niter,
   
   if (all(is.na(cntr_names))) { cntr_names <- joint_params$cntr_names }
   
-  if (joint_params$foi_uk_exp_truthval==F) {
+  if (joint_params$foi_uk_trend_truthval==F) {
     joint_params$fixed_param_vals[grepl("uk_trend",names(joint_params$fixed_param_vals))] <- NULL
     joint_params$all_adj_params <- joint_params$all_adj_params[!grepl("uk_trend",joint_params$all_adj_params)]
   }
   
-  if (joint_params$foi_cob_exp_truthval==F) {
+  if (joint_params$foi_cob_trend_truthval==F) {
     joint_params$fixed_param_vals[grepl("cob_trend",names(joint_params$fixed_param_vals))] <- NULL
     joint_params$all_adj_params <- joint_params$all_adj_params[!grepl("cob_trend",joint_params$all_adj_params)]
   }
@@ -1279,16 +1279,16 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     foi_uk=fit_params$foi_uk[[sel_eth]],
     # FOI trend
     # foi exp decay in CoBs
-    foi_cob_exp_truthval=ifelse(is.null(joint_pars$foi_cob_exp_truthval),F,joint_pars$foi_cob_exp_truthval),
+    foi_cob_trend_truthval=ifelse(is.null(joint_pars$foi_cob_trend_truthval),F,joint_pars$foi_cob_trend_truthval),
     # shld the value be changing after reaching 1 or not?
-    foi_cob_preentr_vals=list_cntr_spec_pars[[sel_eth]]$pre_entry_scr_ind$r_screen_imm_norm_cutoff,
-    foi_cob_preentr_yrs=list_cntr_spec_pars[[sel_eth]]$pre_entry_scr_ind$year,
-    foi_cob_exp_coef=fit_params$cob_trend_coeff[[sel_eth]],
-    foi_cob_exp_yr=fit_params$cob_trend_yr[[sel_eth]],
+    cob_foi_preentr_vals=list_cntr_spec_pars[[sel_eth]]$pre_entry_scr_ind$r_screen_imm_norm_cutoff,
+    cob_foi_preentr_yrs=list_cntr_spec_pars[[sel_eth]]$pre_entry_scr_ind$year,
+    cob_foi_scale_fact=fit_params$cob_trend_coeff[[sel_eth]],
+    # foi_cob_exp_yr=fit_params$cob_trend_yr[[sel_eth]],
     # foi exp decay in UK
-    foi_uk_exp_truthval=ifelse(is.null(joint_pars$foi_uk_exp_truthval),F,joint_pars$foi_uk_exp_truthval),
-    foi_uk_exp_coef=fit_params$uk_trend_coeff,
-    foi_uk_exp_yr=fit_params$uk_trend_yr,
+    foi_uk_trend_truthval=ifelse(is.null(joint_pars$foi_uk_trend_truthval),F,joint_pars$foi_uk_trend_truthval),
+    uk_foi_scale_fact=fit_params$uk_trend_coeff,
+    foi_uk_trend_yr=fit_params$uk_trend_yr,
     # country-specific demogr/FOI params
     scaling_fact_initguess=joint_pars$scaling_fact_initguess,
     pop_struct_CoB_sim_start=list_cntr_spec_pars[[sel_eth]]$pop_struct_CoB_sim_start,
@@ -1561,11 +1561,10 @@ run_joint_alg_dde_model <- function(l_pop_params,
     Lf_preval <- CoB_dyn_sol[,2*n_age+(1:n_age)]/m_cob_pop_age_struct
     
     # pre-entry screening filtering out fast latent cases
-    if (foi_cob_exp_truthval) {
-    # foi_cob_exp_yr
-    start_screen_yr <- min(foi_cob_preentr_yrs)-agestr_data_start_yr+1
+    if (foi_cob_trend_truthval) {
+    start_screen_yr <- min(cob_foi_preentr_yrs)-agestr_data_start_yr+1
     screen_yr_range <- start_screen_yr:nrow(Lf_preval)
-    preentr_prop_red_prev <- foi_cob_preentr_vals
+    preentr_prop_red_prev <- cob_foi_preentr_vals
     # print(signif(preentr_prop_red_prev,3))
     
     n_missing <- length(screen_yr_range) - length(preentr_prop_red_prev)
@@ -1576,10 +1575,10 @@ run_joint_alg_dde_model <- function(l_pop_params,
       )
     }
     # print(preentr_prop_red_prev); print("\n---")
-    scale_vector <- 1-foi_cob_exp_coef*preentr_prop_red_prev
+    scale_vector <- 1-cob_foi_scale_fact*preentr_prop_red_prev
     # print(scale_vector); print("\n###")
-    # exp(-foi_cob_exp_coef*(1:(sim_end_yr-foi_cob_exp_yr+1)) )
-    # foi_cob_exp_coef
+    # exp(-cob_foi_scale_fact*(1:(sim_end_yr-foi_cob_exp_yr+1)) )
+    # cob_foi_scale_fact
    
     Lf_preval[screen_yr_range,] <- Lf_preval[screen_yr_range,]*scale_vector
     CoB_dyn_sol[screen_yr_range,2*n_age+(1:n_age)] <- CoB_dyn_sol[screen_yr_range,2*n_age+(1:n_age)]*scale_vector
@@ -1727,13 +1726,13 @@ run_joint_alg_dde_model <- function(l_pop_params,
       
       # exp decay of UK FOI
       
-      if (foi_uk_exp_truthval) {
+      if (foi_uk_trend_truthval) {
         # print("uk foi trend!")
         t_yr <- as.numeric(imm_flow_sim_start_yr+t_k*t_step_uk)
-	      if (t_yr<foi_uk_exp_yr) {
+	      if (t_yr<foi_uk_trend_yr) {
             foi_coeff_uk <- 1 } else {
               # print("uk foi falling"); print(t_yr)
-            foi_coeff_uk <- exp(-foi_uk_exp_coef*(t_yr-foi_uk_exp_yr) )
+            foi_coeff_uk <- uk_foi_scale_fact # exp(-uk_foi_scale_fact*(t_yr-foi_uk_trend_yr) )
           }
         } else {
             foi_coeff_uk <- 1
@@ -1861,7 +1860,7 @@ run_joint_alg_dde_model <- function(l_pop_params,
 
 # if decl trend is by reducing beta (transmissib) param in CoB:
 
-# if (foi_cob_exp_truthval) {
+# if (foi_cob_trend_truthval) {
 #   t_yr <- as.numeric(agestr_data_start_yr+t_k*t_step_CoB)
 #   # print("cob-foi decl")
 #   
@@ -1870,14 +1869,14 @@ run_joint_alg_dde_model <- function(l_pop_params,
 #     # print("cob-foi decl, but not on YET")
 #   } else {
 #     
-#     foi_coeff <- exp(-foi_cob_exp_coef*(t_yr-foi_cob_exp_yr) )
+#     foi_coeff <- exp(-cob_foi_scale_fact*(t_yr-foi_cob_exp_yr) )
 #     # print(t_yr); print("cob-foi decl")
 #     # print(foi_coeff)
 #   }
 # } else {
 #     foi_coeff <- 1
 #     # print("no cob-foi decl")
-#     # print(foi_cob_exp_truthval)
+#     # print(foi_cob_trend_truthval)
 # }
 
 # print(eth_name)
@@ -3308,10 +3307,10 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
     
     l_fixed_param_vals <- joint_par$fixed_param_vals
     
-    if (joint_par$foi_cob_exp_truthval==F) {
+    if (joint_par$foi_cob_trend_truthval==F) {
       l_fixed_param_vals <- l_fixed_param_vals[!grepl("cob_trend", 
                         names(l_fixed_param_vals))] } 
-    if (joint_par$foi_uk_exp_truthval==F) {
+    if (joint_par$foi_uk_trend_truthval==F) {
       
       l_fixed_param_vals <- l_fixed_param_vals[!grepl("uk_trend", 
                         names(l_fixed_param_vals))] }
@@ -4183,13 +4182,13 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
   
   
   
-  if (joint_pars$foi_cob_exp_truthval==F | is.null(joint_pars$foi_cob_exp_truthval)) {
+  if (joint_pars$foi_cob_trend_truthval==F | is.null(joint_pars$foi_cob_trend_truthval)) {
     list_fit_param$fit_par_caption <- gsub("cobcoeff=[^,]+,", "", list_fit_param$fit_par_caption)
     list_fit_param$fit_par_caption <- gsub(",cobyr=[^,\\s]+", "", list_fit_param$fit_par_caption)
   }
   
   # print(list_fit_param$fit_par_caption)
-  if (joint_pars$foi_uk_exp_truthval==F | is.null(joint_pars$foi_uk_exp_truthval)) {
+  if (joint_pars$foi_uk_trend_truthval==F | is.null(joint_pars$foi_uk_trend_truthval)) {
     list_fit_param$fit_par_caption <- gsub("ukcoeff=[^,]+,", "", list_fit_param$fit_par_caption)
     list_fit_param$fit_par_caption <- gsub(",ukyr=[^,\\s]+(?=\\n|,|$)", "", list_fit_param$fit_par_caption,perl=T)
   }
