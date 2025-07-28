@@ -1732,7 +1732,7 @@ run_joint_alg_dde_model <- function(l_pop_params,
 	      if (t_yr<foi_uk_trend_yr) {
             foi_coeff_uk <- 1 } else {
               # print("uk foi falling"); print(t_yr)
-            foi_coeff_uk <- uk_foi_scale_fact # exp(-uk_foi_scale_fact*(t_yr-foi_uk_trend_yr) )
+            foi_coeff_uk <- exp(-uk_foi_scale_fact*(t_yr-foi_uk_trend_yr) ) # uk_foi_scale_fact
           }
         } else {
             foi_coeff_uk <- 1
