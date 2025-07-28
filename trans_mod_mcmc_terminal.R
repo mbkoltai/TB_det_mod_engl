@@ -222,9 +222,10 @@ if (T) {
   print("init_guess: "); print(l_set$init_guess)
   
   # lower lim par vals
-  if (any(grepl("trend_yr|trend_coef",names(command_arg_vals)))) {
-  l_set$lower_lim_vals <- c("uk_trend_coeff"=-2) } else { # "cob_trend_coeff"=-2,
-  l_set$lower_lim_vals <- NA }
+  # if (any(grepl("trend_yr|trend_coef",names(command_arg_vals)))) {
+  # l_set$lower_lim_vals <- c("uk_trend_coeff"=-2) } else { # "cob_trend_coeff"=-2,
+  # l_set$lower_lim_vals <- NA 
+  # }
   
   # upper lim par vals
   l_set$upper_lim_vals <- c(
@@ -249,7 +250,7 @@ if (T) {
   # remove NAs
   l_params$joint$fixed_param_vals <- l_params$joint$fixed_param_vals[!is.na(l_params$joint$fixed_param_vals)]
   
-  print("lower_lim_vals:"); print(l_set$lower_lim_vals)
+  # print("lower_lim_vals:"); print(l_set$lower_lim_vals)
   print("upper_lim_vals:"); print(l_set$upper_lim_vals)
   
 # set up all MCMC params
@@ -260,7 +261,7 @@ l_mcmc <- fcn_set_l_mcmc_all_param(
     joint_params = l_params$joint,
     folder_path = "output/inflow_progr_immigr/mcmc/",
     prior_means=l_set$init_guess,
-    lower_lim_pars=l_set$lower_lim_vals,
+    # lower_lim_pars=l_set$lower_lim_vals,
     upper_lim_pars=l_set$upper_lim_vals,
     l_step_size=list(sd_scale=1,
                      rel_step_size_scalar=command_arg_vals[["rel_step_size"]],

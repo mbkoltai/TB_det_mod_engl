@@ -3371,6 +3371,12 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
   text_clean <- gsub(",+", ",", text_clean)                           # Collapse multiple commas
   list_mcmc_loop$param_subfolder <- gsub(",$", "", text_clean) # Remove trailing comma
   
+  # add subfolder, depending on whether there is UK foi trend
+  if (any(grepl("uk_trend",names(unlist(list_mcmc_loop$priors$means))))) {
+    list_mcmc_loop$folder_path <- paste0(list_mcmc_loop$folder_path,"uk_trend/")
+  } else {
+    list_mcmc_loop$folder_path <- paste0(list_mcmc_loop$folder_path,"no_uk_trend/")
+  }
   # full path
   list_mcmc_loop$full_path <- with(list_mcmc_loop,paste0(folder_path,
                                           param_subfolder,"/"))
@@ -4127,6 +4133,7 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
   joint_pars <- list_pars$joint
   fit_params_unlist <- unlist(list_fit_param) # [joint_pars$all_adj_params])
   
+  
   par_edit_names <- gsub("_","", 
     gsub("foi.cob.","cob_",gsub("foi.uk.","uk_", 
           fcn_shorten_geogr_names(names(fit_params_unlist)) )
@@ -4215,7 +4222,9 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
   # _slowbase1e_04_krecov0.5_kTBdeath0
   
   list_fit_param$full_path <- paste0( 
-              c("output/inflow_progr_immigr/manual_fits/", filtered_string,"/"), 
+              c("output/inflow_progr_immigr/manual_fits/", 
+                ifelse(any(grepl("uk_trend_coeff",names(fit_params_unlist))),"uk_trend/","no_uk_trend/"),
+                filtered_string,"/"), 
                                     collapse="")
   list_fit_param$nonlin_flag <- joint_pars$nonlin_flag
   

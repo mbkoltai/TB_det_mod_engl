@@ -35,7 +35,7 @@ l_singlerun <- fcn_add_caption_l_fit_param(
 l_singlerun <- fcn_assign_single_paramvect_from_mcmc(
     datafr_mcmc=l_mcmc$df_mcmc_params,
     list_par=l_params,
-    sel_opt=list("type"=c("last_n","range")[1],"n_sel"=50),show_output=T )
+    sel_opt=list("type"=c("last_n","range")[1],"n_sel"=50) ) # ,show_output=T
 
 # edit existing param vector
 if (F) {
