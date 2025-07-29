@@ -891,7 +891,7 @@ fcn_set_l_mcmc_covar_params <- function(list_mcmc,
   list_mcmc$covar_def_weight <- covar_def_weight # 0.05
   # list_mcmc$scaling_fact <- scaling_fact # 0.65
   if (length(list_mcmc$priors$means)>1) {
-  list_mcmc$covar_matr_def <- diag(as.numeric( unlist(list_mcmc$priors$means ))*rel_step_size ) 
+  list_mcmc$covar_matr_def <- diag(as.numeric( abs(unlist(list_mcmc$priors$means)) )*rel_step_size )
   # for log-normal
   # log(1 + (unlist(list_mcmc$priors$SD)^2)/(unlist(list_mcmc$priors$means)^2) )
   } else {
