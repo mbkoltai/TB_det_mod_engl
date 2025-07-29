@@ -49,7 +49,8 @@ l_mcmc <- fcn_set_l_mcmc_all_param(
         "foi_uk"=0.1,
         "cob_trend_coeff"=1,
         "uk_trend_coeff"=1 
-        ),
+        ), 
+    lower_lim_pars = c("cob_trend_coeff"=-1),
     # step size, standard dev wrt prior, params that are unif distrib # sd_scale=1
     l_step_size=list(sd_as_prop_of_mean=1/2, # this is the SD to calc LLHs wrt prior 
                      init_cond_sd_scale=0.01, # for init cond what SD to use from mean
@@ -115,7 +116,7 @@ plot(l_mcmc$df_mcmc_params$post_LLH,type="l",ylab="logLLH",cex=1/3)
 if (F) {
 l_mcmc$df_mcmc_params <- l_mcmc$df_mcmc_params %>% slice(seq(1,n(),by=5))
 plot(l_mcmc$df_mcmc_params$post_LLH,type="l",ylab="logLLH",cex=1/3)
-l_mcmc$n_burn_in <- 2300
+l_mcmc$n_burn_in <- 2e3
 }
 l_mcmc <- fcn_appendto_l_mcmc_loop(
                     list_mcmc_loop=l_mcmc, # df_mcmc_results=,

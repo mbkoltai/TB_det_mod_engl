@@ -224,8 +224,9 @@ if (T) {
   # lower lim par vals
   # if (any(grepl("trend_yr|trend_coef",names(command_arg_vals)))) {
   # l_set$lower_lim_vals <- c("uk_trend_coeff"=-2) } else { # "cob_trend_coeff"=-2,
-  # l_set$lower_lim_vals <- NA 
+  # l_set$lower_lim_vals <- NA
   # }
+  l_set$lower_lim_vals <- c("cob_trend_coeff"=-1)
   
   # upper lim par vals
   l_set$upper_lim_vals <- c(
