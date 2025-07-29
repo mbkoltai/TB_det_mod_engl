@@ -877,10 +877,10 @@ fcn_set_l_mcmc_covar_params <- function(list_mcmc,
   list_mcmc$sd_as_prop_of_mean <- sd_as_prop_of_mean
   if (length(sd_as_prop_of_mean)==1) {
     list_mcmc$priors$SD <- with(list_mcmc, lapply( priors$means, function(x) if (length(x)>1) { 
-      lapply(x, function(x_l) x_l*sd_as_prop_of_mean)} else { x*sd_as_prop_of_mean } ))
+      lapply(x, function(x_l) abs(x_l*sd_as_prop_of_mean))} else { abs(x*sd_as_prop_of_mean) } ))
   } else {
     # print(rel_step_size)
-    list_mcmc$priors$SD <- fcn_array_to_nested_list(sd_as_prop_of_mean)
+    list_mcmc$priors$SD <- abs(fcn_array_to_nested_list(sd_as_prop_of_mean))
   }
   
   # covariance matrix: shld it be used?
