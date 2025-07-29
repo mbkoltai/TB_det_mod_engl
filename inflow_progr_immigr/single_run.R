@@ -74,6 +74,10 @@ fcn_plot_time_trend_allcases(
   save_flag=T)
 }
 
+# save l_single
+if (F) {
+save(l_singlerun,file=paste0(l_singlerun$full_path,"l_singlerun.Rdata"))
+}
 
 # TSE or age-groups separately, dynamics by year
 if (F) {
@@ -93,7 +97,7 @@ if (F) {
   lapply(list(1:2,2)[[1]], \(x) fcn_plot_dyn_panels_age_tse_years(
     panels_by_yr=T,
     sel_var=c("n_tse","age")[x],
-    sel_yrs=c(2006:2011,seq.default(2012,2018,2)),
+    sel_yrs=c(seq.default(2006:2011),2012:2018),
     list_single_run=l_singlerun,
     # y_scale = "fixed", # plot_pars=list(alpha=1/3,size=1.5),
     list_params=l_params,
