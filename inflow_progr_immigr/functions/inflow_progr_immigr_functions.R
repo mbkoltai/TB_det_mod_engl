@@ -1279,14 +1279,16 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     foi_uk=fit_params$foi_uk[[sel_eth]],
     # FOI trend
     # foi exp decay in CoBs
-    foi_cob_trend_truthval=ifelse(is.null(joint_pars$foi_cob_trend_truthval),F,joint_pars$foi_cob_trend_truthval),
+    foi_cob_trend_truthval=ifelse(is.null(joint_pars$foi_cob_trend_truthval),
+      F,joint_pars$foi_cob_trend_truthval),
     # shld the value be changing after reaching 1 or not?
     cob_foi_preentr_vals=list_cntr_spec_pars[[sel_eth]]$pre_entry_scr_ind$r_screen_imm_norm_cutoff,
     cob_foi_preentr_yrs=list_cntr_spec_pars[[sel_eth]]$pre_entry_scr_ind$year,
     cob_foi_scale_fact=fit_params$cob_trend_coeff[[sel_eth]],
     # foi_cob_exp_yr=fit_params$cob_trend_yr[[sel_eth]],
     # foi exp decay in UK
-    foi_uk_trend_truthval=ifelse(is.null(joint_pars$foi_uk_trend_truthval),F,joint_pars$foi_uk_trend_truthval),
+    foi_uk_trend_truthval=ifelse(is.null(joint_pars$foi_uk_trend_truthval),
+      F,joint_pars$foi_uk_trend_truthval),
     uk_foi_scale_fact=fit_params$uk_trend_coeff,
     foi_uk_trend_yr=fit_params$uk_trend_yr,
     # country-specific demogr/FOI params
@@ -1457,7 +1459,8 @@ run_joint_alg_dde_model <- function(l_pop_params,
     
     # this is the solution for stationary pop struct; we need to apply it as %s to 1975 age structure
     # rounding values bc some solutions can contain v small negative values (-10e-10 etc, so effectively 0s)
-    alg_sol <- as.numeric(round( nleqslv(x=init_guess, fn=solve_algebr_CoB, jac=NULL, l_alg_sol)$x))
+    alg_sol <- as.numeric(round( nleqslv(x=init_guess, 
+                    fn=solve_algebr_CoB, jac=NULL, l_alg_sol)$x))
     
     # if there are negative values in algebr sol we need to solve as an ODE
     if (any(alg_sol<0) | all(alg_sol[(n_age+1):length(alg_sol)]==0) ) {
@@ -1581,7 +1584,8 @@ run_joint_alg_dde_model <- function(l_pop_params,
     # cob_foi_scale_fact
    
     Lf_preval[screen_yr_range,] <- Lf_preval[screen_yr_range,]*scale_vector
-    CoB_dyn_sol[screen_yr_range,2*n_age+(1:n_age)] <- CoB_dyn_sol[screen_yr_range,2*n_age+(1:n_age)]*scale_vector
+    CoB_dyn_sol[screen_yr_range,2*n_age+(1:n_age)] <- 
+      CoB_dyn_sol[screen_yr_range,2*n_age+(1:n_age)]*scale_vector
     }
     
     # I (no I inflow) # I_preval = CoB_dyn_sol[,3*n_age+(1:n_age)]/m_cob_pop_age_struct
@@ -1662,7 +1666,8 @@ run_joint_alg_dde_model <- function(l_pop_params,
       if (imm_flow_sim_start_yr+t_round <= imm_data_start_year) {
         yr_curr <- imm_flow_sim_start_yr+t_round
         if (grepl("grad|lin",assumed_imm_flow)){
-            lin_scale <- (yr_curr-imm_flow_sim_start_yr+1)/(imm_data_start_year-imm_flow_sim_start_yr+1)
+            lin_scale <- (yr_curr-imm_flow_sim_start_yr+1)/(
+              imm_data_start_year-imm_flow_sim_start_yr+1)
             m_inflow_yr <- as.numeric(m_inflow_total_volumes[1,]*lin_scale ) 
         } 
         if (grepl("zero",assumed_imm_flow)){
@@ -1740,7 +1745,8 @@ run_joint_alg_dde_model <- function(l_pop_params,
       
       # use sparse matrices!
       if (nonlin_flag$UK) {
-      N_dom <- as.numeric(rowSums(matrix(Sdom_vect+Lsdom_vect+Lfdom_vect+Idom_vect+Rdom_vect,
+      N_dom <- as.numeric(rowSums(matrix(
+        Sdom_vect+Lsdom_vect+Lfdom_vect+Idom_vect+Rdom_vect,
                               nrow=n_age)))
 
       if (sum(N_dom,na.rm=T)==0) {
@@ -1748,7 +1754,8 @@ run_joint_alg_dde_model <- function(l_pop_params,
           } else {
           I_dom_prev <- as.numeric(rowSums(matrix(Idom_vect,nrow=n_age))/N_dom)
           }
-        new_inf_vector <- as.numeric(foi_coeff_uk*foi_uk*Sdom_vect*rep(c(cont_matr_uk %*% I_dom_prev),n_tse))
+        new_inf_vector <- as.numeric(
+          foi_coeff_uk*foi_uk*Sdom_vect*rep(c(cont_matr_uk %*% I_dom_prev),n_tse))
       } else {
         new_inf_vector <- as.numeric(foi_coeff_uk*foi_uk*Sdom_vect*rep_cont_matr )
       }
@@ -1801,7 +1808,7 @@ run_joint_alg_dde_model <- function(l_pop_params,
       Lf_age_in_vect <- as.numeric( rep_ageing_coeff*c(rep_zeros_age, Lfdom_vect[age_inds_uk] ) )
       
       dLfdom_dt <- as.numeric( inflow_Lf_volume + Lf_age_in_vect -
-          ( vect_demogr_terms + sigma_F )*Lfdom_vect +  p_F*(new_inf_vector) ) #  + eps_latent
+          ( vect_demogr_terms + sigma_F )*Lfdom_vect + p_F*(new_inf_vector) ) #  + eps_latent
       
       # S compartment
       S_age_in_vect <- as.numeric( rep_ageing_coeff*c(rep_zeros_age, Sdom_vect[age_inds_uk] ) )
@@ -1825,7 +1832,7 @@ run_joint_alg_dde_model <- function(l_pop_params,
                   as.numeric( rep_ageing_coeff*c(rep_zeros_age, Rdom_vect[age_inds_uk] ) ) -
                     vect_demogr_terms*Rdom_vect + k_recov_uk_scale*k_recov*Idom_vect )
       }
-      
+
       # increment
       Sdom_vect <- as.numeric( Sdom_vect + t_step_uk*dSdom_dt )
       Lsdom_vect <- as.numeric(Lsdom_vect + t_step_uk*dLsdom_dt )
@@ -2083,8 +2090,9 @@ fcn_calc_joint_params_all_groups <- function(joint_params,
     joint_params$fixed_param_vals[common_pars] <- fit_params[common_pars]
   }
     
-  fit_params <- c(fit_params[setdiff(joint_params$all_adj_params,names(joint_params$fixed_param_vals))],
-                      joint_params$fixed_param_vals) 
+  fit_params <- c(fit_params[setdiff(joint_params$all_adj_params,
+                  names(joint_params$fixed_param_vals))],
+                  joint_params$fixed_param_vals) 
   # RUN
   list_incid_age_tfrom_imm <- list()
   
