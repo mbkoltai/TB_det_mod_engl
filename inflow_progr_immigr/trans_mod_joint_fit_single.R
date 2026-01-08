@@ -29,7 +29,7 @@ if (F) {
 if (F) {
 l_singlerun_params <- fcn_add_caption_l_fit_param(
     list_pars = l_params,
-    list_fit_param = create_named_fit_param_list(
+    list_fit_param = create_named_param_list(
       par_vals = with(l_params$joint$fixed_param_vals,
       c(0.163,0.201, # "p_F", "sigma_F",
         slowprogr_baseval, 0.331, # "slowprogr_baseval", "slow_progr_expdep"
@@ -43,7 +43,7 @@ l_singlerun_params <- fcn_add_caption_l_fit_param(
 # assign fitting params from MCMC sampling (mean of last n / sel range rows)...
 if (F) {
   l_singlerun_params <- fcn_assign_single_paramvect_from_mcmc(
-    datafr_mcmc = l_mcmc_loop$df_mcmc_params, 
+    datafr_mcmc = l_mcmc$df_mcmc_params, 
     list_par=l_params,
     sel_opt=list("type"=c("last_n","range")[1],
                   "n_sel"=50))
