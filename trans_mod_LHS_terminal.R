@@ -30,7 +30,8 @@ l_lhs <- list()
 args <- commandArgs(trailingOnly = TRUE)
 # l_lhs$params_json <- args[grep("^--params=", args)]
 # l_lhs$param_str <- sub("^--params=", "", l_lhs$params_json)
-l_lhs$param_info <- jsonlite::fromJSON(sub("^--param_file=", "", args[grep("^--param_file=", args)]))
+l_lhs$param_info <- jsonlite::fromJSON(
+  sub("^--param_file=", "", args[grep("^--param_file=", args)]))
 l_lhs$param_info <- as.data.frame(l_lhs$param_info)
 colnames(l_lhs$param_info) <- c("name", "min", "max", "type")
 l_lhs$param_info <- l_lhs$param_info %>% 

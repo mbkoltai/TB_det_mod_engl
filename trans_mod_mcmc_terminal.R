@@ -49,13 +49,15 @@ if (any(grepl("foi_uk_trend_truthval",names(command_arg_vals)))) {
 if (any(grepl("cob_trend_coeff", l_set$fit_param_names )) & 
     l_params$joint$foi_cob_trend_truthval==F    ) {
   l_params$joint$foi_cob_trend_truthval <- T
-  print("cob trend coeff is a fitting param, but foi_cob_trend_truthval was set to F, forcing to T")
+  print("cob trend coeff is a fitting param, 
+    but foi_cob_trend_truthval was set to F, forcing to T")
 }
 
 if ( any(grepl("uk_trend_coeff", l_set$fit_param_names )) & 
     l_params$joint$foi_uk_trend_truthval==F ) {
   l_params$joint$foi_uk_trend_truthval <- T
-  print("uk trend coeff is a fitting param, but foi_uk_trend_truthval was set to F, forcing to T")
+  print("uk trend coeff is a fitting param, 
+    but foi_uk_trend_truthval was set to F, forcing to T")
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -79,8 +81,10 @@ fixed_param_vals <- with(
 fixed_param_vals <- fixed_param_vals[!is.na(fixed_param_vals)]
 if (any(grepl("cob_trend_yr",names(command_arg_vals))) & 
     !any(grepl("cob_trend_yr",l_set$fit_param_names)) ) {
-  fixed_param_vals$cob_trend_yr <- as.list(command_arg_vals[grep("cob_trend_yr",names(command_arg_vals))])
-  names(fixed_param_vals$cob_trend_yr) <- rewrite_region(gsub("cob_trend_yr_","",names(fixed_param_vals$cob_trend_yr)))
+  fixed_param_vals$cob_trend_yr <- as.list(
+    command_arg_vals[grep("cob_trend_yr",names(command_arg_vals))])
+  names(fixed_param_vals$cob_trend_yr) <- rewrite_region(
+    gsub("cob_trend_yr_","",names(fixed_param_vals$cob_trend_yr)))
 }
 
 l_params$joint$fixed_param_vals <- fixed_param_vals
@@ -165,8 +169,8 @@ l_params$joint$LLH_age_struct <- list(
 
 l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 
 ### PRINT
 print("fixed_param_vals: "); print(l_params$joint$fixed_param_vals)
@@ -232,24 +236,30 @@ if (T) {
   l_set$upper_lim_vals <- c(
       "p_F"=command_arg_vals[["p_F_uplim"]],
       "sigma_F"=command_arg_vals[["sigma_F_uplim"]],
-      "slow_progr_expdep"=min(with(l_params$joint,log(3/fixed_param_vals$slowprogr_baseval)/n_age),1/2),
+      "slow_progr_expdep"=min(with(l_params$joint,
+        log(3/fixed_param_vals$slowprogr_baseval)/n_age),1/2),
       "foi_cob"=command_arg_vals[["foi_cob_uplim"]], # 70/1e4
 		  "foi_uk"=command_arg_vals[["foi_uk_uplim"]], # 30/1e4, 
 		  "cob_trend_coeff"=command_arg_vals[["cob_trend_coeff_uplim"]],
       "uk_trend_coeff"=command_arg_vals[["uk_trend_coeff_uplim"]] )
   
   if ( !any(grepl("cob_trend",l_set$fit_param_names)) ) {
-      l_set$upper_lim_vals <- l_set$upper_lim_vals[!grepl("cob_trend",names(l_set$upper_lim_vals))]
-      l_set$lower_lim_vals <- l_set$lower_lim_vals[!grepl("cob_trend",names(l_set$lower_lim_vals))]
+      l_set$upper_lim_vals <- l_set$upper_lim_vals[
+                    !grepl("cob_trend",names(l_set$upper_lim_vals))]
+      l_set$lower_lim_vals <- l_set$lower_lim_vals[
+                    !grepl("cob_trend",names(l_set$lower_lim_vals))]
   }
   
   if ( !any(grepl("uk_trend",l_set$fit_param_names)) ) {
-      l_set$upper_lim_vals <- l_set$upper_lim_vals[!grepl("uk_trend",names(l_set$upper_lim_vals))]
-      l_set$lower_lim_vals <- l_set$lower_lim_vals[!grepl("uk_trend",names(l_set$lower_lim_vals))]
+      l_set$upper_lim_vals <- l_set$upper_lim_vals[
+                  !grepl("uk_trend",names(l_set$upper_lim_vals))]
+      l_set$lower_lim_vals <- l_set$lower_lim_vals[
+        !grepl("uk_trend",names(l_set$lower_lim_vals))]
     }
   
   # remove NAs
-  l_params$joint$fixed_param_vals <- l_params$joint$fixed_param_vals[!is.na(l_params$joint$fixed_param_vals)]
+  l_params$joint$fixed_param_vals <- l_params$joint$fixed_param_vals[
+    !is.na(l_params$joint$fixed_param_vals)]
   
   print("lower_lim_vals:"); print(l_set$lower_lim_vals)
   print("upper_lim_vals:"); print(l_set$upper_lim_vals)
