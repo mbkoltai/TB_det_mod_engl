@@ -4,6 +4,7 @@ auxiliary_files/OLD/
 background/ 
 data/
 # data/ETS files/
+hipercow/
 old_other/other_models/
 old_other/tbibm/
 # old_other/ODEs/

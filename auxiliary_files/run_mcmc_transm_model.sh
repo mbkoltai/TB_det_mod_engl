@@ -1,4 +1,5 @@
-#!/usr/bin/env bash
+#!/bin/bash
+
 set -euo pipefail
 
 # initialize environment modules
@@ -17,12 +18,6 @@ PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 # Paths
 R_SCRIPT="$SCRIPT_DIR/trans_mod_mcmc_terminal.R"
 
-# LOG DIR
-# OUT_DIR="$PROJECT_DIR/output/inflow_progr_immigr/mcmc/logs"
-# OUT_LOG="$OUT_DIR/cobtrendvar_uktrend2000.log"
-# Make sure output directory exists
-# mkdir -p "$OUT_DIR"
-
 # Output directories
 LOG_DIR="$PROJECT_DIR/output/inflow_progr_immigr/mcmc/logs"
 mkdir -p "$LOG_DIR"
@@ -40,14 +35,9 @@ echo "Logging to: $LOG_FILE"
 # move to main DIR
 cd "$PROJECT_DIR"
 
-# trans_mod_mcmc_terminal.R
-
-# RUN WITH
-# bash auxiliary_files/run_mcmc_transm_model.sh
-
 # CMD LINE ARGS
 nohup Rscript --vanilla "$R_SCRIPT" \
-  niter=1000 \
+  niter=10 \
   mcmc_type=1 \
   cov_matr_preload=0 \
   \
@@ -136,5 +126,3 @@ nohup Rscript --vanilla "$R_SCRIPT" \
   print_flags_rej=1 \
   \
   > "$LOG_FILE" 2>&1 &
-
-# qsub -V -cwd -M email@***.ac.uk -m ea -N batch1 -l mem_free=1G,h_vmem=8G -q short.q batch1.sh

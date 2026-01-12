@@ -1,4 +1,9 @@
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# RUN WITH
+# bash auxiliary_files/run_mcmc_transm_model.sh
+# R script is in
+# trans_mod_mcmc_terminal.R
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # load main functions
 load(file="inflow_progr_immigr/l_params.Rdata")
 source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
@@ -324,6 +329,8 @@ print(unlist(l_mcmc$priors$means))
 print("l_mcmc$priors$SD:")
 print(unlist(l_mcmc$priors$SD))
 
+start_time <- Sys.time()
+cat("START CALCULATION:", format(start_time, "%Y/%m/%d %H:%M"), "\n")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # RUN
 l_mcmc$df_mcmc_params <- fcn_run_mcmc(
@@ -338,7 +345,10 @@ l_mcmc$df_mcmc_params <- fcn_run_mcmc(
     ifelse(command_arg_vals[["print_flags_rej"]]==1,T,F)),
   rtmv_alg_type = "rejection" )
 
-print("MCMC run finished")
+end_time <- Sys.time()
+elapsed_sec <- as.numeric(difftime(end_time, start_time, units = "secs"))
+print(paste0("MCMC run finished, n iterations=",l_mcmc$niter, "duration:",elapsed_sec,"\n"))
+cat("END OF CALCULATION:", format(end_time, "%Y/%m/%d %H:%M"), "\n")
 
 ########################## ########################## ##########################
 ########################## ########################## ##########################
@@ -354,16 +364,7 @@ if (T) {
       ".Rdata") )
 
   print("filename:"); print(l_set$mcmc_filename)
-  
-  # Check if the file exists and modify the filename if necessary
-  # if (file.exists(l_set$mcmc_filename)) {
-  #   base <- tools::file_path_sans_ext(l_set$mcmc_filename) # Remove extension
-  #   ext <- tools::file_ext(l_set$mcmc_filename)           # Get extension
-  #   timestamp <- format(Sys.time(), "%Y%m%d_%H%M%S")
-  #   l_set$mcmc_filename <- paste0(base, "_", timestamp, ".", ext)
-  #   rm(timestamp,base,ext)
-  # }
-  
+
   # print settings into log file
   print( Filter(function(x) { (is.numeric(x) | is.character(x) | is.logical(x)) && 
       (is.null(dim(x)) || length(dim(x)) == 1) }, l_params$joint) )
@@ -373,3 +374,13 @@ if (T) {
 }
 
 } # IF gate
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# Check if the file exists and modify the filename if necessary
+# if (file.exists(l_set$mcmc_filename)) {
+#   base <- tools::file_path_sans_ext(l_set$mcmc_filename) # Remove extension
+#   ext <- tools::file_ext(l_set$mcmc_filename)           # Get extension
+#   timestamp <- format(Sys.time(), "%Y%m%d_%H%M%S")
+#   l_set$mcmc_filename <- paste0(base, "_", timestamp, ".", ext)
+#   rm(timestamp,base,ext)
+# }
