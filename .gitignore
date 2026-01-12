@@ -1,6 +1,7 @@
 # gitignore
 # FOLDERS
 auxiliary_files/OLD/
+auxiliary_files/old
 background/ 
 data/
 # data/ETS files/
