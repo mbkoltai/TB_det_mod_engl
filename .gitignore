@@ -6,6 +6,7 @@ background/
 data/
 # data/ETS files/
 hipercow/
+inflow_progr_immigr/functions/old_other/
 old_other/other_models/
 old_other/tbibm/
 # old_other/ODEs/

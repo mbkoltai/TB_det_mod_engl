@@ -347,7 +347,8 @@ l_mcmc$df_mcmc_params <- fcn_run_mcmc(
 
 end_time <- Sys.time()
 elapsed_sec <- as.numeric(difftime(end_time, start_time, units = "secs"))
-print(paste0("MCMC run finished, n iterations=",l_mcmc$niter, "duration:",elapsed_sec,"\n"))
+print(paste0("\n\nMCMC run finished, n iterations=",
+  l_mcmc$niter, " | duration:",elapsed_sec,"\n"))
 cat("END OF CALCULATION:", format(end_time, "%Y/%m/%d %H:%M"), "\n")
 
 ########################## ########################## ##########################
