@@ -330,7 +330,7 @@ print("l_mcmc$priors$SD:")
 print(unlist(l_mcmc$priors$SD))
 
 start_time <- Sys.time()
-cat("START CALCULATION:", format(start_time, "%Y/%m/%d %H:%M"), "\n")
+cat("\n\nSTART CALCULATION:", format(start_time, "%Y/%m/%d %H:%M"), "\n\n")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # RUN
 l_mcmc$df_mcmc_params <- fcn_run_mcmc(
@@ -348,7 +348,7 @@ l_mcmc$df_mcmc_params <- fcn_run_mcmc(
 end_time <- Sys.time()
 elapsed_sec <- as.numeric(difftime(end_time, start_time, units = "secs"))
 print(paste0("\n\nMCMC run finished, n iterations=",
-  l_mcmc$niter, " | duration:",elapsed_sec,"\n"))
+  l_mcmc$niter, " | duration:",round(elapsed_sec,1),"sec","\n"))
 cat("END OF CALCULATION:", format(end_time, "%Y/%m/%d %H:%M"), "\n")
 
 ########################## ########################## ##########################

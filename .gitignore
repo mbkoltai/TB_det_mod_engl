@@ -17,6 +17,8 @@ TB-IBM-main/
 output/drafts_manuscr/
 
 # FILES/fileTYPES
+*out
+*.err
 # *.pdf
 .~lock*
 *.pptx
