@@ -1,0 +1,227 @@
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# Country specific parameters that do not change with fitting parameters 
+# stored in `l_params$cntr_spec`: 
+# "cont_matr", "K_death", "m_CoB_deaths_by_age", "CoB_pop_dyn", "birth_rate_pre1950",
+# "ann_births", "m_inflow_total_volumes", "K_emigr"
+
+# LOAD data inputs
+# or LOAD all params from saved files
+# source("inflow_progr_immigr/functions/create_param_lists.R")
+# load(file="inflow_progr_immigr/l_params.Rdata")
+source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
+
+# check inflow type
+# l_params$joint$assumed_imm_flow
+# c("grad","zero","same")
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
+# check if parameters consistent wth imm start year setting
+# l_params$joint$imm_flow_sim_start_yr
+# l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+
+# library(tidyverse)
+
+extract_mcmc_params <- function(file, file_id) {
+  env <- new.env()
+  load(file, envir = env)
+  l_mcmc <- env$l_mcmc
+  l_mcmc$df_mcmc_params %>%
+    slice(-(1:5e3)) %>%
+    select(all_of(l_mcmc$fit_col_names)) %>%
+    pivot_longer(
+      cols = everything(),
+      names_to = "parameter",
+      values_to = "value"
+    ) %>%
+    mutate(file = paste0("file", file_id))
+}
+
+files <- list.files("output/inflow_progr_immigr/mcmc",
+  pattern="\\.Rdata$", full.names = TRUE)
+all_draws <- map2_dfr(files, seq_along(files), extract_mcmc_params)
+
+### ### ### ### ### ### ### ### 
+# plot
+
+ggplot(all_draws, aes(x = file, y = value, fill = file)) +
+  geom_boxplot(outlier.alpha = 0.2) +
+  facet_wrap(~ parameter, scales = "free_y") +
+  theme_bw() +
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1),
+    strip.text = element_text(size = 10),
+    panel.grid = element_blank()  ) +
+  labs(x = "File",
+    y = "Posterior draws",
+    title = "Posterior distributions per parameter and file") +
+  # scale_y_log10() +
+  guides(fill="none")  # remove legend if you want
+
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# read in results from existing run
+load(file = paste0(
+  "output/inflow_progr_immigr/mcmc/",
+  "pF0.25_sigmaF0.77_expdep0.086_uktrendcoeff0.12_",
+  "foicobIND0.00057_PAK0.00058_BGD0.00043_SSA0.001_",
+  "foiukIND0.0041_PAK0.0054_BGD0.0033_SSA0.0048_",
+  "cobtrendcoeffIND0.32_PAK0.95_BGD0.49_SSA0.064.Rdata" ) )
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# EVALUATE MCMC results ---------------
+
+# trace LLH of accepted parsets
+plot(l_mcmc$df_mcmc_params$post_LLH,type="l",ylab="logLLH",cex=1/3)
+
+# THINNING
+if (F) {
+l_mcmc$df_mcmc_params <- l_mcmc$df_mcmc_params %>% slice(seq(1,n(),by=3))
+plot(l_mcmc$df_mcmc_params$post_LLH,type="l",ylab="logLLH",cex=1/3)
+l_mcmc$n_burn_in <- 2e3
+}
+l_mcmc <- fcn_appendto_l_mcmc_loop(
+                    list_mcmc_loop=l_mcmc, # df_mcmc_results=,
+                    list_pars=l_params)
+# plot LLH
+with(l_mcmc, plot( (n_burn_in+1):nrow(l_mcmc$df_mcmc_params),
+      l_mcmc$df_mcmc_params[-(1:n_burn_in),]$post_LLH,
+          xlab="n_acc_iter",type="l",ylab="logLLH",cex=1/5))
+
+# abline(v=l_mcmc$n_burn_in,col="red")
+# CREATE PATH and CAPTION
+# l_mcmc <- fcn_appendto_l_mcmc_loop(
+#                     list_mcmc_loop=l_mcmc, # df_mcmc_results=,
+#                     list_pars=l_params)
+# convert to new terminal prompt
+# fcn_path_to_term_input(l_mcmc$full_path)
+
+### ### ### 
+# ESS plot
+if (F) {
+fcn_plot_ess(df_mcmc = l_mcmc$df_mcmc_params,
+              list_mcmc = l_mcmc,
+              joint_params = l_params$joint)
+
+paste0(l_mcmc$full_path,"ESS_plot.pdf") %>%
+    ggsave(width=33,height=16,units="cm")
+} 
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# autocorrelation plot
+fcn_plot_autocorr_mcmc(l_mcmc=l_mcmc,
+              joint_params=l_params$joint)
+# SAVE
+if (F) {
+  paste0(l_mcmc$full_path,"autocorr.pdf") %>%
+    ggsave(width=33,height=22,units="cm")
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# save mcmc evolution ---------------
+if (F) {
+  pdf(paste0(l_mcmc$full_path,"mcmc_thread_llh.pdf"),
+      width=33,height=23) # ,res = 100,units="cm"
+  with(l_mcmc,plot( c(NA,(n_burn_in+1):nrow(l_mcmc$df_mcmc_params)),
+    c(NA,l_mcmc$df_mcmc_params$post_LLH[-(1:n_burn_in)]),
+    type="l",ylab="logLLH", xlab="n iter"))
+  # cex=1,cex.axis=3, cex.lab=4, cex.main=5,
+  dev.off()
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# caterpillar plot ---------------
+
+fcn_caterpillar_plot(datafr_mcmc = l_mcmc$df_mcmc_params,
+                     list_mcmc = l_mcmc,
+                     joint_params = l_params$joint,
+                     cntr_names = names(l_params$cntr_spec),
+                     alpha_val = 2/3,
+                     plot_opts=list(show_LLH=F,
+                                    geom_point=F,
+                                    mean_norm=F,
+                                    log=F))
+if (F) {
+  paste0(l_mcmc$full_path,"param_traces_caterpillar.pdf") %>%
+    ggsave(width=33,height=25,units="cm")
+}
+
+# FoIs: CoB/UK ratio (not comparable if one is NONLIN and other is LIN!!)
+lapply(list(1:4,5:8), function(x) with(l_mcmc, 
+  colMeans(l_mcmc$df_mcmc_params[-(1:n_burn_in),] %>%
+      select(contains("foi")) )[x])) |> (\(x) x[[1]] / x[[2]])()
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# histograms of parameters  ---------------
+fcn_plot_mcmc_posterior_histogr(
+        datafr_mcmc=l_mcmc$df_mcmc_params,
+        list_mcmc=l_mcmc,
+        joint_params=l_params$joint,
+        facet_scales="free",
+        x_text_scale=0.5,y_text_scale=0.07)
+
+if (F) {
+  paste0(l_mcmc$full_path,"param_histograms.pdf") %>%
+    ggsave(width=35,height=25,units="cm", device=cairo_pdf)
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# correlations? scatter plots
+
+local({
+  log_flag=F; save_flag=T
+  df_input <- with(l_mcmc,
+      l_mcmc$df_mcmc_params[-(1:n_burn_in),fit_col_names] %>%
+      setNames(fcn_shorten_geogr_names(your_string=fit_col_names)))
+  if (log_flag) { df_input <- log(df_input)}
+  ifelse(loadedNamespaces() %in% "psych", "",  library(psych) )
+  if (save_flag) {
+  png(paste0(l_mcmc$full_path, paste0("corr_plots",ifelse(log_flag,"_log",""),".png")),
+      width=44,height=25,units="cm",res=85) } # 
+  pairs.panels( df_input,
+                method="pearson", # correlation method
+                hist.col="lightgrey",cex.labels=1.3,
+                density=T, # show density plots
+                ellipses=T,cex.cor=2/3,cex=2/3,alpha=1/3) # cex.cor adjust?
+  if (save_flag) {dev.off()}
+})
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# FoIs/LLHs separately
+
+local({
+  sel_var=c("LLH","foi")[2]
+  save_flag=T
+p <- l_mcmc$df_mcmc_params[-(1:l_mcmc$n_burn_in),] %>%
+  select(contains(sel_var)) %>% 
+  # row_number(var="n_it") %>% 
+  mutate(n_it=as.numeric(row_number())) %>%
+  pivot_longer(!n_it) %>%
+  filter(!grepl("prior|sum",name)) %>%
+  mutate(name=fcn_shorten_geogr_names(name)) %>%
+ggplot(aes(x=n_it,y=value,group=1)) +
+  facet_wrap(~name,scales="free_y",ncol=4) +
+  labs(caption=gsub("(foi_(cob|uk)\\.IND)", "\n\\1", l_mcmc$param_caption, perl=T)) +
+  geom_line(alpha=2/3,linewidth=1/4) + # geom_point(shape=21,alpha=1/3) +
+  xlab("") + ylab(sel_var) + # scale_y_log10() + 
+  theme_bw() + l_params$joint$standard_theme
+print(p)
+if (save_flag) {
+  paste0(l_mcmc$full_path,sel_var,"_trace.pdf") %>%
+    ggsave(width=33,height=16,units="cm") }
+})
+
+# ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# # cumul accept rate
+# if (F) {
+# # png(paste0(l_mcmc$full_path,"/accept_rate.pdf"),
+# #     width=33,height=23,units="cm",res = 100)
+# plot(100*(1:nrow(l_mcmc$df_mcmc_params))/l_mcmc$df_mcmc_params$n_it,
+#     ylab="cumul accept %",cex=1/4,type="l",ylim=c(0,50))
+# abline(h=c(0,23),col="red") #,ylim=c(0,1)  ,log="y"
+# # dev.off()
+# }
+
