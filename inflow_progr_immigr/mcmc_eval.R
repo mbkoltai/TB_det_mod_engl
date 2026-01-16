@@ -57,14 +57,23 @@ df_conv %>%
 # 
 df_conv %>%
   select(!name) %>%
+  # group_by(parname) %>%
+  # mutate(max_val=max(c(value_init))) %>% # value,
+  # mutate(value=value/max_val,value_init=value_init/max_val) %>% # 
   # pivot_longer(c(value,value_init),names_to = "type") %>%
   # mutate(type=ifelse(grepl("init",type),"init","final")) %>%
 ggplot(aes(x=value_init, y=value)) + # color=factor(id),shape=type
-  geom_point() + # position=position_dodge(width=1), size=3
-  geom_abline(intercept = 0, slope = 1, linetype="dashed", color="red") +
-  facet_wrap(~parname, scales="free") +
-  # geom_vline(xintercept = 16) +
+  facet_wrap(~parname,scales="free") + # 
+  geom_point(size=2,alpha=1/3) + # position=position_dodge(width=1), size=3
+  geom_abline(intercept=0,slope=1,linetype="dashed",color="red") +
+  # coord_fixed(ratio = 1) +  # fixes x and y units to be equal
+  # geom_text(aes(label=id),color="blue") +
+  geom_hline(yintercept = 0) +
   theme_bw()
+if (F) {
+  ggsave(paste0("output/inflow_progr_immigr/mcmc/test_scan/init_final_diag.pdf"), # _norm
+       width=33,height=16,units="cm")
+}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # library(tidyverse)
@@ -106,12 +115,17 @@ ggsave(paste0("output/inflow_progr_immigr/mcmc/test_scan/summ_stats.pdf"),
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # read in results from existing run
-# load(file = paste0(
-#   "output/inflow_progr_immigr/mcmc/",
-#   "pF0.25_sigmaF0.77_expdep0.086_uktrendcoeff0.12_",
-#   "foicobIND0.00057_PAK0.00058_BGD0.00043_SSA0.001_",
-#   "foiukIND0.0041_PAK0.0054_BGD0.0033_SSA0.0048_",
-#   "cobtrendcoeffIND0.32_PAK0.95_BGD0.49_SSA0.064.Rdata" ) )
+load(file = paste0(
+  "output/inflow_progr_immigr/mcmc/",
+  "pF0.6,sigmaF0.12,expdep0.12,uktrendcoeff0.28,",
+  "foicobIND0.00052,PAK0.00064,BGD0.00041,SSA0.00075,",
+  "foiukIND0.00057,PAK0.00036,BGD0.00018,SSA0.00018,",
+  "cobtrendcoeffIND0.67,PAK0.36,BGD0.036,SSA0.31/",
+  "pF0.6_sigmaF0.12_expdep0.12_uktrendcoeff0.29_",
+  "foicobIND0.00052_PAK0.00064_BGD0.00041_SSA0.00075_",
+  "foiukIND0.00057_PAK0.00036_BGD0.00018_SSA0.00018_",
+  "cobtrendcoeffIND0.66_PAK0.36_BGD0.037_SSA0.31.Rdata"
+  ) )
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # EVALUATE MCMC results ---------------
