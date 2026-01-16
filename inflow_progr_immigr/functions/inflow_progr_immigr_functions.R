@@ -188,6 +188,31 @@ immigr_flows_agedistrib
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# extract mcmc from many Rdata files
+
+extract_mcmc_params <- function(file, file_id, burn_in = 5e3, 
+                                adapt_burn_in=F, n_keep=1e3) {
+  env <- new.env()
+  load(file, envir = env)
+  list_mcmc <- env$l_mcmc
+  if (adapt_burn_in) {
+    burn_in <- nrow(list_mcmc$df_mcmc_params)-n_keep
+    }
+  # filter and wrangle
+  list_mcmc$df_mcmc_params %>%
+    mutate(n_it=row_number()) %>%
+    slice(-(1:burn_in)) %>%
+    select(all_of(c("n_it", list_mcmc$fit_col_names))) %>%
+    pivot_longer(
+      cols = !n_it,
+      names_to = "parameter",
+      values_to = "value"
+    ) %>%
+    mutate(file = paste0("file", file_id))
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # funcn create reciprocal matrix  --------------
 fun_recipr_contmatr <- function(C_m_full,
                                 age_group_sizes){

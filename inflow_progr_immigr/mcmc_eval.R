@@ -21,60 +21,144 @@ source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 # l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# check on the fly
 
+df_conv <- read_csv("output/inflow_progr_immigr/mcmc/test_scan/last_plus_rows.csv") %>%
+  pivot_longer(!id) %>%
+  rowwise() %>%
+  mutate(
+    parname=ifelse(grepl("p",name),
+    l_mcmc$fit_col_names[as.numeric(gsub("p","",name))],name),
+    parname=gsub("\\.","_",parname),
+    parname=fcn_shorten_geogr_names(parname) ) %>%
+    filter(!name %in% "LLH") %>%
+left_join(read_tsv("auxiliary_files/param_list.tsv") %>%
+  mutate(id=row_number()) %>%
+  pivot_longer(!c(niter,id),names_to="parname",values_to = "value_init") %>%
+  select(!niter) )
+df_conv %>%
+ggplot(aes(x=id,y=value)) + facet_wrap(~parname,scale="free_y") +
+  geom_point() + 
+  geom_point(aes(y=value_init),color="red",alpha=1/3) +
+  geom_segment(aes(x = id, xend = id, 
+                   y = value_init, yend = value),
+               arrow = arrow(length = unit(0.2, "cm"))) + # 
+  geom_hline(yintercept=0) +
+  theme_bw()
+
+# did the dispersion shrink?
+df_conv %>%
+  select(!name) %>%
+  pivot_longer(c(value,value_init),names_to = "type") %>%
+  mutate(type=ifelse(grepl("init",type),"init","final")) %>%
+  group_by(parname,type) %>%
+  summarise(sd=sd(value),mean=mean(value),med=median(value))
+
+# 
+df_conv %>%
+  select(!name) %>%
+  # pivot_longer(c(value,value_init),names_to = "type") %>%
+  # mutate(type=ifelse(grepl("init",type),"init","final")) %>%
+ggplot(aes(x=value_init, y=value)) + # color=factor(id),shape=type
+  geom_point() + # position=position_dodge(width=1), size=3
+  geom_abline(intercept = 0, slope = 1, linetype="dashed", color="red") +
+  facet_wrap(~parname, scales="free") +
+  # geom_vline(xintercept = 16) +
+  theme_bw()
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # library(tidyverse)
 
-extract_mcmc_params <- function(file, file_id) {
-  env <- new.env()
-  load(file, envir = env)
-  l_mcmc <- env$l_mcmc
-  l_mcmc$df_mcmc_params %>%
-    slice(-(1:5e3)) %>%
-    select(all_of(l_mcmc$fit_col_names)) %>%
-    pivot_longer(
-      cols = everything(),
-      names_to = "parameter",
-      values_to = "value"
-    ) %>%
-    mutate(file = paste0("file", file_id))
-}
+all_draws <- with(list(files=list.files(
+  "output/inflow_progr_immigr/mcmc/test_scan",
+  pattern="\\.Rdata$", full.names=T) ), {
+# map2_dfr(files, seq_along(files), extract_mcmc_params)
+all_draws <- map2_dfr(files, seq_along(files), 
+    ~extract_mcmc_params(.x,.y,burn_in=1e4,adapt_burn_in=T,n_keep=1e3))
+all_draws <- all_draws %>%
+      mutate(file=factor(file,levels=unique(all_draws$file))) 
+return(all_draws)
+  }
+)
 
-files <- list.files("output/inflow_progr_immigr/mcmc",
-  pattern="\\.Rdata$", full.names = TRUE)
-all_draws <- map2_dfr(files, seq_along(files), extract_mcmc_params)
-
-### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # plot
 
-ggplot(all_draws, aes(x = file, y = value, fill = file)) +
-  geom_boxplot(outlier.alpha = 0.2) +
+all_draws %>%
+ggplot(aes(x = file, y = value)) + # , fill = file
+  geom_boxplot(outlier.alpha = 0.2,outlier.size = 0.1) +
   facet_wrap(~ parameter, scales = "free_y") +
+  geom_vline(
+    data = data.frame(  xintercept = seq(1.5, length(levels(all_draws$file)) - 0.5, by = 1)),
+    aes(xintercept = xintercept),
+    colour = "grey80",linewidth = 0.3  ) +
+  geom_hline(yintercept = 0,linewidth=1/2,color="grey") +
   theme_bw() +
-  theme(
-    axis.text.x = element_text(angle = 45, hjust = 1),
+  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1),
     strip.text = element_text(size = 10),
-    panel.grid = element_blank()  ) +
-  labs(x = "File",
-    y = "Posterior draws",
+    panel.grid = element_blank() ) +
+  labs(x = "File",y = "Posterior draws",
     title = "Posterior distributions per parameter and file") +
-  # scale_y_log10() +
   guides(fill="none")  # remove legend if you want
-
+# SAVE
+ggsave(paste0("output/inflow_progr_immigr/mcmc/test_scan/summ_stats.pdf"),
+       width=33,height=16,units="cm")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # read in results from existing run
-load(file = paste0(
-  "output/inflow_progr_immigr/mcmc/",
-  "pF0.25_sigmaF0.77_expdep0.086_uktrendcoeff0.12_",
-  "foicobIND0.00057_PAK0.00058_BGD0.00043_SSA0.001_",
-  "foiukIND0.0041_PAK0.0054_BGD0.0033_SSA0.0048_",
-  "cobtrendcoeffIND0.32_PAK0.95_BGD0.49_SSA0.064.Rdata" ) )
+# load(file = paste0(
+#   "output/inflow_progr_immigr/mcmc/",
+#   "pF0.25_sigmaF0.77_expdep0.086_uktrendcoeff0.12_",
+#   "foicobIND0.00057_PAK0.00058_BGD0.00043_SSA0.001_",
+#   "foiukIND0.0041_PAK0.0054_BGD0.0033_SSA0.0048_",
+#   "cobtrendcoeffIND0.32_PAK0.95_BGD0.49_SSA0.064.Rdata" ) )
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # EVALUATE MCMC results ---------------
 
 # trace LLH of accepted parsets
-plot(l_mcmc$df_mcmc_params$post_LLH,type="l",ylab="logLLH",cex=1/3)
+# plot(l_mcmc$df_mcmc_params$post_LLH[-(1:6e3)],type="l",ylab="logLLH",cex=1/3)
+
+with(list(files=list.files(
+        "output/inflow_progr_immigr/mcmc/test_scan",
+        pattern="\\.Rdata$", full.names=T) ), {
+
+for (k_file in 1:length(files)) {
+env <- new.env()
+load(files[k_file], envir = env)
+l_mcmc <- env$l_mcmc
+# trace plots of all of them
+nrow_val <- nrow(l_mcmc$df_mcmc_params)
+l_mcmc$df_mcmc_params %>% 
+  slice(-(1:round(0.9*nrow_val))) %>%
+  select(matches(c(l_mcmc$fit_col_names,"post_LLH","prior","LLH\\."))) %>%
+  rownames_to_column(var="n_it") %>%
+  pivot_longer(!n_it) %>%
+  mutate(n_it=as.numeric(n_it)) %>%
+  mutate(
+    var_groups=ifelse(grepl("India|Pakistan|Bangl|Afric",name),
+              gsub("\\.India|\\.Pakistan|\\.Bangladesh|\\.Sub_Saharan_Africa","",name),
+              name),
+    color_group = case_when(
+    grepl("LLH",name) ~ "LLH", # colored by name
+    grepl("India|Pakistan|Bangl|Afric",name) ~ sub(".*\\.", "", name), # colored by name
+    TRUE ~ "joint" )) %>%
+ggplot(aes(x=n_it,y=value,group=name,color=color_group)) + 
+  facet_wrap(~name,scale="free_y") + 
+  geom_line() +
+  scale_color_manual(values = c(
+      "joint"="black",
+      "LLH"="grey",
+      "India" = "#1b9e77", "Pakistan" = "#d95f02",
+      "Bangladesh" = "#7570b3","Sub_Saharan_Africa" = "#e7298a")) +
+  theme_bw() # + l_params$joint$standard_theme
+ggsave(paste0("output/inflow_progr_immigr/mcmc/test_scan/run_conv",k_file,".pdf"),
+       width=33,height=16,units="cm")
+}
+})
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+plot(l_mcmc$df_mcmc_params$post_LLH[-(1:8e3)],type="l",ylab="logLLH",cex=1/3)
 
 # THINNING
 if (F) {
