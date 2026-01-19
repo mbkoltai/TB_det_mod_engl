@@ -35,23 +35,25 @@ echo "Logging to: $LOG_FILE"
 # move to main DIR
 cd "$PROJECT_DIR"
 
+# foi_cob_IND_FIT_ON=1 \
+# foi_cob_PAK_FIT_ON=1 \
+# foi_cob_BGD_FIT_ON=1 \
+# foi_cob_SSA_FIT_ON=1 \
+# foi_uk_IND_FIT_ON=1 \
+# foi_uk_PAK_FIT_ON=1 \
+# foi_uk_BGD_FIT_ON=1 \
+# foi_uk_SSA_FIT_ON=1 \
+
+
 # CMD LINE ARGS
 nohup Rscript --vanilla "$R_SCRIPT" \
-  niter=10 \
+  niter=100 \
   mcmc_type=1 \
   cov_matr_preload=0 \
   \
   p_F_FIT_ON=1 \
   sigma_F_FIT_ON=1 \
   slow_progr_expdep_FIT_ON=1 \
-  foi_cob_IND_FIT_ON=1 \
-  foi_cob_PAK_FIT_ON=1 \
-  foi_cob_BGD_FIT_ON=1 \
-  foi_cob_SSA_FIT_ON=1 \
-  foi_uk_IND_FIT_ON=1 \
-  foi_uk_PAK_FIT_ON=1 \
-  foi_uk_BGD_FIT_ON=1 \
-  foi_uk_SSA_FIT_ON=1 \
   cob_trend_coeff_IND_FIT_ON=1 \
   cob_trend_coeff_PAK_FIT_ON=1 \
   cob_trend_coeff_BGD_FIT_ON=1 \

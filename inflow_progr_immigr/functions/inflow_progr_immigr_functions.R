@@ -999,7 +999,9 @@ fcn_set_l_mcmc_all_param <- function(niter,
   # print(unlist(prior_means))
   
   if (all(is.na(fit_pars_name_dim))) {
-      par_names <- unique(gsub(paste0(paste0("_",names(joint_params$cntr_names)),collapse = "|"),"",
+      par_names <- unique(
+        gsub(paste0(
+            paste0("_",names(joint_params$cntr_names)),collapse = "|"),"",
                           names(prior_means)))
       fit_pars_name_dim <- unlist(lapply(par_names, \(x) 
         setNames(sum(grepl(x,names(prior_means))),nm = x) ))
@@ -1028,10 +1030,13 @@ fcn_set_l_mcmc_all_param <- function(niter,
     
     # print(unlist(prior_means))
     
+    foi_cob_vals <- as.numeric(prior_means[grep("foi_cob",names(prior_means))])
+    # print("foi_cob_vals:"); print(foi_cob_vals)
+    
     l_prior_means <- create_named_param_list(
       joint_params=joint_params,
       single_val_pars = prior_means[grep("foi|cob_trend",names(prior_means),invert=T)], 
-      foi_cob = as.numeric(prior_means[grep("foi_cob",names(prior_means))]),
+      foi_cob = foi_cob_vals,
       foi_uk = as.numeric(prior_means[grep("foi_uk",names(prior_means))]),
       # uk_trend = uk_trend_vals,
       cob_trend_coeff = as.numeric(prior_means[grep("cob_trend_coeff",names(prior_means))]),
@@ -4005,8 +4010,8 @@ fcn_assign_single_paramvect_from_mcmc <- function(datafr_mcmc,
 create_named_param_list <- function(
   single_val_pars,
   joint_params,
-  foi_uk,
-  foi_cob,
+  foi_uk=NULL,
+  foi_cob=NULL,
   # uk_trend=NULL,
   cob_trend_coeff=NULL,
   cob_trend_yr=NULL,
@@ -4014,26 +4019,26 @@ create_named_param_list <- function(
   trend_par_names=NA) {
   
   if (is.na(cntr_names)) {cntr_names <- joint_params$cntr_names }
-  if (is.null(names(foi_cob))) { names(foi_cob) <- cntr_names }
-  if (is.null(names(foi_uk))) { names(foi_uk) <- cntr_names }
+  if (is.null(names(foi_cob)) & length(foi_cob)>0) { names(foi_cob) <- cntr_names }
+  if (is.null(names(foi_uk)) & length(foi_uk)>0 ) { names(foi_uk) <- cntr_names }
   if (is.null(names(cob_trend_coeff))) { names(cob_trend_coeff) <- cntr_names }
   if (is.null(names(cob_trend_yr))) { names(cob_trend_yr) <- cntr_names }
-  # if (is.na(trend_par_names)) {trend_par_names <- c("yr","coeff")}
-  # if (!is.null(uk_trend)) { 
-  #   uk_trend <- as.list(uk_trend)
-  #   if (is.null(names(uk_trend))) { names(uk_trend) <- trend_par_names }  }
-  # if (!is.null(cob_trend)) { 
-  #   cob_trend <- as.list(cob_trend)
-  #   if (is.null(names(cob_trend))) { names(cob_trend) <- trend_par_names }  } 
+  
+  empty_to_null <- function(x) {
+  if (is.null(x) || !length(x)) {NULL} else {x}
+}
+
+  # list("uk_trend"=uk_trend),
   
 compact(
   c(as.list(single_val_pars),
-  list("foi_cob"=as.list(foi_cob) ),
-  list("foi_uk"=as.list(foi_uk)),
-        # list("uk_trend"=uk_trend),
-  list("cob_trend_coeff"=as.list(cob_trend_coeff) ),
-  list("cob_trend_yr"=as.list(cob_trend_yr) )
+  list("foi_cob"=empty_to_null(as.list(foi_cob) ) ),
+  list("foi_uk"=empty_to_null(as.list(foi_uk)) ),
+  list("cob_trend_coeff"=empty_to_null(as.list(cob_trend_coeff)) ),
+  list("cob_trend_yr"=empty_to_null(as.list(cob_trend_yr)) )
   ) )
+
+
 
 }
 

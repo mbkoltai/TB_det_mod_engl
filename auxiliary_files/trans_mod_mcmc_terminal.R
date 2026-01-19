@@ -79,19 +79,45 @@ rewrite_region <- function(code) {
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # ASSIGN FIXED PARAMS
-fixed_param_vals <- with(
-      list(fixed_par_names=setdiff(l_params$joint$all_adj_params,
-        unique(gsub("_BGD|_IND|_PAK|_SSA","",l_set$fit_param_names)) ) ),
-      as.list(command_arg_vals[fixed_par_names]) )
 
+fixed_par_names <- setdiff(
+        l_params$joint$all_adj_params,
+        unique(gsub("_BGD|_IND|_PAK|_SSA","",l_set$fit_param_names)) )
+print("fixed_par_names:"); print(paste0(fixed_par_names,collapse=" | "))
+
+# print("command_arg_vals:"); 
+command_arg_vals_filt <- command_arg_vals[
+              grep("truthval|uplim",names(command_arg_vals),value=T,invert=T)]
+fixed_param_vals <- as.list(command_arg_vals_filt[fixed_par_names])
 fixed_param_vals <- fixed_param_vals[!is.na(fixed_param_vals)]
-if (any(grepl("cob_trend_yr",names(command_arg_vals))) & 
-    !any(grepl("cob_trend_yr",l_set$fit_param_names)) ) {
-  fixed_param_vals$cob_trend_yr <- as.list(
-    command_arg_vals[grep("cob_trend_yr",names(command_arg_vals))])
-  names(fixed_param_vals$cob_trend_yr) <- rewrite_region(
-    gsub("cob_trend_yr_","",names(fixed_param_vals$cob_trend_yr)))
+fixed_param_vals <- fixed_param_vals[!is.null(fixed_param_vals)]
+# print("fixed_param_vals:"); print(fixed_param_vals)
+# print("command_arg_vals_filt:"); print(command_arg_vals_filt)
+
+param_prefixes <- c("cob_trend_yr", "foi_cob", "foi_uk")
+for (p in param_prefixes) {
+
+  if (any(grepl(p, names(command_arg_vals_filt))) &&
+      !any(grepl(p, l_set$fit_param_names))) {
+
+    fixed_param_vals[[p]] <- as.list(
+      command_arg_vals_filt[grep(p, names(command_arg_vals_filt))]
+    )
+
+    x_name <- rewrite_region(
+      gsub(paste0("^", p, "_"), "", names(fixed_param_vals[[p]]))
+    )
+    # print(paste0(p,": ",x_name[!is.na(x_name)]))
+
+    names(fixed_param_vals[[p]]) <- x_name[!is.na(x_name)]
+  }
 }
+
+# print("filter NA:")
+# print(fixed_param_vals[!grepl("\\.NA",names(fixed_param_vals))])
+fixed_param_vals <- fixed_param_vals[!is.null(fixed_param_vals)]
+fixed_param_vals <- fixed_param_vals[!is.na(names(fixed_param_vals)) ]
+fixed_param_vals <- fixed_param_vals[!grepl("\\.NA",names(fixed_param_vals))]
 
 l_params$joint$fixed_param_vals <- fixed_param_vals
 
@@ -269,6 +295,8 @@ if (T) {
   
   print("lower_lim_vals:"); print(l_set$lower_lim_vals)
   print("upper_lim_vals:"); print(l_set$upper_lim_vals)
+  
+  print("l_set$init_guess:"); print(l_set$init_guess)
   
 # set up all MCMC params
 l_mcmc <- fcn_set_l_mcmc_all_param(
