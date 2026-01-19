@@ -14,7 +14,7 @@ module load R/4.2.2-foss-2022b
 
 cd /rds/general/user/mkoltai/home/models/TB_det_mod_engl
 
-PARAM_FILE="$1"
+# PARAM_FILE="$1"
 
 if [ -z "$PARAM_FILE" ]; then
     echo "ERROR: No parameter file provided."
