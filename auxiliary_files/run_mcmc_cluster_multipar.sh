@@ -16,9 +16,9 @@ cd /rds/general/user/mkoltai/home/models/TB_det_mod_engl
 
 # PARAM_FILE="$1"
 
+# --- read param file from PBS environment variable ---
 if [ -z "$PARAM_FILE" ]; then
-    echo "ERROR: No parameter file provided."
-    echo "Usage: $0 path/to/param_list.tsv"
+    echo "ERROR: No parameter file specified!"
     exit 1
 fi
 
@@ -27,52 +27,40 @@ if [ ! -f "$PARAM_FILE" ]; then
     exit 1
 fi
 
-# FITTING PARAM VALUES
-
-# read header
+# --- read header and values for this array job ---
 header=$(head -n 1 "$PARAM_FILE")
-
-# read the parameter line for this array job
 values=$(sed -n "$((PBS_ARRAY_INDEX+1))p" "$PARAM_FILE")
 
-# turn "a b c" into "a=... b=... c=..."
+# --- turn "a b c" into "a=... b=... c=..." for normal params ---
 params=$(paste <(echo "$header" | tr '\t' '\n') \
                <(echo "$values" | tr '\t' '\n') \
          | awk '{print $1 "=" $2}')
 
-# Paths
+# --- extract all *_FIT_ON columns dynamically ---
+# assumes your TSV has columns like p_F_FIT_ON, ..._FIT_ON
+fit_flags=$(awk -v row=$((PBS_ARRAY_INDEX+1)) -F '\t' '
+NR==1 {for (i=1;i<=NF;i++) if ($i ~ /_FIT_ON$/) col[i]=$i}
+NR==row {
+  for (i in col) printf "%s=%s ", col[i], $i
+}' "$PARAM_FILE")
+
+# --- Paths ---
 R_SCRIPT="auxiliary_files/trans_mod_mcmc_terminal.R"
 LOG_DIR="output/inflow_progr_immigr/mcmc/logs"
-# mkdir -p "$LOG_DIR"
+mkdir -p "$LOG_DIR"
 
 LOG_FILE="$LOG_DIR/mcmc_${PBS_ARRAY_INDEX}_$(date +%Y%m%d_%H%M%S).log"
 echo "Logging to: $LOG_FILE"
 
-# PRINT job launches
+# --- PRINT job launches ---
 echo "[$(date +%Y-%m-%d_%H:%M:%S)] Job $PBS_ARRAY_INDEX starting on $(hostname)" | tee "$LOG_FILE"
 
-# CMD LINE ARGS
+# --- Launch Rscript ---
 stdbuf -oL -eL Rscript --vanilla "$R_SCRIPT" \
-  $params \
   mcmc_type=1 \
   cov_matr_preload=0 \
-  \
-  p_F_FIT_ON=1 \
-  sigma_F_FIT_ON=1 \
-  slow_progr_expdep_FIT_ON=1 \
-  foi_cob_IND_FIT_ON=1 \
-  foi_cob_PAK_FIT_ON=1 \
-  foi_cob_BGD_FIT_ON=1 \
-  foi_cob_SSA_FIT_ON=1 \
-  foi_uk_IND_FIT_ON=1 \
-  foi_uk_PAK_FIT_ON=1 \
-  foi_uk_BGD_FIT_ON=1 \
-  foi_uk_SSA_FIT_ON=1 \
-  cob_trend_coeff_IND_FIT_ON=1 \
-  cob_trend_coeff_PAK_FIT_ON=1 \
-  cob_trend_coeff_BGD_FIT_ON=1 \
-  cob_trend_coeff_SSA_FIT_ON=1 \
-  uk_trend_coeff_FIT_ON=1 \
+  $params \
+  $fit_flags \
   \
   foi_cob_trend_truthval=1 \
   foi_uk_trend_truthval=1 \
@@ -82,7 +70,7 @@ stdbuf -oL -eL Rscript --vanilla "$R_SCRIPT" \
   cob_trend_yr_BGD=2006 \
   cob_trend_yr_SSA=2005 \
   \
-  uk_trend_yr=2000 \
+  uk_trend_yr=2005 \
   slowprogr_baseval=1e-4 \
   k_recov=0.5 \
   k_TB_death=0 \
@@ -119,3 +107,20 @@ stdbuf -oL -eL Rscript --vanilla "$R_SCRIPT" \
   print_freq_every_nth_all=100 \
   print_flags_acc=1 \
   print_flags_rej=1 > "$LOG_FILE" 2>&1
+#
+#  p_F_FIT_ON=1 \
+#  sigma_F_FIT_ON=1 \
+#  slow_progr_expdep_FIT_ON=1 \
+#  foi_cob_IND_FIT_ON=1 \
+#  foi_cob_PAK_FIT_ON=1 \
+#  foi_cob_BGD_FIT_ON=1 \
+#  foi_cob_SSA_FIT_ON=1 \
+#  foi_uk_IND_FIT_ON=1 \
+#  foi_uk_PAK_FIT_ON=1 \
+#  foi_uk_BGD_FIT_ON=1 \
+#  foi_uk_SSA_FIT_ON=1 \
+#  cob_trend_coeff_IND_FIT_ON=1 \
+#  cob_trend_coeff_PAK_FIT_ON=1 \
+#  cob_trend_coeff_BGD_FIT_ON=1 \
+#  cob_trend_coeff_SSA_FIT_ON=1 \
+#  uk_trend_coeff_FIT_ON=1 \

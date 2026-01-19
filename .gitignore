@@ -2,6 +2,7 @@
 # FOLDERS
 auxiliary_files/OLD/
 auxiliary_files/old
+auxiliary_files/param_list*.tsv
 background/ 
 data/
 # data/ETS files/

@@ -137,7 +137,9 @@ ggsave(paste0(output_folder,"summ_stats.pdf"),
        width=33,height=16,units="cm")
 }
 
-all_draws %>%
+# create new param table
+with(list(), {
+df_param <- all_draws %>%
   mutate(parameter=fcn_shorten_geogr_names(parameter),
          parameter=gsub("\\.","_",parameter)  ) %>%
   group_by(file) %>%
@@ -148,9 +150,20 @@ all_draws %>%
   pivot_wider(names_from = parameter,values_from = value) %>%
   ungroup() %>%
   select(!file) %>%
-  mutate(niter=75e3) %>% relocate(niter,.before=cob_trend_coeff_BGD) %>%
-write_tsv(file = "auxiliary_files/param_list_cont.tsv")
+  mutate(niter=75e3) %>% relocate(niter,.before=cob_trend_coeff_BGD) 
+  
+  df_fit <- df_param %>% rename_with(
+    ~ paste0(., "_FIT_ON"),
+    .cols=!contains("niter")) %>%
+    mutate(across(!contains("niter"), ~ 1)) %>%
+    select(!niter)
 
+  
+write_tsv(x = bind_cols(df_param,df_fit),file = "auxiliary_files/param_list_cont.tsv")
+
+})
+  
+  
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # traces
