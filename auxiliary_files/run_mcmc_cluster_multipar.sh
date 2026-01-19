@@ -38,11 +38,11 @@ params=$(paste <(echo "$header" | tr '\t' '\n') \
 
 # --- extract all *_FIT_ON columns dynamically ---
 # assumes your TSV has columns like p_F_FIT_ON, ..._FIT_ON
-fit_flags=$(awk -v row=$((PBS_ARRAY_INDEX+1)) -F '\t' '
-NR==1 {for (i=1;i<=NF;i++) if ($i ~ /_FIT_ON$/) col[i]=$i}
-NR==row {
-  for (i in col) printf "%s=%s ", col[i], $i
-}' "$PARAM_FILE")
+# fit_flags=$(awk -v row=$((PBS_ARRAY_INDEX+1)) -F '\t' '
+# NR==1 {for (i=1;i<=NF;i++) if ($i ~ /_FIT_ON$/) col[i]=$i}
+# NR==row {
+#   for (i in col) printf "%s=%s ", col[i], $i
+# }' "$PARAM_FILE")
 
 # --- Paths ---
 R_SCRIPT="auxiliary_files/trans_mod_mcmc_terminal.R"
@@ -60,7 +60,7 @@ stdbuf -oL -eL Rscript --vanilla "$R_SCRIPT" \
   mcmc_type=1 \
   cov_matr_preload=0 \
   $params \
-  $fit_flags \
+#   $fit_flags \
   \
   foi_cob_trend_truthval=1 \
   foi_uk_trend_truthval=1 \
