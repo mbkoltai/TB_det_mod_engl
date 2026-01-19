@@ -43,6 +43,7 @@ params=$(paste <(echo "$header" | tr '\t' '\n') \
 # NR==row {
 #   for (i in col) printf "%s=%s ", col[i], $i
 # }' "$PARAM_FILE")
+#   $fit_flags \
 
 # --- Paths ---
 R_SCRIPT="auxiliary_files/trans_mod_mcmc_terminal.R"
@@ -60,7 +61,6 @@ stdbuf -oL -eL Rscript --vanilla "$R_SCRIPT" \
   mcmc_type=1 \
   cov_matr_preload=0 \
   $params \
-#   $fit_flags \
   \
   foi_cob_trend_truthval=1 \
   foi_uk_trend_truthval=1 \
