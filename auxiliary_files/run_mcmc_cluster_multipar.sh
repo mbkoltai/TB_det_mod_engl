@@ -14,22 +14,31 @@ module load R/4.2.2-foss-2022b
 
 cd /rds/general/user/mkoltai/home/models/TB_det_mod_engl
 
-if [ ! -f auxiliary_files/param_list.tsv ]; then
-    echo "ERROR: param_list.tsv not found!"
+PARAM_FILE="$1"
+
+if [ -z "$PARAM_FILE" ]; then
+    echo "ERROR: No parameter file provided."
+    echo "Usage: $0 path/to/param_list.tsv"
     exit 1
 fi
 
+if [ ! -f "$PARAM_FILE" ]; then
+    echo "ERROR: Parameter file '$PARAM_FILE' not found!"
+    exit 1
+fi
 
 # FITTING PARAM VALUES
+
 # read header
-header=$(head -n 1 auxiliary_files/param_list.tsv)
+header=$(head -n 1 "$PARAM_FILE")
+
 # read the parameter line for this array job
-values=$(sed -n "$((PBS_ARRAY_INDEX+1))p" auxiliary_files/param_list.tsv)
+values=$(sed -n "$((PBS_ARRAY_INDEX+1))p" "$PARAM_FILE")
+
 # turn "a b c" into "a=... b=... c=..."
 params=$(paste <(echo "$header" | tr '\t' '\n') \
                <(echo "$values" | tr '\t' '\n') \
          | awk '{print $1 "=" $2}')
-
 
 # Paths
 R_SCRIPT="auxiliary_files/trans_mod_mcmc_terminal.R"

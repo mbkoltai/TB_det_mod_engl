@@ -20,10 +20,16 @@ source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 # l_params$joint$imm_flow_sim_start_yr
 # l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# check on the fly
+output_folder <- "output/inflow_progr_immigr/mcmc/200k_iters_uktrend2005/"
 
-df_conv <- read_csv("output/inflow_progr_immigr/mcmc/test_scan/last_plus_rows.csv") %>%
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# check on the fly (from log files)
+  
+if (F) {
+
+df_conv <- read_csv(
+  paste0(output_folder,"last_plus_rows.csv")) %>%
   pivot_longer(!id) %>%
   rowwise() %>%
   mutate(
@@ -36,6 +42,7 @@ left_join(read_tsv("auxiliary_files/param_list.tsv") %>%
   mutate(id=row_number()) %>%
   pivot_longer(!c(niter,id),names_to="parname",values_to = "value_init") %>%
   select(!niter) )
+# PLOT
 df_conv %>%
 ggplot(aes(x=id,y=value)) + facet_wrap(~parname,scale="free_y") +
   geom_point() + 
@@ -71,19 +78,22 @@ ggplot(aes(x=value_init, y=value)) + # color=factor(id),shape=type
   geom_hline(yintercept = 0) +
   theme_bw()
 if (F) {
-  ggsave(paste0("output/inflow_progr_immigr/mcmc/test_scan/init_final_diag.pdf"), # _norm
+  ggsave(paste0(output_folder,"init_final_diag.pdf"), # _norm
        width=33,height=16,units="cm")
 }
 
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # library(tidyverse)
 
 all_draws <- with(list(files=list.files(
-  "output/inflow_progr_immigr/mcmc/test_scan",
+    output_folder,
   pattern="\\.Rdata$", full.names=T) ), {
 # map2_dfr(files, seq_along(files), extract_mcmc_params)
 all_draws <- map2_dfr(files, seq_along(files), 
-    ~extract_mcmc_params(.x,.y,burn_in=1e4,adapt_burn_in=T,n_keep=1e3))
+    ~extract_mcmc_params(.x,.y,burn_in=1e4,adapt_burn_in=T,n_keep=5e3))
 all_draws <- all_draws %>%
       mutate(file=factor(file,levels=unique(all_draws$file))) 
 return(all_draws)
@@ -91,41 +101,76 @@ return(all_draws)
 )
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# plot
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# box plots
 
 all_draws %>%
-ggplot(aes(x = file, y = value)) + # , fill = file
-  geom_boxplot(outlier.alpha = 0.2,outlier.size = 0.1) +
-  facet_wrap(~ parameter, scales = "free_y") +
+  mutate(parameter=fcn_shorten_geogr_names(parameter),
+         parameter=gsub("\\.","_",parameter)  ) %>%
+  group_by(file) %>%
+  mutate(n_it_rel=1+n_it-min(n_it)) %>%
+  filter(n_it_rel>max(n_it_rel)-500 ) %>%
+  # filter(!file %in% c("file1","file2","file4","file5","file7")) %>%
+ggplot(aes(x=file,y=value)) + # , fill = file
+  geom_boxplot(outlier.alpha=0.2,outlier.size=0.1) +
+  facet_wrap(~parameter,scales="free_y") +
   geom_vline(
-    data = data.frame(  xintercept = seq(1.5, length(levels(all_draws$file)) - 0.5, by = 1)),
-    aes(xintercept = xintercept),
-    colour = "grey80",linewidth = 0.3  ) +
-  geom_hline(yintercept = 0,linewidth=1/2,color="grey") +
+    data=data.frame(
+      xintercept = seq(1.5,length(levels(all_draws$file))-0.5,by=1)),
+    aes(xintercept=xintercept), colour="grey80",linewidth=0.3  ) +
+  geom_point(data = read_tsv("auxiliary_files/param_list.tsv") %>% 
+      mutate(file=paste0("file",row_number())) %>% 
+      pivot_longer(!c(niter,file),names_to = "parameter"),
+      color="red",shape=21) +
+  geom_hline(yintercept=0,linewidth=1/2,color="grey") +
   theme_bw() +
-  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1),
-    strip.text = element_text(size = 10),
-    panel.grid = element_blank() ) +
-  labs(x = "File",y = "Posterior draws",
-    title = "Posterior distributions per parameter and file") +
+  theme(axis.text.x=element_text(angle=90,vjust=0.5,hjust=1),
+    strip.text=element_text(size=10),
+    panel.grid=element_blank()) +
+  labs(x="",y="param values",
+       title="Posterior distributions per parameter and file") +
   guides(fill="none")  # remove legend if you want
+
 # SAVE
-ggsave(paste0("output/inflow_progr_immigr/mcmc/test_scan/summ_stats.pdf"),
+if (F) {
+ggsave(paste0(output_folder,"summ_stats.pdf"),
        width=33,height=16,units="cm")
+}
+
+all_draws %>%
+  mutate(parameter=fcn_shorten_geogr_names(parameter),
+         parameter=gsub("\\.","_",parameter)  ) %>%
+  group_by(file) %>%
+  mutate(n_it_rel=1+n_it-min(n_it)) %>%
+  filter(n_it_rel>max(n_it_rel)-500 ) %>%
+  group_by(file,parameter) %>%
+  summarise(value=mean(value)) %>%
+  pivot_wider(names_from = parameter,values_from = value) %>%
+  select(!file) %>%
+  mutate(niter=1e5) %>% relocate(niter,.before=cob_trend_coeff_BGD) %>%
+write_csv(file = "auxiliary_files/param_list_cont.tsv")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# read in results from existing run
-load(file = paste0(
-  "output/inflow_progr_immigr/mcmc/",
-  "pF0.6,sigmaF0.12,expdep0.12,uktrendcoeff0.28,",
-  "foicobIND0.00052,PAK0.00064,BGD0.00041,SSA0.00075,",
-  "foiukIND0.00057,PAK0.00036,BGD0.00018,SSA0.00018,",
-  "cobtrendcoeffIND0.67,PAK0.36,BGD0.036,SSA0.31/",
-  "pF0.6_sigmaF0.12_expdep0.12_uktrendcoeff0.29_",
-  "foicobIND0.00052_PAK0.00064_BGD0.00041_SSA0.00075_",
-  "foiukIND0.00057_PAK0.00036_BGD0.00018_SSA0.00018_",
-  "cobtrendcoeffIND0.66_PAK0.36_BGD0.037_SSA0.31.Rdata"
-  ) )
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# traces
+
+# ranges
+# t(lapply(paste0("file",1:20), \(x) 
+#   range((all_draws %>% filter(file %in% x))$n_it) ) %>% bind_cols())
+
+all_draws %>%
+  group_by(file) %>%
+  mutate(n_it_rel=1+n_it-min(n_it)) %>%
+  filter(n_it_rel>0.9*max(n_it_rel)) %>%
+ggplot(aes(x=n_it_rel,y=value,group=file)) + 
+  facet_wrap(~parameter,scale="free_y") + 
+  geom_line(alpha=1/2) + 
+  theme_bw()
+# SAVE
+if (F) {
+ggsave(paste0(output_folder,"traces.pdf"),
+       width=33,height=16,units="cm")
+}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # EVALUATE MCMC results ---------------
@@ -134,13 +179,14 @@ load(file = paste0(
 # plot(l_mcmc$df_mcmc_params$post_LLH[-(1:6e3)],type="l",ylab="logLLH",cex=1/3)
 
 with(list(files=list.files(
-        "output/inflow_progr_immigr/mcmc/test_scan",
+        output_folder,
         pattern="\\.Rdata$", full.names=T) ), {
 
-for (k_file in 1:length(files)) {
+for (k_file in 1:length(files)) { # 
 env <- new.env()
 load(files[k_file], envir = env)
 l_mcmc <- env$l_mcmc
+
 # trace plots of all of them
 nrow_val <- nrow(l_mcmc$df_mcmc_params)
 l_mcmc$df_mcmc_params %>% 
@@ -154,9 +200,13 @@ l_mcmc$df_mcmc_params %>%
               gsub("\\.India|\\.Pakistan|\\.Bangladesh|\\.Sub_Saharan_Africa","",name),
               name),
     color_group = case_when(
-    grepl("LLH",name) ~ "LLH", # colored by name
-    grepl("India|Pakistan|Bangl|Afric",name) ~ sub(".*\\.", "", name), # colored by name
-    TRUE ~ "joint" )) %>%
+          grepl("LLH",name) ~ "LLH", # colored by name
+          grepl("India|Pakistan|Bangl|Afric",name) ~ sub(".*\\.", "", name), # colored by name
+          TRUE ~ "joint"),
+    name=fcn_shorten_geogr_names(name),
+        name = factor(name,
+      levels = c(sort(unique(name[!str_detect(name, "LLH")])),
+                sort(unique(name[str_detect(name, "LLH")])) ) ) ) %>%
 ggplot(aes(x=n_it,y=value,group=name,color=color_group)) + 
   facet_wrap(~name,scale="free_y") + 
   geom_line() +
@@ -165,9 +215,14 @@ ggplot(aes(x=n_it,y=value,group=name,color=color_group)) +
       "LLH"="grey",
       "India" = "#1b9e77", "Pakistan" = "#d95f02",
       "Bangladesh" = "#7570b3","Sub_Saharan_Africa" = "#e7298a")) +
-  theme_bw() # + l_params$joint$standard_theme
-ggsave(paste0("output/inflow_progr_immigr/mcmc/test_scan/run_conv",k_file,".pdf"),
+  theme_bw() + theme(legend.position = "top") + 
+  ggtitle(label = paste0("file",k_file))
+# + l_params$joint$standard_theme
+
+if (T) {
+ggsave(paste0(output_folder,"conv_plots/run_conv",k_file,".pdf"),
        width=33,height=16,units="cm")
+  }
 }
 })
 
