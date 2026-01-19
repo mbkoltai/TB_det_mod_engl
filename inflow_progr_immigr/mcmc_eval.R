@@ -146,9 +146,10 @@ all_draws %>%
   group_by(file,parameter) %>%
   summarise(value=mean(value)) %>%
   pivot_wider(names_from = parameter,values_from = value) %>%
+  ungroup() %>%
   select(!file) %>%
-  mutate(niter=1e5) %>% relocate(niter,.before=cob_trend_coeff_BGD) %>%
-write_csv(file = "auxiliary_files/param_list_cont.tsv")
+  mutate(niter=75e3) %>% relocate(niter,.before=cob_trend_coeff_BGD) %>%
+write_tsv(file = "auxiliary_files/param_list_cont.tsv")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
