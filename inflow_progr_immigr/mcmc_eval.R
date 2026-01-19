@@ -146,7 +146,7 @@ df_param <- all_draws %>%
   mutate(n_it_rel=1+n_it-min(n_it)) %>%
   filter(n_it_rel>max(n_it_rel)-500 ) %>%
   group_by(file,parameter) %>%
-  summarise(value=mean(value)) %>%
+  summarise(value=signif(mean(value),3) ) %>%
   pivot_wider(names_from = parameter,values_from = value) %>%
   ungroup() %>%
   select(!file) %>%
@@ -159,7 +159,7 @@ df_param <- all_draws %>%
     select(!niter)
 
   
-write_tsv(x = bind_cols(df_param,df_fit),file = "auxiliary_files/param_list_cont.tsv")
+write_tsv(x = bind_cols(df_param,df_fit),file = "auxiliary_files/param_list.tsv")
 
 })
   
