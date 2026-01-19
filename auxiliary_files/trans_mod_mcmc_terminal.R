@@ -26,7 +26,8 @@ if (any(grepl("flag_init",names(command_arg_vals)))) {
 }
 
 # fitting parameters
-l_set$fit_param_names <- gsub("_FIT_ON","",grep("_FIT_ON",names(command_arg_vals),value = T))
+l_set$fit_param_names <- gsub("_FIT_ON","",
+  grep("_FIT_ON",names(command_arg_vals),value=T))
   
   print("fit_param_names: "); print(l_set$fit_param_names)
   
