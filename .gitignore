@@ -1,7 +1,8 @@
 # gitignore
 # FOLDERS
 auxiliary_files/OLD/
-auxiliary_files/old
+auxiliary_files/old/
+auxiliary_files/other/
 auxiliary_files/param_list*.tsv
 background/ 
 data/

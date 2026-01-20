@@ -20,7 +20,7 @@ source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 # l_params$joint$imm_flow_sim_start_yr
 # l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 
-output_folder <- "output/inflow_progr_immigr/mcmc/200k_iters_uktrend2005/"
+output_folder <- "output/inflow_progr_immigr/mcmc/fixed_foi_vals/"
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -118,10 +118,11 @@ ggplot(aes(x=file,y=value)) + # , fill = file
     data=data.frame(
       xintercept = seq(1.5,length(levels(all_draws$file))-0.5,by=1)),
     aes(xintercept=xintercept), colour="grey80",linewidth=0.3  ) +
-  geom_point(data = read_tsv("auxiliary_files/param_list.tsv") %>% 
-      mutate(file=paste0("file",row_number())) %>% 
-      pivot_longer(!c(niter,file),names_to = "parameter"),
-      color="red",shape=21) +
+  # geom_point(data = read_tsv("auxiliary_files/param_list_fixed.tsv") %>% 
+  #     mutate(file=paste0("file",row_number())) %>% 
+  #     select(!matches("FIT_ON")) %>%
+  #     pivot_longer(!c(niter,file),names_to = "parameter"),
+  #     color="red",shape=21) +
   geom_hline(yintercept=0,linewidth=1/2,color="grey") +
   theme_bw() +
   theme(axis.text.x=element_text(angle=90,vjust=0.5,hjust=1),
@@ -147,22 +148,29 @@ df_param <- all_draws %>%
   filter(n_it_rel>max(n_it_rel)-500 ) %>%
   group_by(file,parameter) %>%
   summarise(value=signif(mean(value),3) ) %>%
-  pivot_wider(names_from = parameter,values_from = value) %>%
+  pivot_wider(names_from=parameter,values_from=value) %>%
   ungroup() %>%
   select(!file) %>%
-  mutate(niter=75e3) %>% relocate(niter,.before=cob_trend_coeff_BGD) 
+  mutate(niter=1e5) %>% relocate(niter,.before=cob_trend_coeff_BGD) 
   
   df_fit <- df_param %>% rename_with(
     ~ paste0(., "_FIT_ON"),
     .cols=!contains("niter")) %>%
     mutate(across(!contains("niter"), ~ 1)) %>%
     select(!niter)
-
   
-write_tsv(x = bind_cols(df_param,df_fit),file = "auxiliary_files/param_list.tsv")
-
+  if (!any(grepl("foi_cob|foi_uk",colnames(df_param)))) {
+  df_param <- bind_cols(df_param,
+    read_csv("auxiliary_files/fixed_foi_pars.csv"))
+  }
+  
+if (T) {
+write_tsv(x = bind_cols(df_param,df_fit),
+  file="auxiliary_files/param_list_fixed.tsv")
+}
+  
 })
-  
+
   
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -172,18 +180,28 @@ write_tsv(x = bind_cols(df_param,df_fit),file = "auxiliary_files/param_list.tsv"
 # t(lapply(paste0("file",1:20), \(x) 
 #   range((all_draws %>% filter(file %in% x))$n_it) ) %>% bind_cols())
 
-all_draws %>%
+for (k_par in 1:2) {
+  str_vars <- c("file","parameter")
+p <- all_draws %>%
   group_by(file) %>%
   mutate(n_it_rel=1+n_it-min(n_it)) %>%
-  filter(n_it_rel>0.9*max(n_it_rel)) %>%
-ggplot(aes(x=n_it_rel,y=value,group=file)) + 
-  facet_wrap(~parameter,scale="free_y") + 
-  geom_line(alpha=1/2) + 
-  theme_bw()
+  filter(n_it_rel>0.75*max(n_it_rel)) %>%
+ggplot() + 
+  facet_wrap(~get(str_vars[k_par]),scales = c("fixed","free_y")[k_par]) + 
+  geom_line(aes(x=n_it_rel,y=value,
+      group=get(str_vars[setdiff(1:2,k_par)]),
+    color=get(str_vars[setdiff(1:2,k_par)])),alpha=1/2) + 
+  geom_hline(yintercept=c(0,NA)[k_par],alpha=1/2) +
+  labs(color=str_vars[setdiff(1:2,k_par)]) +
+  theme_bw() 
+p
 # SAVE
-if (F) {
-ggsave(paste0(output_folder,"traces.pdf"),
+if (T) {
+ggsave(paste0(output_folder,"traces_by_",str_vars[k_par],".pdf"),
        width=33,height=16,units="cm")
+}
+print(p)
+rm(p,k_par,str_vars)
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
