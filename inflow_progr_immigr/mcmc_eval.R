@@ -127,9 +127,9 @@ df_param <- all_draws %>%
   
   # View(bind_cols(df_param,df_fit))
 if (T) {
-write_tsv(x = bind_cols(df_param,df_fit),
+write_csv(x = bind_cols(df_param,df_fit),
   file=paste0("auxiliary_files/param_list",
-    ifelse(fixed_foi_flag,"_fixed",""),".tsv"))
+    ifelse(fixed_foi_flag,"_fixed",""),".csv"))
 }
   
 })

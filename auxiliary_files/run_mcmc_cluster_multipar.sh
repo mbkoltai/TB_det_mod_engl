@@ -32,9 +32,13 @@ header=$(head -n 1 "$PARAM_FILE")
 values=$(sed -n "$((PBS_ARRAY_INDEX+1))p" "$PARAM_FILE")
 
 # --- turn "a b c" into "a=... b=... c=..." for normal params ---
-params=$(paste <(echo "$header" | tr '\t' '\n') \
-               <(echo "$values" | tr '\t' '\n') \
-         | awk '{print $1 "=" $2}')
+# params=$(paste <(echo "$header" | tr '\t' '\n') \
+#               <(echo "$values" | tr '\t' '\n') \
+#         | awk '{print $1 "=" $2}')
+params=$(paste -d ' ' \
+        <(echo "$header" | tr ',' '\n') \
+        <(echo "$values" | tr ',' '\n') \
+      | awk '{print $1 "=" $2}')
 
 # --- extract all *_FIT_ON columns dynamically ---
 # assumes your TSV has columns like p_F_FIT_ON, ..._FIT_ON
@@ -49,6 +53,8 @@ params=$(paste <(echo "$header" | tr '\t' '\n') \
 R_SCRIPT="auxiliary_files/trans_mod_mcmc_terminal.R"
 LOG_DIR="output/inflow_progr_immigr/mcmc/logs"
 mkdir -p "$LOG_DIR"
+
+printf '%s\n' "$params" > params.out
 
 LOG_FILE="$LOG_DIR/mcmc_${PBS_ARRAY_INDEX}_$(date +%Y%m%d_%H%M%S).log"
 echo "Logging to: $LOG_FILE"

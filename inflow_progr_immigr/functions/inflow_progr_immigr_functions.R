@@ -978,13 +978,17 @@ fcn_set_l_mcmc_all_param <- function(niter,
   if (all(is.na(cntr_names))) { cntr_names <- joint_params$cntr_names }
   
   if (joint_params$foi_uk_trend_truthval==F) {
-    joint_params$fixed_param_vals[grepl("uk_trend",names(joint_params$fixed_param_vals))] <- NULL
-    joint_params$all_adj_params <- joint_params$all_adj_params[!grepl("uk_trend",joint_params$all_adj_params)]
+    joint_params$fixed_param_vals[
+      grepl("uk_trend",names(joint_params$fixed_param_vals))] <- NULL
+    joint_params$all_adj_params <- joint_params$all_adj_params[
+      !grepl("uk_trend",joint_params$all_adj_params)]
   }
   
   if (joint_params$foi_cob_trend_truthval==F) {
-    joint_params$fixed_param_vals[grepl("cob_trend",names(joint_params$fixed_param_vals))] <- NULL
-    joint_params$all_adj_params <- joint_params$all_adj_params[!grepl("cob_trend",joint_params$all_adj_params)]
+    joint_params$fixed_param_vals[
+      grepl("cob_trend",names(joint_params$fixed_param_vals))] <- NULL
+    joint_params$all_adj_params <- joint_params$all_adj_params[
+      !grepl("cob_trend",joint_params$all_adj_params)]
   }
   
   # print(unlist(joint_params$fixed_param_vals))
@@ -992,6 +996,7 @@ fcn_set_l_mcmc_all_param <- function(niter,
   
   # print(names(prior_means))
   if (is.null(names(prior_means))) {
+    print("missing names for prior_means!")
     names(prior_means) <- unlist(lapply( with(joint_params,
             setdiff(all_adj_params,names(fixed_param_vals))), 
             \(x) if (grepl("foi_cob|foi_uk|cob_trend_coeff",x)) { 
@@ -1011,6 +1016,7 @@ fcn_set_l_mcmc_all_param <- function(niter,
       fit_pars_name_dim <- fit_pars_name_dim[fit_pars_name_dim>0]
   }
   
+  # print("fit_pars_name_dim:")
   # print(fit_pars_name_dim)
   
   if (grepl("last|mcmc",type) & is.data.frame(df_mcmc)) {
@@ -1023,17 +1029,20 @@ fcn_set_l_mcmc_all_param <- function(niter,
       print("last mcmc option selected, but no output dataframe exists; 
               switching to manual assignment") }
     
-    # print(names(prior_means))
-    # print(names(fit_pars_name_dim))
+    print("prior_means: ")
+    print(prior_means)
+    
     # means
     prior_means <- fcn_named_param_vect(
                         vals = prior_means,
                         fit_pars_name_dim=fit_pars_name_dim )
     
-    # print(unlist(prior_means))
+    
     
     foi_cob_vals <- as.numeric(prior_means[grep("foi_cob",names(prior_means))])
     # print("foi_cob_vals:"); print(foi_cob_vals)
+    # print("prior_means[grep(\"foi_cob\",names(prior_means))]:")
+    # print(prior_means[grep("foi_cob",names(prior_means))])
     
     l_prior_means <- create_named_param_list(
       joint_params=joint_params,

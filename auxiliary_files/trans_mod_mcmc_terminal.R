@@ -12,7 +12,7 @@ options(dplyr.summarise.inform=FALSE)
 
 # print arguments
 command_arg_vals <- parse_args(commandArgs(trailingOnly=TRUE))
-print(command_arg_vals)
+print("command_arg_vals names:"); print(names(command_arg_vals))
 print("# values:"); print(paste0(command_arg_vals,collapse=" | "))
 
 # list of settings
@@ -255,7 +255,7 @@ l_params$joint$vect_infness <- with(list(
 
 # START MCMC
 if (T) {
-  print("init_guess: "); print(l_set$init_guess)
+  # print("init_guess: "); print(l_set$init_guess)
   
   # lower lim par vals
   # if (any(grepl("trend_yr|trend_coef",names(command_arg_vals)))) {
