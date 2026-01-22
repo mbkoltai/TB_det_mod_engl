@@ -201,15 +201,17 @@ extract_mcmc_params <- function(file, file_id, burn_in = 5e3,
     }
   # filter and wrangle
   list_mcmc$df_mcmc_params %>%
-    mutate(n_it=row_number()) %>%
-    slice(-(1:burn_in)) %>%
-    select(all_of(c("n_it", list_mcmc$fit_col_names))) %>%
-    pivot_longer(
-      cols = !n_it,
-      names_to = "parameter",
-      values_to = "value"
-    ) %>%
-    mutate(file = paste0("file", file_id))
+  mutate(n_it = row_number()) %>%
+  { 
+    if (burn_in > 0) slice(., -(1:burn_in)) else .
+  } %>%
+  select(all_of(c("n_it", list_mcmc$fit_col_names))) %>%
+  pivot_longer(
+    cols = !n_it,
+    names_to = "parameter",
+    values_to = "value"
+  ) %>%
+  mutate(file = paste0("file", file_id))
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###

@@ -20,69 +20,7 @@ source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 # l_params$joint$imm_flow_sim_start_yr
 # l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 
-output_folder <- "output/inflow_progr_immigr/mcmc/fixed_foi_vals/"
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# check on the fly (from log files)
-  
-if (F) {
-
-df_conv <- read_csv(
-  paste0(output_folder,"last_plus_rows.csv")) %>%
-  pivot_longer(!id) %>%
-  rowwise() %>%
-  mutate(
-    parname=ifelse(grepl("p",name),
-    l_mcmc$fit_col_names[as.numeric(gsub("p","",name))],name),
-    parname=gsub("\\.","_",parname),
-    parname=fcn_shorten_geogr_names(parname) ) %>%
-    filter(!name %in% "LLH") %>%
-left_join(read_tsv("auxiliary_files/param_list.tsv") %>%
-  mutate(id=row_number()) %>%
-  pivot_longer(!c(niter,id),names_to="parname",values_to = "value_init") %>%
-  select(!niter) )
-# PLOT
-df_conv %>%
-ggplot(aes(x=id,y=value)) + facet_wrap(~parname,scale="free_y") +
-  geom_point() + 
-  geom_point(aes(y=value_init),color="red",alpha=1/3) +
-  geom_segment(aes(x = id, xend = id, 
-                   y = value_init, yend = value),
-               arrow = arrow(length = unit(0.2, "cm"))) + # 
-  geom_hline(yintercept=0) +
-  theme_bw()
-
-# did the dispersion shrink?
-df_conv %>%
-  select(!name) %>%
-  pivot_longer(c(value,value_init),names_to = "type") %>%
-  mutate(type=ifelse(grepl("init",type),"init","final")) %>%
-  group_by(parname,type) %>%
-  summarise(sd=sd(value),mean=mean(value),med=median(value))
-
-# 
-df_conv %>%
-  select(!name) %>%
-  # group_by(parname) %>%
-  # mutate(max_val=max(c(value_init))) %>% # value,
-  # mutate(value=value/max_val,value_init=value_init/max_val) %>% # 
-  # pivot_longer(c(value,value_init),names_to = "type") %>%
-  # mutate(type=ifelse(grepl("init",type),"init","final")) %>%
-ggplot(aes(x=value_init, y=value)) + # color=factor(id),shape=type
-  facet_wrap(~parname,scales="free") + # 
-  geom_point(size=2,alpha=1/3) + # position=position_dodge(width=1), size=3
-  geom_abline(intercept=0,slope=1,linetype="dashed",color="red") +
-  # coord_fixed(ratio = 1) +  # fixes x and y units to be equal
-  # geom_text(aes(label=id),color="blue") +
-  geom_hline(yintercept = 0) +
-  theme_bw()
-if (F) {
-  ggsave(paste0(output_folder,"init_final_diag.pdf"), # _norm
-       width=33,height=16,units="cm")
-}
-
-}
+output_folder <- "output/inflow_progr_immigr/mcmc/fixed_foi_vals_cont/"
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -93,7 +31,10 @@ all_draws <- with(list(files=list.files(
   pattern="\\.Rdata$", full.names=T) ), {
 # map2_dfr(files, seq_along(files), extract_mcmc_params)
 all_draws <- map2_dfr(files, seq_along(files), 
-    ~extract_mcmc_params(.x,.y,burn_in=1e4,adapt_burn_in=T,n_keep=5e3))
+    ~extract_mcmc_params(.x,.y,
+      # burn_in=1e4,adapt_burn_in=T,n_keep=5e3)
+      burn_in=0,adapt_burn_in=F)
+  )
 all_draws <- all_draws %>%
       mutate(file=factor(file,levels=unique(all_draws$file))) 
 return(all_draws)
@@ -104,13 +45,26 @@ return(all_draws)
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # box plots
 
-all_draws %>%
+with(list(), {
+
+  df_start <- all_draws %>% 
+    group_by(file) %>% filter(n_it==min(n_it)) %>%
+    mutate(parameter=fcn_shorten_geogr_names(gsub("\\.","_",parameter)))
+  View(df_start %>% pivot_wider(names_from = parameter,values_from = value))
+  
+df_plot <- all_draws %>%
   mutate(parameter=fcn_shorten_geogr_names(parameter),
          parameter=gsub("\\.","_",parameter)  ) %>%
   group_by(file) %>%
   mutate(n_it_rel=1+n_it-min(n_it)) %>%
-  filter(n_it_rel>max(n_it_rel)-500 ) %>%
-  # filter(!file %in% c("file1","file2","file4","file5","file7")) %>%
+  filter(n_it_rel>max(n_it_rel)-500 )
+  # filter(!file %in% c("file1","file2","file4","file5","file7")) 
+  
+  df_mean <- df_plot %>% 
+  group_by(parameter) %>%
+  summarise(mean_val=mean(value))
+    
+p <- df_plot %>%
 ggplot(aes(x=file,y=value)) + # , fill = file
   geom_boxplot(outlier.alpha=0.2,outlier.size=0.1) +
   facet_wrap(~parameter,scales="free_y") +
@@ -118,12 +72,14 @@ ggplot(aes(x=file,y=value)) + # , fill = file
     data=data.frame(
       xintercept = seq(1.5,length(levels(all_draws$file))-0.5,by=1)),
     aes(xintercept=xintercept), colour="grey80",linewidth=0.3  ) +
-  # geom_point(data = read_tsv("auxiliary_files/param_list_fixed.tsv") %>% 
-  #     mutate(file=paste0("file",row_number())) %>% 
-  #     select(!matches("FIT_ON")) %>%
-  #     pivot_longer(!c(niter,file),names_to = "parameter"),
-  #     color="red",shape=21) +
-  geom_hline(yintercept=0,linewidth=1/2,color="grey") +
+  geom_point(data = df_start,
+      # read_tsv("auxiliary_files/param_list.tsv") %>%
+      # mutate(file=paste0("file",row_number())) %>%
+      # select(!matches("FIT_ON")) %>%
+      # pivot_longer(!c(niter,file),names_to = "parameter"),
+      color="red",shape=21) +
+  geom_hline(data = df_mean,aes(yintercept=mean_val),linewidth=1/2,color="blue") +
+  # geom_hline(yintercept=0,linewidth=1/2,color="grey") +
   theme_bw() +
   theme(axis.text.x=element_text(angle=90,vjust=0.5,hjust=1),
     strip.text=element_text(size=10),
@@ -131,14 +87,19 @@ ggplot(aes(x=file,y=value)) + # , fill = file
   labs(x="",y="param values",
        title="Posterior distributions per parameter and file") +
   guides(fill="none")  # remove legend if you want
+print(p)
 
 # SAVE
 if (F) {
 ggsave(paste0(output_folder,"summ_stats.pdf"),
        width=33,height=16,units="cm")
 }
+  
+})
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
 # create new param table
+
 with(list(), {
 df_param <- all_draws %>%
   mutate(parameter=fcn_shorten_geogr_names(parameter),
@@ -158,20 +119,22 @@ df_param <- all_draws %>%
     .cols=!contains("niter")) %>%
     mutate(across(!contains("niter"), ~ 1)) %>%
     select(!niter)
-  
-  if (!any(grepl("foi_cob|foi_uk",colnames(df_param)))) {
+  fixed_foi_flag <- !any(grepl("foi_cob|foi_uk",colnames(df_param)))
+  if (fixed_foi_flag) {
   df_param <- bind_cols(df_param,
     read_csv("auxiliary_files/fixed_foi_pars.csv"))
   }
   
+  # View(bind_cols(df_param,df_fit))
 if (T) {
 write_tsv(x = bind_cols(df_param,df_fit),
-  file="auxiliary_files/param_list_fixed.tsv")
+  file=paste0("auxiliary_files/param_list",
+    ifelse(fixed_foi_flag,"_fixed",""),".tsv"))
 }
   
 })
 
-  
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # traces
@@ -185,7 +148,7 @@ for (k_par in 1:2) {
 p <- all_draws %>%
   group_by(file) %>%
   mutate(n_it_rel=1+n_it-min(n_it)) %>%
-  filter(n_it_rel>0.75*max(n_it_rel)) %>%
+  filter(n_it_rel>0.9*max(n_it_rel)) %>%
 ggplot() + 
   facet_wrap(~get(str_vars[k_par]),scales = c("fixed","free_y")[k_par]) + 
   geom_line(aes(x=n_it_rel,y=value,
@@ -204,8 +167,72 @@ print(p)
 rm(p,k_par,str_vars)
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# check on the fly (from log files)
+  
+# if (F) {
+# 
+# df_conv <- read_csv(
+#   paste0(output_folder,"last_plus_rows.csv")) %>%
+#   pivot_longer(!id) %>%
+#   rowwise() %>%
+#   mutate(
+#     parname=ifelse(grepl("p",name),
+#     l_mcmc$fit_col_names[as.numeric(gsub("p","",name))],name),
+#     parname=gsub("\\.","_",parname),
+#     parname=fcn_shorten_geogr_names(parname) ) %>%
+#     filter(!name %in% "LLH") %>%
+# left_join(read_tsv("auxiliary_files/param_list.tsv") %>%
+#   mutate(id=row_number()) %>%
+#   pivot_longer(!c(niter,id),names_to="parname",values_to = "value_init") %>%
+#   select(!niter) )
+# # PLOT
+# df_conv %>%
+# ggplot(aes(x=id,y=value)) + facet_wrap(~parname,scale="free_y") +
+#   geom_point() + 
+#   geom_point(aes(y=value_init),color="red",alpha=1/3) +
+#   geom_segment(aes(x = id, xend = id, 
+#                    y = value_init, yend = value),
+#                arrow = arrow(length = unit(0.2, "cm"))) + # 
+#   geom_hline(yintercept=0) +
+#   theme_bw()
+# 
+# # did the dispersion shrink?
+# df_conv %>%
+#   select(!name) %>%
+#   pivot_longer(c(value,value_init),names_to = "type") %>%
+#   mutate(type=ifelse(grepl("init",type),"init","final")) %>%
+#   group_by(parname,type) %>%
+#   summarise(sd=sd(value),mean=mean(value),med=median(value))
+# 
+# # 
+# df_conv %>%
+#   select(!name) %>%
+#   # group_by(parname) %>%
+#   # mutate(max_val=max(c(value_init))) %>% # value,
+#   # mutate(value=value/max_val,value_init=value_init/max_val) %>% # 
+#   # pivot_longer(c(value,value_init),names_to = "type") %>%
+#   # mutate(type=ifelse(grepl("init",type),"init","final")) %>%
+# ggplot(aes(x=value_init, y=value)) + # color=factor(id),shape=type
+#   facet_wrap(~parname,scales="free") + # 
+#   geom_point(size=2,alpha=1/3) + # position=position_dodge(width=1), size=3
+#   geom_abline(intercept=0,slope=1,linetype="dashed",color="red") +
+#   # coord_fixed(ratio = 1) +  # fixes x and y units to be equal
+#   # geom_text(aes(label=id),color="blue") +
+#   geom_hline(yintercept = 0) +
+#   theme_bw()
+# if (F) {
+#   ggsave(paste0(output_folder,"init_final_diag.pdf"), # _norm
+#        width=33,height=16,units="cm")
+# }
+# 
+# }
+
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # EVALUATE MCMC results ---------------
+# SEPARATE PLOTS per chain
 
 # trace LLH of accepted parsets
 # plot(l_mcmc$df_mcmc_params$post_LLH[-(1:6e3)],type="l",ylab="logLLH",cex=1/3)
@@ -229,8 +256,9 @@ l_mcmc$df_mcmc_params %>%
   mutate(n_it=as.numeric(n_it)) %>%
   mutate(
     var_groups=ifelse(grepl("India|Pakistan|Bangl|Afric",name),
-              gsub("\\.India|\\.Pakistan|\\.Bangladesh|\\.Sub_Saharan_Africa","",name),
-              name),
+  gsub(
+  "\\.India|\\.Pakistan|\\.Bangladesh|\\.Sub_Saharan_Africa","",name),
+       name),
     color_group = case_when(
           grepl("LLH",name) ~ "LLH", # colored by name
           grepl("India|Pakistan|Bangl|Afric",name) ~ sub(".*\\.", "", name), # colored by name
