@@ -3375,6 +3375,11 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
   fixed_par_name_string <-  with(joint_par, 
     paste0(paste0(names(unlist(fixed_param_vals)),"=", 
             unlist(unlist(fixed_param_vals))),collapse=","))
+  # print("fixed_par_name_string:"); print(fixed_par_name_string)
+  
+  fit_par_string <- paste( c(fcn_shorten_geogr_names(names(list_mcmc_loop$acc_params_signif))),"=",
+             list_mcmc_loop$acc_params_signif, sep="",collapse="," )
+  # print("fit_par_string:"); print(fit_par_string)
   
   # CAPTION
   list_mcmc_loop$param_caption <-  gsub(",{2,}", ",", 
@@ -3382,8 +3387,7 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
     with(
     joint_par, 
     paste0("FITTED: \n",
-        paste( c(fcn_shorten_geogr_names(names(list_mcmc_loop$acc_params_signif))),"=",
-             list_mcmc_loop$acc_params_signif, sep="",collapse="," ), 
+        fit_par_string, 
       "\n", "FIXED: \n", 
           fixed_par_name_string,"\n",
       paste0("pre1975imm:",assumed_imm_flow),", ",
@@ -3398,28 +3402,35 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
   
   list_mcmc_loop$param_caption <- gsub("foi.cob","foi_cob",list_mcmc_loop$param_caption)
   text_caption <- fcn_shorten_geogr_names(list_mcmc_loop$param_caption)
-  # cut repeated strings
-  text_caption <- fcn_shorten_caption_str(text_caption, "foi_cob")
-  text_caption <- fcn_shorten_caption_str(text_caption, "foi_uk")
-  text_caption <- fcn_shorten_caption_str(text_caption, "cob_trend_yr")
-  list_mcmc_loop$param_caption <- fcn_shorten_caption_str(text_caption, "cob_trend_coeff")
-  list_mcmc_loop$param_caption <- clean_and_order_caption(list_mcmc_loop$param_caption)
+  
   list_mcmc_loop$param_caption <- remove_trailing_zero_exp(list_mcmc_loop$param_caption)
   
+  # cut repeated strings
+  list_mcmc_loop$param_caption <- fcn_shorten_caption_str(
+    list_mcmc_loop$param_caption,
+    c("foi_cob", "foi_uk", "cob_trend_coeff") )
+
+  # print("list_mcmc_loop$param_caption: "); print(cat(list_mcmc_loop$param_caption))  
+  
+  list_mcmc_loop$param_caption <- cleanup_caption(list_mcmc_loop$param_caption)
+  
+  # print("list_mcmc_loop$param_caption: "); print(cat(list_mcmc_loop$param_caption))  
   
   text_part <- strsplit(list_mcmc_loop$param_caption, "FIXED:")[[1]][1]
-
+  # print(text_part)
   # Apply transformations
-  text_clean <- gsub("FITTED: *", "", text_part)                       # Remove "FITTED:"
-  text_clean <- gsub("\n", ",", text_clean)                           # Replace newlines with commas
-  text_clean <- gsub(":", "_", text_clean)                            # Replace ":" with "_"
-  text_clean <- gsub("=|_| ", "", text_clean)                         # Remove =, _, and spaces
-  text_clean <- gsub("(?<=[a-zA-Z])\\.(?=[a-zA-Z])", "", text_clean, perl=TRUE)  # Remove dots inside words
+  text_clean <- gsub("FITTED: *", "", text_part)    # Remove "FITTED:"
+  text_clean <- gsub("\n", ",", text_clean)        # Replace newlines with commas
+  text_clean <- gsub(":", "_", text_clean)         # Replace ":" with "_"
+  text_clean <- gsub("=|_| ", "", text_clean)      # Remove =, _, and spaces
+  text_clean <- gsub("(?<=[a-zA-Z])\\.(?=[a-zA-Z])", "", text_clean, perl=T) # Remove dots inside words
   text_clean <- gsub("slowprogrbaseval", "slowprog", text_clean)     # Replace slowprogrbaseval
   text_clean <- gsub("slowprogrexpdep", "expdep", text_clean)         # Replace slowprogrexpdep
-  text_clean <- gsub("^,", "", text_clean)                            # Remove leading comma
-  text_clean <- gsub(",+", ",", text_clean)                           # Collapse multiple commas
+  text_clean <- gsub("^,", "", text_clean)     # Remove leading comma
+  text_clean <- gsub(",+", ",", text_clean)    # Collapse multiple commas
   list_mcmc_loop$param_subfolder <- gsub(",$", "", text_clean) # Remove trailing comma
+  
+  # print("param_subfolder"); print(list_mcmc_loop$param_subfolder)
   
   # add subfolder, depending on whether there is UK foi trend
   if (any(grepl("uk_trend",names(unlist(list_mcmc_loop$priors$means))))) {
@@ -3473,107 +3484,114 @@ fcn_calc_DIC <- function(list_mcmc_loop,list_pars) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # shorten caption string
 
-fcn_shorten_caption_str <- function(text, prefix) {
-  # Pattern to match e.g. foi_cob.IND=6e-04
-  pattern <- paste0(prefix, "\\.([A-Z]{3})=([\\deE\\.-]+)")
-  matches <- gregexpr(pattern, text, perl = TRUE)
-  matched <- regmatches(text, matches)[[1]]
+fcn_shorten_caption_str <- function(text, prefixes) {
 
-  if (length(matched) == 0) return(text)
+  blocks <- strsplit(text, "\n(?=[A-Z]+:)", perl = TRUE)[[1]]
 
-  # Extract COUNTRY=VALUE from each match
-  short_parts <- gsub(pattern, "\\1=\\2", matched)
+  blocks <- lapply(blocks, function(block) {
 
-  # Create the collapsed version
-  collapsed <- paste0(prefix, ": ", paste(short_parts, collapse = ","))
+    for (prefix in prefixes) {
 
-  # Remove all matched entries from text
-  for (m in matched) {
-    # Remove with preceding comma or newline
-    text <- gsub(paste0("([,\\n])", m), "\\1", text, fixed = FALSE)
-    # Remove if it's at beginning
-    text <- gsub(paste0("^", m, ","), "", text)
-    text <- gsub(paste0(",", m, "$"), "", text)
+      pattern <- paste0(prefix, "\\.([A-Za-z_]+)=([\\deE\\.-]+)")
+      matches <- gregexpr(pattern, block, perl = TRUE)
+      matched <- regmatches(block, matches)[[1]]
+
+      if (length(matched) == 0) next
+
+      short_parts <- gsub(pattern, "\\1=\\2", matched)
+      collapsed <- paste0(prefix, ": ", paste(short_parts, collapse = ","))
+
+      # Remove only from this section
+      block <- gsub(paste(matched, collapse = "|"), "", block)
+
+      # Clean punctuation locally
+      block <- gsub(",{2,}", ",", block)
+      block <- gsub(",\\s*$", "", block)
+      block <- gsub(":\\s*,", ": ", block)
+
+      # Append collapsed line in same section
+      block <- paste0(block, "\n", collapsed)
+    }
+
+    block
+  })
+
+  paste(unlist(blocks), collapse = "\n")
+}
+
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+
+cleanup_caption <- function(text) {
+
+  # Split text into sections (FITTED, FIXED, etc.)
+  blocks <- strsplit(text, "\n(?=FITTED:|FIXED:)", perl = TRUE)[[1]]
+
+  # Separate FITTED and FIXED blocks
+  fitted_block <- blocks[grepl("^FITTED:", blocks)]
+  fixed_block  <- blocks[grepl("^FIXED:", blocks)]
+
+  fitted_lines <- unlist(strsplit(fitted_block, "\n"))
+  fixed_lines  <- unlist(strsplit(fixed_block, "\n"))
+
+  # ---- cleanup repeated prefixes (foi_cob:foo -> foo) ----
+  strip_prefix <- function(lines) {
+    sapply(lines, function(line) {
+      if (grepl("^[a-zA-Z0-9_]+:\\s+[a-zA-Z0-9_]+\\.", line)) {
+        prefix <- sub("^([a-zA-Z0-9_]+):.*", "\\1", line)
+        gsub(paste0(prefix, "\\."), "", line)
+      } else line
+    })
   }
 
-  # Clean up redundant commas and line breaks
-  text <- gsub(",+", ",", text)
-  text <- gsub(",\\n", "\n", text)
-  text <- gsub("\\n,", "\n", text)
-  text <- gsub("^,", "", text)
-  text <- gsub(",$", "", text)
+  fitted_lines <- strip_prefix(fitted_lines)
+  fixed_lines  <- strip_prefix(fixed_lines)
 
-  # Add the collapsed version at the end
-  text <- paste0(text, "\n", collapsed)
+  # ---- FITTED content ----
+  fitted_header      <- fitted_lines[grepl("^FITTED:", fitted_lines)]
+  fitted_scalar      <- fitted_lines[grepl("p_F=|sigma_F=|expdep", fitted_lines)]
+  fitted_foi_cob     <- fitted_lines[grepl("^foi_cob:", fitted_lines)]
+  fitted_foi_uk      <- fitted_lines[grepl("^foi_uk:", fitted_lines)]
+  cob_trend_coeff    <- fitted_lines[grepl("^cob_trend_coeff:", fitted_lines)]
 
-  return(text)
+  # ---- FIXED content ----
+  fixed_header       <- fixed_lines[grepl("^FIXED:", fixed_lines)]
+  fixed_foi_cob      <- fixed_lines[grepl("^foi_cob:", fixed_lines)]
+  fixed_foi_uk       <- fixed_lines[grepl("^foi_uk:", fixed_lines)]
+  cob_trend_yr       <- fixed_lines[grepl("^cob_trend_yr:", fixed_lines)]
+  fixed_scalar       <- fixed_lines[grepl(
+                          "slowprogr_baseval=|k_recov=|k_TB_death=|uk_trend_yr=",
+                          fixed_lines
+                        )]
+  pre1975imm         <- fixed_lines[grepl("^pre1975imm:", fixed_lines)]
+  nonlin             <- fixed_lines[grepl("^nonlin:", fixed_lines)]
+
+  # ---- Reassemble everything in desired order ----
+new_text <- paste(
+  fitted_header,
+  fitted_scalar,
+  fitted_foi_cob,
+  fitted_foi_uk,
+  cob_trend_coeff,
+  fixed_header,
+  fixed_foi_cob,
+  fixed_foi_uk,
+  cob_trend_yr,
+  fixed_scalar,
+  pre1975imm,
+  nonlin,
+  sep = "\n"
+)
+
+# Collapse multiple consecutive newlines into a single newline
+new_text <- gsub("\n{2,}", "\n", new_text)
+
+return(new_text)
 }
 
-# clean_caption_prefix_lines <- function(text) {
-#   # Match lines of form: prefix: prefix.XXX=val,prefix.YYY=val,...
-#   lines <- unlist(strsplit(text, "\n"))
-#   
-#   cleaned_lines <- sapply(lines, function(line) {
-#     if (grepl("^[a-zA-Z0-9_]+:\\s+[a-zA-Z0-9_]+\\.", line)) {
-#       # Extract prefix from beginning of line
-#       prefix <- sub("^([a-zA-Z0-9_]+):.*", "\\1", line)
-#       
-#       # Remove prefix. from the values
-#       line_cleaned <- gsub(paste0(prefix, "\\."), "", line)
-#       
-#       return(line_cleaned)
-#     } else {
-#       return(line)
-#     }
-#   })
-#   
-#   return(paste(cleaned_lines, collapse = "\n"))
-# }
-
-clean_and_order_caption <- function(text) {
-  # Split text by lines
-  lines <- unlist(strsplit(text, "\n"))
-  
-  # Remove repeated param names
-  lines <- sapply(lines, function(line) {
-    if (grepl("^[a-zA-Z0-9_]+:\\s+[a-zA-Z0-9_]+\\.", line)) {
-      prefix <- sub("^([a-zA-Z0-9_]+):.*", "\\1", line)
-      line <- gsub(paste0(prefix, "\\."), "", line)
-    }
-    return(line)
-  })
-  
-  # Extract and store each block
-  fitted_header <- lines[grepl("^FITTED:", lines)]
-  fixed_header <- lines[grepl("^FIXED:", lines)]
-  fitted_scalar <- lines[grepl("p_F=|sigma_F=|expdep", lines)]
-  fixed_scalar <- lines[grepl("slowprogr_baseval=|k_recov=|k_TB_death=|uk_trend_yr=", lines)]
-  pre1975imm <- lines[grepl("^pre1975imm:", lines)]
-  nonlin <- lines[grepl("^nonlin:", lines)]
-  
-  # Grouped lines
-  foi_cob <- lines[grepl("^foi_cob:", lines)]
-  foi_uk <- lines[grepl("^foi_uk:", lines)]
-  cob_trend_coeff <- lines[grepl("^cob_trend_coeff:", lines)]
-  cob_trend_yr <- lines[grepl("^cob_trend_yr:", lines)]
-  
-  # Compose in desired order
-  new_text <- paste(
-    fitted_header,
-    fitted_scalar,
-    foi_cob,
-    foi_uk,
-    cob_trend_coeff,
-    fixed_header,
-    cob_trend_yr,
-    fixed_scalar,
-    pre1975imm,
-    nonlin,
-    sep = "\n"
-  )
-  
-  return(new_text)
-}
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 
 reorder_slowprog_nonlin <- function(str) {
   # Pattern to match:
