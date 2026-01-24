@@ -3345,9 +3345,9 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
   
   # subfolder name
     subfold_name_pars <- paste(
-                gsub("\\.|_|slow_progr_|slowprogr_|foi","",
-                              fcn_shorten_geogr_names(names(list_mcmc_loop$acc_params_signif))),
-                list_mcmc_loop$acc_params_signif, sep="",collapse=",")
+        gsub("\\.|_|slow_progr_|slowprogr_|foi","",
+        fcn_shorten_geogr_names(names(list_mcmc_loop$acc_params_signif))),
+        list_mcmc_loop$acc_params_signif, sep="",collapse=",")
     
     # print(subfold_name_pars)
     

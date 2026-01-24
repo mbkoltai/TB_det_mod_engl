@@ -391,6 +391,8 @@ if (T) {
            fcn_appendto_l_mcmc_loop(
              list_mcmc_loop=l_mcmc, 
              list_pars=l_params)$param_subfolder,
+      "_",format(Sys.time(), "%Y%m%d_%H%M%S"),
+      "_nit_", nrow(l_mcmc$df_mcmc),
       ".Rdata") )
 
   print("filename:"); print(l_set$mcmc_filename)

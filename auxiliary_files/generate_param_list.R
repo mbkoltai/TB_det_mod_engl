@@ -3,7 +3,7 @@
 # Load library
 # if(!require(lhs)) install.packages("lhs", repos="https://cloud.r-project.org/")
 
-library(lhs)
+library(lhs); library(readr)
 
 args <- commandArgs(trailingOnly = TRUE)
 if(length(args) < 2){
@@ -16,9 +16,9 @@ n_samples <- as.numeric(args[2])
 
 # Parameter ranges
 param_ranges <- list(
-  p_F = c(0.05, 0.8),
-  sigma_F = c(0.2, 1),
-  slow_progr_expdep = c(0.01, 0.2),       # log scale
+  p_F = c(0.2, 0.8),
+  sigma_F = c(0.02, 0.5),
+  slow_progr_expdep = c(0.05, 0.2),       # log scale
   uk_trend_coeff = c(0.1, 0.4),
   foi_cob_IND = c(1e-4, 1e-3),
   foi_cob_PAK = c(1e-4, 1e-3),
@@ -28,10 +28,10 @@ param_ranges <- list(
   foi_uk_PAK = c(1e-4, 1e-3),
   foi_uk_BGD = c(1e-4, 1e-3),
   foi_uk_SSA = c(1e-4, 1e-3),
-  cob_trend_coeff_IND = c(0.03, 0.8),
-  cob_trend_coeff_PAK = c(0.03, 0.8),
-  cob_trend_coeff_BGD = c(0.03, 0.8),
-  cob_trend_coeff_SSA = c(0.03, 0.8)
+  cob_trend_coeff_IND = c(0.01, 0.8),
+  cob_trend_coeff_PAK = c(0.05, 0.8),
+  cob_trend_coeff_BGD = c(-0.1, 0.1),
+  cob_trend_coeff_SSA = c(0.05, 0.8)
 )
 
 param_names <- names(param_ranges)
@@ -58,11 +58,11 @@ for(i in seq_along(param_ranges)) {
 }
 
 # Add niter column
-param_df <- data.frame(niter=rep(niter_val, n_samples), param_matrix)
+param_df <- data.frame(niter=rep(niter_val, n_samples), signif(param_matrix,2))
 
 # Write to TSV
-write.table(param_df, file="auxiliary_files/param_list.tsv", 
-  sep="\t", row.names=FALSE, quote=FALSE)
+write_csv(param_df, file="auxiliary_files/param_list.csv")
+# ,row.names=FALSE, quote=FALSE
 
-cat("Generated param_list.tsv with", n_samples, "rows.\n")
+cat("Generated param_list.csv with", n_samples, "rows.\n")
 
