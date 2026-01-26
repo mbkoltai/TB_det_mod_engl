@@ -205,7 +205,7 @@ extract_mcmc_params <- function(file, file_id, burn_in = 5e3,
   { 
     if (burn_in > 0) slice(., -(1:burn_in)) else .
   } %>%
-  select(all_of(c("n_it", list_mcmc$fit_col_names))) %>%
+  select(all_of(c("n_it", list_mcmc$fit_col_names)),matches("LLH")) %>%
   pivot_longer(
     cols = !n_it,
     names_to = "parameter",
@@ -227,9 +227,10 @@ fun_recipr_contmatr <- function(C_m_full,
   for (k in 1:nrow(all_perms)) { 
     i=all_perms[k,1]; j=all_perms[k,2]
     C_m_full_symm[i,j] = (C_m_full[i,j] + 
-                            C_m_full[j,i]*(age_group_sizes[j]/age_group_sizes[i]))/2
+                C_m_full[j,i]*(age_group_sizes[j]/age_group_sizes[i]))/2
   }
-  colnames(C_m_full_symm)=colnames(C_m_full); rownames(C_m_full_symm)=rownames(C_m_full) 
+  colnames(C_m_full_symm)=colnames(C_m_full)
+  rownames(C_m_full_symm)=rownames(C_m_full) 
   C_m_full_symm
 }
 
