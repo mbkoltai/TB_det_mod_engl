@@ -4051,7 +4051,7 @@ create_named_param_list <- function(
   if (is.na(cntr_names)) {cntr_names <- joint_params$cntr_names }
   if (is.null(names(foi_cob)) & length(foi_cob)>0) { names(foi_cob) <- cntr_names }
   if (is.null(names(foi_uk)) & length(foi_uk)>0 ) { names(foi_uk) <- cntr_names }
-  if (is.null(names(cob_trend_coeff))) { names(cob_trend_coeff) <- cntr_names }
+  if (is.null(names(cob_trend_coeff)) & length(cob_trend_coeff)>0) { names(cob_trend_coeff) <- cntr_names }
   if (is.null(names(cob_trend_yr))) { names(cob_trend_yr) <- cntr_names }
   
   empty_to_null <- function(x) {

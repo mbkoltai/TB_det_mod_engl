@@ -94,7 +94,7 @@ fixed_param_vals <- fixed_param_vals[!is.null(fixed_param_vals)]
 # print("fixed_param_vals:"); print(fixed_param_vals)
 # print("command_arg_vals_filt:"); print(command_arg_vals_filt)
 
-param_prefixes <- c("cob_trend_yr", "foi_cob", "foi_uk")
+param_prefixes <- c("cob_trend_yr", "cob_trend_coeff", "foi_cob", "foi_uk")
 for (p in param_prefixes) {
 
   if (any(grepl(p, names(command_arg_vals_filt))) &&
