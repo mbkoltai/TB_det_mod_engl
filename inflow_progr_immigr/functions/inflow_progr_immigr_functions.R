@@ -215,6 +215,25 @@ extract_mcmc_params <- function(file, file_id, burn_in = 5e3,
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### read in Rdata files of mcmc chains
+
+read_one_mcmc <- function(f) {
+  e <- new.env()
+  load(f, envir = e)
+  
+  e$l_mcmc$df_mcmc_params %>%
+    select(n_it, e$l_mcmc$fit_col_names,matches("LLH")) %>%
+    rownames_to_column(var = "n_it_acc") %>%
+    mutate(
+      n_it_acc = as.numeric(n_it_acc),
+      file = basename(f)   # label each run
+    ) %>%
+    pivot_longer(!c(n_it_acc, n_it, file))
+}
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # funcn create reciprocal matrix  --------------
 fun_recipr_contmatr <- function(C_m_full,
                                 age_group_sizes){
@@ -1191,16 +1210,22 @@ fcn_prop_distrib_covar <- function(use_calc_cov,
                          (1-covar_def_weight)*(mvrnorm(1, # exp
                                 mu=(as.numeric(list_int_mcmc$currentx)), # log
                                 Sigma=l_adapt$scaling_fact*list_int_mcmc$covar_matr_mcmc)) )
-    
-    
-    
   }
   
-  # prop_distr[year_pars] <- round(prop_distr[year_pars])
+  # random jump
+  if (runif(1) < 0.2) {
+    prop_distr <- list_int_mcmc$currentx +
+      2*(prop_distr-list_int_mcmc$currentx)  # larger jump
+  }
+  
+  prop_distr <- pmin(pmax(prop_distr, list_mcmc_loop$priors$param_lower_lims),
+                     list_mcmc_loop$priors$param_upper_lims)
+  
   prop_distr <- as.numeric(prop_distr)
   names(prop_distr) <- list_mcmc_loop$fit_col_names
-  # print(prop_distr)
   return(prop_distr)
+  
+  
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
