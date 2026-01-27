@@ -317,7 +317,8 @@ fcn_path_to_term_input <- function(input_str, list_par) {
   }
 
   # Extract nonlin flags using regex
-  nonlin_matches <- regmatches(input_str, regexec("nonlin_CoB([01]),UK([01])", input_str))[[1]]
+  nonlin_matches <- regmatches(input_str, 
+                               regexec("nonlin_CoB([01]),UK([01])", input_str))[[1]]
   if (length(nonlin_matches) == 3) {
     nonlin_flag_CoB <- as.integer(nonlin_matches[2])
     nonlin_flag_UK  <- as.integer(nonlin_matches[3])
@@ -681,7 +682,8 @@ fcn_create_progr_vect_matr <- function(l_params,
   default_params$n_dim <- with(default_params, n_age*(sim_end_yr-imm_flow_sim_start_yr)/d_age)
   
   l_params$sigma_S_vals <- with(l_params,
-                                slowprogr_baseval*exp(slow_progr_expdep*(0:(default_params$n_age-1))))
+                                slowprogr_baseval*exp(
+                                  slow_progr_expdep*(0:(default_params$n_age-1))))
   l_params$K_progr_slow <- matrix(0,nrow=default_params$n_dim,
                                   ncol=default_params$n_dim)
   l_params$K_progr_fast <- l_params$K_progr_slow
@@ -905,8 +907,10 @@ fcn_set_l_mcmc_covar_params <- function(list_mcmc,
   list_mcmc$rel_step_size <- rel_step_size # 0.0001/5 # 5e-06
   list_mcmc$sd_as_prop_of_mean <- sd_as_prop_of_mean
   if (length(sd_as_prop_of_mean)==1) {
-    list_mcmc$priors$SD <- with(list_mcmc, lapply( priors$means, function(x) if (length(x)>1) { 
-      lapply(x, function(x_l) abs(x_l*sd_as_prop_of_mean))} else { abs(x*sd_as_prop_of_mean) } ))
+    list_mcmc$priors$SD <- with(list_mcmc, 
+    lapply( priors$means, function(x) if (length(x)>1) { 
+      lapply(x, function(x_l) 
+        abs(x_l*sd_as_prop_of_mean))} else { abs(x*sd_as_prop_of_mean) } ))
   } else {
     # print(rel_step_size)
     list_mcmc$priors$SD <- abs(fcn_array_to_nested_list(sd_as_prop_of_mean))
@@ -1086,14 +1090,15 @@ fcn_set_l_mcmc_all_param <- function(niter,
                       step_size=l_step_size$rel_step_size_scalar,
                       df_mcmc=df_mcmc_input_for_stepsize )
   
-  list_mcmc_loop <- fcn_set_l_mcmc_covar_params(list_mcmc = list_mcmc_loop,
-                                                rel_step_size=step_size_val,
-                                                sd_as_prop_of_mean=l_step_size$sd_as_prop_of_mean,
-                                                covar_use_flag=l_covar$covar_use_flag,
-                                                covar_start=l_covar$covar_start,
-                                                # covar_range=l_covar$covar_range,
-                                                covar_def_weight=l_covar$covar_def_weight,
-                                                use_trunc_distrib=l_covar$use_trunc_distrib)
+  list_mcmc_loop <- fcn_set_l_mcmc_covar_params(
+                        list_mcmc = list_mcmc_loop,
+                        rel_step_size=step_size_val,
+                        sd_as_prop_of_mean=l_step_size$sd_as_prop_of_mean,
+                        covar_use_flag=l_covar$covar_use_flag,
+                        covar_start=l_covar$covar_start,
+                        # covar_range=l_covar$covar_range,
+                        covar_def_weight=l_covar$covar_def_weight,
+                        use_trunc_distrib=l_covar$use_trunc_distrib)
   
   # covariance matrix from previous run
   if (grepl("last|mcmc",type))  {
@@ -1381,7 +1386,8 @@ fcn_init_guess_from_FoI <- function(joint_pars,
     joint_pars$foi_cob <- c(joint_pars,foi_cob=foi_cob_val)
   } 
   
-  # if (joint_pars$nonlin_flag) { joint_pars$scaling_fact_initguess <- joint_pars$scaling_fact_initguess*6 }
+  # if (joint_pars$nonlin_flag) { 
+  #   joint_pars$scaling_fact_initguess <- joint_pars$scaling_fact_initguess*6 }
   
   # print(joint_pars$foi_cob$foi_cob)
   
@@ -1402,7 +1408,8 @@ fcn_init_guess_from_FoI <- function(joint_pars,
   k_pop_norm <- unlist(lapply(1:joint_pars$n_age, 
                               function(k) sum(unlist(lapply(init_guess_exp, 
                                                             function(x) x[k])) )))
-  # print(unlist(lapply(1:n_age, function(k) sum(unlist(lapply(init_guess_exp, function(x) x[k]))))))
+  # print(unlist(lapply(1:n_age, function(k) 
+  #   sum(unlist(lapply(init_guess_exp, function(x) x[k]))))))
   init_guess_exp <- lapply(init_guess_exp, function(x) x/k_pop_norm)
   
   init_guess_exp
@@ -2312,7 +2319,8 @@ lhs_scaled <- randomLHS(n_samples, length(param_ranges))
 colnames(lhs_scaled) <- names(param_ranges)
 for (k_par in 1:length(param_ranges)) {
   lhs_scaled[,names(param_ranges)[k_par]] <- lhs_scaled[,names(param_ranges)[k_par]]*(
-                   param_ranges[[k_par]][2]-param_ranges[[k_par]][1])+param_ranges[[k_par]][1]
+                   param_ranges[[k_par]][2] -
+                    param_ranges[[k_par]][1]) + param_ranges[[k_par]][1]
   if (names(param_ranges)[k_par] %in% param_int) {
     lhs_scaled[,names(param_ranges)[k_par]] <- round(
       lhs_scaled[,names(param_ranges)[k_par]])
@@ -2727,13 +2735,15 @@ else {
   x_imm_age_distr <- lapply(names(list_par$cntr_spec), \(x_eth) 
     with(list(x=list_par$cntr_spec[[x_eth]]$m_inflow_total_volumes), x/rowSums(x)) )
   names(x_imm_age_distr) <- names(list_par$cntr_spec)
-  rows_to_remove <- 1:(length(with(list_par$joint,agestr_data_start_yr:imm_data_start_year))-1)
+  rows_to_remove <- 1:(length(with(
+              list_par$joint,agestr_data_start_yr:imm_data_start_year))-1)
   ll <- lapply(names(xx), function(matr_sel)
       lapply(1:length(list_par$joint$var_types), function(x) {
         
   # rowSums(splits[[x]]/rowSums(Reduce("+", splits))) %>% data.frame() 
         ((fcn_split_matrix_vert(mat=xx[[matr_sel]],
-          n_split=length(list_par$joint$var_types))[[x]] %>% data.frame() )[-rows_to_remove,])*x_imm_age_distr[[matr_sel]]
+          n_split=length(list_par$joint$var_types))[[x]] %>% 
+            data.frame() )[-rows_to_remove,])*x_imm_age_distr[[matr_sel]]
   }
   ) )
   names(ll) <- names(xx)
@@ -2768,7 +2778,8 @@ fcn_plot_dyn_panels_age_tse_years <- function(
     plot_pars=list(alpha=1/3,size=1.5),
     save_flag=F) {
   
-  if (all(is.na(sel_yrs))) { sel_yrs <- unique(list_params$data$l_ets_plot_multi_cntr$India$df_ets_plot$year) }
+  if (all(is.na(sel_yrs))) { 
+    sel_yrs <- unique(list_params$data$l_ets_plot_multi_cntr$India$df_ets_plot$year) }
   if (is.na(sel_var_plot_max)) {
     sel_var_plot_max <- max(as.numeric(
       list_single_run$l_incid_age_tfrom_imm$India$result[[sel_var]])) }
@@ -2891,7 +2902,8 @@ fcn_plot_tse_age_year_sel_eth <- function(list_par,
   tse_brackets <- c("0-6","6-10","10-20","20-30","30-40","40+")
   
   df_tse_brackets <- list_singlerun$l_incid_age_tfrom_imm[[sel_eth]]$result %>%
-    filter(year %in% unique(list_par$data$l_ets_plot_multi_cntr[[sel_eth]]$df_ets_plot$year)) %>%
+    filter(year %in% unique(
+      list_par$data$l_ets_plot_multi_cntr[[sel_eth]]$df_ets_plot$year)) %>%
     mutate(tse_val=n_tse*list_par$joint$d_age,
            tse_bracket=factor(
              case_when(tse_val>0 & tse_val<=6 ~ tse_brackets[1],
@@ -2926,7 +2938,8 @@ fcn_plot_tse_age_year_sel_eth <- function(list_par,
   
   df_llh <- bind_rows(
     list_singlerun$l_incid_age_tfrom_imm[[sel_eth]]$result %>%
-      filter(year %in% unique(list_par$data$l_ets_plot_multi_cntr[[sel_eth]]$df_ets_plot$year)) %>% 
+      filter(year %in% unique(
+        list_par$data$l_ets_plot_multi_cntr[[sel_eth]]$df_ets_plot$year)) %>% 
       group_by(year,n_tse,age) %>%
       summarise(value=sum(value,na.rm = T),type="simul"),
     list_par$data$l_ets_plot_multi_cntr[[sel_eth]]$df_ets_plot %>% 
@@ -2969,7 +2982,8 @@ ggplot(aes(x=age,y=value,group=type,color=type)) +
     facet_grid(tse_bracket~year,scales=y_scale_val) +
     geom_bar(data=sim_by_type,stat="identity",aes(fill=L_type,group=1),alpha=1/3,color=NA) + # 
     geom_line(linewidth=line_w_val) +
-    geom_text(data=df_llh,aes(x=x_pos,y=y_pos,group=1,label=round(llh)),color="black",hjust=-0.1) +
+    geom_text(data=df_llh,aes(x=x_pos,y=y_pos,group=1,label=round(llh)),
+              color="black",hjust=-0.1) +
     xlab("") + labs(caption=list_singlerun$fit_par_caption,color="") +
     scale_x_discrete(breaks=show_every_nth(n=x_n_show_discr)) +
     scale_fill_manual(values = c("white","blue")) +
@@ -3042,7 +3056,8 @@ ggplot(aes(x=get(sel_var))) + facet_grid(eth~year,scales = "free_y") +
             alpha=ifelse(hasName(plot_opts,"point_alpha_val"),plot_opts$point_alpha_val,1/2),
             size=ifelse(hasName(plot_opts,"point_size"),plot_opts$point_size,2)) +
   geom_line(aes(y=data_val,group=1),color="black",
-            alpha=ifelse(hasName(plot_opts,"point_alpha_val"),plot_opts$point_alpha_val,1/2),
+            alpha=ifelse(hasName(plot_opts,"point_alpha_val"),
+                         plot_opts$point_alpha_val,1/2),
             linewidth=1/2,linetype="dashed") +
   theme_bw() + theme(legend.position="top") +
   scale_y_continuous(expand = expansion(mult=c(0.02,0.03))) +
@@ -3951,7 +3966,8 @@ fcn_run_mcmc <- function(df_prev=NULL,
       # REJECTED
       if (print_flags_acc_rej[2]) {
         if ( (k_iter-(l_int_mcmc$k_acc+l_int_mcmc$k_nan)) %% print_freq_every_nth[2] == 0) {
-          index_string <- paste0("- (",k_iter-(l_int_mcmc$k_acc+l_int_mcmc$k_nan),"/",k_iter,"). postLLH: ")
+          index_string <- paste0("- (",k_iter-(l_int_mcmc$k_acc+l_int_mcmc$k_nan),
+                                 "/",k_iter,"). postLLH: ")
           message( paste0(index_string, round(mcmc_dataframe[k_iter,"post_LLH"],1),
                     l_int_mcmc$par_string_round ) )
         } # print reject (every nth)
@@ -4051,7 +4067,8 @@ create_named_param_list <- function(
   if (is.na(cntr_names)) {cntr_names <- joint_params$cntr_names }
   if (is.null(names(foi_cob)) & length(foi_cob)>0) { names(foi_cob) <- cntr_names }
   if (is.null(names(foi_uk)) & length(foi_uk)>0 ) { names(foi_uk) <- cntr_names }
-  if (is.null(names(cob_trend_coeff)) & length(cob_trend_coeff)>0) { names(cob_trend_coeff) <- cntr_names }
+  if (is.null(names(cob_trend_coeff)) & length(cob_trend_coeff)>0) { 
+                      names(cob_trend_coeff) <- cntr_names }
   if (is.null(names(cob_trend_yr))) { names(cob_trend_yr) <- cntr_names }
   
   empty_to_null <- function(x) {
@@ -4109,7 +4126,9 @@ fcn_assign_backgr_em_rates <- function(list_pars,
   list_cntr_spec <- list_pars$cntr_spec
   cntr_names <- names(list_cntr_spec)
   
-  if (all(is.na(em_rate_vals))) { em_rate_vals <- rep(0,length(cntr_names)); names(em_rate_vals) <- cntr_names }
+  if (all(is.na(em_rate_vals))) { 
+                        em_rate_vals <- rep(0,length(cntr_names)); 
+                        names(em_rate_vals) <- cntr_names }
   if (is.na(max_n_tse)) {max_n_tse <- n_tse }
   if (all(is.na(stop_yr))) { stop_yr <- as.list(rep(
     max(list_pars$data$l_ets_plot_multi_cntr$India$df_ets_plot$year),4) ) 
@@ -4266,7 +4285,8 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
   # print(list_fit_param$fit_par_caption)
   if (joint_pars$foi_uk_trend_truthval==F | is.null(joint_pars$foi_uk_trend_truthval)) {
     list_fit_param$fit_par_caption <- gsub("ukcoeff=[^,]+,", "", list_fit_param$fit_par_caption)
-    list_fit_param$fit_par_caption <- gsub(",ukyr=[^,\\s]+(?=\\n|,|$)", "", list_fit_param$fit_par_caption,perl=T)
+    list_fit_param$fit_par_caption <- gsub(",ukyr=[^,\\s]+(?=\\n|,|$)", "", 
+                                           list_fit_param$fit_par_caption,perl=T)
   }
   
   list_fit_param$fit_par_caption <- sub("cobyr", "\ncobyr",sub("cobcoeff", "\ncobcoeff",
@@ -4292,7 +4312,8 @@ fcn_add_caption_l_fit_param <- function(list_fit_param,
   
   list_fit_param$full_path <- paste0( 
               c("output/inflow_progr_immigr/manual_fits/", 
-                ifelse(any(grepl("uk_trend_coeff",names(fit_params_unlist))),"uk_trend/","no_uk_trend/"),
+                ifelse(any(grepl("uk_trend_coeff",
+                                 names(fit_params_unlist))),"uk_trend/","no_uk_trend/"),
                 filtered_string,"/"), 
                                     collapse="")
   list_fit_param$nonlin_flag <- joint_pars$nonlin_flag
@@ -4999,12 +5020,14 @@ fcn_CoB_prevalence_plot <- function(list_joint_fit_captions,
 #   # FOI limits
 #   # if (foi_upperlim_vals)
 #   if (exists("foi_upperlim_vals")) {
-#   list_mcmc$priors$param_upper_lims[grepl("foi_cob",names(unlist(list_mcmc$priors$means)))] <- foi_upperlim_vals
+#   list_mcmc$priors$param_upper_lims[
+#       grepl("foi_cob",names(unlist(list_mcmc$priors$means)))] <- foi_upperlim_vals
 #   } else {
 #   list_mcmc$priors$param_upper_lims[grepl("foi_cob",names(unlist(list_mcmc$priors$means)))] <- Inf  
 #   }
 #   if (exists("foi_lowerlim_vals")) {
-#   list_mcmc$priors$param_lower_lims[grepl("foi_cob",names(unlist(list_mcmc$priors$means)))] <- foi_lowerlim_vals 
+#   list_mcmc$priors$param_lower_lims[
+#           grepl("foi_cob",names(unlist(list_mcmc$priors$means)))] <- foi_lowerlim_vals 
 #   } else {
 #     list_mcmc$priors$param_lower_lims[grepl("foi_cob",names(unlist(list_mcmc$priors$means)))] <- 0
 #   }
