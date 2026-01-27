@@ -37,8 +37,8 @@ l_set$fit_param_names <- gsub("_FIT_ON","",
 # l_mcmc <- list()
 l_set$init_guess <- command_arg_vals[l_set$fit_param_names]
 
-print("init_guess:")
-print(l_set$init_guess)
+# print("init_guess:")
+# print(l_set$init_guess)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # shld there be a time trend for FoIs
@@ -51,7 +51,7 @@ if (any(grepl("foi_uk_trend_truthval",names(command_arg_vals)))) {
 } else {  l_params$joint$foi_uk_trend_truthval <- F }
 
 # if this is set as a fitting param, but global param was set to F,
-# it shld be force to T
+# it shld be forced to T
 if (any(grepl("cob_trend_coeff", l_set$fit_param_names )) & 
     l_params$joint$foi_cob_trend_truthval==F    ) {
   l_params$joint$foi_cob_trend_truthval <- T
@@ -80,9 +80,17 @@ rewrite_region <- function(code) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # ASSIGN FIXED PARAMS
 
+full_param_list <- lapply(   l_params$joint$all_adj_params,   \(x) {
+  if (grepl("foi_uk|foi_cob|cob_trend_coeff", x)) {
+    paste0(x, c("_IND", "_PAK", "_BGD", "_SSA"))
+    } else {x}   } ) %>% unlist()
+
 fixed_par_names <- setdiff(
-        l_params$joint$all_adj_params,
-        unique(gsub("_BGD|_IND|_PAK|_SSA","",l_set$fit_param_names)) )
+        # l_params$joint$all_adj_params,
+        full_param_list,
+        l_set$fit_param_names
+        # unique(gsub("_IND|_PAK|_BGD|_SSA","",l_set$fit_param_names)) 
+        )
 print("fixed_par_names:"); print(paste0(fixed_par_names,collapse=" | "))
 
 # print("command_arg_vals:"); 
@@ -205,9 +213,13 @@ l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 
 ### PRINT
-print("fixed_param_vals: "); print(l_params$joint$fixed_param_vals)
+cat("fixed_param_vals:\n")
+cat(paste(names(l_params$joint$fixed_param_vals),"=",
+          l_params$joint$fixed_param_vals,collapse=", "),"\n")
 
-print("init_guess:"); print(l_set$init_guess)
+cat("init_guess:\n")
+cat(paste(names(l_set$init_guess),"=",l_set$init_guess,collapse=", "), "\n")
+
 
 print("immigration flow start yr in model:")
 print(l_params$joint$imm_flow_sim_start_yr)
@@ -296,7 +308,7 @@ if (T) {
   print("lower_lim_vals:"); print(l_set$lower_lim_vals)
   print("upper_lim_vals:"); print(l_set$upper_lim_vals)
   
-  print("l_set$init_guess:"); print(l_set$init_guess)
+  # print("l_set$init_guess:"); print(l_set$init_guess)
   
 # set up all MCMC params
 l_mcmc <- fcn_set_l_mcmc_all_param(

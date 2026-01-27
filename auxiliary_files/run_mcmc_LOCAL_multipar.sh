@@ -58,24 +58,25 @@ echo "Logging to: $LOG_FILE"
 # --- PRINT job launches ---
 echo "[$(date +%Y-%m-%d_%H:%M:%S)] Job $PBS_ARRAY_INDEX starting on $(hostname)" | tee "$LOG_FILE"
 
+  # cob_trend_yr_IND=2012 \
+  # cob_trend_yr_PAK=2007 \
+  # cob_trend_yr_BGD=2006 \
+  # cob_trend_yr_SSA=2005 \
+  # \
+  #  uk_trend_yr=2005 \
+
+
 # --- Launch Rscript ---
 nohup Rscript --vanilla "$R_SCRIPT" \
   mcmc_type=1 \
   cov_matr_preload=0 \
   $params \
-  \
-  foi_cob_trend_truthval=1 \
-  foi_uk_trend_truthval=1 \
-  \
-  cob_trend_yr_IND=2012 \
-  cob_trend_yr_PAK=2007 \
-  cob_trend_yr_BGD=2006 \
-  cob_trend_yr_SSA=2005 \
-  \
-  uk_trend_yr=2005 \
   slowprogr_baseval=1e-4 \
   k_recov=0.5 \
   k_TB_death=0 \
+  \
+  foi_cob_trend_truthval=1 \
+  foi_uk_trend_truthval=1 \
   \
   nonlin_flag_CoB=0 \
   nonlin_flag_UK=0 \

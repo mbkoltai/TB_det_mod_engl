@@ -1032,12 +1032,13 @@ fcn_set_l_mcmc_all_param <- function(niter,
     if (grepl("last|mcmc",type)) {
       type <- "manual"
       print("last mcmc option selected, but no output dataframe exists; 
-              switching to manual assignment") }
+              switching to manual assignment") 
+      }
     
-    print("prior_means: ")
-    print(prior_means)
+    # print("prior_means: ");print(prior_means)
     
     # means
+    prior_means_struct <- prior_means
     prior_means <- fcn_named_param_vect(
                         vals = prior_means,
                         fit_pars_name_dim=fit_pars_name_dim )
@@ -1055,7 +1056,8 @@ fcn_set_l_mcmc_all_param <- function(niter,
       foi_cob = foi_cob_vals,
       foi_uk = as.numeric(prior_means[grep("foi_uk",names(prior_means))]),
       # uk_trend = uk_trend_vals,
-      cob_trend_coeff = as.numeric(prior_means[grep("cob_trend_coeff",names(prior_means))]),
+      cob_trend_coeff=as.numeric(prior_means[grep("cob_trend_coeff",names(prior_means))]),
+      cob_trend_coeff_name=prior_means_struct[grep("cob_trend_coeff",names(prior_means_struct))],
       cob_trend_yr = joint_params$fixed_param_vals$cob_trend_yr
       )
     
@@ -1328,7 +1330,8 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     # FOI trend
     # foi exp decay in CoBs
     foi_cob_trend_truthval=ifelse(is.null(joint_pars$foi_cob_trend_truthval),
-      F,joint_pars$foi_cob_trend_truthval),
+      F,is.numeric(fit_params$cob_trend_coeff[[sel_eth]])),
+    # joint_pars$foi_cob_trend_truthval
     # shld the value be changing after reaching 1 or not?
     cob_foi_preentr_vals=list_cntr_spec_pars[[sel_eth]]$pre_entry_scr_ind$r_screen_imm_norm_cutoff,
     cob_foi_preentr_yrs=list_cntr_spec_pars[[sel_eth]]$pre_entry_scr_ind$year,
@@ -1615,9 +1618,9 @@ run_joint_alg_dde_model <- function(l_pop_params,
     
     # pre-entry screening filtering out fast latent cases
     if (foi_cob_trend_truthval) {
-    start_screen_yr <- min(cob_foi_preentr_yrs)-agestr_data_start_yr+1
-    screen_yr_range <- start_screen_yr:nrow(Lf_preval)
-    preentr_prop_red_prev <- cob_foi_preentr_vals
+        start_screen_yr <- min(cob_foi_preentr_yrs)-agestr_data_start_yr+1
+        screen_yr_range <- start_screen_yr:nrow(Lf_preval)
+        preentr_prop_red_prev <- cob_foi_preentr_vals
     # print(signif(preentr_prop_red_prev,3))
     
     n_missing <- length(screen_yr_range) - length(preentr_prop_red_prev)
@@ -3322,13 +3325,23 @@ fcn_reshape_modeloutput_matrix <- function(model_output,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # replace full geogr names with abbrevs -------------------
 
-fcn_shorten_geogr_names <- function(your_string,replace_map=NA) {
+fcn_shorten_geogr_names <- function(your_string,
+                                    replace_map=NA,
+                                    reverse=F) {
 
 if (is.na(replace_map)) {
-replace_map <- c( "India" = "IND", 
+if (reverse) {
+  replace_map <- c(
+     "IND"="India", 
+     "PAK"="Pakistan", 
+     "BGD"="Bangladesh", 
+     "SSA"="Sub_Saharan_Africa")
+} else {
+  replace_map <- c( "India" = "IND", 
     "Pakistan" = "PAK", 
     "Bangladesh" = "BGD", 
     "Sub_Saharan_Africa" = "SSA")
+  }
 }
 
   return(str_replace_all(string = your_string, replace_map))
@@ -4060,15 +4073,20 @@ create_named_param_list <- function(
   foi_cob=NULL,
   # uk_trend=NULL,
   cob_trend_coeff=NULL,
+  cob_trend_coeff_name=NULL,
   cob_trend_yr=NULL,
   cntr_names=NA,
   trend_par_names=NA) {
   
-  if (is.na(cntr_names)) {cntr_names <- joint_params$cntr_names }
+  if (is.na(cntr_names)) { cntr_names <- joint_params$cntr_names }
   if (is.null(names(foi_cob)) & length(foi_cob)>0) { names(foi_cob) <- cntr_names }
   if (is.null(names(foi_uk)) & length(foi_uk)>0 ) { names(foi_uk) <- cntr_names }
+  # print("single_val_pars:"); print(single_val_pars)
+  # print("cob_trend_coeff_name: "); print(cob_trend_coeff_name)
   if (is.null(names(cob_trend_coeff)) & length(cob_trend_coeff)>0) { 
-                      names(cob_trend_coeff) <- cntr_names }
+      names(cob_trend_coeff) <- gsub("cob_trend_coeff_","",names(cob_trend_coeff_name))
+      names(cob_trend_coeff) <- fcn_shorten_geogr_names(names(cob_trend_coeff),reverse=T)
+                      }
   if (is.null(names(cob_trend_yr))) { names(cob_trend_yr) <- cntr_names }
   
   empty_to_null <- function(x) {
@@ -5909,7 +5927,8 @@ fcn_cap_fit_pars <- function(joint_params,list_mcmc_loop,list_int_mcmc,slowprogr
 #       # generate prop distrib w/o covariance
 #       if (all(is.na(lower_bounds))) {
 #         def_var_term <- rnorm(n=length(fitting_array_acc),
-#                                     mean = fitting_array_acc, sd = step_size_vect*adapt_scaling_val) } else {
+#                 mean = fitting_array_acc, 
+#                 sd = step_size_vect*adapt_scaling_val) } else {
 #         def_var_term <- as.numeric(rtmvnorm(n=1, mean=as.numeric(fitting_array_acc),
 #                                    sigma=diag((step_size_vect)^2)*adapt_scaling_val,
 #                                    lower = lower_bounds,
@@ -5996,7 +6015,7 @@ fcn_cap_fit_pars <- function(joint_params,list_mcmc_loop,list_int_mcmc,slowprogr
 #     }
 #   }
 # 
-#   datafr_array_acc <- datafr_array_acc[1:k_acc,] %>% # as.data.frame(do.call(rbind, l_array_acc)) %>%
+#   datafr_array_acc <- datafr_array_acc[1:k_acc,] %>% 
 #     setNames(names(list_all_inputs$fitting_array)) %>%
 #     rownames_to_column(var = "n_it") %>%
 #     mutate(n_it=as.numeric(n_it),
