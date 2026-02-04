@@ -3695,6 +3695,7 @@ calc_prior_prob <- function(unif_distr_pars=NULL,
     # print(k_name)
     # FOI and exp_dep uniform
     if (grepl(unif_distr_pars,k_name)) {
+      # print(k_name)
     probs[k_name] <- dunif(prop_par[k_name],
                           min=priors$param_lower_lims[k_name], 
                           max=priors$param_upper_lims[k_name],
