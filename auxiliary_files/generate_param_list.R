@@ -5,7 +5,7 @@
 
 library(lhs); library(readr)
 
-args <- commandArgs(trailingOnly = TRUE)
+args <- commandArgs(trailingOnly=T)
 if(length(args) < 2){
   stop("Usage: Rscript generate_param_list.R <niter> <n_samples>")
 }

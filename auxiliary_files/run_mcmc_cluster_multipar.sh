@@ -97,7 +97,7 @@ stdbuf -oL -eL Rscript --vanilla "$R_SCRIPT" \
   rel_step_size=1e-3 \
   sd_as_prop_of_mean=0.5 \
   init_cond_sd_scale=0.001 \
-  unif_distr_pars="foi" \
+  unif_distr_pars="foi|expdep|p_F|sigma_F|trend" \
   exp_acc_rate=0.234 \
   \
   covar_use_flag=1 \

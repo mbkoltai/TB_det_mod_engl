@@ -3688,7 +3688,8 @@ calc_prior_prob <- function(unif_distr_pars=NULL,
                           priors,
                           alpha_par=2) {
   probs <- c()
-  if (length(unif_distr_pars)==0) { unif_distr_pars <- "foi|expdep|p_F|sigma_F|trend" }
+  if (length(unif_distr_pars)==0) {
+    unif_distr_pars <- "foi|expdep|p_F|sigma_F|trend" }
   # print(priors$means)
   for (k_name in names(prop_par) ) {
     # print(k_name)
@@ -3700,22 +3701,18 @@ calc_prior_prob <- function(unif_distr_pars=NULL,
                           log=T) #  unif_distr_max param_upper_lims
     } else {
     # others log-normal
-      # print(k_name); 
+      # print(paste0("log-norm:",k_name))
       # print(unlist(priors$means)[k_name] )
       # print(unlist(priors$SD)[k_name] )
     probs[k_name] <- dnorm(x=prop_par[k_name],
                            mean=unlist(priors$means)[k_name], 
                            sd=unlist(priors$SD)[k_name],
                            log=T)
+    # print(probs[k_name])
   }
     }
   return(probs)
 }
-
-                          # prior_means,
-                          # prior_SD,
-                          # unif_distr_min,
-                          # unif_distr_max,
 
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -3956,9 +3953,10 @@ fcn_run_mcmc <- function(df_prev=NULL,
 
     # probability wrt priors
     # print(list_mcmc_params$priors$unif_distr_pars)
-    all_prior_LLHs <- calc_prior_prob(unif_distr_pars=list_mcmc_params$priors$unif_distr_pars,
-                                  prop_par=l_int_mcmc$proposedx, 
-                                  priors=list_mcmc_params$priors )
+    all_prior_LLHs <- calc_prior_prob(
+                unif_distr_pars=list_mcmc_params$priors$unif_distr_pars,
+                prop_par=l_int_mcmc$proposedx, 
+                priors=list_mcmc_params$priors )
     
     # print("\n ###"); print(round(all_prior_LLHs,1))
     

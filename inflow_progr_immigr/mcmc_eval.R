@@ -20,7 +20,7 @@ source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 # l_params$joint$imm_flow_sim_start_yr
 # l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 
-output_folder <- "output/inflow_progr_immigr/mcmc/fit_all_280k/"
+output_folder <- "output/inflow_progr_immigr/mcmc/fit_trend_only_BGD_fixed_50k/"
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # if reading in a few Rdata files
@@ -75,29 +75,30 @@ return(all_draws)
 
 with(list(), {
 
-  n_last=5e3
+  n_last=2e3
   
   df_start <- all_draws %>% 
     group_by(file) %>% 
-    filter(n_it==min(n_it)) %>%
-  filter(!grepl("sum|post|LLH",parameter))
+    filter(n_it==min(n_it) & !grepl("sum|post|LLH",parameter)) # %>%
+    # filter(!file %in% paste0("file",c(1,3,5)))
     # mutate(parameter=fcn_shorten_geogr_names(gsub("\\.","_",parameter)))
   # View(df_start %>% pivot_wider(names_from=parameter,values_from=value))
   
 df_plot <- all_draws %>%
   ungroup() %>%
   filter(!grepl("sum|post|LLH",parameter)) %>%
+  filter(file %in% unique(df_start$file) ) %>%
   group_by(file) %>%
   mutate(n_it_rel=1+n_it-min(n_it)) %>%
   filter(n_it_rel>max(n_it_rel)-n_last)
-  # filter(!file %in% c("file1","file2","file4","file5","file7")) 
   
   df_mean <- df_plot %>% 
   group_by(parameter) %>%
   summarise(mean_val=mean(value),
     median_val=median(value))
     
-  title_str <- paste0("Posterior distributions per parameter and file, last ",n_last," iters")
+  title_str <- paste0(
+    "Posterior distributions per parameter and file, last ",n_last," iters")
 p <- df_plot %>%
 ggplot(aes(x=file,y=value)) + # , fill = file
   geom_boxplot(outlier.alpha=0.2,outlier.size=0.1) +
@@ -117,39 +118,34 @@ ggplot(aes(x=file,y=value)) + # , fill = file
   labs(x="",y="param values",title=title_str) +
   guides(fill="none") + theme(legend.position="top")
 print(p)
-
+chain_tag <- ifelse(identical(unique(df_plot$file),
+  unique(all_draws$file)),"","_sel_chains")
 # SAVE
-if (F) {
-ggsave(paste0(output_folder,"summ_stats.pdf"),
+if (T) {
+ggsave(paste0(output_folder,"summ_stats",chain_tag,".pdf"),
        width=33,height=16,units="cm")
 }
 
 })
-
-
-# 
-# read_tsv("auxiliary_files/param_list.tsv") %>%
-# mutate(file=paste0("file",row_number())) %>%
-# select(!matches("FIT_ON")) %>%
-# pivot_longer(!c(niter,file),names_to="parameter"),
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # traces
 
 # ranges
-# t(lapply(paste0("file",1:20), \(x) 
-#   range((all_draws %>% filter(file %in% x))$n_it) ) %>% bind_cols())
+# t(lapply(paste0("file",1:length(unique(all_draws$file))  ), \(x) 
+#    range((all_draws %>% filter(file %in% x))$n_it) ) %>% bind_cols())
 
 for (k_par in 2:2) {
   str_vars <- c("file","parameter")
-  n_it_last=1e4
+  n_it_last=4e3
 df_plot <- all_draws %>%
   group_by(file) %>%
   mutate(n_it_rel=1+n_it-min(n_it)) %>%
   filter(n_it_rel>max(n_it_rel)-n_it_last & 
       !grepl("post|LLH",parameter)) %>%
-  filter(!file %in% paste0("file",c(2,4:6,15))) %>%
+  # REMOVE SOME CHAINS
+  filter(!file %in% paste0("file",c(1,2))) %>%
   mutate(n_it_rel=n_it_rel-min(n_it_rel))
 chain_tag <- ifelse(identical(unique(df_plot$file),
   unique(all_draws$file)),"","_sel_chains")
@@ -176,54 +172,61 @@ rm(p,k_par,str_vars,n_it_last,chain_tag)
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # check ESS (eff. sample size)
 
-# plot whole chains
-# for one file
-if (F) {
-all_draws %>% 
-  filter(file %in% "file1" & !grepl("LLH",parameter)) %>%
-ggplot(aes(x=n_it,y=value)) + 
-  facet_wrap(~parameter,scale="free_y") + 
-  geom_line(alpha=1/2) + 
-  scale_x_continuous(expand=expansion(0.01)  ) +
-  theme_bw()
-# save
-ggsave(paste0(output_folder,"file1_whole_chain.pdf"),
-       width=33,height=16,units="cm")
-}
+# # plot ONE chain
+# # for one file
+# if (F) {
+# all_draws %>% 
+#   filter(file %in% "file1" & !grepl("LLH",parameter)) %>%
+# ggplot(aes(x=n_it,y=value)) + 
+#   facet_wrap(~parameter,scale="free_y") + 
+#   geom_line(alpha=1/2) + 
+#   scale_x_continuous(expand=expansion(0.01)  ) +
+#   theme_bw()
+# # save
+# ggsave(paste0(output_folder,"file1_whole_chain.pdf"),
+#        width=33,height=16,units="cm")
+# }
 
 # for all chains
-with(list(sel_chains=paste0("file",c(2,4:6,15))), {
+with(list(sel_chains=paste0("file",
+  setdiff(c(1:10),c(1:2))
+  )), {
 df_plot <- all_draws %>%
   group_by(file) %>%
   filter(n_it %% 5 == 1) %>%
-  filter(!file %in% sel_chains) %>%
+  filter(file %in% sel_chains) %>%
   group_by(file,parameter) %>%
   mutate(n_it_thin=row_number()) %>%
   # mutate(n_it_rel=1+n_it-min(n_it)) %>%
-  filter(!grepl("post|prior|LLH|sum",parameter)) 
+  filter(!grepl("post|sum",parameter)) # prior|LLH|
 
 chain_tag <- ifelse(identical(unique(df_plot$file),
   unique(all_draws$file)),"","_sel_chains")
 
 p <- df_plot %>%
-  # filter(!file %in% c("file1","file4")) %>%
 ggplot(aes(x=n_it_thin,y=value,group=file,color=file)) + 
   facet_wrap(~parameter,scale="free_y") + 
   geom_line(alpha=1/2) + 
   scale_x_continuous(expand = expansion(0.01)  ) +
   theme_bw()
+
 if (F) {
 ggsave(paste0(output_folder,"all_chains_burnin",chain_tag,".pdf"),
        width=33,height=16,units="cm")
 }
 p
 })
-  
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # ESS
+
 df_ess <- with(list(), {
   counter <- 0; ll<-list()
-for (n_file in 1:16 ) {
-  for (n_last_it in c(1e3,5e3,1e4,2e4,4e4,5e4)) {
+for (n_file in 
+    setdiff(1:10,c(1,2)) 
+  ) {
+  for (n_last_it in c(1e3,2e3,5e3,1e4)) { # ,4e4,5e4
     counter <- counter+1
     print(n_file)
 ll[[counter]] <- effectiveSize(as.mcmc(
@@ -252,68 +255,99 @@ df_ess %>%
 ggplot(aes(x=factor(n_sample),y=rel_size,fill=file)) + # param
   facet_wrap(~param) + # file # ,scale="free_y"
   # geom_line() + geom_point(shape=21) +
-   geom_col(position=position_dodge(width=0.8),
-    width=0.7) +
-  labs(,y="relative size (1=full sample)") +
-  scale_x_discrete(expand=expansion(mult=c(0.1))) +
-  geom_hline(yintercept=0.1) +
-  scale_y_continuous(expand = expansion(mult = c(0.01,0.05))) +
+  geom_col(position=position_dodge(width=0.8),width=0.7,alpha=2/3) +
+  labs(y="ESS (1=full sample)") +
+  scale_x_discrete(expand=expansion(mult=c(0.15))) +
+  geom_hline(yintercept=0.1,linetype="dashed") + 
+  geom_vline(xintercept = (2:length(unique(df_ess$n_sample)))-0.5 ) +
+  scale_y_continuous(expand=expansion(mult=c(0.01,0.05))) +
   theme_bw() + theme(legend.position="top")
 if (F) {
 ggsave(paste0(output_folder,"ESS_grouped_byparam.pdf"),
        width=33,height=16,units="cm")
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # check autocorrelation
-lapply(unique(all_draws$file), \(n_file)
+
+local({
+df_plot <- lapply(
+  setdiff(unique(all_draws$file),
+          paste0("file",1:2)), # c(1,3)
+  # unique(all_draws$file),
+  \(n_file)
   acf(as.mcmc(
   all_draws %>% 
     filter(file %in% n_file & !grepl("LLH",parameter))  %>%
-    filter(n_it>max(n_it)-5e3) %>%
+    filter(n_it>max(n_it)-2e3) %>%
     select(!c(file)) %>%
     pivot_wider(names_from=parameter,values_from=value) %>%
     select(!c(n_it))
-),plot=F,lag.max = 45)$acf[,,1] %>%
+),plot=F,lag.max = 50)$acf[,,1] %>%
   as.data.frame() %>%
-  { colnames(.) <- grep("LLH",unique(all_draws$parameter),value=T,invert=T); . } %>%
+  { colnames(.) <- grep("LLH",unique(all_draws$parameter),
+    value=T,invert=T); . } %>%
   rownames_to_column(var="lag") %>% 
   mutate(lag=as.numeric(lag)) %>%
   mutate(chain=gsub("file","",n_file)) %>%
   mutate(chain=factor(chain,levels=unique(chain))) %>%
   pivot_longer(!c(lag,chain),names_to = "param")  
   ) %>%
-  bind_rows() %>%
+  bind_rows() 
+
+p <- df_plot %>%
 ggplot(aes(x=lag,y=value,color=chain)) + 
   facet_wrap(~param,scale="free_y") +
   geom_line() + 
   labs(y="autocorrelation") +
-  expand_limits(y = 0.25) +
+  expand_limits(y=0.25) +
   # scale_y_continuous(limits=c(NA,1/4)) +
   geom_hline(yintercept = 0,linewidth=1/2) +
   theme_bw()
-if (F) {
-ggsave(paste0(output_folder,"autocorrelation.pdf"),
+chain_tag <- ifelse(
+    identical(paste0("file",unique(df_plot$chain)),
+          as.character(unique(all_draws$file)) ),"","_sel_chains")
+print(p)
+if (T) {
+ggsave(paste0(output_folder,"autocorrelation",chain_tag,".pdf"),
        width=33,height=16,units="cm")
 }
+})
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
 # plot distributions (density)
-all_draws %>%
-  filter(!grepl("LLH",parameter)) %>%
+
+with(list(), {
+df_plot <- all_draws %>%
+  filter(!grepl("sum|post",parameter)) %>%
+  # filter(!grepl("LLH",parameter)) %>%
   group_by(file) %>%
   filter(n_it>max(n_it)-5e3) %>%
   ungroup() %>%
-  filter(!file %in% paste0("file",c(2,4:6,15)) ) %>%
-ggplot(aes(x = value, color = factor(file), group = file)) +
+  filter(file %in% paste0("file",
+    setdiff(1:10,NA))  # c(1:2,3,7:8)
+    ) 
+  
+chain_tag <- ifelse(
+    identical(unique(df_plot$file),
+          unique(all_draws$file)),"","_sel_chains")
+chain_tag <- paste0(chain_tag,ifelse(any(grepl("LLH",unique(df_plot$parameter))),
+                  "_with_LLH",""))
+
+p <- df_plot %>%
+ggplot(aes(x=value,color=factor(file),group=file)) +
   geom_density() +
-  facet_wrap(~parameter, scales = "free") +
+  facet_wrap(~parameter,scales="free") +
   theme_bw() +
-  labs(color = "Chain")
-if (F) {
-ggsave(paste0(output_folder,"density_plots.pdf"),
+  labs(color="Chain")
+print(p)
+
+if (T) {
+ggsave(paste0(output_folder,"density_plots",chain_tag,".pdf"),
        width=33,height=16,units="cm")
 }
-
+})
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  

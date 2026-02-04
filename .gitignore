@@ -6,6 +6,7 @@ auxiliary_files/other/
 auxiliary_files/*.tsv
 auxiliary_files/*.csv
 auxiliary_files/param_list*.tsv
+auxiliary_files/param_list/
 background/ 
 data/
 # data/ETS files/
