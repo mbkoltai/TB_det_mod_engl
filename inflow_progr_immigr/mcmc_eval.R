@@ -20,7 +20,7 @@ source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 # l_params$joint$imm_flow_sim_start_yr
 # l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 
-output_folder <- "output/inflow_progr_immigr/mcmc/fit_trend_only_BGD_fixed_50k/"
+output_folder <- "output/inflow_progr_immigr/mcmc/fit_trend_only_BGD_INDfixed_100k/"
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # if reading in a few Rdata files
@@ -75,7 +75,7 @@ return(all_draws)
 
 with(list(), {
 
-  n_last=2e3
+  n_last=5e3
   
   df_start <- all_draws %>% 
     group_by(file) %>% 
@@ -145,7 +145,7 @@ df_plot <- all_draws %>%
   filter(n_it_rel>max(n_it_rel)-n_it_last & 
       !grepl("post|LLH",parameter)) %>%
   # REMOVE SOME CHAINS
-  filter(!file %in% paste0("file",c(1,2))) %>%
+  # filter(!file %in% paste0("file",c(1,2))) %>%
   mutate(n_it_rel=n_it_rel-min(n_it_rel))
 chain_tag <- ifelse(identical(unique(df_plot$file),
   unique(all_draws$file)),"","_sel_chains")
@@ -189,7 +189,7 @@ rm(p,k_par,str_vars,n_it_last,chain_tag)
 
 # for all chains
 with(list(sel_chains=paste0("file",
-  setdiff(c(1:10),c(1:2))
+  setdiff(c(1:10),NA) # c(1:2)
   )), {
 df_plot <- all_draws %>%
   group_by(file) %>%
@@ -210,7 +210,7 @@ ggplot(aes(x=n_it_thin,y=value,group=file,color=file)) +
   scale_x_continuous(expand = expansion(0.01)  ) +
   theme_bw()
 
-if (F) {
+if (T) {
 ggsave(paste0(output_folder,"all_chains_burnin",chain_tag,".pdf"),
        width=33,height=16,units="cm")
 }
@@ -224,7 +224,7 @@ p
 df_ess <- with(list(), {
   counter <- 0; ll<-list()
 for (n_file in 
-    setdiff(1:10,c(1,2)) 
+    setdiff(1:10,NA) # c(1,2)
   ) {
   for (n_last_it in c(1e3,2e3,5e3,1e4)) { # ,4e4,5e4
     counter <- counter+1
@@ -274,7 +274,8 @@ ggsave(paste0(output_folder,"ESS_grouped_byparam.pdf"),
 local({
 df_plot <- lapply(
   setdiff(unique(all_draws$file),
-          paste0("file",1:2)), # c(1,3)
+          NA # paste0("file",1:2)
+    ), # c(1,3)
   # unique(all_draws$file),
   \(n_file)
   acf(as.mcmc(
@@ -326,7 +327,7 @@ df_plot <- all_draws %>%
   filter(n_it>max(n_it)-5e3) %>%
   ungroup() %>%
   filter(file %in% paste0("file",
-    setdiff(1:10,NA))  # c(1:2,3,7:8)
+    setdiff(1:10,c(1,3)))  # c(1:2,3,7:8)
     ) 
   
 chain_tag <- ifelse(
