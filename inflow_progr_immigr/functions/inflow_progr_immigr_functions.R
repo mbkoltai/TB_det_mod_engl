@@ -2623,6 +2623,7 @@ fcn_plot_time_trend_allcases <- function(
                                 list_singlerun,
                                 y_fixed=F,
                                 plot_flag=T,
+                                caption_flag=T,
                                 save_flag=F) {
 
   data_years <- unique(list_par$data$l_ets_plot_multi_cntr$India$df_ets_plot$year)
@@ -2641,6 +2642,13 @@ fcn_plot_time_trend_allcases <- function(
       bind_rows() %>% rename(data=value)  
   )
   
+  subtitle_str <- fcn_shorten_geogr_names(
+    fcn_print_hier_list(hier_list=lapply(
+      list_singlerun$l_incid_age_tfrom_imm,`[[`,"LLH"),
+      n_signif=5))
+  title_str <- paste0("LLH=",sum(round(unlist(
+                lapply(list_singlerun$l_incid_age_tfrom_imm,`[[`,"LLH")) )) )
+  
   if (plot_flag) {
 p <- df_plot %>% # left_join end
 ggplot(aes(x=year)) + 
@@ -2648,18 +2656,16 @@ ggplot(aes(x=year)) +
   geom_line(aes(y=simulated)) + 
   geom_point(aes(y=data),color="red",alpha=1/2,size=3) + 
   geom_line(aes(y=data),color="red",linewidth=1/2,alpha=1/2,linetype="dashed") + 
-  xlab("") + ylab("case number") + 
-  labs(caption = list_singlerun$fit_par_caption ) +
-  ggtitle(label=paste0("LLH=",
-    sum(round(unlist(lapply(list_singlerun$l_incid_age_tfrom_imm,`[[`,"LLH")) )) ), 
-          subtitle=fcn_shorten_geogr_names(
-                    fcn_print_hier_list(hier_list=lapply(
-                      list_singlerun$l_incid_age_tfrom_imm,`[[`,"LLH"),
-                      n_signif=5)) ) +
+  xlab("") + ylab("case number") +
+  ggtitle(label=title_str, subtitle=subtitle_str) +
   scale_x_continuous(breaks=seq.default(2006,2018,2)) +
   scale_y_continuous(limits=c(0,NA)) +
   theme_bw() + list_par$joint$standard_theme
   
+if (caption_flag) {
+  p <- p + labs(caption = list_singlerun$fit_par_caption)
+}
+
   print(p)
   
   if (save_flag) {
@@ -4068,6 +4074,7 @@ fcn_assign_single_paramvect_from_mcmc <- function(datafr_mcmc,
   text <- sub(",?cobcoeff\\.", "\ncobcoeff.", text)
   list_fit_param$fit_par_caption <- sub(",?cobyr\\.", "\ncobyr.", text)
   list_fit_param$fit_par_caption <- gsub("\n\n|\n ","\n",list_fit_param$fit_par_caption)
+  
   # nonlin flag
   list_fit_param$nonlin_flag <- joint_param$nonlin_flag
   

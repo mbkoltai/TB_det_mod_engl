@@ -374,6 +374,7 @@ start_time <- Sys.time()
 cat("\n\nSTART CALCULATION:", format(start_time, "%Y/%m/%d %H:%M"), "\n\n")
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # RUN
+
 l_mcmc$df_mcmc_params <- fcn_run_mcmc(
   list_mcmc_params = l_mcmc,
   joint_params = l_params$joint,

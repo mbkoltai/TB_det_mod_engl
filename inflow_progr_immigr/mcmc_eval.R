@@ -20,7 +20,7 @@ source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 # l_params$joint$imm_flow_sim_start_yr
 # l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 
-output_folder <- "output/inflow_progr_immigr/mcmc/fit_all_50k/"
+output_folder <- "output/inflow_progr_immigr/mcmc/foicob_foiuk_fixed_50k/"
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # if reading in a few Rdata files
@@ -375,6 +375,50 @@ gelman_diagn$psrf %>%
   as.data.frame() %>%
   rownames_to_column(var = "param") %>%
 write_csv(file = paste0(output_folder,"gelman_diagn.csv"))
+
+# ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
+# ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
+# create plots from MCMC chains
+
+load(paste0("output/inflow_progr_immigr/mcmc/foicob_foiuk_fixed_50k/",
+     "pF0.59_sigmaF0.12_expdep0.12_uktrendcoeff0.27_",
+     "cobtrendcoeffIND0.65_PAK0.36_BGD0.0023_SSA0.31_20260205_013417_nit_11386.Rdata"))
+
+
+l_singlerun_params <- with(list(df_mcmc=all_draws %>%
+       pivot_wider(names_from=parameter,values_from=value) %>%
+       group_by(file) %>%
+       filter(n_it>=max(n_it)-2e3) %>%
+       rename(n_it_hist=n_it) %>%
+       mutate(n_it=as.numeric(row_number())) %>% 
+       relocate(n_it,.before = n_it_hist) %>%
+       slice_sample(n=20) %>% ungroup()
+       ), {
+         df_mcmc <- df_mcmc %>%
+           select(intersect(colnames(df_mcmc),colnames(l_mcmc$df_mcmc_params)))
+fcn_assign_single_paramvect_from_mcmc(
+  datafr_mcmc = df_mcmc,
+  list_par=l_params,
+  sel_opt=list("type"=c("last_n","range")[1],
+               "n_sel"=nrow(df_mcmc)))
+} )
+
+# CALCULATE
+tic()
+l_singlerun_params$l_incid_age_tfrom_imm <- fcn_calc_joint_params_all_groups(
+  joint_params=l_params$joint,
+  fit_params=l_singlerun_params,
+  list_cntr_spec_params=l_params$cntr_spec,
+  list_data=l_params$data, # l_ets_truncated,
+  flag_reshape=T,
+  LLH_age_struct=list(calc=F,LLH=F))
+toc()
+
+# PLOT
+fcn_plot_time_trend_allcases(
+  list_par=l_params,
+  list_singlerun=l_singlerun_params,
+  save_flag=F)
 
 # ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
 # ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
