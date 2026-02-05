@@ -371,12 +371,13 @@ l_singlerun_params <- with(list(df_mcmc=all_draws %>%
        slice_sample(n=20) %>% ungroup()
        ), {
          df_mcmc <- df_mcmc %>%
-           select(intersect(colnames(df_mcmc),colnames(l_mcmc$df_mcmc_params)))
+           select(intersect(colnames(df_mcmc),
+                            colnames(l_mcmc$df_mcmc_params)))
 fcn_assign_single_paramvect_from_mcmc(
   datafr_mcmc = df_mcmc,
   list_par=l_params,
-  sel_opt=list("type"=c("last_n","range")[1],
-               "n_sel"=nrow(df_mcmc)))
+  sel_opt=list("type"=c("last_n","range")[2],
+               "min_max"=c(1,1))) # "n_sel"=1 nrow(df_mcmc)
 } )
 
 # CALCULATE
@@ -394,8 +395,13 @@ toc()
 fcn_plot_time_trend_allcases(
   list_par=l_params,
   list_singlerun=l_singlerun_params,
-  caption_flag = F,  
+  caption_flag=F,
   save_flag=F)
+
+# for multiple
+imap(l_singlerun_params$l_incid_age_tfrom_imm, 
+     ~ .x$result %>% mutate(LLH = .x$LLH, ethn = .y)) %>%
+  bind_rows()
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
