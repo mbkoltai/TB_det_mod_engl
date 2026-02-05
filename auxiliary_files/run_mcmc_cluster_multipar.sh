@@ -31,10 +31,6 @@ fi
 header=$(head -n 1 "$PARAM_FILE")
 values=$(sed -n "$((PBS_ARRAY_INDEX+1))p" "$PARAM_FILE")
 
-# --- turn "a b c" into "a=... b=... c=..." for normal params ---
-# params=$(paste <(echo "$header" | tr '\t' '\n') \
-#               <(echo "$values" | tr '\t' '\n') \
-#         | awk '{print $1 "=" $2}')
 params=$(paste -d ' ' \
         <(echo "$header" | tr ',' '\n') \
         <(echo "$values" | tr ',' '\n') \
@@ -128,3 +124,8 @@ stdbuf -oL -eL Rscript --vanilla "$R_SCRIPT" \
 #   for (i in col) printf "%s=%s ", col[i], $i
 # }' "$PARAM_FILE")
 #   $fit_flags \
+#
+# --- turn "a b c" into "a=... b=... c=..." for normal params ---
+# params=$(paste <(echo "$header" | tr '\t' '\n') \
+#               <(echo "$values" | tr '\t' '\n') \
+#         | awk '{print $1 "=" $2}')

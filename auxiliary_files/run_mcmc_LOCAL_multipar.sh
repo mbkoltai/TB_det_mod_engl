@@ -37,10 +37,6 @@ PBS_ARRAY_INDEX="${PBS_ARRAY_INDEX:-1}"
 header=$(head -n 1 "$PARAM_FILE")
 values=$(sed -n "$((PBS_ARRAY_INDEX+1))p" "$PARAM_FILE")
 
-# --- turn "a b c" into "a=... b=... c=..." for normal params ---
-# params=$(paste <(echo "$header" | tr '\t' '\n') \
-#               <(echo "$values" | tr '\t' '\n') \
-#         | awk '{print $1 "=" $2}')
 params=$(paste -d ' ' \
         <(echo "$header" | tr ',' '\n') \
         <(echo "$values" | tr ',' '\n') \
@@ -51,9 +47,14 @@ R_SCRIPT="auxiliary_files/trans_mod_mcmc_terminal.R"
 LOG_DIR="output/inflow_progr_immigr/mcmc/logs"
 mkdir -p "$LOG_DIR"
 
-printf '%s\n' "$params" > params.out
+# printf '%s\n' "$params" > output/inflow_progr_immigr/mcmc/logs/params.out
 
-LOG_FILE="$LOG_DIR/mcmc_${PBS_ARRAY_INDEX}_$(date +%Y%m%d_%H%M%S).log"
+clean_name=$(basename "$PARAM_FILE")
+clean_name=${clean_name#param_list_}
+clean_name=${clean_name%.csv}
+
+LOG_FILE="$LOG_DIR/${clean_name}_${PBS_ARRAY_INDEX}_$(date +%Y%m%d_%H%M%S).log"
+# LOG_FILE="$LOG_DIR/mcmc_${PBS_ARRAY_INDEX}_$(date +%Y%m%d_%H%M%S).log"
 echo "Logging to: $LOG_FILE"
 
 # --- PRINT job launches ---
