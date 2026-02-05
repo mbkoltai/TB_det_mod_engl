@@ -20,30 +20,30 @@ source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 # l_params$joint$imm_flow_sim_start_yr
 # l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 
-output_folder <- "output/inflow_progr_immigr/mcmc/fit_trend_only_BGD_INDfixed_100k/"
+output_folder <- "output/inflow_progr_immigr/mcmc/fit_all_50k/"
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # if reading in a few Rdata files
 
-if (F) {
-local({
-  df_plot <- map_dfr(list.files(path = "output/inflow_progr_immigr/mcmc", 
-                   pattern="\\.Rdata$",full.names=T), 
-        read_one_mcmc) %>%
-    filter(n_it_acc>500) %>% #  & n_it_acc<2e3
-    filter(!grepl("post|sum",name)) %>%
-    mutate(name = factor(name,
-        levels=c(unique(name[!str_detect(name, "LLH")]),
-                 unique(name[str_detect(name, "LLH")]))    ))
-  
-df_plot %>%
-ggplot(aes(x=n_it_acc,y=value, color = file)) +
-  facet_wrap(~name, scales="free_y") +
-  geom_line(alpha = 0.5) +
-  theme_bw() + theme(legend.position="top",legend.spacing = unit(0.1, "cm")) +
-  guides(color = guide_legend(nrow=length(unique(df_plot$file))))
-  })
-}
+# if (F) {
+# local({
+#   df_plot <- map_dfr(list.files(path = "output/inflow_progr_immigr/mcmc", 
+#                    pattern="\\.Rdata$",full.names=T), 
+#         read_one_mcmc) %>%
+#     filter(n_it_acc>500) %>% #  & n_it_acc<2e3
+#     filter(!grepl("post|sum",name)) %>%
+#     mutate(name = factor(name,
+#         levels=c(unique(name[!str_detect(name, "LLH")]),
+#                  unique(name[str_detect(name, "LLH")]))    ))
+#   
+# df_plot %>%
+# ggplot(aes(x=n_it_acc,y=value, color = file)) +
+#   facet_wrap(~name, scales="free_y") +
+#   geom_line(alpha = 0.5) +
+#   theme_bw() + theme(legend.position="top",legend.spacing = unit(0.1, "cm")) +
+#   guides(color = guide_legend(nrow=length(unique(df_plot$file))))
+#   })
+# }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # library(tidyverse)
@@ -75,7 +75,7 @@ return(all_draws)
 
 with(list(), {
 
-  n_last=5e3
+  n_last=2e3
   
   df_start <- all_draws %>% 
     group_by(file) %>% 
@@ -136,16 +136,17 @@ ggsave(paste0(output_folder,"summ_stats",chain_tag,".pdf"),
 # t(lapply(paste0("file",1:length(unique(all_draws$file))  ), \(x) 
 #    range((all_draws %>% filter(file %in% x))$n_it) ) %>% bind_cols())
 
+local({
 for (k_par in 2:2) {
   str_vars <- c("file","parameter")
-  n_it_last=4e3
+  n_it_last=2e3
 df_plot <- all_draws %>%
   group_by(file) %>%
   mutate(n_it_rel=1+n_it-min(n_it)) %>%
   filter(n_it_rel>max(n_it_rel)-n_it_last & 
       !grepl("post|LLH",parameter)) %>%
   # REMOVE SOME CHAINS
-  # filter(!file %in% paste0("file",c(1,2))) %>%
+  filter(!file %in% paste0("file",c(1))) %>%
   mutate(n_it_rel=n_it_rel-min(n_it_rel))
 chain_tag <- ifelse(identical(unique(df_plot$file),
   unique(all_draws$file)),"","_sel_chains")
@@ -165,8 +166,9 @@ ggsave(paste0(output_folder,"traces_by_",str_vars[k_par],chain_tag,".pdf"),
        width=33,height=16,units="cm")
 }
 print(p)
-rm(p,k_par,str_vars,n_it_last,chain_tag)
-}
+# rm(p,k_par,str_vars,n_it_last,chain_tag)
+} # for loop end
+}) # local end
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -224,7 +226,8 @@ p
 df_ess <- with(list(), {
   counter <- 0; ll<-list()
 for (n_file in 
-    setdiff(1:10,NA) # c(1,2)
+    setdiff(as.numeric(gsub("file","",unique(all_draws$file))),
+            NA) # c(1,2)
   ) {
   for (n_last_it in c(1e3,2e3,5e3,1e4)) { # ,4e4,5e4
     counter <- counter+1
@@ -320,6 +323,7 @@ ggsave(paste0(output_folder,"autocorrelation",chain_tag,".pdf"),
 # plot distributions (density)
 
 with(list(), {
+
 df_plot <- all_draws %>%
   filter(!grepl("sum|post",parameter)) %>%
   # filter(!grepl("LLH",parameter)) %>%
@@ -327,7 +331,8 @@ df_plot <- all_draws %>%
   filter(n_it>max(n_it)-5e3) %>%
   ungroup() %>%
   filter(file %in% paste0("file",
-    setdiff(1:10,c(1,3)))  # c(1:2,3,7:8)
+    setdiff(as.numeric(gsub("file","",unique(all_draws$file))),
+            NA))  # c(1:2,3,7:8)
     ) 
   
 chain_tag <- ifelse(

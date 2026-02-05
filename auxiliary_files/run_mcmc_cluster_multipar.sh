@@ -40,34 +40,22 @@ params=$(paste -d ' ' \
         <(echo "$values" | tr ',' '\n') \
       | awk '{print $1 "=" $2}')
 
-# --- extract all *_FIT_ON columns dynamically ---
-# assumes your TSV has columns like p_F_FIT_ON, ..._FIT_ON
-# fit_flags=$(awk -v row=$((PBS_ARRAY_INDEX+1)) -F '\t' '
-# NR==1 {for (i=1;i<=NF;i++) if ($i ~ /_FIT_ON$/) col[i]=$i}
-# NR==row {
-#   for (i in col) printf "%s=%s ", col[i], $i
-# }' "$PARAM_FILE")
-#   $fit_flags \
-
 # --- Paths ---
 R_SCRIPT="auxiliary_files/trans_mod_mcmc_terminal.R"
 LOG_DIR="output/inflow_progr_immigr/mcmc/logs"
 mkdir -p "$LOG_DIR"
 
-printf '%s\n' "$params" > params.out
+printf '%s\n' "$params" > output/inflow_progr_immigr/mcmc/logs/params.out
 
-LOG_FILE="$LOG_DIR/mcmc_${PBS_ARRAY_INDEX}_$(date +%Y%m%d_%H%M%S).log"
+clean_name=$(basename "$PARAM_FILE")
+clean_name=${clean_name#param_list_}
+clean_name=${clean_name%.csv}
+
+LOG_FILE="$LOG_DIR/${clean_name}_${PBS_ARRAY_INDEX}_$(date +%Y%m%d_%H%M%S).log"
 echo "Logging to: $LOG_FILE"
 
 # --- PRINT job launches ---
 echo "[$(date +%Y-%m-%d_%H:%M:%S)] Job $PBS_ARRAY_INDEX starting on $(hostname)" | tee "$LOG_FILE"
-
-#  cob_trend_yr_IND=2012 \
-#  cob_trend_yr_PAK=2007 \
-#  cob_trend_yr_BGD=2006 \
-#  cob_trend_yr_SSA=2005 \
-#  \
-#  uk_trend_yr=2005 \
 
 # --- Launch Rscript ---
 stdbuf -oL -eL Rscript --vanilla "$R_SCRIPT" \
@@ -114,6 +102,7 @@ stdbuf -oL -eL Rscript --vanilla "$R_SCRIPT" \
   print_flags_acc=1 \
   print_flags_rej=1 > "$LOG_FILE" 2>&1
 #
+#
 #  p_F_FIT_ON=1 \
 #  sigma_F_FIT_ON=1 \
 #  slow_progr_expdep_FIT_ON=1 \
@@ -130,3 +119,12 @@ stdbuf -oL -eL Rscript --vanilla "$R_SCRIPT" \
 #  cob_trend_coeff_BGD_FIT_ON=1 \
 #  cob_trend_coeff_SSA_FIT_ON=1 \
 #  uk_trend_coeff_FIT_ON=1 \
+#
+# --- extract all *_FIT_ON columns dynamically ---
+# assumes your TSV has columns like p_F_FIT_ON, ..._FIT_ON
+# fit_flags=$(awk -v row=$((PBS_ARRAY_INDEX+1)) -F '\t' '
+# NR==1 {for (i=1;i<=NF;i++) if ($i ~ /_FIT_ON$/) col[i]=$i}
+# NR==row {
+#   for (i in col) printf "%s=%s ", col[i], $i
+# }' "$PARAM_FILE")
+#   $fit_flags \
