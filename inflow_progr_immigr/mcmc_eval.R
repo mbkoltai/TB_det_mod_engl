@@ -22,31 +22,7 @@ source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 
 output_folder <- "output/inflow_progr_immigr/mcmc/foicob_foiuk_fixed_50k/"
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# if reading in a few Rdata files
-
-# if (F) {
-# local({
-#   df_plot <- map_dfr(list.files(path = "output/inflow_progr_immigr/mcmc", 
-#                    pattern="\\.Rdata$",full.names=T), 
-#         read_one_mcmc) %>%
-#     filter(n_it_acc>500) %>% #  & n_it_acc<2e3
-#     filter(!grepl("post|sum",name)) %>%
-#     mutate(name = factor(name,
-#         levels=c(unique(name[!str_detect(name, "LLH")]),
-#                  unique(name[str_detect(name, "LLH")]))    ))
-#   
-# df_plot %>%
-# ggplot(aes(x=n_it_acc,y=value, color = file)) +
-#   facet_wrap(~name, scales="free_y") +
-#   geom_line(alpha = 0.5) +
-#   theme_bw() + theme(legend.position="top",legend.spacing = unit(0.1, "cm")) +
-#   guides(color = guide_legend(nrow=length(unique(df_plot$file))))
-#   })
-# }
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# library(tidyverse)
+# READ IN CHAINS
 
 all_draws <- with(list(files=list.files(
     output_folder,
@@ -121,7 +97,7 @@ print(p)
 chain_tag <- ifelse(identical(unique(df_plot$file),
   unique(all_draws$file)),"","_sel_chains")
 # SAVE
-if (T) {
+if (F) {
 ggsave(paste0(output_folder,"summ_stats",chain_tag,".pdf"),
        width=33,height=16,units="cm")
 }
@@ -418,7 +394,32 @@ toc()
 fcn_plot_time_trend_allcases(
   list_par=l_params,
   list_singlerun=l_singlerun_params,
+  caption_flag = F,  
   save_flag=F)
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# if reading in only some Rdata files
+
+# if (F) {
+# local({
+#   df_plot <- map_dfr(list.files(path = "output/inflow_progr_immigr/mcmc", 
+#                    pattern="\\.Rdata$",full.names=T), 
+#         read_one_mcmc) %>%
+#     filter(n_it_acc>500) %>% #  & n_it_acc<2e3
+#     filter(!grepl("post|sum",name)) %>%
+#     mutate(name = factor(name,
+#         levels=c(unique(name[!str_detect(name, "LLH")]),
+#                  unique(name[str_detect(name, "LLH")]))    ))
+#   
+# df_plot %>%
+# ggplot(aes(x=n_it_acc,y=value, color = file)) +
+#   facet_wrap(~name, scales="free_y") +
+#   geom_line(alpha = 0.5) +
+#   theme_bw() + theme(legend.position="top",legend.spacing = unit(0.1, "cm")) +
+#   guides(color = guide_legend(nrow=length(unique(df_plot$file))))
+#   })
+# }
 
 # ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
 # ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
