@@ -102,10 +102,10 @@ fcn_plot_dyn_panels_age_tse_years(
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # plot prevalence in CoB for given years
 
-fcn_plot_preval_dyn(
+fcn_plot_cob_preval_dyn(
   list_par=l_params,
   list_single_run=l_singlerun_params,
-  save_flag=T)
+  save_flag=F)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -131,12 +131,16 @@ local({
   
   fcn_plot_tsince_age_Ltype(
     list_singlerun_params = l_singlerun_params,
-    sel_var = k_var, n_show_age=8,
+    sel_var=k_var,
+    n_show_age=8,
+    yr_steps = 2,  
     l_ets_data = l_params$data$l_ets_plot_multi_cntr,
     cntr_names = names(l_params$cntr_spec),
-    plot_opts = list(point_alpha_val=1/2,
-      standard_theme=l_params$joint$standard_theme,
-      int_size=1/5) )
+    plot_opts = list(
+          point_alpha_val=1/4,
+          standard_theme=l_params$joint$standard_theme,
+          point_size=1,
+          int_size=1/3) )
   
   if (save_flag) {
     paste0( l_singlerun_params$full_path,
@@ -322,10 +326,13 @@ local({
       names_to="y_var",values_to="y_value")
   
   p <- df_plot %>%
-    filter(grepl(ifelse(grepl("prop",sel_var_plot_y),"prop_uk","inf"),y_var))  %>%
-    mutate(y_var=gsub("value_uk_inf","UK-acquired",gsub("value_imp_inf","imported",y_var))) %>%
+    filter(grepl(ifelse(grepl("prop",sel_var_plot_y),
+              "prop_uk","inf"),y_var))  %>%
+    mutate(y_var=gsub("value_uk_inf","UK-acquired",
+            gsub("value_imp_inf","imported",y_var))) %>%
     ggplot(aes(x=x_value,y=y_value*ifelse(grepl("prop",sel_var_plot_y),100,1),
-      group=interaction(x_var,y_var,year),color=x_var,alpha=year,
+      group=interaction(x_var,y_var,year),
+      color=x_var,alpha=year,
       linetype=y_var)) + # prop_uk*100
     geom_line() + 
     # geom_point(data=dataa.frame() aes(y=10),color=NA) +

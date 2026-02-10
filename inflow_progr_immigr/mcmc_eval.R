@@ -20,7 +20,7 @@ source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 # l_params$joint$imm_flow_sim_start_yr
 # l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 
-output_folder <- "output/inflow_progr_immigr/mcmc/foicob_foiuk_fixed_50k/"
+output_folder <- "output/inflow_progr_immigr/mcmc/all_param_free/"
 
 # READ IN CHAINS
 
@@ -97,7 +97,7 @@ print(p)
 chain_tag <- ifelse(identical(unique(df_plot$file),
   unique(all_draws$file)),"","_sel_chains")
 # SAVE
-if (F) {
+if (T) {
 ggsave(paste0(output_folder,"summ_stats",chain_tag,".pdf"),
        width=33,height=16,units="cm")
 }
@@ -115,14 +115,14 @@ ggsave(paste0(output_folder,"summ_stats",chain_tag,".pdf"),
 local({
 for (k_par in 2:2) {
   str_vars <- c("file","parameter")
-  n_it_last=2e3
+  n_it_last=3e3
 df_plot <- all_draws %>%
   group_by(file) %>%
   mutate(n_it_rel=1+n_it-min(n_it)) %>%
   filter(n_it_rel>max(n_it_rel)-n_it_last & 
       !grepl("post|LLH",parameter)) %>%
   # REMOVE SOME CHAINS
-  filter(!file %in% paste0("file",c(1))) %>%
+  # filter(!file %in% paste0("file",c(2))) %>%
   mutate(n_it_rel=n_it_rel-min(n_it_rel))
 chain_tag <- ifelse(identical(unique(df_plot$file),
   unique(all_draws$file)),"","_sel_chains")
@@ -131,8 +131,9 @@ ggplot() +
   facet_wrap(~get(str_vars[k_par]),scales=c("fixed","free_y")[k_par]) + # 
   geom_line(aes(x=n_it_rel,y=value,
       group=get(str_vars[setdiff(1:2,k_par)]),
-    color=get(str_vars[setdiff(1:2,k_par)])),alpha=1/2) + 
+      color=get(str_vars[setdiff(1:2,k_par)])),alpha=1/2) + 
   # geom_hline(yintercept=c(0,NA)[k_par],alpha=1/2) +
+  scale_x_continuous() +
   labs(color=str_vars[setdiff(1:2,k_par)]) +
   theme_bw() 
 p
@@ -150,24 +151,10 @@ print(p)
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # check ESS (eff. sample size)
 
-# # plot ONE chain
-# # for one file
-# if (F) {
-# all_draws %>% 
-#   filter(file %in% "file1" & !grepl("LLH",parameter)) %>%
-# ggplot(aes(x=n_it,y=value)) + 
-#   facet_wrap(~parameter,scale="free_y") + 
-#   geom_line(alpha=1/2) + 
-#   scale_x_continuous(expand=expansion(0.01)  ) +
-#   theme_bw()
-# # save
-# ggsave(paste0(output_folder,"file1_whole_chain.pdf"),
-#        width=33,height=16,units="cm")
-# }
-
-# for all chains
+# show all chains from beginning
 with(list(sel_chains=paste0("file",
-  setdiff(c(1:10),NA) # c(1:2)
+  setdiff(as.numeric(gsub("file","",unique(all_draws$file))),
+          2) # c(1:2)
   )), {
 df_plot <- all_draws %>%
   group_by(file) %>%
@@ -202,16 +189,18 @@ p
 df_ess <- with(list(), {
   counter <- 0; ll<-list()
 for (n_file in 
+    # filter some chains?
     setdiff(as.numeric(gsub("file","",unique(all_draws$file))),
-            NA) # c(1,2)
+            2) # c(1,2)
   ) {
-  for (n_last_it in c(1e3,2e3,5e3,1e4)) { # ,4e4,5e4
+  for (n_last_it in c(1e3,2e3,5e3)) { # ,4e4,5e4
     counter <- counter+1
     print(n_file)
 ll[[counter]] <- effectiveSize(as.mcmc(
   all_draws %>% 
     filter(file %in% paste0("file",n_file) & !grepl("LLH",parameter))  %>%
     filter(n_it>max(n_it)-n_last_it) %>%
+    # filter(n_it %% 5 == 0) %>%
     select(!c(file)) %>%
     pivot_wider(names_from=parameter,values_from=value) %>%
     select(!n_it) ) ) %>%
@@ -236,7 +225,7 @@ ggplot(aes(x=factor(n_sample),y=rel_size,fill=file)) + # param
   # geom_line() + geom_point(shape=21) +
   geom_col(position=position_dodge(width=0.8),width=0.7,alpha=2/3) +
   labs(y="ESS (1=full sample)") +
-  scale_x_discrete(expand=expansion(mult=c(0.15))) +
+  scale_x_discrete(expand=expansion(mult=c(0.22))) +
   geom_hline(yintercept=0.1,linetype="dashed") + 
   geom_vline(xintercept = (2:length(unique(df_ess$n_sample)))-0.5 ) +
   scale_y_continuous(expand=expansion(mult=c(0.01,0.05))) +
@@ -252,8 +241,9 @@ ggsave(paste0(output_folder,"ESS_grouped_byparam.pdf"),
 
 local({
 df_plot <- lapply(
+  # remove some chain?
   setdiff(unique(all_draws$file),
-          NA # paste0("file",1:2)
+          paste0("file",2) # 
     ), # c(1,3)
   # unique(all_draws$file),
   \(n_file)
@@ -264,7 +254,7 @@ df_plot <- lapply(
     select(!c(file)) %>%
     pivot_wider(names_from=parameter,values_from=value) %>%
     select(!c(n_it))
-),plot=F,lag.max = 50)$acf[,,1] %>%
+),plot=F,lag.max = 70)$acf[,,1] %>%
   as.data.frame() %>%
   { colnames(.) <- grep("LLH",unique(all_draws$parameter),
     value=T,invert=T); . } %>%
@@ -301,14 +291,15 @@ ggsave(paste0(output_folder,"autocorrelation",chain_tag,".pdf"),
 with(list(), {
 
 df_plot <- all_draws %>%
-  filter(!grepl("sum|post",parameter)) %>%
+  filter(!grepl("sum|post|prior",parameter)) %>%
   # filter(!grepl("LLH",parameter)) %>%
   group_by(file) %>%
   filter(n_it>max(n_it)-5e3) %>%
   ungroup() %>%
+  # REMOVE some chain?
   filter(file %in% paste0("file",
     setdiff(as.numeric(gsub("file","",unique(all_draws$file))),
-            NA))  # c(1:2,3,7:8)
+            2))  # c(1:2,3,7:8)
     ) 
   
 chain_tag <- ifelse(
@@ -335,33 +326,56 @@ ggsave(paste0(output_folder,"density_plots",chain_tag,".pdf"),
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
 # Gelman diagnostics
 
-gelman_diagn <- gelman.diag(x = mcmc.list(
-  lapply(unique(all_draws$file)[setdiff(1:16,c(2,4:6,15))], \(n_file)
+gelman_diagn <- with(list(
+  sel_chains=setdiff(as.numeric(gsub("file","",unique(all_draws$file))),
+    c(2) ) ), 
+  gelman.diag(x = mcmc.list(
+  lapply(unique(all_draws$file)[sel_chains], \(n_file)
   as.mcmc(all_draws %>% 
     filter(file %in% n_file & !grepl("LLH",parameter)) %>% # 
-    filter(n_it>max(n_it)-5e3) %>%
+    filter(n_it>max(n_it)-2e4) %>%
     select(!c(file)) %>%
     pivot_wider(names_from=parameter,values_from=value) %>%
     select(!c(n_it)))
   )
   ),
-  autoburnin=T)
+  autoburnin=T) )
 
 gelman_diagn$psrf %>%
   as.data.frame() %>%
-  rownames_to_column(var = "param") %>%
+  rownames_to_column(var="param") %>%
 write_csv(file = paste0(output_folder,"gelman_diagn.csv"))
+
+# PLOT
+gelman_diagn$psrf %>%
+  as.data.frame() %>%
+  rownames_to_column(var="param") %>%
+ggplot(aes(x=reorder(param, `Point est.`), y = `Point est.`)) +
+  geom_point(size=4,color="steelblue") +
+  geom_errorbar(aes(ymin=`Point est.`,ymax=`Upper C.I.`),width=0.2,color="gray50") +
+  geom_hline(yintercept=1.01,color="red",linetype="dashed") +  # convergence threshold
+  geom_hline(yintercept=1) +  # 
+  coord_flip() +
+  scale_y_continuous(limits = c(0.99, NA)) + # 1.01  # zoom in on relevant R̂ range
+  labs(x = "Parameter",y = expression(Gelman-Rubin~hat(R)),
+    title = "Gelman-Rubin Diagnostics") +
+  theme_bw(base_size=14)
+if (T) {
+ggsave(paste0(output_folder,"gelman_diagn_plots.pdf"),
+       width=33,height=16,units="cm")
+}
 
 # ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
 # ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
 # create plots from MCMC chains
 
-load(paste0("output/inflow_progr_immigr/mcmc/foicob_foiuk_fixed_50k/",
-     "pF0.59_sigmaF0.12_expdep0.12_uktrendcoeff0.27_",
-     "cobtrendcoeffIND0.65_PAK0.36_BGD0.0023_SSA0.31_20260205_013417_nit_11386.Rdata"))
+load( list.files(output_folder,pattern=".Rdata",full.names=T)[1] )
 
-
-l_singlerun_params <- with(list(df_mcmc=all_draws %>%
+# sample from multiple chains
+l_list <- with(
+  list(sel_chains=setdiff(unique(all_draws$file),paste0("file",c(2)) )), {
+    df_mcmc=all_draws %>%
+      filter(file %in% sel_chains) %>%
        pivot_wider(names_from=parameter,values_from=value) %>%
        group_by(file) %>%
        filter(n_it>=max(n_it)-2e3) %>%
@@ -369,39 +383,340 @@ l_singlerun_params <- with(list(df_mcmc=all_draws %>%
        mutate(n_it=as.numeric(row_number())) %>% 
        relocate(n_it,.before = n_it_hist) %>%
        slice_sample(n=20) %>% ungroup()
-       ), {
-         df_mcmc <- df_mcmc %>%
-           select(intersect(colnames(df_mcmc),
-                            colnames(l_mcmc$df_mcmc_params)))
-fcn_assign_single_paramvect_from_mcmc(
+       
+common_pars <- intersect(colnames(df_mcmc),
+                            colnames(l_mcmc$df_mcmc_params))
+df_mcmc <- df_mcmc %>%
+           select(all_of(common_pars))
+         
+lapply(1:20, \(x)
+  fcn_assign_single_paramvect_from_mcmc(
   datafr_mcmc = df_mcmc,
   list_par=l_params,
   sel_opt=list("type"=c("last_n","range")[2],
-               "min_max"=c(1,1))) # "n_sel"=1 nrow(df_mcmc)
+               "min_max"=c(x,x)))
+)
 } )
 
-# CALCULATE
+
+# calculate for sample
+l_res <- lapply(1:length(l_list), \(x) {
+  out <- fcn_calc_joint_params_all_groups(
+    joint_params=l_params$joint,
+    fit_params=l_list[[x]],
+    list_cntr_spec_params=l_params$cntr_spec,
+    list_data=l_params$data, # l_ets_truncated,
+    flag_reshape=T,
+    LLH_age_struct=list(calc=F,LLH=F))
+  print(x);
+  return(out)
+  }
+)
+
+# convert to one dataframe
+df_all <- lapply(1:length(l_res), \(n_l) 
+  imap(l_res[[n_l]], 
+     ~ .x$result %>% mutate(LLH = .x$LLH, eth = .y, n_sim=n_l) 
+      ) %>%
+  bind_rows() ) %>% 
+  bind_rows() %>%
+  ungroup()
+
+### ### ### ### ### ### ### ### ### ### ### ### 
+
+# PLOT
+with(list(y_fixed=F,
+  l_data=l_params$data$l_ets_plot_multi_cntr  ), {
+  
+    data_yrs=unique(l_data$India$df_ets_plot$year)
+    
+df_plot <- df_all %>%
+  filter(year %in% data_yrs ) %>%
+  group_by(n_sim,year,eth) %>%
+  summarise(value=sum(value))
+# data
+df_data <- imap(l_data, 
+  ~ .x$df_ets_plot %>% mutate(eth=.y) ) %>% 
+  bind_rows() %>%
+  group_by(year,eth) %>%
+  summarise(value=sum(value,na.rm=T)) %>%
+  rename(data=value)
+
+df_plot %>% # left_join end
+ggplot(aes(x=year)) + 
+  facet_wrap(~eth,scale=ifelse(y_fixed,"fixed","free_y")) + 
+  geom_line(aes(y=value,group=n_sim),alpha=1/4) +
+  geom_point(data = df_data,
+      aes(y=data),color="red",alpha=1/2,size=3) + 
+  # geom_line(data = df_data, aes(y=data),
+  #   color="red",linewidth=1/2,alpha=1/2,linetype="dashed") + 
+  xlab("") + ylab("case number") +
+  # ggtitle(label=title_str, subtitle=subtitle_str) +
+  scale_x_continuous(breaks=seq.default(min(data_yrs),max(data_yrs),2)) +
+  scale_y_continuous(limits=c(0,NA)) +
+  theme_bw() + l_params$joint$standard_theme
+# SAVE 
+if (F) {
+ggsave(paste0(output_folder,"fit/all_cases.pdf"),
+       width=33,height=16,units="cm")
+}
+
+})
+
+# AGE/TSE distrib
+
+with(list(
+    l_ets=l_params$data$l_ets_plot_multi_cntr,
+    sel_yrs=unique(l_params$data$l_ets_plot_multi_cntr$India$df_ets_plot$year),
+    sel_var=c("n_tse","age")[1],
+    y_scale="free_y", y_log=F,
+    filter_yrs=2,
+    plot_pars=list(alpha=1/3,size=1.5)), {
+
+df_plot <- df_all %>% 
+    filter(year %in% sel_yrs) %>%
+    filter(year %% filter_yrs == 0) %>%
+    group_by(year,eth,age,n_tse,n_sim) %>%
+    summarise(simulated=sum(value,na.rm=T)) %>%
+  group_by(year,!!sym(sel_var),eth,n_sim) %>% 
+  summarise(simulated=sum(simulated,na.rm=T) ) %>% 
+  mutate(eth=fcn_shorten_geogr_names(eth))
+
+df_summ <- df_all %>%
+  group_by(n_sim,eth) %>%
+  summarise(LLH=unique(LLH)) %>%
+  group_by(n_sim) %>%
+  summarise(LLH=sum(LLH)) %>%
+  ungroup() %>%
+  summarise(LLH=mean(LLH))
+
+df_par <- lapply(1:length(l_list), \(n) with(list(l=l_list[[n]]), 
+  as.data.frame(as.list(unlist(l[-((length(l)-2):length(l))]))) ) ) %>%
+  bind_rows() %>%
+  select(where(~n_distinct(.) > 1)) %>% 
+  rownames_to_column(var = "n_sim") %>%
+  mutate(n_sim=as.numeric(n_sim)) %>%
+  pivot_longer(!n_sim) %>%
+  group_by(name) %>%
+  summarise(mean=mean(value),
+    median=median(value),
+    sd=sd(value),
+    # CV=sd(value)/mean,
+    Q1 = quantile(value, 0.25),
+    Q3 = quantile(value, 0.75),
+    IQR = Q3-Q1)
+
+
+df_data <- lapply(names(l_ets), 
+  function(x) l_ets[[x]]$df_ets_plot %>%
+  mutate(eth=x)  ) %>% 
+  bind_rows() %>% 
+  filter(year %% filter_yrs == 0) %>%
+  rename(data=value) %>% 
+  mutate(eth=fcn_shorten_geogr_names(eth)) %>%
+  group_by(year,!!sym(sel_var),eth) %>% 
+  summarise(data=sum(data,na.rm=T) )
+
+xlab_str <- ifelse(grepl("age",sel_var),"age","time since entry (years)")
+
+p <- df_plot %>%
+ggplot(aes(x=get(sel_var))) + 
+  facet_grid(eth~year,scale="free_y") + 
+  geom_line(aes(y=simulated,group=n_sim)) + # ,color=get(sel_var),group=get(sel_var)
+  geom_point(data=df_data, aes(y=data),color="red",
+        alpha=plot_pars$alpha,size=plot_pars$size) +
+  # geom_line(aes(y=data,group=1),color="red",linewidth=1/2,alpha=1/2,linetype="dashed") + 
+  xlab(xlab_str) + ylab("case number") + 
+  # labs(caption = list_single_run$fit_par_caption )  +
+  ggtitle(label="",subtitle=paste0("LLH=",round(df_summ$LLH)) ) +
+  # scale_x_continuous(breaks=seq.default(min(sel_yrs),max(sel_yrs),4)) +
+  theme_bw() + l_params$joint$standard_theme
+if (grepl("age",sel_var)) {
+  p <- p + scale_x_discrete(breaks=show_every_nth(n=8))
+} else {
+  p <- p + scale_x_continuous()
+}
+p
+
+if (T) {
+ggsave(paste0(output_folder,"fit/distrib_",sel_var,"_by_year.pdf"),
+       width=33,height=18,units="cm")
+}
+
+} )
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# age/TSE distribution, color code by fast/slow latency
+
+local({
+ k_var=c("age","n_tse")[2]; save_flag=T
+
+l_singlerun_params <- l_list[[1]]
+l_singlerun_params$fit_par_caption <- gsub(",nonlin","\nnonlin",
+gsub(",ukyr","\nukyr",
+gsub(",cobIND","\ncobIND",
+gsub(",slowbaseval","\nslowbaseval",
+gsub(",cobcoeff.IND","\ncobcoeff.IND",
+  gsub(",,","\n",
+  paste(unique(unlist(strsplit(l_singlerun_params$fit_par_caption, ",|\\n"))), 
+  collapse = ",") )
+        )
+      ) 
+    )
+  )
+)
+
 tic()
 l_singlerun_params$l_incid_age_tfrom_imm <- fcn_calc_joint_params_all_groups(
   joint_params=l_params$joint,
-  fit_params=l_singlerun_params,
+  fit_params=l_list[[1]],
   list_cntr_spec_params=l_params$cntr_spec,
   list_data=l_params$data, # l_ets_truncated,
   flag_reshape=T,
   LLH_age_struct=list(calc=F,LLH=F))
 toc()
-
 # PLOT
-fcn_plot_time_trend_allcases(
-  list_par=l_params,
-  list_singlerun=l_singlerun_params,
-  caption_flag=F,
-  save_flag=F)
+fcn_plot_tsince_age_Ltype(
+    list_singlerun_params = l_singlerun_params,
+    sel_var=k_var, n_show_age=8, yr_steps = 2,  
+    l_ets_data = l_params$data$l_ets_plot_multi_cntr,
+    cntr_names = names(l_params$cntr_spec),
+    plot_opts = list(
+          point_alpha_val=1/4,
+          standard_theme=l_params$joint$standard_theme,
+          point_size=1.4,
+          int_size=1/3) )
+  
+  if (save_flag) {
+    paste0( output_folder,"fit/",
+      k_var,"_L_type.pdf",collapse="") %>% 
+      ggsave(width=44,height=22,units="cm")
+  }
 
-# for multiple
-imap(l_singlerun_params$l_incid_age_tfrom_imm, 
-     ~ .x$result %>% mutate(LLH = .x$LLH, ethn = .y)) %>%
-  bind_rows()
+})
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# plot prevalence in CoB for given years
+
+local({
+save_flag=T
+l_singlerun_params <- l_list[[11]]
+l_singlerun_params$fit_par_caption <- gsub(",nonlin","\nnonlin",
+gsub(",ukyr","\nukyr",
+gsub(",cobIND","\ncobIND",
+gsub(",slowbaseval","\nslowbaseval",
+gsub(",cobcoeff.IND","\ncobcoeff.IND",
+  gsub(",,","\n",
+  paste(unique(unlist(strsplit(l_singlerun_params$fit_par_caption, ",|\\n"))), 
+  collapse = ",") )
+        )
+      ) 
+    )
+  )
+)
+p <- fcn_plot_cob_preval_dyn(
+  list_par=l_params,
+  list_single_run=l_singlerun_params,
+  save_flag=F)
+p
+if (save_flag) {
+    paste0( output_folder,"fit/",
+      "prevalence.pdf",collapse="") %>% 
+      ggsave(width=44,height=22,units="cm")
+  }
+})
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# with and w/o UK FOI
+
+local({
+  
+  l_singlerun_params <- l_list[[1]]
+  l_singlerun_params$l_comp <- fcn_simul_comp_uk_foi(
+                                joint_pars=l_params$joint, 
+                                list_cntr_spec=l_params$cntr_spec,
+                                list_single_run=l_singlerun_params)
+  
+  # sel_var_y=c("value_tot","value_imp_inf")[1]
+  save_flag <- c(csv=F,plot=F)
+  # all cases or only TSE < 5, 10..
+  
+  df_prop <- lapply(c(5,10,30), function(x_tse)
+    lapply(names(l_singlerun_params$l_comp$uk_foi), function(x)
+      with(list(uk_foi=(l_singlerun_params$l_comp$uk_foi[[x]]$result %>%
+          group_by(year) %>%
+          summarise(value=sum(value[n_tse<=x_tse])))$value, 
+        no_uk_foi=(l_singlerun_params$l_comp$no_uk_foi[[x]]$result %>%
+            group_by(year) %>%
+            summarise(value=sum(value[n_tse<=x_tse])))$value),
+        data.frame(ethn=fcn_shorten_geogr_names(x),
+          year=unique(l_singlerun_params$l_comp$no_uk_foi[[x]]$result$year),
+          uk_inf=uk_foi-no_uk_foi,
+          uk_imp=no_uk_foi,
+          n_tse=x_tse) %>%
+          mutate(prop_uk_acq=uk_inf/(uk_imp+uk_inf)) )  
+      ) %>%
+      bind_rows() %>%
+      filter(year %in% 2006:2018) ) %>% 
+    bind_rows() 
+  
+  p <- df_prop %>%
+    mutate(n_tse=ifelse(n_tse %in% 70,"all",n_tse),
+      n_tse=factor(n_tse,levels=unique(n_tse))) %>%
+    group_by(year,n_tse) %>%
+    mutate(prop_uk_acq_all=sum(uk_inf)/sum(uk_imp+uk_inf)) %>%
+    pivot_longer(c(prop_uk_acq_all,prop_uk_acq)) %>%
+    mutate(ethn=ifelse(name %in% "prop_uk_acq_all","all",ethn)) %>%
+    select(!c(uk_inf,uk_imp)) %>%
+    distinct() %>%
+    rename(prop_uk_acq=value) %>%
+    ggplot(aes(x=year,y=prop_uk_acq,group = n_tse,color=factor(n_tse))) + 
+    facet_wrap(~ethn) + 
+    geom_line(linewidth=1) + geom_point(shape=21,alpha=1/2,size=2) +
+    scale_x_continuous(breaks=2006:2018) + 
+    scale_y_continuous(limits=c(0,NA)) +
+    labs(color="") + # scale_y_log10() +
+    # ggtitle("proportion of UK-acquired (of total)") +
+    xlab("") + ylab("proportion of UK-acquired cases") + # ratio/
+    labs(caption = l_singlerun_params$fit_par_caption ) +
+    theme_bw() + l_params$joint$standard_theme + 
+    theme(legend.position="top")
+  # SAVE
+  if (save_flag[["plot"]]) {
+    with(l_singlerun_params, 
+      paste0(full_path,"foi_comp/","uk_inf_prop_tot.pdf",collapse="")) %>%
+      ggsave(width=44,height=22,units="cm") 
+    }
+  
+  # SAVE csv
+  # by ethnicity
+  # if (save_flag[["csv"]]) {
+  #   write_csv(df_prop %>% 
+  #       mutate(uk_inf=round(uk_inf),
+  #         uk_imp=round(uk_imp)),
+  #     file=paste0(l_singlerun_params$full_path,
+  #       "uk_nonuk_case_prop_by_eth.csv"))
+  #   # aggregated
+  #   write_csv(df_prop %>% 
+  #       group_by(year,n_tse) %>%
+  #       summarise(uk_imp_inf=sum(uk_imp),
+  #         uk_acq_inf=sum(uk_inf),
+  #         prop_uk_acq=signif(uk_acq_inf/(uk_acq_inf+uk_imp_inf),3),
+  #         uk_acq_per_imp_case=signif(uk_acq_inf/uk_imp_inf,3)) %>%
+  #       mutate(uk_acq_inf=round(uk_acq_inf),
+  #         uk_imp_inf=round(uk_imp_inf)) %>%
+  #       arrange(n_tse,year),
+  #     file=paste0(l_singlerun_params$full_path,
+  #       "uk_nonuk_case_prop_aggreg.csv"))
+  # }
+  
+  p
+  
+})
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 

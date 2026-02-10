@@ -2687,7 +2687,7 @@ if (caption_flag) {
 
 fcn_plot_cob_preval_dyn <- function(x_sel=NA,
                                 list_par,
-                                list_single_run, # l_singlerun_params[list_par$joint$all_adj_params]
+                                list_single_run,
                                 sel_years=c(1950,1970,1990,2010,2020),
                                 nonlin_flag=NA,
                                 y_uplim_val=0.1,
@@ -3051,6 +3051,7 @@ fcn_plot_tsince_age_Ltype <- function(
     l_ets_data,
     sel_var="n_tse",
     sel_yrs=NA,
+    yr_steps=1,
     n_show_age=3,
     cntr_names,
     plot_opts=NA) {
@@ -3083,12 +3084,15 @@ p_plot <- left_join(
     bind_rows(),
   df_ets ) %>%
   mutate(eth=fcn_shorten_geogr_names(eth)) %>%
+  filter(year %% yr_steps == 0) %>%
 ggplot(aes(x=get(sel_var))) + facet_grid(eth~year,scales = "free_y") + 
   geom_bar(aes(y=value,fill=L_type),
     color="black",linewidth=1/5,stat="identity",alpha=2/3) +
   geom_point(aes(y=data_val),color="black",
-            alpha=ifelse(hasName(plot_opts,"point_alpha_val"),plot_opts$point_alpha_val,1/2),
-            size=ifelse(hasName(plot_opts,"point_size"),plot_opts$point_size,2)) +
+            alpha=ifelse(hasName(plot_opts,"point_alpha_val"),
+              plot_opts$point_alpha_val,1/2),
+            size=ifelse(hasName(plot_opts,"point_size"),
+              plot_opts$point_size,2)) +
   geom_line(aes(y=data_val,group=1),color="black",
             alpha=ifelse(hasName(plot_opts,"point_alpha_val"),
                          plot_opts$point_alpha_val,1/2),
@@ -3096,7 +3100,7 @@ ggplot(aes(x=get(sel_var))) + facet_grid(eth~year,scales = "free_y") +
   theme_bw() + theme(legend.position="top") +
   scale_y_continuous(expand = expansion(mult=c(0.02,0.03))) +
   xlab("") + ylab("") +
-  labs(caption=gsub("_",", ",gsub("([a-zA-Z]+)([0-9.]+)","\\1=\\2",par_names)) ) +
+  labs(caption=par_names) + # gsub("_",", ",gsub("([a-zA-Z]+)([0-9.]+)","\\1=\\2",))
   ggtitle(paste0("LLH=",round(sum(map_dbl(l_incid_age_tfrom_imm, pluck, "LLH")))))
 
 if (grepl("age",sel_var)) {
