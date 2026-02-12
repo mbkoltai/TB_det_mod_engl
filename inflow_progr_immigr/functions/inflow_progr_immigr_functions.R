@@ -2918,6 +2918,29 @@ if (save_flag) {
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# remove duplicates and edit linebreaks for param caption -------------------
+
+fcn_edit_par_caption <- function(fit_par_caption) {
+  gsub(",nonlin","\nnonlin",
+gsub(",ukyr","\nukyr",
+gsub(",cobIND","\ncobIND",
+gsub(",ukIND","\nukIND",
+gsub(",slowbaseval","\nslowbaseval",
+gsub(",cobcoeff.IND","\ncobcoeff.IND",
+  gsub(",,","\n",
+  paste(unique(unlist(strsplit(fit_par_caption, ",|\\n"))), 
+  collapse = ",") )
+          )
+        )
+      ) 
+    )
+  )
+  )
+  }
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # PLOT JOINT FIT dynamics by TSE and AGE and YEAR - for ONE ethnicity -------------------
 
 fcn_plot_tse_age_year_sel_eth <- function(list_par,
