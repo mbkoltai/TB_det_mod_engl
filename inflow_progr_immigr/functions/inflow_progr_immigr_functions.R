@@ -4705,7 +4705,7 @@ fcn_create_ets_data_struct <- function(
 l_ets <- lapply(
     joint_pars$cntr_names, function(k_cntr)
   fcn_df_ETS_plot(
-    ETS_file_path = "data/ETS files/ETS_time_since_entry.csv",
+    ETS_file_path = ETS_file_path,
     sel_eth = k_cntr, 
     joint_params = joint_pars,
     age_res=joint_pars$d_age,

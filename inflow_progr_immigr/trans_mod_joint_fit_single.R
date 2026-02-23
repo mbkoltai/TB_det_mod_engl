@@ -30,14 +30,16 @@ if (F) {
 l_singlerun_params <- fcn_add_caption_l_fit_param(
     list_pars = l_params,
     list_fit_param = create_named_param_list(
-      par_vals = with(l_params$joint$fixed_param_vals,
+      single_val_pars = with(l_params$joint$fixed_param_vals,
       c(0.163,0.201, # "p_F", "sigma_F",
         slowprogr_baseval, 0.331, # "slowprogr_baseval", "slow_progr_expdep"
         k_recov, k_TB_death,  #
         c(0.000189,0.000232,0.000407,7.48e-05), # FoI_UK
         c(0.151,0.154,0.17,0.19)*1.15 ) ), # FoI_CoB,
-      par_names = l_params$joint$all_adj_params,
-      cntr_names=names(l_params$cntr_spec) ) )
+      # par_names = l_params$joint$all_adj_params,
+      cntr_names=names(l_params$cntr_spec) 
+      )
+  )
 }
 
 # assign fitting params from MCMC sampling (mean of last n / sel range rows)...
@@ -92,7 +94,7 @@ fcn_plot_time_trend_allcases(
 
 fcn_plot_dyn_panels_age_tse_years(
   panels_by_yr=T,
-  sel_var=c("n_tse","age")[2],
+  sel_var=c("n_tse","age")[1],
   list_single_run=l_singlerun_params,
   list_params=l_params,
   sel_var_plot_max=12,

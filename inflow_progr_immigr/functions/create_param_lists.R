@@ -174,7 +174,9 @@ joint_params$standard_theme <- theme( # for publ plots
 # ETS data
 
 l_input <- list()
-l_input$l_ets_plot_multi_cntr  <- fcn_create_ets_data_struct(joint_pars = joint_params)
+l_input$l_ets_plot_multi_cntr  <- fcn_create_ets_data_struct(
+  ETS_file_path = "data/ETS files/ETS_timesinceent_ukentyr_100226_v2_NEW_TSE.csv",
+  joint_pars = joint_params)
   
 #   lapply(
 #     joint_params$cntr_names, function(k_cntr)
