@@ -1656,7 +1656,7 @@ run_joint_alg_dde_model <- function(l_pop_params,
       )
     }
     # print(preentr_prop_red_prev); print("\n---")
-    scale_vector <- 1-cob_foi_scale_fact*preentr_prop_red_prev
+    scale_vector <- 1 - cob_foi_scale_fact*preentr_prop_red_prev
     # print(scale_vector); print("\n###")
     # exp(-cob_foi_scale_fact*(1:(sim_end_yr-foi_cob_exp_yr+1)) )
     # cob_foi_scale_fact

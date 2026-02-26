@@ -98,6 +98,7 @@ fcn_plot_dyn_panels_age_tse_years(
   list_single_run=l_singlerun_params,
   list_params=l_params,
   sel_var_plot_max=12,
+  sel_yrs = seq(2006,2018,2),
   save_flag=F)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###

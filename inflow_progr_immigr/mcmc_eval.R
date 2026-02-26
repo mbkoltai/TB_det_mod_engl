@@ -20,7 +20,7 @@ source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 # l_params$joint$imm_flow_sim_start_yr
 # l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 
-output_folder <- "output/inflow_progr_immigr/mcmc/foiuk_fixed_250k/"
+output_folder <- "output/inflow_progr_immigr/mcmc/foicob_foiuk_fixed_75k/"
 
 # READ IN CHAINS
 
@@ -60,7 +60,7 @@ all_draws %>%
     Q3 = quantile(value, 0.75)) %>%
   mutate(across(where(is.numeric),
     ~if_else(grepl("LLH",parameter),round(.x),signif(.x,3)))) %>%
-  write_csv(file = paste0(output_folder,"param_summ.csv"))
+write_csv(file = paste0(output_folder,"param_summ.csv"))
 
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -140,7 +140,7 @@ df_plot <- all_draws %>%
   filter(n_it_rel>max(n_it_rel)-n_it_last & 
       !grepl("post|LLH",parameter)) %>%
   # REMOVE SOME CHAINS
-  filter(!file %in% paste0("file",c(1))) %>%
+  # filter(!file %in% paste0("file",c(1))) %>%
   mutate(n_it_rel=n_it_rel-min(n_it_rel))
 chain_tag <- ifelse(identical(unique(df_plot$file),
   unique(all_draws$file)),"","_sel_chains")
@@ -151,7 +151,7 @@ ggplot() +
       group=get(str_vars[setdiff(1:2,k_par)]),
       color=get(str_vars[setdiff(1:2,k_par)])),alpha=1/2) + 
   # geom_hline(yintercept=c(0,NA)[k_par],alpha=1/2) +
-  scale_x_continuous() +
+  scale_x_continuous(expand = expansion(0.01)) +
   labs(color=str_vars[setdiff(1:2,k_par)]) +
   theme_bw() 
 p
@@ -203,6 +203,7 @@ p
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # ESS
 
+local({
 df_ess <- with(list(), {
   counter <- 0; ll<-list()
 for (n_file in 
@@ -247,10 +248,13 @@ ggplot(aes(x=factor(n_sample),y=rel_size,fill=file)) + # param
   geom_vline(xintercept = (2:length(unique(df_ess$n_sample)))-0.5 ) +
   scale_y_continuous(expand=expansion(mult=c(0.01,0.05))) +
   theme_bw() + theme(legend.position="top")
-if (F) {
+# SAVE
+if (T) {
 ggsave(paste0(output_folder,"ESS_grouped_byparam.pdf"),
        width=33,height=16,units="cm")
 }
+
+})
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -260,7 +264,7 @@ local({
 df_plot <- lapply(
   # remove some chain?
   setdiff(unique(all_draws$file),
-          paste0("file",1) # 
+          NA # paste0("file",1) # 
     ), # c(1,3)
   # unique(all_draws$file),
   \(n_file)
@@ -316,7 +320,9 @@ df_plot <- all_draws %>%
   # REMOVE some chain?
   filter(file %in% paste0("file",
     setdiff(as.numeric(gsub("file","",unique(all_draws$file))),
-            1))  # c(1:2,3,7:8)
+            NA # 1
+      )
+    )  # c(1:2,3,7:8)
     ) 
   
 chain_tag <- ifelse(
@@ -345,12 +351,14 @@ ggsave(paste0(output_folder,"density_plots",chain_tag,".pdf"),
 
 gelman_diagn <- with(list(
   sel_chains=setdiff(as.numeric(gsub("file","",unique(all_draws$file))),
-    c(2) ) ), 
+    NA # c(2) 
+    )
+  ), 
   gelman.diag(x = mcmc.list(
   lapply(unique(all_draws$file)[sel_chains], \(n_file)
   as.mcmc(all_draws %>% 
     filter(file %in% n_file & !grepl("LLH",parameter)) %>% # 
-    filter(n_it>max(n_it)-2e4) %>%
+    filter(n_it>max(n_it)-1e4) %>%
     select(!c(file)) %>%
     pivot_wider(names_from=parameter,values_from=value) %>%
     select(!c(n_it)))
@@ -373,7 +381,7 @@ ggplot(aes(x=reorder(param, `Point est.`), y = `Point est.`)) +
   geom_hline(yintercept=1.01,color="red",linetype="dashed") +  # convergence threshold
   geom_hline(yintercept=1) +  # 
   coord_flip() +
-  scale_y_continuous(limits = c(0.99, NA)) + # 1.01  # zoom in on relevant R̂ range
+  scale_y_continuous(limits = c(0.999, NA)) + # 1.01  # zoom in on relevant R̂ range
   labs(x = "Parameter",y = expression(Gelman-Rubin~hat(R)),
     title = "Gelman-Rubin Diagnostics") +
   theme_bw(base_size=14)
@@ -465,7 +473,7 @@ df_data <- imap(l_data,
   summarise(value=sum(value,na.rm=T)) %>%
   rename(data=value)
 
-df_plot %>% # left_join end
+p <- df_plot %>% # left_join end
 ggplot(aes(x=year)) + 
   facet_wrap(~eth,scale=ifelse(y_fixed,"fixed","free_y")) + 
   geom_line(aes(y=value,group=n_sim),alpha=1/4) +
@@ -483,7 +491,7 @@ if (F) {
 ggsave(paste0(output_folder,"fit/all_cases.pdf"),
        width=33,height=16,units="cm")
 }
-
+p
 })
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -560,9 +568,8 @@ local({
     scale_x_continuous()
   }
   
-  ggsave(paste0(output_folder, "fit/distrib_", sel_var, "_by_year.pdf"),
+ggsave(paste0(output_folder, "fit/distrib_", sel_var, "_by_year.pdf"),
          p, width = 33, height = 18, units = "cm")
-  
   p
 })
 
@@ -643,7 +650,8 @@ if (save_flag) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # with-WITHOUT infections in UK: 
-# plot age and TSE distrib 
+# plot age and TSE distrib
+
 local({
   sel_var     <- c("n_tse","age")[1]
   sel_yrs     <- seq(2006,2018,2)
@@ -720,15 +728,11 @@ local({
     # shaded area between the two fitted lines
     geom_ribbon(
       data = df_ribbon,
-      aes(
-        x    = x_num,
+      aes(x    = x_num,
         ymin = ymin,
-        ymax = ymax
-      ),
+        ymax = ymax),
       fill  = "red",
-      alpha = 0.2
-    ) +
-    
+      alpha = 0.2) +
     # lines
     geom_line(
       data = df_plot,
@@ -878,7 +882,7 @@ ggplot(aes(x=year,y=100*prop_uk_acq,group = n_tse,color=factor(n_tse))) +
       file=paste0(output_folder,"fit/uk_nonuk_case_prop_aggreg.csv")
       )
   }
-  
+  p
 })
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
