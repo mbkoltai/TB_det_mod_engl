@@ -1279,8 +1279,6 @@ list_cntr_spec_par <- lapply(list_cntr_spec_par,
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # data on rollout of pre-entry screening
 
-
-
 l_input$pre_entry_screening_rollout <- left_join(
   # screening data
   read_csv("data/E_DETECT_TB/E_DETECT_TB_joined_update_6oct.csv") %>%
