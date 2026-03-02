@@ -7,7 +7,7 @@
 # load main functions
 load(file="inflow_progr_immigr/l_params.Rdata")
 source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
-options(dplyr.summarise.inform=FALSE)
+options(dplyr.summarise.inform=F)
 ### ### ### ### ### ### ### ### ### ### ### ### 
 
 # print arguments
