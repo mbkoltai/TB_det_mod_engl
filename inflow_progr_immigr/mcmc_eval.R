@@ -306,43 +306,57 @@ ggsave(paste0(output_folder,"autocorrelation",chain_tag,".pdf"),
 }
 })
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # plot distributions (density)
 
 with(list(), {
-
-df_plot <- all_draws %>%
-  filter(!grepl("sum|post|prior",parameter)) %>%
-  # filter(!grepl("LLH",parameter)) %>%
-  group_by(file) %>%
-  filter(n_it>max(n_it)-5e3) %>%
-  ungroup() %>%
-  # REMOVE some chain?
-  filter(file %in% paste0("file",
-    setdiff(as.numeric(gsub("file","",unique(all_draws$file))),
-            NA # 1
-      )
-    )  # c(1:2,3,7:8)
-    ) 
   
-chain_tag <- ifelse(
+  df_plot <- all_draws %>%
+    filter(!grepl("sum|post|prior",parameter)) %>%
+    mutate(parameter=fcn_shorten_geogr_names(parameter),
+           parameter = factor(parameter, 
+                              levels = c(
+                                sort(setdiff(unique(parameter), parameter[grepl("^LLH", parameter)])),
+                                sort(unique(parameter[grepl("^LLH", parameter)]))))
+    ) %>%
+    group_by(file) %>%
+    filter(n_it>max(n_it)-5e3) %>%
+    ungroup() %>%
+    filter(file %in% paste0("file",
+                            setdiff(as.numeric(gsub("file","",unique(all_draws$file))),
+                                    NA))  # c(1:2,3,7:8)
+    )
+  
+  
+  chain_tag <- ifelse(
     identical(unique(df_plot$file),
-          unique(all_draws$file)),"","_sel_chains")
-chain_tag <- paste0(chain_tag,ifelse(any(grepl("LLH",unique(df_plot$parameter))),
-                  "_with_LLH",""))
-
-p <- df_plot %>%
-ggplot(aes(x=value,color=factor(file),group=file)) +
-  geom_density() +
-  facet_wrap(~parameter,scales="free") +
-  theme_bw() +
-  labs(color="Chain")
-print(p)
-
-if (T) {
-ggsave(paste0(output_folder,"density_plots",chain_tag,".pdf"),
-       width=33,height=16,units="cm")
-}
+              unique(all_draws$file)),"","_sel_chains")
+  chain_tag <- paste0(chain_tag,
+                      ifelse(any(grepl("LLH",unique(df_plot$parameter))),"_with_LLH","")
+  )
+  
+  df_means <- df_plot %>%
+    group_by(parameter, file) %>%
+    summarise(mean_value = mean(value),.groups = "drop")
+  
+  p <- df_plot %>%
+    ggplot(aes(x=value,color=factor(file),group=file)) +
+    facet_wrap(~parameter,scales="free") +
+    geom_density() +
+    geom_vline(data=df_means,
+               aes(xintercept = mean_value, color = factor(file), group = file),
+               linewidth = 1/2) + # linetype = "dashed",
+    xlab("") + labs(color="Chain") + 
+    theme_bw() + l_params$joint$standard_theme +
+    theme(legend.position="none",axis.text.x=element_text(angle=0))
+  print(p)
+  
+  if (T) {
+    ggsave(paste0(output_folder,"density_plots",chain_tag,".pdf"),
+           width=44,height=22,units="cm")
+  }
 })
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -403,7 +417,9 @@ l_res$pars <- with(
     # filter out some chains?
     sel_chains=setdiff(
         unique(all_draws$file),
-        paste0("file",c(1,3,6)) ) ), {
+        NA # paste0("file",c(1,3,6)) 
+        ) 
+    ), {
     df_mcmc=all_draws %>%
       filter(file %in% sel_chains) %>%
        pivot_wider(names_from=parameter,values_from=value) %>%
@@ -496,7 +512,7 @@ p
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# AGE/TSE distrib
+# AGE/TSE distrib, PANELS ARE YEARS
 
 local({
   # age or TSE?
@@ -574,6 +590,235 @@ ggsave(paste0(output_folder, "fit/distrib_", sel_var, "_by_year.pdf"),
 })
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# PANELS ARE TSE, YEARS are on X-AXIS
+
+local({
+  # age or TSE?
+  sel_var     <- c("n_tse","age")[1]
+  l_ets       <- l_params$data$l_ets_plot_multi_cntr
+  sel_yrs     <- unique(l_ets$India$df_ets_plot$year)
+  y_scale     <- "free_y"; y_log <- F
+  SAVE_flag <- c(T,F)[1]
+  tse_show_max <- 9
+  plot_pars   <- list(alpha = 1/3, size = 1.5)
+  
+  df_plot <- l_res$df_all %>% 
+    filter(year %in% sel_yrs) %>% # , year %% filter_yrs == 0
+    group_by(year, eth, age, n_tse, n_sim) %>%
+    summarise(simulated = sum(value, na.rm = T),.groups = "drop") %>%
+    group_by(year, !!sym(sel_var), eth, n_sim) %>% 
+    summarise(simulated = sum(simulated, na.rm = T),.groups = "drop") %>% 
+    mutate(eth = fcn_shorten_geogr_names(eth)) %>% 
+    filter(!!sym(sel_var)<=tse_show_max) %>%
+    mutate(sel_var_lab = paste0("[", 2*(!!sym(sel_var) - 1),
+                                ",", 2*!!sym(sel_var), ")"),
+           sel_var_lab=factor(sel_var_lab,levels=unique(sel_var_lab))
+    )
+  
+  df_summ <- l_res$df_all %>%
+    distinct(n_sim, eth, LLH) %>%
+    group_by(n_sim) %>%
+    summarise(LLH = sum(LLH),.groups = "drop") %>%
+    summarise(LLH = mean(LLH))
+  
+  df_par <- l_res$pars %>%
+    lapply(\(l) {
+      l <- l[seq_len(length(l) - 3)]           # drop last 3 elements
+      as.data.frame(as.list(unlist(l)))
+    }) %>%
+    bind_rows() %>%
+    select(where(~ n_distinct(.) > 1)) %>% 
+    rownames_to_column("n_sim") %>%
+    mutate(n_sim = as.numeric(n_sim)) %>%
+    pivot_longer(!n_sim) %>%
+    group_by(name) %>%
+    summarise(
+      mean   = mean(value),
+      median = median(value),
+      sd     = sd(value),
+      Q1     = quantile(value, 0.25),
+      Q3     = quantile(value, 0.75),
+      IQR    = Q3 - Q1,.groups = "drop")
+  
+  df_data <- lapply(names(l_ets), \(x)
+                    l_ets[[x]]$df_ets_plot %>% mutate(eth = x) ) %>% 
+    bind_rows() %>% 
+    # filter(year %% filter_yrs == 0) %>%
+    rename(data = value) %>% 
+    mutate(eth = fcn_shorten_geogr_names(eth)) %>%
+    group_by(year, !!sym(sel_var), eth) %>% 
+    summarise(data = sum(data, na.rm = T),.groups = "drop") %>% 
+    filter(!!sym(sel_var)<=tse_show_max) %>%
+    mutate(sel_var_lab=paste0("[", 2*(!!sym(sel_var) - 1),",",
+                              2*!!sym(sel_var), ")"),
+           sel_var_lab=factor(sel_var_lab,levels=unique(sel_var_lab)) 
+    )
+  
+  xlab_str <- ifelse(grepl("age", sel_var), "age", "time since entry (years)")
+  
+  p <- df_plot %>%
+    ggplot(aes(x = year  ) ) + 
+    facet_grid(eth ~ sel_var_lab, scales = "free_y") + 
+    geom_line(aes(y=simulated, group=n_sim),alpha=1/3) +
+    geom_point(data=df_data,
+               aes(y = data), 
+               color = "red", alpha = plot_pars$alpha, size  = plot_pars$size) +
+    xlab("") + ylab("case number") + # 
+    ggtitle(label = "") + # ,subtitle=paste0("LLH=", round(df_summ$LLH))
+    theme_bw() + l_params$joint$standard_theme + 
+    theme(axis.text.x=element_text(angle=0,size=13))
+  
+  p <- p + if (grepl("age", sel_var)) {
+    scale_x_discrete(breaks = show_every_nth(n = 8))
+  } else {
+    scale_x_continuous()
+  }
+  
+  if (SAVE_flag) {
+    ggsave(paste0(output_folder, "plots/fit/distrib_", sel_var, "_year_xaxis.pdf"),
+           p, width = 33, height = 18, units = "cm")
+  }
+  p
+})
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# FOR ONE ethnicity: age distributions (x-axis) 
+# faceted by time-since-entry (rows) and year (columns)
+
+with(list(list_par=l_params,
+          sel_yrs=seq(2006,2018,2),
+          x_n_show_discr=8,
+          y_axes_up_lim=NA,
+          line_w_val=1/2,
+          y_scale_val="fixed", # free_y
+          save_flag=T), {
+            
+            for (sel_eth in names(list_par$data$l_ets_plot_multi_cntr)) {
+              
+              # n_sim==1 & 
+              list_singlerun <- l_res$df_all %>%
+                filter(grepl(sel_eth,eth)) 
+              
+              if (all(is.na(sel_yrs))) {
+                sel_yrs <- unique(list_par$data$l_ets_plot_multi_cntr[[sel_eth]]$df_ets_plot$year) 
+              }
+              
+              tse_brackets <- c("0-2","2-6","6-10","10-20","20+")
+              
+              brk_df <- tibble(lab = tse_brackets) %>%
+                mutate(
+                  lower = parse_number(sub("-.+$", "", lab)),
+                  upper = if_else(
+                    grepl("\\+", lab),
+                    Inf,
+                    parse_number(sub("^.+-", "", lab))
+                  )
+                )
+              
+              # this is what you pass to cut()
+              tse_breaks <- sort(unique(c(brk_df$lower[1],
+                                          brk_df$upper[is.finite(brk_df$upper)],
+                                          Inf)))
+              
+              df_tse_brackets <- list_singlerun %>%
+                filter(year %in% sel_yrs) %>%
+                mutate(
+                  tse_val = n_tse * list_par$joint$d_age,
+                  tse_bracket = cut(
+                    tse_val,
+                    breaks = tse_breaks,
+                    labels = tse_brackets,
+                    right = TRUE,
+                    include.lowest = TRUE
+                  )
+                )
+              
+              # View(df_tse_brackets)
+              
+              sim_by_type <- df_tse_brackets %>%
+                group_by(year,tse_bracket,age,n_sim,L_type) %>%
+                summarise(value=sum(value,na.rm = T)) %>%
+                filter(year %in% sel_yrs) %>%
+                group_by(year,tse_bracket,age,L_type) %>%
+                summarise(value=mean(value))
+              
+              df_data <- list_par$data$l_ets_plot_multi_cntr[[sel_eth]]$df_ets_plot %>%
+                mutate(
+                  tse_val = n_tse * list_par$joint$d_age,
+                  tse_bracket = cut(
+                    tse_val,
+                    breaks = tse_breaks,
+                    labels = tse_brackets,
+                    right = TRUE,
+                    include.lowest = TRUE
+                  )
+                ) %>%
+                group_by(year, tse_bracket, age) %>%
+                summarise(value = sum(value, na.rm = TRUE), type="data", .groups = "drop")
+              
+              # View(df_data)
+              
+              # CHECK
+              # l_params$data$l_ets_plot_multi_cntr$Sub_Saharan_Africa$df_ets_plot %>% 
+              #   filter(year==2006 & n_tse<=2) %>%
+              #   group_by(age) %>%
+              #   summarise(value=sum(value,na.rm = T))
+              # 
+              # View(l_res$df_all %>% filter(n_sim==1) %>%
+              #        filter(year==2006 & n_tse<=2) %>%
+              #        group_by(age) %>%
+              #        summarise(value=sum(value,na.rm = T)) )
+              
+              df_plot <- bind_rows(
+                df_tse_brackets %>%
+                  group_by(year,tse_bracket,age,n_sim) %>%
+                  summarise(value=sum(value),
+                            type="simul",.groups="drop"),
+                df_data) %>%
+                filter(year %in% sel_yrs)
+              
+              # create plot
+              p <- df_plot %>% 
+                ggplot(aes(x=age,y=value)) + # ,color=type
+                facet_grid(tse_bracket~year,scales=y_scale_val) +
+                geom_line(aes(group=n_sim),data=df_plot %>% filter(grepl("sim",type)), 
+                          linewidth=line_w_val,color="black",alpha=1/3) +
+                geom_point(data=df_plot %>% filter(grepl("data",type)), 
+                           color="red",alpha=1/2) +  
+                geom_bar(data=sim_by_type,stat="identity",
+                         aes(fill=L_type,group=1),alpha=1/3,color=NA) + #
+                # geom_text(data=df_llh,aes(x=x_pos,y=y_pos,group=1,label=round(llh)),
+                #           color="black",hjust=-0.1) +
+                labs(x="",y="case number",fill="latent type") + # color="", caption=list_singlerun$fit_par_caption,
+                scale_x_discrete(breaks=show_every_nth(n=x_n_show_discr)) +
+                scale_y_continuous(expand = expansion(0.02,0.12)) +
+                scale_fill_manual(values = c("lightgrey","blue")) +
+                theme_bw() + list_par$joint$standard_theme +
+                # ggtitle(paste0(sel_eth, ", years →, TSE ↓"))  +
+                theme(legend.position = "top")
+              
+              if (!is.na(y_axes_up_lim)) {
+                p <- p + geom_point(data=df_llh %>% mutate(y_max=y_axes_up_lim),
+                                    aes(x=x_pos,y=y_max,group=1),color=NA)
+              }
+              
+              if (save_flag) {
+                print(p)
+                filename <- paste0(output_folder,"plots/fit/tse_age_year_",
+                                   sel_eth,ifelse(grepl("fix",y_scale_val),"_yfixed",""),".pdf")
+                print(filename)
+                ggsave(filename, width=44,height=22,units="cm",device = cairo_pdf)
+              }
+              
+              print(p)
+              
+            } # end of for loop
+            
+          })
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # age/TSE distribution, color code by fast/slow latency
