@@ -20,7 +20,7 @@ source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 # l_params$joint$imm_flow_sim_start_yr
 # l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 
-output_folder <- "output/inflow_progr_immigr/mcmc/foicob_foiuk_fixed_75k/"
+output_folder <- "output/inflow_progr_immigr/mcmc/foicob_foiuk_fixed_60k_ukstartyr_2000/"
 
 # READ IN CHAINS
 
@@ -104,6 +104,9 @@ ggplot(aes(x=file,y=value)) + # , fill = file
   geom_point(data=df_start, aes(color="initial guesses"),shape=21) +
   scale_color_manual(name = "",values = c("initial guesses" = "red")) +
   geom_hline(data = df_mean,aes(yintercept=median_val),linewidth=1/2,color="blue") +
+  geom_text(data = df_mean,
+    aes(x=4,y=median_val,label = signif(median_val,2)),
+    vjust=-0.3,color="blue",size=5) +
   # geom_hline(yintercept=0,linewidth=1/2,color="grey") +
   theme_bw() +
   theme(axis.text.x=element_text(angle=90,vjust=0.5,hjust=1),
@@ -116,7 +119,7 @@ chain_tag <- ifelse(identical(unique(df_plot$file),
   unique(all_draws$file)),"","_sel_chains")
 # SAVE
 if (T) {
-ggsave(paste0(output_folder,"summ_stats",chain_tag,".pdf"),
+ggsave(paste0(output_folder,"plots/summ_stats",chain_tag,".pdf"),
        width=33,height=16,units="cm")
 }
 
@@ -157,7 +160,7 @@ ggplot() +
 p
 # SAVE
 if (T) {
-ggsave(paste0(output_folder,"traces_by_",str_vars[k_par],chain_tag,".pdf"),
+ggsave(paste0(output_folder,"plots/traces_by_",str_vars[k_par],chain_tag,".pdf"),
        width=33,height=16,units="cm")
 }
 print(p)
@@ -193,7 +196,7 @@ ggplot(aes(x=n_it_thin,y=value,group=file,color=file)) +
   theme_bw()
 
 if (T) {
-ggsave(paste0(output_folder,"all_chains_burnin",chain_tag,".pdf"),
+ggsave(paste0(output_folder,"plots/all_chains_burnin",chain_tag,".pdf"),
        width=33,height=16,units="cm")
 }
 p
@@ -209,7 +212,8 @@ df_ess <- with(list(), {
 for (n_file in 
     # filter some chains?
     setdiff(as.numeric(gsub("file","",unique(all_draws$file))),
-            1) # c(1,2)
+            NA # 1
+            ) # c(1,2)
   ) {
   for (n_last_it in c(1e3,2e3,5e3)) { # ,4e4,5e4
     counter <- counter+1
@@ -250,7 +254,7 @@ ggplot(aes(x=factor(n_sample),y=rel_size,fill=file)) + # param
   theme_bw() + theme(legend.position="top")
 # SAVE
 if (T) {
-ggsave(paste0(output_folder,"ESS_grouped_byparam.pdf"),
+ggsave(paste0(output_folder,"plots/ESS_grouped_byparam.pdf"),
        width=33,height=16,units="cm")
 }
 
@@ -301,7 +305,7 @@ chain_tag <- ifelse(
           as.character(unique(all_draws$file)) ),"","_sel_chains")
 print(p)
 if (T) {
-ggsave(paste0(output_folder,"autocorrelation",chain_tag,".pdf"),
+ggsave(paste0(output_folder,"plots/autocorrelation",chain_tag,".pdf"),
        width=33,height=16,units="cm")
 }
 })
@@ -322,11 +326,12 @@ with(list(), {
                                 sort(unique(parameter[grepl("^LLH", parameter)]))))
     ) %>%
     group_by(file) %>%
-    filter(n_it>max(n_it)-5e3) %>%
+    filter(n_it>max(n_it)-2e3) %>%
     ungroup() %>%
     filter(file %in% paste0("file",
                             setdiff(as.numeric(gsub("file","",unique(all_draws$file))),
-                                    NA))  # c(1:2,3,7:8)
+                                    NA # c(1:2,3,7:8)
+                                    ))  
     )
   
   
@@ -354,7 +359,7 @@ with(list(), {
   print(p)
   
   if (T) {
-    ggsave(paste0(output_folder,"density_plots",chain_tag,".pdf"),
+    ggsave(paste0(output_folder,"plots/density_plots",chain_tag,".pdf"),
            width=44,height=22,units="cm")
   }
 })
@@ -383,7 +388,7 @@ gelman_diagn <- with(list(
 gelman_diagn$psrf %>%
   as.data.frame() %>%
   rownames_to_column(var="param") %>%
-write_csv(file = paste0(output_folder,"gelman_diagn.csv"))
+write_csv(file = paste0(output_folder,"plots/gelman_diagn.csv"))
 
 # PLOT
 gelman_diagn$psrf %>%
@@ -400,7 +405,7 @@ ggplot(aes(x=reorder(param, `Point est.`), y = `Point est.`)) +
     title = "Gelman-Rubin Diagnostics") +
   theme_bw(base_size=14)
 if (T) {
-ggsave(paste0(output_folder,"gelman_diagn_plots.pdf"),
+ggsave(paste0(output_folder,"plots/gelman_diagn_plots.pdf"),
        width=33,height=16,units="cm")
 }
 
@@ -503,8 +508,8 @@ ggplot(aes(x=year)) +
   scale_y_continuous(limits=c(0,NA)) +
   theme_bw() + l_params$joint$standard_theme
 # SAVE 
-if (F) {
-ggsave(paste0(output_folder,"fit/all_cases.pdf"),
+if (T) {
+ggsave(paste0(output_folder,"plots/fit/all_cases.pdf"),
        width=33,height=16,units="cm")
 }
 p
@@ -584,7 +589,7 @@ local({
     scale_x_continuous()
   }
   
-ggsave(paste0(output_folder, "fit/distrib_", sel_var, "_by_year.pdf"),
+ggsave(paste0(output_folder, "plots/fit/distrib_", sel_var, "_by_year.pdf"),
          p, width = 33, height = 18, units = "cm")
   p
 })
@@ -596,7 +601,8 @@ ggsave(paste0(output_folder, "fit/distrib_", sel_var, "_by_year.pdf"),
 
 local({
   # age or TSE?
-  sel_var     <- c("n_tse","age")[1]
+  # for (sel_var in c("n_tse","age")) {
+  sel_var = c("n_tse","age")[2]
   l_ets       <- l_params$data$l_ets_plot_multi_cntr
   sel_yrs     <- unique(l_ets$India$df_ets_plot$year)
   y_scale     <- "free_y"; y_log <- F
@@ -680,7 +686,8 @@ local({
     ggsave(paste0(output_folder, "plots/fit/distrib_", sel_var, "_year_xaxis.pdf"),
            p, width = 33, height = 18, units = "cm")
   }
-  p
+  print(p)
+  # }
 })
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -817,7 +824,7 @@ with(list(list_par=l_params,
               
             } # end of for loop
             
-          })
+})
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -863,7 +870,7 @@ fcn_plot_tsince_age_Ltype(
           int_size=1/3) )
   
   if (save_flag) {
-    paste0( output_folder,"fit/",
+    paste0( output_folder,"plots/fit/",
       k_var,"_L_type.pdf",collapse="") %>% 
       ggsave(width=44,height=22,units="cm")
   }
@@ -886,7 +893,7 @@ p <- fcn_plot_cob_preval_dyn(
   save_flag=F)
 p
 if (save_flag) {
-    paste0( output_folder,"fit/",
+    paste0( output_folder,"plots/fit/",
       "prevalence.pdf",collapse="") %>% 
       ggsave(width=44,height=22,units="cm")
   }
@@ -898,10 +905,9 @@ if (save_flag) {
 # plot age and TSE distrib
 
 local({
-  sel_var     <- c("n_tse","age")[1]
-  sel_yrs     <- seq(2006,2018,2)
-  save_flag   <- T
-  caption_flag<- FALSE
+  sel_var <- c("n_tse","age")[1]
+  sel_yrs <- seq(2006,2018,2)
+  save_flag <- T; caption_flag<- F
   
   l_singlerun_params <- l_res$pars[[1]]
   l_singlerun_params$l_comp <- fcn_simul_comp_uk_foi(
@@ -1030,7 +1036,7 @@ local({
     with(
       l_singlerun_params, 
       paste0(
-        output_folder, "fit/uk_inf_noukinf_",
+        output_folder, "plots/fit/uk_inf_noukinf_",
         gsub("n_","",sel_var),
         ifelse(caption_flag,"_caption",""),
         ".pdf")
@@ -1104,7 +1110,7 @@ ggplot(aes(x=year,y=100*prop_uk_acq,group = n_tse,color=factor(n_tse))) +
   # SAVE
   if (save_flag[["plot"]]) {
     with(l_singlerun_params, 
-      paste0(output_folder,"fit/uk_acq_inf_prop_tot.pdf") ) %>%
+      paste0(output_folder,"plots/fit/uk_acq_inf_prop_tot.pdf") ) %>%
       ggsave(width=44,height=22,units="cm") 
     }
   p
@@ -1124,7 +1130,7 @@ ggplot(aes(x=year,y=100*prop_uk_acq,group = n_tse,color=factor(n_tse))) +
           prop_uk_acq=uk_acq_inf/(uk_acq_inf+uk_imp_inf),
           uk_acq_per_imp_case=uk_acq_inf/uk_imp_inf) %>%
         arrange(n_tse,year),
-      file=paste0(output_folder,"fit/uk_nonuk_case_prop_aggreg.csv")
+      file=paste0(output_folder,"plots/fit/uk_nonuk_case_prop_aggreg.csv")
       )
   }
   p
@@ -1306,7 +1312,7 @@ ggplot(aes(x=n_it,y=value,group=name,color=color_group)) +
 # + l_params$joint$standard_theme
 
 if (T) {
-ggsave(paste0(output_folder,"conv_plots/run_conv",k_file,".pdf"),
+ggsave(paste0(output_folder,"plots/conv_plots/run_conv",k_file,".pdf"),
        width=33,height=16,units="cm")
   }
 }
