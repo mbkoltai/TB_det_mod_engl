@@ -13,6 +13,7 @@
 # source("inflow_progr_immigr/functions/create_param_lists.R")
 # load(file="inflow_progr_immigr/l_params.Rdata")
 source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
+source("inflow_progr_immigr/functions/load_plot_theme.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
@@ -20,7 +21,7 @@ source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 # l_params$joint$imm_flow_sim_start_yr
 # l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 
-output_folder <- "output/inflow_progr_immigr/mcmc/foicob_foiuk_fixed_60k_ukstartyr_2000/"
+output_folder <- "output/inflow_progr_immigr/mcmc/foicob_constant_foiuk_constant_50k/"
 
 # READ IN CHAINS
 
@@ -105,8 +106,8 @@ ggplot(aes(x=file,y=value)) + # , fill = file
   scale_color_manual(name = "",values = c("initial guesses" = "red")) +
   geom_hline(data = df_mean,aes(yintercept=median_val),linewidth=1/2,color="blue") +
   geom_text(data = df_mean,
-    aes(x=4,y=median_val,label = signif(median_val,2)),
-    vjust=-0.3,color="blue",size=5) +
+    aes(x=4.5,y=median_val,label = signif(median_val,2)),
+    vjust=-0.5,color="blue",size=5) +
   # geom_hline(yintercept=0,linewidth=1/2,color="grey") +
   theme_bw() +
   theme(axis.text.x=element_text(angle=90,vjust=0.5,hjust=1),
@@ -168,7 +169,8 @@ print(p)
 } # for loop end
 }) # local end
 
-
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # show all chains from beginning
 
@@ -202,6 +204,7 @@ ggsave(paste0(output_folder,"plots/all_chains_burnin",chain_tag,".pdf"),
 p
 })
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # ESS
@@ -241,7 +244,7 @@ return(df_ess)
 )
 
 # PLOT
-df_ess %>%
+p <- df_ess %>%
 ggplot(aes(x=factor(n_sample),y=rel_size,fill=file)) + # param
   facet_wrap(~param) + # file # ,scale="free_y"
   # geom_line() + geom_point(shape=21) +
@@ -254,10 +257,10 @@ ggplot(aes(x=factor(n_sample),y=rel_size,fill=file)) + # param
   theme_bw() + theme(legend.position="top")
 # SAVE
 if (T) {
-ggsave(paste0(output_folder,"plots/ESS_grouped_byparam.pdf"),
+ggsave(plot = p, paste0(output_folder,"plots/ESS_grouped_byparam.pdf"),
        width=33,height=16,units="cm")
 }
-
+print(p)
 })
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -317,9 +320,14 @@ ggsave(paste0(output_folder,"plots/autocorrelation",chain_tag,".pdf"),
 
 with(list(), {
   
+  load( list.files(output_folder,pattern=".Rdata",full.names=T)[1] )
+  # source("inflow_progr_immigr/functions/load_plot_theme.R")
+  # paste0(output_folder,list.files(output_folder,pattern=".Rdata")[1])
+  
   df_plot <- all_draws %>%
-    filter(!grepl("sum|post|prior",parameter)) %>%
+    filter(!grepl("sum|prior",parameter)) %>% # post|
     mutate(parameter=fcn_shorten_geogr_names(parameter),
+           parameter=ifelse(grepl("post",parameter),"LLH_post",parameter),  
            parameter = factor(parameter, 
                               levels = c(
                                 sort(setdiff(unique(parameter), parameter[grepl("^LLH", parameter)])),
@@ -479,13 +487,13 @@ l_res$df_all <- lapply(1:length(l_res$list_results), \(n_l)
 
 with(list(y_fixed=F,
   l_data=l_params$data$l_ets_plot_multi_cntr  ), {
-  
-    data_yrs=unique(l_data$India$df_ets_plot$year)
-    
+  data_yrs <- unique(l_data$India$df_ets_plot$year)
 df_plot <- l_res$df_all %>%
-  filter(year %in% data_yrs ) %>%
+  filter(year %in% 2006:2018) %>%
   group_by(n_sim,year,eth) %>%
-  summarise(value=sum(value))
+  summarise(value=sum(value),LLH=unique(LLH)) %>% 
+  group_by(eth) %>%
+  mutate(LLH=mean(LLH))
 # data
 df_data <- imap(l_data, 
   ~ .x$df_ets_plot %>% mutate(eth=.y) ) %>% 
@@ -494,16 +502,22 @@ df_data <- imap(l_data,
   summarise(value=sum(value,na.rm=T)) %>%
   rename(data=value)
 
+df_llh <- df_plot %>% group_by(eth,LLH) %>% 
+      summarise(LLH=unique(LLH),value=max(value))
+
+source("inflow_progr_immigr/functions/load_plot_theme.R")
+
 p <- df_plot %>% # left_join end
 ggplot(aes(x=year)) + 
   facet_wrap(~eth,scale=ifelse(y_fixed,"fixed","free_y")) + 
   geom_line(aes(y=value,group=n_sim),alpha=1/4) +
-  geom_point(data = df_data,
-      aes(y=data),color="red",alpha=1/2,size=3) + 
+  geom_point(data = df_data,aes(y=data),color="red",alpha=1/2,size=3) + 
   # geom_line(data = df_data, aes(y=data),
   #   color="red",linewidth=1/2,alpha=1/2,linetype="dashed") + 
+  geom_text(data=df_llh, 
+    aes(label=paste0("LLH=",round(LLH)),y=1.1*value),x=2006.5) +
   xlab("") + ylab("case number") +
-  # ggtitle(label=title_str, subtitle=subtitle_str) +
+  ggtitle(label=paste0("LLH=",round(sum(unique(df_llh$LLH))))) +
   scale_x_continuous(breaks=seq.default(min(data_yrs),max(data_yrs),2)) +
   scale_y_continuous(limits=c(0,NA)) +
   theme_bw() + l_params$joint$standard_theme
@@ -521,12 +535,14 @@ p
 
 local({
   # age or TSE?
-  sel_var     <- c("n_tse","age")[1]
+  
   l_ets       <- l_params$data$l_ets_plot_multi_cntr
   sel_yrs     <- unique(l_ets$India$df_ets_plot$year)
   y_scale     <- "free_y"; y_log <- FALSE
   filter_yrs  <- 2
   plot_pars   <- list(alpha = 1/3, size = 1.5)
+  
+  for (sel_var in c("n_tse","age")) {
   
   df_plot <- l_res$df_all %>% 
     filter(year %in% sel_yrs, year %% filter_yrs == 0) %>%
@@ -591,7 +607,8 @@ local({
   
 ggsave(paste0(output_folder, "plots/fit/distrib_", sel_var, "_by_year.pdf"),
          p, width = 33, height = 18, units = "cm")
-  p
+  print(p)
+  }
 })
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -601,14 +618,14 @@ ggsave(paste0(output_folder, "plots/fit/distrib_", sel_var, "_by_year.pdf"),
 
 local({
   # age or TSE?
-  # for (sel_var in c("n_tse","age")) {
-  sel_var = c("n_tse","age")[2]
   l_ets       <- l_params$data$l_ets_plot_multi_cntr
   sel_yrs     <- unique(l_ets$India$df_ets_plot$year)
   y_scale     <- "free_y"; y_log <- F
   SAVE_flag <- c(T,F)[1]
   tse_show_max <- 9
   plot_pars   <- list(alpha = 1/3, size = 1.5)
+  
+  for (sel_var in c("n_tse","age")[1]) {
   
   df_plot <- l_res$df_all %>% 
     filter(year %in% sel_yrs) %>% # , year %% filter_yrs == 0
@@ -656,7 +673,7 @@ local({
     mutate(eth = fcn_shorten_geogr_names(eth)) %>%
     group_by(year, !!sym(sel_var), eth) %>% 
     summarise(data = sum(data, na.rm = T),.groups = "drop") %>% 
-    filter(!!sym(sel_var)<=tse_show_max) %>%
+    filter(as.numeric(!!sym(sel_var))<=tse_show_max) %>%
     mutate(sel_var_lab=paste0("[", 2*(!!sym(sel_var) - 1),",",
                               2*!!sym(sel_var), ")"),
            sel_var_lab=factor(sel_var_lab,levels=unique(sel_var_lab)) 
@@ -687,7 +704,7 @@ local({
            p, width = 33, height = 18, units = "cm")
   }
   print(p)
-  # }
+  }
 })
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -765,20 +782,7 @@ with(list(list_par=l_params,
                 ) %>%
                 group_by(year, tse_bracket, age) %>%
                 summarise(value = sum(value, na.rm = TRUE), type="data", .groups = "drop")
-              
-              # View(df_data)
-              
-              # CHECK
-              # l_params$data$l_ets_plot_multi_cntr$Sub_Saharan_Africa$df_ets_plot %>% 
-              #   filter(year==2006 & n_tse<=2) %>%
-              #   group_by(age) %>%
-              #   summarise(value=sum(value,na.rm = T))
-              # 
-              # View(l_res$df_all %>% filter(n_sim==1) %>%
-              #        filter(year==2006 & n_tse<=2) %>%
-              #        group_by(age) %>%
-              #        summarise(value=sum(value,na.rm = T)) )
-              
+
               df_plot <- bind_rows(
                 df_tse_brackets %>%
                   group_by(year,tse_bracket,age,n_sim) %>%
@@ -799,7 +803,8 @@ with(list(list_par=l_params,
                          aes(fill=L_type,group=1),alpha=1/3,color=NA) + #
                 # geom_text(data=df_llh,aes(x=x_pos,y=y_pos,group=1,label=round(llh)),
                 #           color="black",hjust=-0.1) +
-                labs(x="",y="case number",fill="latent type") + # color="", caption=list_singlerun$fit_par_caption,
+                labs(x="",y="case number",fill="latent type") + 
+                # color="", caption=list_singlerun$fit_par_caption,
                 scale_x_discrete(breaks=show_every_nth(n=x_n_show_discr)) +
                 scale_y_continuous(expand = expansion(0.02,0.12)) +
                 scale_fill_manual(values = c("lightgrey","blue")) +
@@ -831,7 +836,9 @@ with(list(list_par=l_params,
 # age/TSE distribution, color code by fast/slow latency
 
 local({
- k_var=c("age","n_tse")[1]; save_flag=T
+  
+save_flag=T
+for (k_var in c("age","n_tse")) {
 
 l_singlerun_params <- l_res$pars[[1]]
 l_singlerun_params$fit_par_caption <- gsub(",nonlin","\nnonlin",
@@ -874,7 +881,7 @@ fcn_plot_tsince_age_Ltype(
       k_var,"_L_type.pdf",collapse="") %>% 
       ggsave(width=44,height=22,units="cm")
   }
-
+}
 })
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###

@@ -93,6 +93,11 @@ fixed_par_names <- setdiff(
         )
 print("fixed_par_names:"); print(paste0(fixed_par_names,collapse=" | "))
 
+# is there an exponential decay model for FoI CoB?
+if (any(grepl("foi_cob_exp_decay",names(command_arg_vals)))) {
+  l_params$joint$foi_cob_exp_decay <- (command_arg_vals[["foi_cob_exp_decay"]]==1)
+}
+
 # print("command_arg_vals:"); 
 command_arg_vals_filt <- command_arg_vals[
               grep("truthval|uplim",names(command_arg_vals),value=T,invert=T)]

@@ -1346,20 +1346,28 @@ fcn_single_run_joint_alg_dde_model <- function(sel_eth,
     vect_Ls_progr=rep(fit_params$sigma_S_vals,
             with(joint_pars,(sim_end_yr-imm_flow_sim_start_yr)/d_age) ),
     k_recov=fit_params$k_recov,
-    k_recov_uk_scale=ifelse(is.null(fit_params$k_recov_uk_scale),1,fit_params$k_recov_uk_scale),
+    k_recov_uk_scale=ifelse(is.null(fit_params$k_recov_uk_scale),
+                        1,fit_params$k_recov_uk_scale),
     k_TB_death=fit_params$k_TB_death,
     # country-SPECIFIC fitting params
     # FOI levels cntr_spec
     foi_cob=fit_params$foi_cob[[sel_eth]], # vect_foi=l_vect_foi,
     foi_uk=fit_params$foi_uk[[sel_eth]],
     # FOI trend
-    # foi exp decay in CoBs
+    # foi exp decay OR prevalence reduction in CoBs
+    # is there a trend
     foi_cob_trend_truthval=ifelse(is.null(joint_pars$foi_cob_trend_truthval),
-      F,is.numeric(fit_params$cob_trend_coeff[[sel_eth]])),
-    # joint_pars$foi_cob_trend_truthval
-    # shld the value be changing after reaching 1 or not?
+                F,is.numeric(fit_params$cob_trend_coeff[[sel_eth]])),
+    # is it imposed by exponential decay of FoI in CoB
+    foi_cob_exp_decay=joint_pars$foi_cob_exp_decay,
+    # if exponential decay, when shld it start?
+    foi_cob_trend_yr=joint_pars$fixed_param_vals$cob_trend_yr[[sel_eth]],
+    # if it's direct reduction of prevalence, 
+    #   shld the value be changing after reaching 1 or not?
     cob_foi_preentr_vals=list_cntr_spec_pars[[sel_eth]]$pre_entry_scr_ind$r_screen_imm_norm_cutoff,
     cob_foi_preentr_yrs=list_cntr_spec_pars[[sel_eth]]$pre_entry_scr_ind$year,
+    # this is the scaling factor for reduction of prevalence 
+    #   or the coefficient of exponential decay
     cob_foi_scale_fact=fit_params$cob_trend_coeff[[sel_eth]],
     # foi_cob_exp_yr=fit_params$cob_trend_yr[[sel_eth]],
     # foi exp decay in UK
@@ -1570,6 +1578,19 @@ run_joint_alg_dde_model <- function(l_pop_params,
       # print(round(dde_sol[1,]/1e6,3))
       
       for (t_k in 2:nrow(dde_sol) ) {
+      
+        # exponential decay of FoI in CoB  
+        if (foi_cob_exp_decay) {
+        # print("cob foi trend!")
+        t_yr <- as.numeric(imm_flow_sim_start_yr+t_k*t_step_CoB)
+	      if (t_yr<foi_cob_trend_yr) {
+            foi_coeff_cob <- 1 } else {
+     # print("cob foi falling"); print(t_yr)
+      foi_coeff_cob <- exp(-cob_foi_scale_fact*(t_yr-foi_cob_trend_yr) )
+          }
+        } else {
+            foi_coeff_cob <- 1
+      }
         
         deriv_dde <- as.numeric(dde_seir_CoB(
               nonlin_mod_flag=nonlin_flag$CoB,
@@ -1578,7 +1599,7 @@ run_joint_alg_dde_model <- function(l_pop_params,
               parms = list(
               n_age=n_age, 
               d_age=d_age,
-              foi_cob=foi_cob, # foi_coeff
+              foi_cob=foi_cob*foi_coeff_cob,
               vect_infness=vect_infness,
               # fitting
               p_F=p_F, 
@@ -1593,7 +1614,7 @@ run_joint_alg_dde_model <- function(l_pop_params,
         
         dde_sol[t_k,] <- as.numeric(dde_sol[t_k-1,] + t_step_CoB*deriv_dde)
       }
-      
+      # fill in matrix
       CoB_dyn_sol <- dde_sol[seq.default(1,nrow(dde_sol),1/t_step_CoB),]
       } else {
         ode_sol <- ode(
@@ -1643,6 +1664,9 @@ run_joint_alg_dde_model <- function(l_pop_params,
     
     # pre-entry screening filtering out fast latent cases
     if (foi_cob_trend_truthval) {
+      # it's either this direct prevalence reduction OR exp decay of FoI, 
+      # shld not be both 
+      if (!foi_cob_exp_decay) {
         start_screen_yr <- min(cob_foi_preentr_yrs)-agestr_data_start_yr+1
         screen_yr_range <- start_screen_yr:nrow(Lf_preval)
         preentr_prop_red_prev <- cob_foi_preentr_vals
@@ -1664,6 +1688,7 @@ run_joint_alg_dde_model <- function(l_pop_params,
     Lf_preval[screen_yr_range,] <- Lf_preval[screen_yr_range,]*scale_vector
     CoB_dyn_sol[screen_yr_range,2*n_age+(1:n_age)] <- 
       CoB_dyn_sol[screen_yr_range,2*n_age+(1:n_age)]*scale_vector
+    }
     }
     
     # I (no I inflow) # I_preval = CoB_dyn_sol[,3*n_age+(1:n_age)]/m_cob_pop_age_struct
