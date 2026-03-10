@@ -1543,8 +1543,10 @@ run_joint_alg_dde_model <- function(l_pop_params,
                                  function(x) stat_pop_init*init_guess_exp[[x]]) )
     # print((init_guess_exp))
     
-    # this is the solution for stationary pop struct; we need to apply it as %s to 1975 age structure
-    # rounding values bc some solutions can contain v small negative values (-10e-10 etc, so effectively 0s)
+    # this is the solution for stationary pop struct; 
+    # we need to apply it as %s to 1975 age structure
+    # rounding values bc some solutions can contain v small negative values 
+    # (-10e-10 etc, so effectively 0s)
     alg_sol <- as.numeric(round( nleqslv(x=init_guess, 
                     fn=solve_algebr_CoB, jac=NULL, l_alg_sol)$x))
     
@@ -1579,14 +1581,22 @@ run_joint_alg_dde_model <- function(l_pop_params,
       
       for (t_k in 2:nrow(dde_sol) ) {
       
+        t_yr <- as.numeric(agestr_data_start_yr+t_k*t_step_CoB)
+        
         # exponential decay of FoI in CoB  
         if (foi_cob_exp_decay) {
         # print("cob foi trend!")
-        t_yr <- as.numeric(imm_flow_sim_start_yr+t_k*t_step_CoB)
+        
 	      if (t_yr<foi_cob_trend_yr) {
-            foi_coeff_cob <- 1 } else {
-     # print("cob foi falling"); print(t_yr)
-      foi_coeff_cob <- exp(-cob_foi_scale_fact*(t_yr-foi_cob_trend_yr) )
+            foi_coeff_cob <- 1 
+            } else {
+        
+        # print(paste0("cob foi falling, t_yr:",t_yr))
+        # print(paste0("eth_name:",eth_name))
+        # print(paste0("foi_cob_trend_yr:",foi_cob_trend_yr))
+        
+          foi_coeff_cob <- exp(-cob_foi_scale_fact*(t_yr-foi_cob_trend_yr) )
+        # print(paste0("foi_coeff_cob=",round(foi_coeff_cob,2)))
           }
         } else {
             foi_coeff_cob <- 1
@@ -1663,10 +1673,10 @@ run_joint_alg_dde_model <- function(l_pop_params,
     Lf_preval <- CoB_dyn_sol[,2*n_age+(1:n_age)]/m_cob_pop_age_struct
     
     # pre-entry screening filtering out fast latent cases
-    if (foi_cob_trend_truthval) {
+    if (foi_cob_trend_truthval & !foi_cob_exp_decay) {
       # it's either this direct prevalence reduction OR exp decay of FoI, 
       # shld not be both 
-      if (!foi_cob_exp_decay) {
+
         start_screen_yr <- min(cob_foi_preentr_yrs)-agestr_data_start_yr+1
         screen_yr_range <- start_screen_yr:nrow(Lf_preval)
         preentr_prop_red_prev <- cob_foi_preentr_vals
@@ -1683,12 +1693,11 @@ run_joint_alg_dde_model <- function(l_pop_params,
     scale_vector <- 1 - cob_foi_scale_fact*preentr_prop_red_prev
     # print(scale_vector); print("\n###")
     # exp(-cob_foi_scale_fact*(1:(sim_end_yr-foi_cob_exp_yr+1)) )
-    # cob_foi_scale_fact
    
     Lf_preval[screen_yr_range,] <- Lf_preval[screen_yr_range,]*scale_vector
     CoB_dyn_sol[screen_yr_range,2*n_age+(1:n_age)] <- 
       CoB_dyn_sol[screen_yr_range,2*n_age+(1:n_age)]*scale_vector
-    }
+
     }
     
     # I (no I inflow) # I_preval = CoB_dyn_sol[,3*n_age+(1:n_age)]/m_cob_pop_age_struct

@@ -21,7 +21,7 @@ source("inflow_progr_immigr/functions/load_plot_theme.R")
 # l_params$joint$imm_flow_sim_start_yr
 # l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 
-output_folder <- "output/inflow_progr_immigr/mcmc/foicob_constant_foiuk_constant_50k/"
+output_folder <- "output/inflow_progr_immigr/mcmc/foicob_foiuk_fixed_expdecay_50k/"
 
 # READ IN CHAINS
 
@@ -128,7 +128,7 @@ ggsave(paste0(output_folder,"plots/summ_stats",chain_tag,".pdf"),
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# traces
+# traces (Caterpillar plots)
 
 # ranges
 # t(lapply(paste0("file",1:length(unique(all_draws$file))  ), \(x) 
@@ -137,7 +137,7 @@ ggsave(paste0(output_folder,"plots/summ_stats",chain_tag,".pdf"),
 local({
 for (k_par in 2:2) {
   str_vars <- c("file","parameter")
-  n_it_last=3e3
+  n_it_last=2e3
 df_plot <- all_draws %>%
   group_by(file) %>%
   mutate(n_it_rel=1+n_it-min(n_it)) %>%
@@ -265,7 +265,7 @@ print(p)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# check autocorrelation
+# autocorrelation
 
 local({
 df_plot <- lapply(
@@ -320,8 +320,8 @@ ggsave(paste0(output_folder,"plots/autocorrelation",chain_tag,".pdf"),
 
 with(list(), {
   
-  load( list.files(output_folder,pattern=".Rdata",full.names=T)[1] )
-  # source("inflow_progr_immigr/functions/load_plot_theme.R")
+  # load( list.files(output_folder,pattern=".Rdata",full.names=T)[1] )
+  source("inflow_progr_immigr/functions/load_plot_theme.R")
   # paste0(output_folder,list.files(output_folder,pattern=".Rdata")[1])
   
   df_plot <- all_draws %>%
@@ -409,7 +409,7 @@ ggplot(aes(x=reorder(param, `Point est.`), y = `Point est.`)) +
   geom_hline(yintercept=1) +  # 
   coord_flip() +
   scale_y_continuous(limits = c(0.999, NA)) + # 1.01  # zoom in on relevant R̂ range
-  labs(x = "Parameter",y = expression(Gelman-Rubin~hat(R)),
+  labs(x="Parameter",y=expression(Gelman-Rubin~hat(R)),
     title = "Gelman-Rubin Diagnostics") +
   theme_bw(base_size=14)
 if (T) {
