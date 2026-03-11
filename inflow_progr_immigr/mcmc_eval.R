@@ -21,7 +21,8 @@ source("inflow_progr_immigr/functions/load_plot_theme.R")
 # l_params$joint$imm_flow_sim_start_yr
 # l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 
-output_folder <- "output/inflow_progr_immigr/mcmc/foicob_foiuk_fixed_expdecay_50k/"
+output_folder <- paste0("output/inflow_progr_immigr/mcmc/",
+                 "foi_red_exp_decay/foicob_foiuk_fixed_expdecay_startyr2005/")
 
 # READ IN CHAINS
 
@@ -330,7 +331,8 @@ with(list(), {
            parameter=ifelse(grepl("post",parameter),"LLH_post",parameter),  
            parameter = factor(parameter, 
                               levels = c(
-                                sort(setdiff(unique(parameter), parameter[grepl("^LLH", parameter)])),
+                                sort(setdiff(unique(parameter),
+                                  parameter[grepl("^LLH", parameter)])),
                                 sort(unique(parameter[grepl("^LLH", parameter)]))))
     ) %>%
     group_by(file) %>%
@@ -421,6 +423,7 @@ ggsave(paste0(output_folder,"plots/gelman_diagn_plots.pdf"),
 # ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
 # create plots from MCMC chains
 
+# we load one chain to have settings for plots
 load( list.files(output_folder,pattern=".Rdata",full.names=T)[1] )
 
 # sample from multiple chains
@@ -433,7 +436,10 @@ l_res$pars <- with(
         NA # paste0("file",c(1,3,6)) 
         ) 
     ), {
-    df_mcmc=all_draws %>%
+    # sample size
+    n_sample=30
+    # load
+      df_mcmc <- all_draws %>%
       filter(file %in% sel_chains) %>%
        pivot_wider(names_from=parameter,values_from=value) %>%
        group_by(file) %>%
@@ -441,14 +447,14 @@ l_res$pars <- with(
        rename(n_it_hist=n_it) %>%
        mutate(n_it=as.numeric(row_number())) %>% 
        relocate(n_it,.before = n_it_hist) %>%
-       slice_sample(n=20) %>% ungroup()
+       slice_sample(n=n_sample) %>% ungroup()
        
 common_pars <- intersect(colnames(df_mcmc),
                             colnames(l_mcmc$df_mcmc_params))
 df_mcmc <- df_mcmc %>%
            select(all_of(common_pars))
          
-lapply(1:20, \(x)
+lapply(1:n_sample, \(x)
   fcn_assign_single_paramvect_from_mcmc(
   datafr_mcmc = df_mcmc,
   list_par=l_params,
@@ -467,7 +473,7 @@ l_res$list_results <- lapply(1:length(l_res$pars), \(x) {
     list_data=l_params$data, # l_ets_truncated,
     flag_reshape=T,
     LLH_age_struct=list(calc=F,LLH=F))
-  print(x);
+  print(paste0(x,"/",length(l_res$pars)));
   return(out)
   }
 )
@@ -480,6 +486,8 @@ l_res$df_all <- lapply(1:length(l_res$list_results), \(n_l)
   bind_rows() ) %>% 
   bind_rows() %>%
   ungroup()
+
+l_res$list_results=NULL
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
