@@ -48,7 +48,10 @@ clean_name=${clean_name#param_list_}
 clean_name=${clean_name%.csv}
 
 LOG_FILE="$LOG_DIR/${clean_name}_${PBS_ARRAY_INDEX}_$(date +%Y%m%d_%H%M%S).log"
+OUT_FILE_NAME="$LOG_DIR/${clean_name}_${PBS_ARRAY_INDEX}_$(date +%Y%m%d_%H%M%S)"
 echo "Logging to: $LOG_FILE"
+
+echo "OUT_FILE_NAME='$OUT_FILE_NAME'"
 
 # --- PRINT job launches ---
 echo "[$(date +%Y-%m-%d_%H:%M:%S)] Job $PBS_ARRAY_INDEX starting on $(hostname)" | tee "$LOG_FILE"
@@ -57,6 +60,7 @@ echo "[$(date +%Y-%m-%d_%H:%M:%S)] Job $PBS_ARRAY_INDEX starting on $(hostname)"
 stdbuf -oL -eL Rscript --vanilla "$R_SCRIPT" \
   mcmc_type=1 \
   cov_matr_preload=0 \
+  out_file_name="$OUT_FILE_NAME" \
   $params \
   slowprogr_baseval=1e-4 \
   k_recov=0.5 \

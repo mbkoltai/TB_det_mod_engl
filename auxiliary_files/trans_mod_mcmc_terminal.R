@@ -11,9 +11,11 @@ options(dplyr.summarise.inform=F)
 ### ### ### ### ### ### ### ### ### ### ### ### 
 
 # print arguments
+# print("raw args: "); print(commandArgs(trailingOnly=TRUE))
 command_arg_vals <- parse_args(commandArgs(trailingOnly=TRUE))
-print("command_arg_vals names:"); print(names(command_arg_vals))
-print("# values:"); print(paste0(command_arg_vals,collapse=" | "))
+print("command_arg_vals:") # ; print(names(command_arg_vals))
+# print("# values:"); print(paste0(command_arg_vals,collapse=" | "))
+cat(paste(names(command_arg_vals), command_arg_vals, sep="=", collapse="\n"), "\n")
 
 # list of settings
 l_set <- list()
@@ -405,14 +407,22 @@ cat("END OF CALCULATION:", format(end_time, "%Y/%m/%d %H:%M"), "\n\n")
 
 if (T) {
   
+  # l_mcmc$folder_path,
+  #          fcn_appendto_l_mcmc_loop(
+  #            list_mcmc_loop=l_mcmc, 
+  #            list_pars=l_params)$param_subfolder
+  
+  # print("command_arg_vals:")
+  # print(command_arg_vals)
+  
   l_set$mcmc_filename <- gsub(",","_",
-    paste0(l_mcmc$folder_path,
-           fcn_appendto_l_mcmc_loop(
-             list_mcmc_loop=l_mcmc, 
-             list_pars=l_params)$param_subfolder,
-      "_",format(Sys.time(), "%Y%m%d_%H%M%S"),
+    paste0(
+      "output/inflow_progr_immigr/mcmc/",
+      command_arg_vals[["out_file_name"]],
+      "_end",format(Sys.time(), "%H%M%S"),
       "_nit_", nrow(l_mcmc$df_mcmc),
-      ".Rdata") )
+      ".Rdata")
+    )
 
   print("filename:"); print(l_set$mcmc_filename)
 
