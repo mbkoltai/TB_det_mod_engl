@@ -434,8 +434,18 @@ if (T) {
   print( Filter(function(x) { (is.numeric(x) | is.character(x) | is.logical(x)) && 
       (is.null(dim(x)) || length(dim(x)) == 1) }, l_params$joint) )
   message(l_set$mcmc_filename)
+  
   # save all objects
-  save(list = c("l_params","l_mcmc"), file = l_set$mcmc_filename )
+  # Extract the directory from the filename
+  dir_path <- dirname(l_set$mcmc_filename)
+  
+  # Create the directory if it doesn't exist
+  if (!dir.exists(dir_path)) {
+    dir.create(dir_path, recursive = TRUE)
+  }
+  
+  # Now save your objects
+  save(list = c("l_params", "l_mcmc"), file = l_set$mcmc_filename)
 }
 
 } # IF gate
