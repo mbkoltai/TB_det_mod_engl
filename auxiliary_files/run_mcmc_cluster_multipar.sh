@@ -48,7 +48,7 @@ clean_name=${clean_name#param_list_}
 clean_name=${clean_name%.csv}
 
 LOG_FILE="$LOG_DIR/${clean_name}_${PBS_ARRAY_INDEX}_$(date +%Y%m%d_%H%M%S).log"
-OUT_FILE_NAME="$LOG_DIR/${clean_name}_${PBS_ARRAY_INDEX}_$(date +%Y%m%d_%H%M%S)"
+OUT_FILE_NAME="${clean_name}_${PBS_ARRAY_INDEX}_$(date +%Y%m%d_%H%M%S)"
 echo "Logging to: $LOG_FILE"
 
 echo "OUT_FILE_NAME='$OUT_FILE_NAME'"

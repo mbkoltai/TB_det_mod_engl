@@ -11,8 +11,12 @@ options(dplyr.summarise.inform=F)
 ### ### ### ### ### ### ### ### ### ### ### ### 
 
 # print arguments
-# print("raw args: "); print(commandArgs(trailingOnly=TRUE))
-command_arg_vals <- parse_args(commandArgs(trailingOnly=TRUE))
+# print("raw args: "); print(commandArgs(trailingOnly=T))
+command_arg_vals <- parse_args(commandArgs(trailingOnly=T))
+
+# file path for Rdata file
+print(paste0("file path: ",command_arg_vals[["out_file_name"]]))
+
 print("command_arg_vals:") # ; print(names(command_arg_vals))
 # print("# values:"); print(paste0(command_arg_vals,collapse=" | "))
 cat(paste(names(command_arg_vals), command_arg_vals, sep="=", collapse="\n"), "\n")
