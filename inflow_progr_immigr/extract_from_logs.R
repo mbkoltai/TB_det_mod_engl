@@ -1,20 +1,20 @@
 # Folder containing yourlog files
-output_folder <- "output/inflow_progr_immigr/mcmc/red_by_foi_exp_decay/foiuk_fixed_expdecay/"
+output_folder <- "output/inflow_progr_immigr/mcmc/red_by_foi_exp_decay/foicob_foiuk_fixed_expdecay/"
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # Combine all logs into one data frame
 all_draws <- with(
-  list(files=list.files(output_folder,pattern="\\.log$", full.names=T)),
-  map2_dfr(files, seq_along(files),
-           extract_mcmc_rows_from_logfile) 
-  )
+  list(files = list.files(output_folder, pattern="\\.log$", full.names = TRUE)),
+  map2_dfr(files, seq_along(files), function(file, file_index) {
+    message("Processing file: ", basename(file))
+    extract_mcmc_rows_from_logfile(file, file_index)
+  })
+)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # plot boxplot
 
-with(list(
-  n_last = 100
-), {
+with(list(n_last = 200), {
   
   # Make 'file' factor from file_index for plotting
   all_draws <- all_draws %>% mutate(file = factor(file_index),
@@ -70,7 +70,8 @@ with(list(
   print(p)
   
   # Save
-  chain_tag <- ifelse(identical(unique(df_plot$file), unique(all_draws$file)), "", "_sel_chains")
+  chain_tag <- ifelse(identical(unique(df_plot$file),
+                                unique(all_draws$file)),"","_sel_chains")
   ggsave(paste0(output_folder, "plots/summ_stats", chain_tag, ".pdf"),
          width=33, height=16, units="cm")
 })
