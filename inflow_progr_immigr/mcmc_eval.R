@@ -22,7 +22,8 @@ source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 # l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 
 output_folder <- paste0("output/inflow_progr_immigr/mcmc/",
-                 "red_foi_exp_decay/foiuk_fixed_expdecay_startyr2005_100k/")
+                 "red_foi_exp_decay/",
+                 "foicob_fixed_expdecay_startyr2005_150k/")
 
 # READ IN CHAINS
 
@@ -63,7 +64,6 @@ all_draws %>%
   mutate(across(where(is.numeric),
     ~if_else(grepl("LLH",parameter),round(.x),signif(.x,3)))) %>%
 write_csv(file = paste0(output_folder,"param_summ.csv"))
-
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -132,8 +132,10 @@ ggsave(paste0(output_folder,"plots/summ_stats",chain_tag,".pdf"),
 # traces (Caterpillar plots)
 
 # ranges
-# t(lapply(paste0("file",1:length(unique(all_draws$file))  ), \(x) 
-#    range((all_draws %>% filter(file %in% x))$n_it) ) %>% bind_cols())
+if (F) {
+ t(lapply(paste0("file",1:length(unique(all_draws$file))  ), \(x) 
+    range((all_draws %>% filter(file %in% x))$n_it) ) %>% bind_cols())
+}
 
 local({
 for (k_par in 2:2) {
@@ -145,7 +147,7 @@ df_plot <- all_draws %>%
   filter(n_it_rel>max(n_it_rel)-n_it_last & 
       !grepl("post|LLH",parameter)) %>%
   # REMOVE SOME CHAINS
-  # filter(!file %in% paste0("file",c(1))) %>%
+  # filter(!file %in% paste0("file",c(3,7,8))) %>%
   mutate(n_it_rel=n_it_rel-min(n_it_rel))
 chain_tag <- ifelse(identical(unique(df_plot$file),
   unique(all_draws$file)),"","_sel_chains")
@@ -169,6 +171,65 @@ print(p)
 # rm(p,k_par,str_vars,n_it_last,chain_tag)
 } # for loop end
 }) # local end
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# plot distributions (density)
+
+# load( list.files(output_folder,pattern=".Rdata",full.names=T)[1] )
+# source("inflow_progr_immigr/functions/load_plot_theme.R")
+
+with(list(), {
+  df_plot <- all_draws %>%
+    filter(!grepl("sum|prior",parameter)) %>% # post|
+    mutate(parameter=fcn_shorten_geogr_names(parameter),
+           parameter=ifelse(grepl("post",parameter),"LLH_post",parameter),  
+           parameter = factor(parameter, 
+                              levels = c(
+                                sort(setdiff(unique(parameter),
+                                  parameter[grepl("^LLH", parameter)])),
+                                sort(unique(parameter[grepl("^LLH", parameter)]))))
+    ) %>%
+    group_by(file) %>%
+    filter(n_it>max(n_it)-2e3) %>%
+    ungroup() %>%
+    filter(file %in% paste0("file",
+                            setdiff(as.numeric(gsub("file","",unique(all_draws$file))),
+                                    NA # c(3,7,8) # 
+                                    ))  
+    )
+  
+  
+  chain_tag <- ifelse(
+    identical(unique(df_plot$file),
+              unique(all_draws$file)),"","_sel_chains")
+  chain_tag <- paste0(chain_tag,
+                      ifelse(any(grepl("LLH",unique(df_plot$parameter))),"_with_LLH","")
+  )
+  
+  df_means <- df_plot %>%
+    group_by(parameter, file) %>%
+    summarise(mean_value = mean(value),.groups = "drop")
+  
+  p <- df_plot %>%
+    ggplot(aes(x=value,color=factor(file),group=file)) +
+    facet_wrap(~parameter,scales="free") +
+    geom_density() +
+    geom_vline(data=df_means,
+               aes(xintercept = mean_value, color = factor(file), group = file),
+               linewidth = 1/2) + # linetype = "dashed",
+    xlab("") + labs(color="Chain") + 
+    theme_bw() + l_params$joint$standard_theme +
+    theme(axis.text.x=element_text(angle=0)) # legend.position="none",
+  print(p)
+  
+  if (T) {
+    ggsave(paste0(output_folder,"plots/density_plots",chain_tag,".pdf"),
+           width=44,height=22,units="cm")
+  }
+})
+
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -272,8 +333,8 @@ local({
 df_plot <- lapply(
   # remove some chain?
   setdiff(unique(all_draws$file),
-          NA # paste0("file",1) # 
-    ), # c(1,3)
+          NA # paste0("file",c(3,7,8)) # 
+    ), # 
   # unique(all_draws$file),
   \(n_file)
   acf(as.mcmc(
@@ -314,68 +375,12 @@ ggsave(paste0(output_folder,"plots/autocorrelation",chain_tag,".pdf"),
 }
 })
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# plot distributions (density)
-
-# load( list.files(output_folder,pattern=".Rdata",full.names=T)[1] )
-  # source("inflow_progr_immigr/functions/load_plot_theme.R")
-
-with(list(), {
-  df_plot <- all_draws %>%
-    filter(!grepl("sum|prior",parameter)) %>% # post|
-    mutate(parameter=fcn_shorten_geogr_names(parameter),
-           parameter=ifelse(grepl("post",parameter),"LLH_post",parameter),  
-           parameter = factor(parameter, 
-                              levels = c(
-                                sort(setdiff(unique(parameter),
-                                  parameter[grepl("^LLH", parameter)])),
-                                sort(unique(parameter[grepl("^LLH", parameter)]))))
-    ) %>%
-    group_by(file) %>%
-    filter(n_it>max(n_it)-2e3) %>%
-    ungroup() %>%
-    filter(file %in% paste0("file",
-                            setdiff(as.numeric(gsub("file","",unique(all_draws$file))),
-                                    NA # c(1:2,3,7:8)
-                                    ))  
-    )
-  
-  
-  chain_tag <- ifelse(
-    identical(unique(df_plot$file),
-              unique(all_draws$file)),"","_sel_chains")
-  chain_tag <- paste0(chain_tag,
-                      ifelse(any(grepl("LLH",unique(df_plot$parameter))),"_with_LLH","")
-  )
-  
-  df_means <- df_plot %>%
-    group_by(parameter, file) %>%
-    summarise(mean_value = mean(value),.groups = "drop")
-  
-  p <- df_plot %>%
-    ggplot(aes(x=value,color=factor(file),group=file)) +
-    facet_wrap(~parameter,scales="free") +
-    geom_density() +
-    geom_vline(data=df_means,
-               aes(xintercept = mean_value, color = factor(file), group = file),
-               linewidth = 1/2) + # linetype = "dashed",
-    xlab("") + labs(color="Chain") + 
-    theme_bw() + l_params$joint$standard_theme +
-    theme(legend.position="none",axis.text.x=element_text(angle=0))
-  print(p)
-  
-  if (T) {
-    ggsave(paste0(output_folder,"plots/density_plots",chain_tag,".pdf"),
-           width=44,height=22,units="cm")
-  }
-})
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
 # Gelman diagnostics
 
+local({
 gelman_diagn <- with(list(
   sel_chains=setdiff(as.numeric(gsub("file","",unique(all_draws$file))),
     NA # c(2) 
@@ -416,13 +421,16 @@ if (T) {
 ggsave(paste0(output_folder,"plots/gelman_diagn_plots.pdf"),
        width=33,height=16,units="cm")
 }
+})
 
 # ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
 # ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
 # create plots from MCMC chains
 
-# we load one chain to have settings for plots
-load( list.files(output_folder,pattern=".Rdata",full.names=T)[1] )
+# load one chain to have settings for plots
+if (!exists("l_params")) {
+  load( list.files(output_folder,pattern=".Rdata",full.names=T)[1] )
+}
 
 # sample from multiple chains
 l_res <- list()
@@ -431,7 +439,7 @@ l_res$pars <- with(
     # filter out some chains?
     sel_chains=setdiff(
         unique(all_draws$file),
-        NA # paste0("file",c(1,3,6)) 
+        paste0("file",c(3,7,8)) # NA # 
         ) 
     ), {
     # sample size
