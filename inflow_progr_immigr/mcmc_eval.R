@@ -17,13 +17,13 @@ source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
-# check if parameters consistent wth imm start year setting
+# check if parameters consistent with imm start year setting
 # l_params$joint$imm_flow_sim_start_yr
 # l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 
 output_folder <- paste0("output/inflow_progr_immigr/mcmc/",
-                 "red_foi_exp_decay/",
-                 "foicob_fixed_expdecay_startyr2005_150k/")
+                 "red_foi_exp_decay/trend_coeff_upper_limit_10/",
+                 "foicob_foiuk_fixed_expdecay_startyr2005_80k/")
 
 # READ IN CHAINS
 
@@ -131,6 +131,8 @@ ggsave(paste0(output_folder,"plots/summ_stats",chain_tag,".pdf"),
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # traces (Caterpillar plots)
 
+bad_chains <- list(NA,c(2:4,7:8))[[1]]
+
 # ranges
 if (F) {
  t(lapply(paste0("file",1:length(unique(all_draws$file))  ), \(x) 
@@ -147,7 +149,7 @@ df_plot <- all_draws %>%
   filter(n_it_rel>max(n_it_rel)-n_it_last & 
       !grepl("post|LLH",parameter)) %>%
   # REMOVE SOME CHAINS
-  # filter(!file %in% paste0("file",c(3,7,8))) %>%
+  filter(!file %in% paste0("file",bad_chains)) %>%
   mutate(n_it_rel=n_it_rel-min(n_it_rel))
 chain_tag <- ifelse(identical(unique(df_plot$file),
   unique(all_draws$file)),"","_sel_chains")
@@ -177,8 +179,10 @@ print(p)
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # plot distributions (density)
 
-# load( list.files(output_folder,pattern=".Rdata",full.names=T)[1] )
-# source("inflow_progr_immigr/functions/load_plot_theme.R")
+if (!exists("l_params")) {
+  load( list.files(output_folder,pattern=".Rdata",full.names=T)[1] )
+  source("inflow_progr_immigr/functions/load_plot_theme.R")
+}
 
 with(list(), {
   df_plot <- all_draws %>%
@@ -194,13 +198,10 @@ with(list(), {
     group_by(file) %>%
     filter(n_it>max(n_it)-2e3) %>%
     ungroup() %>%
-    filter(file %in% paste0("file",
-                            setdiff(as.numeric(gsub("file","",unique(all_draws$file))),
-                                    NA # c(3,7,8) # 
-                                    ))  
-    )
-  
-  
+    filter(file %in% paste0( "file",
+      setdiff(as.numeric(sub("file", "", unique(all_draws$file))), bad_chains)
+      ))
+
   chain_tag <- ifelse(
     identical(unique(df_plot$file),
               unique(all_draws$file)),"","_sel_chains")
@@ -221,7 +222,8 @@ with(list(), {
                linewidth = 1/2) + # linetype = "dashed",
     xlab("") + labs(color="Chain") + 
     theme_bw() + l_params$joint$standard_theme +
-    theme(axis.text.x=element_text(angle=0)) # legend.position="none",
+    theme(axis.text.x=element_text(angle=0,size=12),
+          strip.text=element_text(size = 14)) # legend.position="none",
   print(p)
   
   if (T) {
@@ -238,12 +240,12 @@ with(list(), {
 
 with(list(sel_chains=paste0("file",
   setdiff(as.numeric(gsub("file","",unique(all_draws$file))),
-          NA) # c(1:2)
+          bad_chains) # c(1:2)
   )), {
 df_plot <- all_draws %>%
   group_by(file) %>%
-  filter(n_it %% 5 == 1) %>%
-  filter(file %in% sel_chains) %>%
+  filter(n_it %% 4 == 0 & file %in% sel_chains) %>%
+  mutate(parameter=fcn_shorten_geogr_names(parameter)) %>%
   group_by(file,parameter) %>%
   mutate(n_it_thin=row_number()) %>%
   # mutate(n_it_rel=1+n_it-min(n_it)) %>%
