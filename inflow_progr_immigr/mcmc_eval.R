@@ -22,8 +22,8 @@ source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 # l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 
 output_folder <- paste0("output/inflow_progr_immigr/mcmc/",
-                 "red_foi_exp_decay/trend_coeff_upper_limit_10/",
-                 "foicob_foiuk_fixed_expdecay_startyr2005_80k/")
+                 "red_foi_exp_decay/trend_coeff_upper_limit_100/",
+                 "foicob_foiuk_fixed_expdecay_startyr2010_PAK2008/")
 
 # READ IN CHAINS
 
@@ -131,7 +131,7 @@ ggsave(paste0(output_folder,"plots/summ_stats",chain_tag,".pdf"),
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # traces (Caterpillar plots)
 
-bad_chains <- list(NA,c(2:4,7:8))[[1]]
+bad_chains <- list(NA,c(2,6))[[1]]
 
 # ranges
 if (F) {

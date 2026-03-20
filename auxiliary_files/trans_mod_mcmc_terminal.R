@@ -286,7 +286,7 @@ if (T) {
   # l_set$lower_lim_vals <- NA
   # }
   
-  l_set$lower_lim_vals <- c("cob_trend_coeff"=-3)
+  l_set$lower_lim_vals <- c("cob_trend_coeff"=-100)
   
   # upper lim par vals
   l_set$upper_lim_vals <- c(
