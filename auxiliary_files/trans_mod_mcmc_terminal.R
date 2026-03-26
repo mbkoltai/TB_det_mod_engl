@@ -287,7 +287,7 @@ if (T) {
   # }
   
   l_set$lower_lim_vals <- c("cob_trend_coeff"=-100)
-  
+
   # upper lim par vals
   l_set$upper_lim_vals <- c(
       "p_F"=command_arg_vals[["p_F_uplim"]],

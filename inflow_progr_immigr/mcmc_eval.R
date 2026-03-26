@@ -22,8 +22,8 @@ source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 # l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 
 output_folder <- paste0("output/inflow_progr_immigr/mcmc/",
-                 "red_foi_exp_decay/trend_coeff_upper_limit_100/",
-                 "foicob_foiuk_fixed_expdecay_startyr2010_PAK2008/")
+                 "red_foi_exp_decay/trend_coeff_upper_limit_100_longer_runs/",
+                 "foiuk_fixed_expdecay_startyr2005/")
 
 # READ IN CHAINS
 
@@ -131,7 +131,7 @@ ggsave(paste0(output_folder,"plots/summ_stats",chain_tag,".pdf"),
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # traces (Caterpillar plots)
 
-bad_chains <- list(NA,c(2,6))[[1]]
+bad_chains <- list(NA, c(1,4,7,8))[[1]]
 
 # ranges
 if (F) {
@@ -166,8 +166,9 @@ ggplot() +
 p
 # SAVE
 if (T) {
-ggsave(paste0(output_folder,"plots/traces_by_",str_vars[k_par],chain_tag,".pdf"),
-       width=33,height=16,units="cm")
+ggsave(paste0(output_folder,"plots/traces_by_",
+        str_vars[k_par],chain_tag,".pdf"),
+        width=33,height=16,units="cm")
 }
 print(p)
 # rm(p,k_par,str_vars,n_it_last,chain_tag)
@@ -186,7 +187,7 @@ if (!exists("l_params")) {
 
 with(list(), {
   df_plot <- all_draws %>%
-    filter(!grepl("sum|prior",parameter)) %>% # post|
+    filter(!grepl("sum|post",parameter)) %>% # post|
     mutate(parameter=fcn_shorten_geogr_names(parameter),
            parameter=ifelse(grepl("post",parameter),"LLH_post",parameter),  
            parameter = factor(parameter, 
@@ -406,7 +407,7 @@ gelman_diagn$psrf %>%
 write_csv(file = paste0(output_folder,"plots/gelman_diagn.csv"))
 
 # PLOT
-gelman_diagn$psrf %>%
+p <- gelman_diagn$psrf %>%
   as.data.frame() %>%
   rownames_to_column(var="param") %>%
 ggplot(aes(x=reorder(param, `Point est.`), y = `Point est.`)) +
@@ -423,6 +424,7 @@ if (T) {
 ggsave(paste0(output_folder,"plots/gelman_diagn_plots.pdf"),
        width=33,height=16,units="cm")
 }
+print(p)
 })
 
 # ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
