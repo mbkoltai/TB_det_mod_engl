@@ -23,7 +23,7 @@ source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 
 output_folder <- paste0("output/inflow_progr_immigr/mcmc/",
                  "red_foi_exp_decay/trend_coeff_upper_limit_100_longer_runs/",
-                 "foiuk_fixed_expdecay_startyr2005/")
+                 "foiuk_fixed_expdecay_startyr2005")
 
 # READ IN CHAINS
 
@@ -346,8 +346,8 @@ df_plot <- lapply(
     filter(n_it>max(n_it)-2e3) %>%
     select(!c(file)) %>%
     pivot_wider(names_from=parameter,values_from=value) %>%
-    select(!c(n_it))
-),plot=F,lag.max = 70)$acf[,,1] %>%
+    select(!c(n_it)) ),
+  plot=F,lag.max = 70)$acf[,,1] %>%
   as.data.frame() %>%
   { colnames(.) <- grep("LLH",unique(all_draws$parameter),
     value=T,invert=T); . } %>%
@@ -523,7 +523,8 @@ df_data <- imap(l_data,
 df_llh <- df_plot %>% group_by(eth,LLH) %>% 
       summarise(LLH=unique(LLH),value=max(value))
 
-source("inflow_progr_immigr/functions/load_plot_theme.R")
+if (!exists("l_params")) {
+source("inflow_progr_immigr/functions/load_plot_theme.R") }
 
 p <- df_plot %>% # left_join end
 ggplot(aes(x=year)) + 
