@@ -15,7 +15,7 @@ if (any(!l_packs$installed)) {
 }
 
 # Load the packages
-lapply(l_packs$packages, library, character.only = TRUE)
+lapply(l_packs$packages, library, character.only = T)
 rm(l_packs)
 
 # package conflicts
@@ -269,7 +269,7 @@ fcn_objs_mem_use <- function(min_size){
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### for plots with factors as x-axis, show every nth tick --------------
-show_every_nth <- function(n) { return(function(x) {x[c(TRUE, rep(FALSE, n - 1))]}) }
+show_every_nth <- function(n) { return(function(x) {x[c(T, rep(FALSE, n - 1))]}) }
 
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -3607,14 +3607,14 @@ fcn_calc_DIC <- function(list_mcmc_loop,list_pars) {
 
 fcn_shorten_caption_str <- function(text, prefixes) {
 
-  blocks <- strsplit(text, "\n(?=[A-Z]+:)", perl = TRUE)[[1]]
+  blocks <- strsplit(text, "\n(?=[A-Z]+:)", perl = T)[[1]]
 
   blocks <- lapply(blocks, function(block) {
 
     for (prefix in prefixes) {
 
       pattern <- paste0(prefix, "\\.([A-Za-z_]+)=([\\deE\\.-]+)")
-      matches <- gregexpr(pattern, block, perl = TRUE)
+      matches <- gregexpr(pattern, block, perl = T)
       matched <- regmatches(block, matches)[[1]]
 
       if (length(matched) == 0) next
@@ -3647,7 +3647,7 @@ fcn_shorten_caption_str <- function(text, prefixes) {
 cleanup_caption <- function(text) {
 
   # Split text into sections (FITTED, FIXED, etc.)
-  blocks <- strsplit(text, "\n(?=FITTED:|FIXED:)", perl = TRUE)[[1]]
+  blocks <- strsplit(text, "\n(?=FITTED:|FIXED:)", perl = T)[[1]]
 
   # Separate FITTED and FIXED blocks
   fitted_block <- blocks[grepl("^FITTED:", blocks)]
@@ -3900,11 +3900,11 @@ fcn_run_mcmc <- function(df_prev=NULL,
           if ( any(grepl("block",names(list_mcmc_params$l_covar))) ) {
           if (any(grepl("foi", colnames(cov_df))) & 
               list_mcmc_params$l_covar$block_covar ) {
-          # foi_params <- grep("foi", colnames(cov_df), value = TRUE)
+          # foi_params <- grep("foi", colnames(cov_df), value = T)
           colnames(cov_df) <- names(unlist(list_mcmc_params$priors$means))
           rownames(cov_df) <- names(unlist(list_mcmc_params$priors$means))
           # Find column names containing 'foi'
-          foi_params <- grep("foi", colnames(cov_df), value=TRUE)
+          foi_params <- grep("foi", colnames(cov_df), value=T)
           diag_cov_df <- diag(cov_df)
           cov_df[foi_params,] <- 0; cov_df[,foi_params] <- 0
           diag(cov_df) <- diag_cov_df
@@ -4805,7 +4805,7 @@ fcn_CoB_prevalence_plot <- function(list_joint_fit_captions,
         xlab("") + ylab("% popul") + 
         labs(color="2.5 yr agegroup \n within decade",
              caption=gsub("_",",",gsub("([a-zA-Z]+)(?=\\d|\\.)", "\\1=",
-                      list_joint_fit_captions$par_names, perl=TRUE)) ) + # gsub("0.","=0.",)
+                      list_joint_fit_captions$par_names, perl=T)) ) + # gsub("0.","=0.",)
         ggtitle(paste0(plot_params$var_name," prevalence in ",sel_eth, " (% popul)")) +
         scale_y_continuous(limits = c(0,NA)) +
         theme_bw() + plot_theme 
@@ -5069,7 +5069,7 @@ fcn_CoB_prevalence_plot <- function(list_joint_fit_captions,
 
 # FoI time trend
   # if ( !is.null(list_fit_param$uk_trend) ) { # !is.na(list_fit_param$uk_trend)
-  #   print("TRUE!!!!")
+  #   print("T!!!!")
   # list_fit_param$fit_par_caption <- paste0(
   #                       list_fit_param$fit_par_caption, "\n FoI_UK: ",
   #                       paste0(as.numeric(unlist(list_fit_param$uk_trend)),
@@ -5174,7 +5174,7 @@ fcn_cap_fit_pars <- function(joint_params,list_mcmc_loop,list_int_mcmc,slowprogr
     
     message(paste0("FOI too high: ",
              paste0(gsub("foi_cob.","",
-               grep("foi", list_mcmc_loop$fit_col_names, value = TRUE)),
+               grep("foi", list_mcmc_loop$fit_col_names, value = T)),
                     collapse=",") )  )
     
     list_int_mcmc$proposedx[grep("foi_cob", names(list_int_mcmc$proposedx))][
@@ -6154,7 +6154,7 @@ fcn_cap_fit_pars <- function(joint_params,list_mcmc_loop,list_int_mcmc,slowprogr
 #        prev_Lf_entry = prev_sol_lsei$X["incid_const_Lf"],
 #        prev_Ls_entry = prev_sol_lsei$X["incid_const_Ls"],
 #        n_pred = c(C_m %*% prev_sol_lsei$X),
-#        LLH = c(dpois(x = n_vals, lambda = C_m %*% prev_sol_lsei$X, log = TRUE)) )
+#        LLH = c(dpois(x = n_vals, lambda = C_m %*% prev_sol_lsei$X, log = T)) )
 # }
 # }
 # 
@@ -6182,7 +6182,7 @@ fcn_cap_fit_pars <- function(joint_params,list_mcmc_loop,list_int_mcmc,slowprogr
 #        prev_Lf_entry = sol_unscaled["incid_const_Lf"],
 #        prev_Ls_entry = sol_unscaled["incid_const_Ls"],
 #        n_pred = c(C_m_scaled %*% prev_sol_lsei$X),
-#        LLH = c(dpois(x = n_vals, lambda = C_m_scaled %*% prev_sol_lsei$X, log = TRUE)) )
+#        LLH = c(dpois(x = n_vals, lambda = C_m_scaled %*% prev_sol_lsei$X, log = T)) )
 # }
 # }
 
@@ -6548,7 +6548,7 @@ fcn_cap_fit_pars <- function(joint_params,list_mcmc_loop,list_int_mcmc,slowprogr
 #                         legend.text=element_text(size=12))
 
 # panel.grid=element_line(linetype="dashed",colour="black",size=0.1),
-# every_nth = function(n) { return(function(x) {x[c(TRUE, rep(FALSE, n - 1))]}) }
+# every_nth = function(n) { return(function(x) {x[c(T, rep(FALSE, n - 1))]}) }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 
