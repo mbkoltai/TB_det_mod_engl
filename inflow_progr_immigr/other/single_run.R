@@ -127,6 +127,8 @@ if (F) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # overall prevalence (whole pop) 
 
+# source("inflow_progr_immigr/functions/load_plot_theme.R")
+
 fcn_plot_cob_preval_dyn(
   list_par=l_params,
   list_single_run=l_singlerun,age_spec_preval = F,
@@ -148,6 +150,7 @@ ggplot(aes(x=year,y=value*100,color="Model")) + facet_wrap(~eth) +
   scale_x_continuous(breaks=2000:2024) +
   scale_y_continuous(limits=c(0,NA)) +
   theme_bw() + l_params$joint$standard_theme
+
 if (F) {
     ggsave(paste0(l_singlerun$full_path,
       "/LTBI_preval_no_age_model_report.pdf"),
