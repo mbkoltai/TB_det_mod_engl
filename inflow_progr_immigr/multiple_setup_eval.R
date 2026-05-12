@@ -119,10 +119,10 @@ df_summary <- df_plot %>%
   filter(!grepl("LLH",parameter)) %>%
   group_by(model, parameter) %>%
   summarise(
-    mean   = mean(value,     na.rm = TRUE),
-    median = median(value,   na.rm = TRUE),
-    ci_low = quantile(value, 0.025, na.rm = TRUE),
-    ci_up  = quantile(value, 0.975, na.rm = TRUE),.groups = "drop"
+    mean   = mean(value,     na.rm = T),
+    median = median(value,   na.rm = T),
+    ci_low = quantile(value, 0.025, na.rm = T),
+    ci_up  = quantile(value, 0.975, na.rm = T),.groups = "drop"
   ) %>%
   mutate(across(c(mean, median, ci_low, ci_up), ~signif(.x, 3))) %>%
   mutate(ci = paste0("[", ci_low, "–", ci_up, "]")) %>%
@@ -589,7 +589,7 @@ local({
   n_sample   <- 30
   n_last_its <- 2e3
   
-  files <- list.files(folder, pattern = "\\.Rdata$", full.names = TRUE)
+  files <- list.files(folder, pattern = "\\.Rdata$", full.names = T)
   
   all_draws <- map2_dfr(files, seq_along(files),
                         ~extract_mcmc_params(.x,.y,
@@ -628,7 +628,7 @@ local({
       fit_params              = pars[[x]],
       list_cntr_spec_params   = l_params_mod$cntr_spec,
       list_data               = l_params_mod$data,
-      flag_reshape            = TRUE,
+      flag_reshape            = T,
       LLH_age_struct          = list(calc = F, LLH = F))
     cat(sprintf("  sim %d/%d\n", x, n_sample))
     out
@@ -646,7 +646,7 @@ local({
   # ── compute mean LLH per ethnicity before dropping ────────────────────────
 llh_by_eth <- result %>%
   group_by(eth) %>%
-  summarise(LLH = mean(LLH, na.rm = TRUE),.groups = "drop") %>%
+  summarise(LLH = mean(LLH, na.rm = T),.groups = "drop") %>%
   deframe()  # named vector: eth -> LLH
 
 # ── split by ethnicity, drop eth + LLH columns, attach LLH as attr ────────
@@ -656,7 +656,7 @@ result_list <- split(result, result$eth) %>%
   
   # ── save ──────────────────────────────────────────────────────────────────
   out_path <- paste0(base_folder, "summary_plots/", model_label, ".qs")
-  # dir.create(dirname(out_path), showWarnings = FALSE, recursive = TRUE)
+  # dir.create(dirname(out_path), showWarnings = F, recursive = T)
   qs2::qs_save(result_list, out_path)
   cat("Saved to:", out_path, "\n")
 
@@ -697,7 +697,7 @@ local({
     load(list.files(pattern = ".Rdata",
                     path = paste0(base_folder,
                             "foicob_constant_foiuk_constant_50k/"),
-                    full.names = TRUE)[1]
+                    full.names = T)[1]
       )
     source("inflow_progr_immigr/functions/load_plot_theme.R")
   }
@@ -725,7 +725,7 @@ attr(l_all_models, "meta") <- meta
 
   l_data   <- l_params$data$l_ets_plot_multi_cntr
   data_yrs <- unique(l_data$India$df_ets_plot$year)
-  y_fixed  <- FALSE
+  y_fixed  <- F
 
   # ── reconstruct df from list-of-lists ────────────────────────────────────
   df_plot <- map2_dfr(
@@ -764,7 +764,7 @@ attr(l_all_models, "meta") <- meta
     ~.x$df_ets_plot %>% mutate(eth =.y)) %>%
     bind_rows() %>%
     group_by(year, eth) %>%
-    summarise(data = sum(value, na.rm = TRUE),.groups = "drop")
+    summarise(data = sum(value, na.rm = T),.groups = "drop")
 
   # ── plot ──────────────────────────────────────────────────────────────────
   p <- df_plot %>%
@@ -775,7 +775,7 @@ attr(l_all_models, "meta") <- meta
     geom_point(data = df_data,
                aes(x = year, y = data),
                colour = "red", alpha = 1/2, size = 3,
-               inherit.aes = FALSE) +
+               inherit.aes = F) +
     geom_text(data = df_llh,
               aes(y     = -Inf, x = -Inf,
                   vjust = -0.5 - (as.numeric(model) - 1) * 1.5,
@@ -850,9 +850,9 @@ local({
             filter(year %in% sel_yrs, year %% filter_yrs == 0) %>%
             # group_by(year, age, n_tse, n_sim) %>%
             group_by(year, !!sym(sel_var), n_sim) %>%
-            summarise(simulated = sum(value, na.rm = TRUE),.groups = "drop") %>%
+            summarise(simulated = sum(value, na.rm = T),.groups = "drop") %>%
             # group_by(year, !!sym(sel_var), n_sim) %>%
-            # summarise(simulated = sum(simulated, na.rm = TRUE),.groups = "drop") %>%
+            # summarise(simulated = sum(simulated, na.rm = T),.groups = "drop") %>%
             mutate(
               eth   = fcn_shorten_geogr_names(eth_name),
               model = factor(mod_name, levels = model_tags)
@@ -865,7 +865,7 @@ local({
     # ── observed ──────────────────────────────────────────────────────────
     df_data <- df_data_base %>%
       group_by(year, !!sym(sel_var), eth) %>%
-      summarise(data = sum(data, na.rm = TRUE),.groups = "drop")
+      summarise(data = sum(data, na.rm = T),.groups = "drop")
 
     xlab_str <- ifelse(grepl("age", sel_var), "age", "time since entry (years)")
 
@@ -902,7 +902,7 @@ local({
     if (save_flag) {
       plot_out <- paste0(base_folder, "summary_plots/fit/distrib_", sel_var,
                          "_by_year_model_comparison.pdf")
-      dir.create(dirname(plot_out), showWarnings = FALSE, recursive = TRUE)
+      dir.create(dirname(plot_out), showWarnings = F, recursive = T)
       ggsave(plot_out, p, width = 33, height = 18, units = "cm")
     }
 
@@ -1132,10 +1132,10 @@ local({
           tse_val     = n_tse * list_par$joint$d_age,
           tse_bracket = cut(tse_val, breaks = tse_breaks,
                             labels = tse_brackets,
-                            right = TRUE, include.lowest = TRUE)
+                            right = T, include.lowest = T)
         ) %>%
         group_by(eth, year, tse_bracket, age) %>%
-        summarise(value = sum(value, na.rm = TRUE),
+        summarise(value = sum(value, na.rm = T),
                   type  = "data",.groups = "drop")
   ) %>% bind_rows()
 
@@ -1152,11 +1152,11 @@ local({
           tse_val     = n_tse * list_par$joint$d_age,
           tse_bracket = cut(tse_val, breaks = tse_breaks,
                             labels = tse_brackets,
-                            right = TRUE, include.lowest = TRUE),
+                            right = T, include.lowest = T),
           model       = mod_tag
         ) %>%
         group_by(year, tse_bracket, age, n_sim, model) %>%
-        summarise(value = sum(value, na.rm = TRUE),.groups = "drop") %>%
+        summarise(value = sum(value, na.rm = T),.groups = "drop") %>%
         mutate(type = "simul")
     })
 
@@ -1211,7 +1211,7 @@ local({
         sel_eth, "_overlay_constant_startyr2000",
         ifelse(grepl("fix", y_scale_val), "_yfixed", ""),
         ".pdf")
-      dir.create(dirname(filename), showWarnings = FALSE, recursive = TRUE)
+      dir.create(dirname(filename), showWarnings = F, recursive = T)
       cat("Saving:", basename(filename), "\n")
       ggsave(filename, plot = p, width = 44, height = 22,
              units = "cm", device = cairo_pdf)
@@ -1273,10 +1273,10 @@ local({
           tse_val     = n_tse * list_par$joint$d_age,
           tse_bracket = cut(tse_val, breaks = tse_breaks,
                             labels = tse_brackets,
-                            right = TRUE, include.lowest = TRUE)
+                            right = T, include.lowest = T)
         ) %>%
         group_by(eth, year, tse_bracket, age) %>%
-        summarise(value = sum(value, na.rm = TRUE),
+        summarise(value = sum(value, na.rm = T),
                   type  = "data",.groups = "drop")
   ) %>% bind_rows()
 
@@ -1300,13 +1300,13 @@ local({
           tse_val     = n_tse * list_par$joint$d_age,
           tse_bracket = cut(tse_val, breaks = tse_breaks,
                             labels = tse_brackets,
-                            right = TRUE, include.lowest = TRUE)
+                            right = T, include.lowest = T)
         )
 
       # mean across sims per L_type (for stacked bar)
       sim_by_type <- df_tse_brackets %>%
         group_by(year, tse_bracket, age, n_sim, L_type) %>%
-        summarise(value = sum(value, na.rm = TRUE),.groups = "drop") %>%
+        summarise(value = sum(value, na.rm = T),.groups = "drop") %>%
         group_by(year, tse_bracket, age, L_type) %>%
         summarise(value = mean(value),.groups = "drop")
 
@@ -1365,7 +1365,7 @@ local({
           gsub("foicob_foiuk_fixed_expdecay_|foicob_|foiuk_", "", mod_tag),
           ifelse(grepl("fix", y_scale_val), "_yfixed", ""),
           ".pdf")
-        dir.create(dirname(filename), showWarnings = FALSE, recursive = TRUE)
+        dir.create(dirname(filename), showWarnings = F, recursive = T)
         cat("Saving:", basename(filename), "\n")
         ggsave(filename, plot = p, width = 44, height = 22,
                units = "cm", device = cairo_pdf)
@@ -1481,7 +1481,7 @@ if (F) {
 #      l_out <- df %>%
 #       select(!c(age_br, preval, LLH)) %>%
 #       group_by(eth) %>%
-#       group_split(.keep = TRUE) %>%          #.keep=TRUE retains eth col temporarily
+#       group_split(.keep = T) %>%          #.keep=T retains eth col temporarily
 #       lapply(\(d) {
 #         eth_name <- unique(d$eth)            # get name from the data itself
 #         d %>%
