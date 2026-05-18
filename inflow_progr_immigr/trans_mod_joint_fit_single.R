@@ -42,6 +42,10 @@ l_singlerun_params <- fcn_add_caption_l_fit_param(
   )
 }
 
+load(paste0("output/inflow_progr_immigr/mcmc/red_foi_exp_decay/",
+  "foicob_foiuk_fixed_expdecay_startyr2005/",
+  "foicob_foiuk_fixed_expdecay_startyr2005_1_20260320_181244_end103309_nit_19142.Rdata"))
+
 # assign fitting params from MCMC sampling (mean of last n / sel range rows)...
 if (F) {
   l_singlerun_params <- fcn_assign_single_paramvect_from_mcmc(
@@ -50,6 +54,21 @@ if (F) {
     sel_opt=list("type"=c("last_n","range")[1],
                   "n_sel"=50))
 }
+
+### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### 
+# LINEAR or NONLINEAR version of the model? 
+
+# l_singlerun_params[grepl("^foi_", names(l_singlerun_params))] <- 
+#   lapply(l_singlerun_params[grepl("^foi_", names(l_singlerun_params))], function(x) x * 2)
+
+l_singlerun_params[grepl("^foi_cob", names(l_singlerun_params))] <- 0.15
+l_singlerun_params[grepl("^foi_uk", names(l_singlerun_params))] <- 0.01
+# unlist(l_singlerun_params[grepl("^foi_", names(l_singlerun_params))])
+
+# FoI trends
+l_singlerun_params$cob_trend_coeff[] <- 0
+l_singlerun_params$uk_trend_coeff <- 0
 
 
 ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -83,9 +102,13 @@ unlist(lapply(l_singlerun_params$l_incid_age_tfrom_imm, `[[`, "LLH")) %>% sum()
 ########################## ########################## ##########################
 # TREND of ALL cases (sim vs ETS)
 
+# if plot theme is broken
+# source("inflow_progr_immigr/functions/load_plot_theme.R")
+
 fcn_plot_time_trend_allcases(
   list_par=l_params,
   list_singlerun=l_singlerun_params,
+  # caption_flag=F,
   save_flag=F)
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
