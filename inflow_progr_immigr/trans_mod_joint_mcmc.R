@@ -28,8 +28,8 @@ l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 l_mcmc <- fcn_set_l_mcmc_all_param(
     niter=1e2,
     type=c("manual","last_mcmc")[1],
-    df_mcmc = if (exists("l_mcmc_loop")) {
-                  tail(l_mcmc_loop$df_mcmc_params,50)} else {NA},
+    df_mcmc = if (exists("l_mcmc")) {
+                  tail(l_mcmc$df_mcmc_params,50)} else {NA},
     joint_params = l_params$joint,
     folder_path = "output/inflow_progr_immigr/mcmc/", # transmission_model/joint_fits/
     # FITTING PARAMS
@@ -128,7 +128,7 @@ with(l_mcmc, plot( (n_burn_in+1):nrow(l_mcmc$df_mcmc_params),
 
 # abline(v=l_mcmc$n_burn_in,col="red")
 # CREATE PATH and CAPTION
-# l_mcmc <- fcn_appendto_l_mcmc_loop(
+# l_mcmc <- fcn_appendto_l_mcmc(
 #                     list_mcmc_loop=l_mcmc, # df_mcmc_results=,
 #                     list_pars=l_params)
 # convert to new terminal prompt

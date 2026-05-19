@@ -4170,7 +4170,7 @@ create_named_param_list <- function(
   cntr_names=NA,
   trend_par_names=NA) {
   
-  if (is.na(cntr_names)) { cntr_names <- joint_params$cntr_names }
+  if (all(is.na(cntr_names))) { cntr_names <- joint_params$cntr_names }
   if (is.null(names(foi_cob)) & length(foi_cob)>0) { names(foi_cob) <- cntr_names }
   if (is.null(names(foi_uk)) & length(foi_uk)>0 ) { names(foi_uk) <- cntr_names }
   # print("single_val_pars:"); print(single_val_pars)
@@ -4178,8 +4178,12 @@ create_named_param_list <- function(
   if (is.null(names(cob_trend_coeff)) & length(cob_trend_coeff)>0) { 
       names(cob_trend_coeff) <- gsub("cob_trend_coeff_","",names(cob_trend_coeff_name))
       names(cob_trend_coeff) <- fcn_shorten_geogr_names(names(cob_trend_coeff),reverse=T)
-                      }
-  if (is.null(names(cob_trend_yr))) { names(cob_trend_yr) <- cntr_names }
+  }
+  
+  if (!is.null(cob_trend_yr)) {
+  if (is.null(names(cob_trend_yr)) ) { 
+    names(cob_trend_yr) <- cntr_names }
+  }
   
   empty_to_null <- function(x) {
   if (is.null(x) || !length(x)) {NULL} else {x}
@@ -4194,8 +4198,6 @@ compact(
   list("cob_trend_coeff"=empty_to_null(as.list(cob_trend_coeff)) ),
   list("cob_trend_yr"=empty_to_null(as.list(cob_trend_yr)) )
   ) )
-
-
 
 }
 
