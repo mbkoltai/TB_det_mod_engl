@@ -74,11 +74,6 @@ nohup Rscript --vanilla "$R_SCRIPT" \
   k_recov=0.5 \
   k_TB_death=0 \
   \
-  foi_cob_trend_truthval=1 \
-  foi_uk_trend_truthval=1 \
-  \
-  nonlin_flag_CoB=0 \
-  nonlin_flag_UK=0 \
   assumed_imm_flow=1 \
   backgr_emig_truthval=0 \
   \
@@ -105,7 +100,14 @@ nohup Rscript --vanilla "$R_SCRIPT" \
   adapt_epsilon=1e-4 \
   adapt_max_scaling=10 \
   \
-  print_freq_every_nth_acc=10 \
+  print_freq_every_nth_acc=2 \
   print_freq_every_nth_all=100 \
   print_flags_acc=1 \
   print_flags_rej=1 > "$LOG_FILE" 2>&1
+
+
+#  foi_cob_trend_truthval=1 \
+#  foi_uk_trend_truthval=1 \
+#  \
+#  nonlin_flag_CoB=0 \
+#  nonlin_flag_UK=0 \
