@@ -75,16 +75,17 @@ fcn_plot_time_trend_allcases(
 
 l_mcmc <- fcn_set_l_mcmc_all_param(
   niter=2e3,
-  type=c("manual","last_mcmc")[2],
+  type=c("manual","last_mcmc")[1],
   df_mcmc = if (exists("l_mcmc")) {
     tail(l_mcmc$df_mcmc_params,100)} else {NA},
   joint_params = l_params_nonlin$joint,
   folder_path = "output/inflow_progr_immigr/mcmc/", # transmission_model/joint_fits/
   # FITTING PARAMS
   # fit_param_names = names(l_params_nonlin$joint$fit_pars_name_dim),
-  prior_means=c(unlist(l_singlerun_params[c("p_F","sigma_F","slow_progr_expdep")]) # ,
-                # unlist(l_singlerun_params$foi_cob), # FOI_CoB          
-                # unlist(l_singlerun_params$foi_uk) # /1e4, # FOI_UK
+  prior_means=c( 
+                as.numeric(l_singlerun_params[c("p_F","sigma_F","slow_progr_expdep")]),
+                as.numeric(l_singlerun_params$foi_cob), # FOI_CoB
+                as.numeric(l_singlerun_params$foi_uk) # /1e4, # FOI_UK
                 # c(0.4,0.87,0.72,0.8), # cob_trend (decline)
                 # 0.9 # uk_trend
   ),
@@ -135,6 +136,8 @@ l_mcmc$df_mcmc_params <- fcn_run_mcmc(
   rtmv_alg_type=c("rejection","gibbs")[1])
 toc()
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # caterpillar  plot
 plot(l_mcmc$df_mcmc_params$post_LLH[],type="l",ylab="logLLH",cex=1/3)
 # burn-in

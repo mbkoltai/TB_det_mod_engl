@@ -80,8 +80,6 @@ nohup Rscript --vanilla "$R_SCRIPT" \
   slowprogrexpdep_uplim=0.5 \
   p_F_uplim=1 \
   sigma_F_uplim=2 \
-  foi_cob_uplim=0.1 \
-  foi_uk_uplim=0.1 \
   cob_trend_coeff_uplim=100 \
   uk_trend_coeff_uplim=100 \
   \

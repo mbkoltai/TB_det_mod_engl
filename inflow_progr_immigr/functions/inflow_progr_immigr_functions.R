@@ -3859,6 +3859,8 @@ fcn_run_mcmc <- function(df_prev=NULL,
       alg_type=rtmv_alg_type ) %>%
     mutate(adapt_exp_term=NA,adapt_scale_fact=NA,acc_rate=NA)
   
+  print(paste("dimension =", paste(dim(mcmc_dataframe), collapse=" ")))
+  
   print("init cond:\n")
   print(signif(mcmc_dataframe[1,1:length(unlist(list_mcmc_params$priors$means))],3))
   
