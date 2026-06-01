@@ -23,7 +23,7 @@ source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 
 output_folder <- paste0("output/inflow_progr_immigr/mcmc/",
                  "red_foi_exp_decay/",
-                 "cobtrendconstant_uktrendconstant_foilevelsfitted/")
+                 "cobtrendfit_uktrendfit_2000_foicobconst_foiukconst_NONLIN/")
 
 # READ IN CHAINS
 
@@ -67,6 +67,7 @@ write_csv(file = paste0(output_folder,"param_summ.csv"))
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # box plots
 
 with(list(), {
@@ -75,7 +76,7 @@ with(list(), {
   
   df_start <- all_draws %>% 
     group_by(file) %>% 
-    filter(n_it==min(n_it) & !grepl("sum|post|LLH",parameter)) # %>%
+    filter(n_it==min(n_it) & !grepl("sum|post|LLH",parameter)) 
     # filter(!file %in% paste0("file",c(1,3,5)))
     # mutate(parameter=fcn_shorten_geogr_names(gsub("\\.","_",parameter)))
   # View(df_start %>% pivot_wider(names_from=parameter,values_from=value))
@@ -96,6 +97,7 @@ df_plot <- all_draws %>%
   title_str <- paste0("Posterior distributions per parameter and file, last ",
                   n_last," iters")
 p <- df_plot %>%
+  mutate(file=gsub("file","chain",file)) %>%
 ggplot(aes(x=file,y=value)) + # , fill = file
   geom_boxplot(outlier.alpha=0.2,outlier.size=0.1) +
   facet_wrap(~parameter,scales="free_y") +
@@ -103,7 +105,8 @@ ggplot(aes(x=file,y=value)) + # , fill = file
     data=data.frame(
       xintercept=seq(1.5,length(levels(all_draws$file))-0.5,by=1)),
     aes(xintercept=xintercept),colour="grey80",linewidth=0.3) +
-  geom_point(data=df_start, aes(color="initial guesses"),shape=21) +
+  geom_point(data=df_start %>%
+    mutate(file=gsub("file","chain",file)), aes(color="initial guesses"),shape=21) +
   scale_color_manual(name = "",values = c("initial guesses" = "red")) +
   geom_hline(data = df_mean,aes(yintercept=median_val),linewidth=1/2,color="blue") +
   geom_text(data = df_mean,
@@ -131,15 +134,16 @@ ggsave(paste0(output_folder,"plots/summ_stats",chain_tag,".pdf"),
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # traces (Caterpillar plots)
 
-bad_chains <- list(NA, c(2,3,5))[[2]]
-
 # ranges
 if (F) {
  t(lapply(paste0("file",1:length(unique(all_draws$file))  ), \(x) 
     range((all_draws %>% filter(file %in% x))$n_it) ) %>% bind_cols())
 }
 
+bad_chains <- list(NA, c(2:3,5,7) )[[2]]
+
 local({
+
 for (k_par in 1:2) {
   str_vars <- c("file","parameter")
   n_it_last=2e3
@@ -193,8 +197,8 @@ with(list(), {
            parameter = factor(parameter, 
                               levels = c(
                                 sort(setdiff(unique(parameter),
-                                  parameter[grepl("^LLH", parameter)])),
-                                sort(unique(parameter[grepl("^LLH", parameter)]))))
+                                  parameter[grepl("LLH", parameter)])),
+                                sort(unique(parameter[grepl("LLH", parameter)]))))
     ) %>%
     group_by(file) %>%
     filter(n_it>max(n_it)-2e3) %>%
@@ -386,7 +390,7 @@ ggsave(paste0(output_folder,"plots/autocorrelation",chain_tag,".pdf"),
 local({
 gelman_diagn <- with(list(
   sel_chains=setdiff(as.numeric(gsub("file","",unique(all_draws$file))),
-    NA # c(2) 
+    7 # c(2) 
     )
   ), 
   gelman.diag(x = mcmc.list(
@@ -443,7 +447,7 @@ l_res$pars <- with(
     # filter out some chains?
     sel_chains=setdiff(
         unique(all_draws$file),
-        paste0("file",c(3,7,8)) # NA # 
+        NA #  paste0("file",c(3,7,8)) # # 
         ) 
     ), {
     # sample size
