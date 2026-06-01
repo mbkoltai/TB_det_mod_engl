@@ -1,6 +1,8 @@
 ## Modelling the Tuberculosis Disease Burden in Migrants from High-Incidence Countries in England 2006-2018
 
-This is a deterministic-compartmental model of the TB burden in England from 2006 to 2018 in the four migrant groups that represented most of the TB disease burden (Bangladeshis, Indians, Pakistanis, Sub-Saharn Africans) in this burden.  
+This is a deterministic-compartmental model of the TB burden in England from 2006 to 2018 in the four migrant groups that represented most of the TB disease burden (Bangladeshis, Indians, Pakistanis, Sub-Saharn Africans) in this burden. The model complements [this manuscript](links_to_be_added). 
+
+
 We used the [Enhanced Tuberculosis Surveillance](https://www.gov.uk/government/statistics/reports-of-cases-of-tb-to-uk-enhanced-tuberculosis-surveillance-systems-2000-to-2024/reports-of-cases-of-tb-to-uk-enhanced-tuberculosis-surveillance-systems-england-2000-to-2024-report) (ETS) dataset on case incidence to infer parameters of the model by Bayesian inference, using an adaptive MCMC algorithm. 
 The model was fitted to the the following dimensions of the ETS dataset: calendar year, ethicity, age and time-since-entry.  
 The four ethnic groups are treated as separate, so transmission occurs within the groups. 
