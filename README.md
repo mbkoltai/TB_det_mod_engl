@@ -1,7 +1,7 @@
 ## Deterministic age-structured model of tuberculosis (TB) in England
 
 This is a deterministic-compartmental model of the TB burden in England from 2006 to 2018 in the four migrant groups that represented most of the TB disease burden (Bangladeshis, Indians, Pakistanis, Sub-Saharn Africans) in this burden.  
-We used the Enhanced Tuberculosis Surveillance (ETS) dataset on case incidence to infer parameters of the model by Bayesian inference, using an adaptive MCMC algorithm. 
+We used the [Enhanced Tuberculosis Surveillance](https://www.gov.uk/government/statistics/reports-of-cases-of-tb-to-uk-enhanced-tuberculosis-surveillance-systems-2000-to-2024/reports-of-cases-of-tb-to-uk-enhanced-tuberculosis-surveillance-systems-england-2000-to-2024-report) (ETS) dataset on case incidence to infer parameters of the model by Bayesian inference, using an adaptive MCMC algorithm. 
 The model was fitted to the the following dimensions of the ETS dataset: calendar year, ethicity, age and time-since-entry.  
 The four ethnic groups are treated as separate, so transmission occurs within the groups. 
 Parameters are fitted jointly to the data. 
@@ -24,3 +24,9 @@ The core function implementing the transmsission model is _run_joint_alg_dde_mod
 For a particularly large matrix multiplication this function calls the helper C files [helpers.c](https://github.com/mbkoltai/TB_det_mod_engl/blob/main/inflow_progr_immigr/functions/helpers.c) and [helpers.so](https://github.com/mbkoltai/TB_det_mod_engl/blob/main/inflow_progr_immigr/functions/helpers.so).  
 The adaptive MCMC algorithm is encoded by the function _fcn_run_mcmc()_.  
 If the plotting theme settings do not load properly, run the file [load_plot_theme.R](https://github.com/mbkoltai/TB_det_mod_engl/blob/main/inflow_progr_immigr/functions/load_plot_theme.R)
+
+In the folder [auxiliary_files](https://github.com/mbkoltai/TB_det_mod_engl/tree/main/auxiliary_files) we have scripts that were used to run MCMC chains from the command line:
+- [run_mcmc_cluster_multipar.sh](https://github.com/mbkoltai/TB_det_mod_engl/blob/main/auxiliary_files/run_mcmc_cluster_multipar.sh): PBS job shell script used to submit MCMC jobs to the cluster via qsub, eg. with `qsub -J 1-8 -v PARAM_FILE=auxiliary_files/param_list/cobtrendfit_uktrendfit_2010_foicobconst_foiukconst_NONLIN.csv auxiliary_files/run_mcmc_cluster_multipar.sh`
+- [run_mcmc_LOCAL_multipar.sh](https://github.com/mbkoltai/TB_det_mod_engl/blob/main/auxiliary_files/run_mcmc_LOCAL_multipar.sh): local execution shell script for MCMC simulations (not on cluster), a sample command is `bash auxiliary_files/run_mcmc_LOCAL_multipar.sh auxiliary_files/param_list/param_list_foicob_foiuk_fixed_expdecay.csv 1 &`
+- [trans_mod_mcmc_terminal.R](https://github.com/mbkoltai/TB_det_mod_engl/blob/main/auxiliary_files/trans_mod_mcmc_terminal.R): R script that launches MCMC simulations
+- [auxiliary_files/param_list/](https://github.com/mbkoltai/TB_det_mod_engl/blob/main/auxiliary_files/param_list/): folder containing csv files that define the initial conditions for MCMC runs
