@@ -1,0 +1,16 @@
+parameter,mean,sd,Q1,Q3
+p_F,0.517,0.0017,0.515,0.518
+sigma_F,0.139,0.00189,0.137,0.14
+slow_progr_expdep,0.102,8.7e-4,0.102,0.103
+uk_trend_coeff,0.055,0.00297,0.0529,0.0571
+cob_trend_coeff.India,0.111,0.00488,0.107,0.114
+cob_trend_coeff.Pakistan,0.117,0.00635,0.112,0.121
+cob_trend_coeff.Bangladesh,0.119,0.00984,0.112,0.125
+cob_trend_coeff.Sub_Saharan_Africa,0.0789,0.00381,0.0763,0.0815
+LLH.India,-17450,11,-17457,-17443
+LLH.Pakistan,-13921,10,-13927,-13914
+LLH.Bangladesh,-5698,4,-5701,-5696
+LLH.Sub_Saharan_Africa,-11918,18,-11930,-11906
+prior_LLH,-25,0,-25,-25
+LLH_sum,-48987,2,-48988,-48986
+post_LLH,-49012,2,-49013,-49011
