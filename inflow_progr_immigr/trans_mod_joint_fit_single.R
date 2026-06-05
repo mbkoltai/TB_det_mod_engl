@@ -59,6 +59,7 @@ if (F) {
 ### ### ### ### ### ### ### ### ### ### ### ### 
 # LINEAR or NONLINEAR version of the model? 
 
+if (F) {
 # l_singlerun_params[grepl("^foi_", names(l_singlerun_params))] <- 
 #   lapply(l_singlerun_params[grepl("^foi_", names(l_singlerun_params))], function(x) x * 2)
 
@@ -70,7 +71,7 @@ l_singlerun_params[grepl("^foi_uk", names(l_singlerun_params))] <- 0.01
 l_singlerun_params$cob_trend_coeff[] <- 0
 l_singlerun_params$uk_trend_coeff <- 0
 
-
+}
 ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### 
 # !!!!!!!!!! RUN SIMUL !!!!!!!!!!!!!!!
