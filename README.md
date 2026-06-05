@@ -1,6 +1,3 @@
-------------------------------------------------------------------------
-
-editor_options: markdown: wrap: sentence ---
 
 ## Modelling the Tuberculosis Disease Burden in Migrants from High-Incidence Countries in England 2006-2018
 
