@@ -1,4 +1,3 @@
-
 ## Modelling the Tuberculosis Disease Burden in Migrants from High-Incidence Countries in England 2006-2018
 
 This is a deterministic-compartmental model of the TB burden in England from 2006 to 2018 in the four migrant groups that represented most of the TB disease burden (Bangladeshis, Indians, Pakistanis, Sub-Saharn Africans). The model complements [this manuscript](https://docs.google.com/document/d/1sT_zyQeMCoDa5AxJXlDEMD9-IbvdBscidqNcsB8hnjU/).
