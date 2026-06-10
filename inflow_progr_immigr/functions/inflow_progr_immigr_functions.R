@@ -3202,9 +3202,6 @@ fcn_plot_multiple_joint_fits <- function(
                                  list_ets_plot = list_ets_data,
                                  joint_pars = joint_params)
   
-  list_mcmc_loop$param_caption <- gsub("foi_uk.IND","\nfoi_uk.IND",
-                                    gsub("foi_cob.IND","\nfoi_cob.IND",list_mcmc_loop$param_caption))
-  
   if (!grepl("age",sel_var)) {
   message(sel_var)
     df_model <- list_post_sample_results$sols %>% 
@@ -3225,7 +3222,8 @@ fcn_plot_multiple_joint_fits <- function(
   # head(df_ets,3)
   
   if (flag_aggreg_age) {
-    age_lim = paste0(gsub("\\)","",strsplit(split=",",levels(df_model$age)[k_age])[[1]][2]),"+")
+    age_lim = paste0(gsub("\\)","",strsplit(split=",",
+      levels(df_model$age)[k_age])[[1]][2]),"+")
     df_ets <- df_ets %>% 
       mutate(age=factor(ifelse(as.numeric(age)>k_age,age_lim,as.character(age)),
                       levels=c(levels(list_ets_data$India$df_ets_plot$age)[1:k_age],age_lim) )) %>%
@@ -3266,7 +3264,7 @@ ggplot(aes(x=get(x_var),y=value)) +
     facet_grid(ethn~get(facet_2nd_var),scales="free_y") +
     geom_line(aes(group=k_it),alpha=1/3) + # color="darkgrey",
     geom_point(data=df_ets,aes(x=get(x_var),y=value,group=1),color="red",alpha=1/2) +
-    xlab(ifelse(nchar(flag_xlab)>0,flag_xlab,"")) + 
+    xlab(sel_var) + 
     ylab("# cases") + 
     ggtitle(label=title_str ) +
     geom_text(data=df_llh_labels,aes(label=paste0("LLH=",llh)),
@@ -3278,7 +3276,9 @@ ggplot(aes(x=get(x_var),y=value)) +
          # strip.text=element_text(size=13))
 
   if (grepl("age",x_var)) {
-  p <- p + scale_x_discrete(breaks=show_every_nth(n=ifelse(grepl("age",sel_var),4,1)))
+  p <- p + 
+    scale_x_discrete(breaks=show_every_nth(n=ifelse(grepl("age",sel_var),8,1))) + 
+    theme(axis.text.x=element_text(size = 11))
   }
 
 if (flag_ets_line) {
@@ -3325,26 +3325,43 @@ fcn_sample_poster_run_sims <- function(sample_size,
     message(paste0(list_post_sample$k_ct,"/",
                    length(list_post_sample$k_it_sel) ))
     
-    sel_colnames <- grep("foi",with(list_mcmc_loop,c(names(fixed_param_vals),fit_col_names)),
-      value=T,invert=T)
-    # print("df colnames: "); print(colnames(list_post_sample$df_sel))
-    # print("list colnames: "); print(sel_colnames)
+     has_foi_in_df <- any(grepl("foi", colnames(list_post_sample$df_sel)))
     
+    sel_colnames <- grep("foi", with(list_mcmc_loop, c(names(fixed_param_vals), fit_col_names)),
+      value=T, invert=T)
+    # keep only cols that actually exist in df_sel
+    sel_colnames <- sel_colnames[sel_colnames %in% colnames(list_post_sample$df_sel)]
+    
+    sel_colnames <- colnames(list_post_sample$df_sel)
+    sel_colnames <- sel_colnames[!grepl("foi|cob_trend_coeff|cob_trend_yr|post_LLH|n_it", sel_colnames)]
     
     ll_post <- c(
       as.list(list_post_sample$df_sel[k_par, sel_colnames]),
-      list(foi_cob=as.list(c(
-        "India"=as.numeric(list_post_sample$df_sel$foi_cob.India[k_par]),
-        "Pakistan"=as.numeric(list_post_sample$df_sel$foi_cob.Pakistan[k_par]), 
-        "Bangladesh"=as.numeric(list_post_sample$df_sel$foi_cob.Bangladesh[k_par]),
-        "Sub_Saharan_Africa"=as.numeric(
-                list_post_sample$df_sel$foi_cob.Sub_Saharan_Africa[k_par]))),
-        foi_uk=as.list(c(
-        "India"=as.numeric(list_post_sample$df_sel$foi_uk.India[k_par]),
-        "Pakistan"=as.numeric(list_post_sample$df_sel$foi_uk.Pakistan[k_par]), 
-        "Bangladesh"=as.numeric(list_post_sample$df_sel$foi_uk.Bangladesh[k_par]),
-        "Sub_Saharan_Africa"=as.numeric(
-                list_post_sample$df_sel$foi_uk.Sub_Saharan_Africa[k_par]))) ) )
+      list(
+        cob_trend_coeff = list(
+          "India"             = as.numeric(list_post_sample$df_sel$cob_trend_coeff.India[k_par]),
+          "Pakistan"          = as.numeric(list_post_sample$df_sel$cob_trend_coeff.Pakistan[k_par]),
+          "Bangladesh"        = as.numeric(list_post_sample$df_sel$cob_trend_coeff.Bangladesh[k_par]),
+          "Sub_Saharan_Africa"= as.numeric(
+            list_post_sample$df_sel$cob_trend_coeff.Sub_Saharan_Africa[k_par])),
+        cob_trend_yr = list(
+          "India"             = as.numeric(list_post_sample$df_sel$cob_trend_yr.India[k_par]),
+          "Pakistan"          = as.numeric(list_post_sample$df_sel$cob_trend_yr.Pakistan[k_par]),
+          "Bangladesh"        = as.numeric(list_post_sample$df_sel$cob_trend_yr.Bangladesh[k_par]),
+          "Sub_Saharan_Africa"= as.numeric(list_post_sample$df_sel$cob_trend_yr.Sub_Saharan_Africa[k_par])),
+        foi_cob = list(
+          "India"             = as.numeric(list_post_sample$df_sel$foi_cob.India[k_par]),
+          "Pakistan"          = as.numeric(list_post_sample$df_sel$foi_cob.Pakistan[k_par]),
+          "Bangladesh"        = as.numeric(list_post_sample$df_sel$foi_cob.Bangladesh[k_par]),
+          "Sub_Saharan_Africa"= as.numeric(list_post_sample$df_sel$foi_cob.Sub_Saharan_Africa[k_par])),
+        foi_uk = list(
+          "India"             = as.numeric(list_post_sample$df_sel$foi_uk.India[k_par]),
+          "Pakistan"          = as.numeric(list_post_sample$df_sel$foi_uk.Pakistan[k_par]),
+          "Bangladesh"        = as.numeric(list_post_sample$df_sel$foi_uk.Bangladesh[k_par]),
+          "Sub_Saharan_Africa"= as.numeric(list_post_sample$df_sel$foi_uk.Sub_Saharan_Africa[k_par]))
+      )
+    )
+    
     
     # print("list: "); print((ll_post))
     

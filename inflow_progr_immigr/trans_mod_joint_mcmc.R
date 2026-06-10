@@ -302,7 +302,7 @@ l_mcmc$l_post_sample_results <- fcn_sample_poster_run_sims(
   list_data = l_params$data )
 
 # PLOT by TIME SINCE ENTRY (facets by year, x-axis t since entry)
-fcn_plot_multiple_joint_fits(sel_var="n_t_5yr",
+fcn_plot_multiple_joint_fits(sel_var="age",
                              list_mcmc_loop=l_mcmc,
                              list_cntr_spec_params=l_params$cntr_spec,
                              joint_params=l_params$joint,
