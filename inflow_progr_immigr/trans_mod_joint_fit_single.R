@@ -78,14 +78,6 @@ l_singlerun_params$l_incid_age_tfrom_imm <- fcn_calc_joint_params_all_groups(
 toc()
 
 ########################## ########################## ##########################
-# run with and without FoI in the UK
-if (F) {
-l_singlerun_params$l_comp <- fcn_simul_comp_uk_foi(
-                                joint_pars=l_params$joint, 
-                                list_cntr_spec=l_params$cntr_spec,
-                                list_single_run=l_singlerun_params)
-}
-########################## ########################## ##########################
 ########################## ########################## ##########################
 
 # all likelihoods
@@ -127,7 +119,6 @@ fcn_plot_cob_preval_dyn(
   list_single_run=l_singlerun_params,
   save_flag=F)
 
-
 ########################## ########################## ##########################
 # BARPLOT of TSE/AGE, fill by latent type
 
@@ -160,7 +151,15 @@ local({
 # prevalences for immigr flows -------------------
 
 local({
-  for (k_x in 1:4) {
+  save_flag = F
+  # plot_sel options:
+  # "static_age_by_compt"  : age distribution at fixed year(s), one facet per compartment (S/Ls/Lf/...)
+  # "dyn_agegroups_1compt" : time series for one selected compartment, faceted by 10-yr age brackets
+  # "dyn_allcompt_selage"  : time series for all compartments, faceted by selected ages (every 6 yr)
+  plot_sel  = c("static_age_by_compt", "dyn_agegroups_1compt", "dyn_allcompt_selage")[3]
+  sel_yr_static_plot <- 2006:2018
+  
+  for (k_x in 1:1) {
     x_sel=c("India","Pakistan","Bangladesh","Sub_Saharan_Africa")[k_x]
     
     tic()
@@ -172,71 +171,85 @@ local({
     toc()
     
     ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-    # prevalence for all variables
-    lapply(1:5, function(x) {
-      splits <- fcn_split_matrix_vert(
-        mat=l_singlerun_params$l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol,
-        n_split=l_params$joint$n_age)
-      (splits[[x]]/Reduce("+", splits)) %>% data.frame() %>%
-        mutate(varname=l_params$joint$var_types[[x]],year=1950:2020)} ) %>%
-      bind_rows() %>%
-      filter(year %in% 1950) %>%
-      pivot_longer(!c(year,varname),names_to = "age") %>%
-      mutate(age=as.numeric(gsub("X","",age)),
-        varname=factor(varname,levels=l_params$joint$var_types)) %>%
-      ggplot(aes(x=age,y=value)) + facet_wrap(~varname) + # ,scales="free_y"
-      geom_line() + theme_bw()
-    
-    ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-    # prevalence (in CoB) in start year or its dynamics
-    l_singlerun_params$l_plot_preval <- list("plot_type"=c("stat","dyn")[1],
-      "var_name"=c("Ls","Lf","I")[1],
-      "y_scale"=c("fixed","free_y")[1],
-      "statplot_sel_year"=2020-l_params$joint$imm_flow_sim_start_yr+1,
-      "min_year"=2000,
-      "val_abline"=20)
-    # plot
-    fcn_CoB_prevalence_plot(
-      list_joint_fit_captions=l_singlerun_params$l_joint_fit_captions,
-      joint_sol=l_singlerun_params$l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol,
-      plot_params=l_singlerun_params$l_plot_preval,
-      joint_params=l_params$joint)
-    
-    if (T) {
-      with(l_singlerun_params, paste0(full_path,"preval/",
-        l_plot_preval$var_name,"_preval_",
-        l_plot_preval$plot_type, "_",
-        l_joint_fit_captions$x_sel,
-        ".pdf",collapse="")) %>%
-        ggsave(width=44,height=22,units="cm")
+    # static age distribution of prevalence, faceted by compartments (S, Ls, Lf...)
+    if ("static_age_by_compt" %in% plot_sel) {
+      p_allvar <- lapply(1:5, function(x) {
+        splits <- fcn_split_matrix_vert(
+                      mat=l_singlerun_params$l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol,
+                      n_split=5)
+        (splits[[x]]/Reduce("+", splits)) %>% data.frame() %>%
+          mutate(varname=l_params$joint$var_types[[x]],year=1950:2020)} ) %>%
+        bind_rows() %>%
+        filter(year %in% sel_yr_static_plot) %>%
+        pivot_longer(!c(year,varname),names_to = "age") %>%
+        mutate(age=as.numeric(gsub("X","",age)),
+          varname=factor(varname,levels=l_params$joint$var_types)) %>%
+        ggplot(aes(x=age,y=value*100,group=year,color=year)) + 
+          facet_wrap(~varname,scales="free_y") +
+          geom_line(alpha=1/2) + # geom_point() +
+          scale_y_continuous(limits = function(x) c(0, max(max(x), 25))) +
+          labs(x="age group",y="%") + theme_bw()
+      print(p_allvar)
+      if (save_flag) { }
     }
     
-    # dynamic prevalences in each age group
-    with(list(df_age_prev_lin=fcn_calc_agespec_prev_comp_model(
-      df_input=l_singlerun_params$l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol,
-      n_comp=length(l_params$joint$var_types),
-      n_age=l_params$joint$n_age)), 
-      do.call(rbind,
-        with(l_params$joint, lapply(1:5, 
-          function(x) df_age_prev_lin[,(x-1)*n_age+(1:n_age)] %>%
-            as.data.frame() %>% 
-            mutate(time=1950:2020,
-              var=l_params$joint$var_types[x]) ))) %>%
-        pivot_longer(!c(time,var),names_to = "agegr") %>% 
-        mutate(agegr=as.numeric(gsub("V","",agegr))) %>%
-        filter(agegr %% 3==0 & !var %in% "I") %>%
-        mutate(agegr=agegr*l_params$joint$d_age) %>%
-        ggplot(aes(x=time,y=100*value,group=var,colour=var)) + 
-        facet_wrap(~agegr) + # ,scales = "free_y"
-        geom_line(linewidth=3/4) + ylab("% popul") +
-        ggtitle(x_sel) +
-        theme_bw() + l_params$joint$standard_theme )
-    # 
-    if (T) {
-      with(l_singlerun_params, paste0(full_path, 
-        "preval/dyn_preval_",l_joint_fit_captions$x_sel,
-        ".pdf",collapse="")) %>%
-        ggsave(width=44,height=22,units="cm")
+    ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+    # dynamics (x=years) for a selected compartment, faceted by 10-yr age brackets,
+    # within each bracket the 2-yr groups are separate lines
+    if ("dyn_agegroups_1compt" %in% plot_sel) {
+      l_singlerun_params$l_plot_preval <- list(
+        "plot_type"=c("stat","dyn")[2],
+        "var_name"=c("Ls","Lf","I")[2],
+        "y_scale"=c("fixed","free_y")[1],
+        "statplot_sel_year"=2020-(l_params$joint$sim_end_yr-
+            nrow(l_singlerun_params$l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol)),
+        "min_year"=2000,
+        "val_abline"=20)
+      p_preval <- fcn_CoB_prevalence_plot(
+        list_joint_fit_captions=l_singlerun_params$l_joint_fit_captions,
+        joint_sol=l_singlerun_params$l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol,
+        plot_params=l_singlerun_params$l_plot_preval,
+        joint_params=l_params$joint)
+      print(p_preval)
+      if (save_flag) {
+        with(l_singlerun_params, paste0(full_path,"preval/",
+          l_plot_preval$var_name,"_preval_",
+          l_plot_preval$plot_type, "_",
+          l_joint_fit_captions$x_sel,
+          ".pdf",collapse="")) %>%
+          ggsave(width=44,height=22,units="cm")
+      }
+    }
+    
+    ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+    # dynamics for all compartments, at selected ages (every 6 yr), faceted by age
+    if ("dyn_allcompt_selage" %in% plot_sel) {
+      p_dyn <- with(list(df_age_prev_lin=fcn_calc_agespec_prev_comp_model(
+        df_input=l_singlerun_params$l_incid_age_tfrom_imm$l_sol$CoB_dyn_sol,
+        n_comp=length(l_params$joint$var_types),
+        n_age=l_params$joint$n_age)), 
+        do.call(rbind,
+          with(l_params$joint, lapply(1:5, 
+            function(x) df_age_prev_lin[,(x-1)*n_age+(1:n_age)] %>%
+              as.data.frame() %>% 
+              mutate(time=1950:2020,
+                var=l_params$joint$var_types[x]) ))) %>%
+            pivot_longer(!c(time,var),names_to = "agegr") %>% 
+            mutate(agegr=as.numeric(gsub("V","",agegr))) %>%
+            filter(agegr %% 3==0 & !var %in% "I") %>%
+            mutate(agegr=agegr*l_params$joint$d_age) %>%
+          ggplot(aes(x=time,y=100*value,group=var,colour=var)) + 
+          facet_wrap(~paste0("age=",agegr,"yr")) +
+          geom_line(linewidth=3/4) + ylab("% popul") +
+          ggtitle(x_sel) +
+          theme_bw() + l_params$joint$standard_theme )
+      print(p_dyn)
+      if (save_flag) {
+        with(l_singlerun_params, paste0(full_path, 
+          "preval/dyn_preval_",l_joint_fit_captions$x_sel,
+          ".pdf",collapse="")) %>%
+          ggsave(width=44,height=22,units="cm")
+      }
     }
     
   } # end of forloop
@@ -246,12 +259,21 @@ local({
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # comparison of uk-foi vs NO uk-foi cases
 
+# run with and without FoI in the UK
+# if (F) {
+l_singlerun_params$l_comp <- fcn_simul_comp_uk_foi(
+                                joint_pars=l_params$joint, 
+                                list_cntr_spec=l_params$cntr_spec,
+                                list_single_run=l_singlerun_params)
+# }
+
+
 # PLOT age/TSE distribution by YEAR, 
 # w/ vs w/o UK infections
 
 local({
   sel_var=c("n_tse","age")[1]
-  sel_yrs <- c(2006,2008,2010,2012:2018)
+  sel_yrs <- seq(2006,2018,2)
   save_flag=F
   
   p <- with(l_singlerun_params,

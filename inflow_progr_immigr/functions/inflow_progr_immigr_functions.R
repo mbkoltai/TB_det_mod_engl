@@ -4803,14 +4803,16 @@ fcn_CoB_prevalence_plot <- function(list_joint_fit_captions,
   
   sel_eth = list_joint_fit_captions$x_sel
   plot_theme=joint_params$standard_theme
-  cob_matr_pop_dyn <- sapply(1:joint_params$n_age, function(x) rowSums(joint_sol[,
+  cob_matr_pop_dyn <- sapply(1:joint_params$n_age, 
+          function(x) rowSums(joint_sol[,
           seq(x,ncol(joint_sol),by=joint_params$n_age)]))
   # message(paste0(dim(cob_matr_pop_dyn),collapse=","))
   
   if (grepl("last|stat|end",plot_params$plot_type)) {
     
     l_preval_t_end <- lapply(1:3, function(x) 
-      100*joint_sol[plot_params$statplot_sel_year,(1:joint_params$n_age)+x*joint_params$n_age]/
+      100*joint_sol[plot_params$statplot_sel_year,
+        (1:joint_params$n_age)+x*joint_params$n_age]/
         cob_matr_pop_dyn[plot_params$statplot_sel_year,] ) 
     y_max <- lapply(l_preval_t_end, max)
     
@@ -4832,7 +4834,8 @@ fcn_CoB_prevalence_plot <- function(list_joint_fit_captions,
     l_dyn_preval = lapply(1:3, function(x) # seq.default(1,nrow(joint_sol),by=2)
       (joint_sol[,(1:joint_params$n_age)+x*joint_params$n_age]/cob_matr_pop_dyn) %>% 
         as.data.frame() %>%
-        mutate(year=with(joint_params,imm_flow_sim_start_yr:sim_end_yr)) %>%
+        # mutate(year=with(joint_params,imm_flow_sim_start_yr:sim_end_yr)) %>%
+        mutate(year = seq(joint_params$sim_end_yr - nrow(joint_sol) + 1, joint_params$sim_end_yr)) %>%
         pivot_longer(!year) %>% 
         mutate(varname=c("Ls","Lf","I")[x],
                age=(as.numeric(gsub("V","",name)))*joint_params$d_age, # -x*joint_params$n_age
@@ -4847,12 +4850,12 @@ fcn_CoB_prevalence_plot <- function(list_joint_fit_captions,
     ggplot(aes(x=year,y=value*100,color=factor(dec_ind),group=dec_ind)) + 
         facet_wrap(~age_dec_char,scales=plot_params$y_scale) + geom_line() + 
         xlab("") + ylab("% popul") + 
-        labs(color="2.5 yr agegroup \n within decade",
+        labs(color="2-yr age brackets within decade",
              caption=gsub("_",",",gsub("([a-zA-Z]+)(?=\\d|\\.)", "\\1=",
                       list_joint_fit_captions$par_names, perl=T)) ) + # gsub("0.","=0.",)
         ggtitle(paste0(plot_params$var_name," prevalence in ",sel_eth, " (% popul)")) +
         scale_y_continuous(limits = c(0,NA)) +
-        theme_bw() + plot_theme 
+        theme_bw() + plot_theme + theme(legend.position = "top")
     }
 }
 
