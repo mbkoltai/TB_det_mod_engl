@@ -4106,15 +4106,13 @@ fcn_run_mcmc <- function(df_prev=NULL,
 # assign last acc iter from MCMC to single param vector (list) ---------
 
 fcn_assign_single_paramvect_from_mcmc <- function(datafr_mcmc,
-                                            list_par, # cntr_names,
+                                            list_par,
                                             colnames_filter="LLH|adapt|acc_rate|n_it",
                                             sel_opt, show_output=F) {
   
   joint_param <- list_par$joint
   cntr_names <- list_par$joint$cntr_names
-
   if (grepl("last",sel_opt$type)) {
-    # l_mcmc_sel$df <- colMeans(tail(datafr_mcmc,sel_opt$n_sel))
     colname_filter_full <- grep(colnames_filter, colnames(datafr_mcmc),value=T,invert=T)
     list_fit_param <- fcn_array_to_nested_list(colMeans(
             tail(datafr_mcmc[,colname_filter_full], sel_opt$n_sel) ))
@@ -4123,16 +4121,15 @@ fcn_assign_single_paramvect_from_mcmc <- function(datafr_mcmc,
             datafr_mcmc[with(sel_opt,min_max[1]:min_max[2]),
                         grep(colnames_filter, colnames(datafr_mcmc),value=T,invert=T)] ))
     }
-
-  if (show_output) {  print( fcn_signif_small_vals(unlist(list_fit_param),n_sig=3)) }
+  if (show_output) { print( fcn_signif_small_vals(unlist(list_fit_param),n_sig=3)) }
   
-  # add fixed params too (this is not for mcmc)
-  list_fit_param <- c(list_fit_param,joint_param$fixed_param_vals)
-  
+  # Generate caption BEFORE merging fixed params (fcn_add_caption_l_fit_param
+  # accesses fixed_param_vals internally via list_pars, so they'd appear twice)
   list_fit_param <- fcn_add_caption_l_fit_param(
     list_fit_param = list_fit_param,
       list_pars = list_par)
-# Add newline before first "cobyr." (remove preceding comma)  
+
+  # Add newline before first "cobyr." (remove preceding comma)  
   text <- list_fit_param$fit_par_caption
   text <- sub(",?cobcoeff\\.", "\ncobcoeff.", text)
   list_fit_param$fit_par_caption <- sub(",?cobyr\\.", "\ncobyr.", text)
@@ -4150,13 +4147,56 @@ fcn_assign_single_paramvect_from_mcmc <- function(datafr_mcmc,
     }
   text <- gsub("cobcoeff\\.","cobcoeff",gsub("cobyr\\.","cobyr",text) )
   list_fit_param$full_path <- sub("_nonlinCoB[^/]*","",gsub("IND","_IND",text))
-
   
-  list_fit_param <- Filter(Negate(is.null), list_fit_param) 
+  list_fit_param <- Filter(Negate(is.null), list_fit_param)
+  
+   # Append fixed param summary to caption
+  fixed_clean <- fcn_clean_fixed_param_vals(joint_param$fixed_param_vals)
+  fixed_flat  <- unlist(fixed_clean)
+  fixed_flat  <- fixed_flat[!is.na(fixed_flat)]
+  fixed_str <- fcn_shorten_geogr_names(paste(paste0(names(fixed_flat), "=", 
+                            fcn_signif_small_vals(fixed_flat, n_sig=3)), 
+                     collapse=","))
+  # Line breaks before trend year and foi blocks
+  fixed_str <- gsub(",uk_trend_yr",  "\nuk_trend_yr",  fixed_str)
+  fixed_str <- gsub(",foi_cob\\.IND", "\nfoi_cob.IND", fixed_str)
+  fixed_str <- gsub(",foi_uk\\.IND",  "\nfoi_uk.IND",  fixed_str)
+  list_fit_param$fit_par_caption <- paste0(list_fit_param$fit_par_caption,
+                                    "\n", fixed_str)
+  
+  
+  list_fit_param <- c(list_fit_param, fixed_clean)
+  
   return(list_fit_param)
 }
 
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# clean duplicataes from fixed param vals list
+
+fcn_clean_fixed_param_vals <- function(fixed_param_vals) {
+  
+  # For each sublist (foi_cob, foi_uk, etc.), if a flat duplicate exists
+  # (e.g. foi_cob_IND alongside foi_cob$India), remove the flat versions
+  for (nm in names(fixed_param_vals)) {
+    if (is.list(fixed_param_vals[[nm]])) {
+      
+      # Remove NAs within the sublist
+      fixed_param_vals[[nm]] <- Filter(function(x) !is.null(x) && !any(is.na(x)), 
+                                        fixed_param_vals[[nm]])
+      
+      # Remove flat duplicates: e.g. foi_cob_IND, foi_cob_PAK, etc.
+      # Pattern: entries named like "{nm}_{suffix}" at the top level
+      flat_dupes <- grep(paste0("^", nm, "_"), names(fixed_param_vals), value = TRUE)
+      fixed_param_vals[flat_dupes] <- NULL
+      fixed_param_vals$foi_cob[is.na(names(fixed_param_vals$foi_cob))] <- NULL
+    }
+  }
+  
+  return(fixed_param_vals)
+}
+
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # create list of parameters from a numeric array and names ------------------
 
