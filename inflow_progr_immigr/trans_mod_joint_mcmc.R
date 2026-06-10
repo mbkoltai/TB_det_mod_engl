@@ -4,27 +4,44 @@
 # "cont_matr", "K_death", "m_CoB_deaths_by_age", "CoB_pop_dyn", "birth_rate_pre1950",
 # "ann_births", "m_inflow_total_volumes", "K_emigr"
 
-# LOAD data inputs
-# or LOAD all params from saved files
 # source("inflow_progr_immigr/functions/create_param_lists.R")
-load(file="inflow_progr_immigr/l_params.Rdata")
+# load(file="inflow_progr_immigr/l_params.Rdata")
+
+# LOAD functions
 source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 
 # check inflow type
-l_params$joint$assumed_imm_flow
+# l_params$joint$assumed_imm_flow
 # c("grad","zero","same")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
 # check if parameters consistent wth imm start year setting
 # l_params$joint$imm_flow_sim_start_yr
+if (F) {
 l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
+}
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# SET MCMC params (LAST accepted iter from mcmc)
-# l_mcmc <- list()
+# SET MCMC params either from
+# last accepted iter from mcmc
+# OR
+# manually
 
+# load previous MCMC
+# LOAD Rdata file from MCMC
+load(
+  paste0(
+    "repo_output/foicob_foiuk_fixed_expdecay_startyr2005/",
+    "foicob_foiuk_fixed_expdecay_startyr2005_1_20260320_181244_end103309_nit_19142.Rdata" )
+  )
+# check if duplicates
+if (F) {
+l_mcmc$fixed_param_vals <- fcn_clean_fixed_param_vals(l_mcmc$fixed_param_vals)
+}
+
+# l_mcmc <- list()
 l_mcmc <- fcn_set_l_mcmc_all_param(
     niter=1e2,
     type=c("manual","last_mcmc")[1],
@@ -76,6 +93,7 @@ l_mcmc <- fcn_set_l_mcmc_all_param(
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # RUN THE LOOP
 # Check of lin/nonlin CoB/UK model? l_params$joint$uk_nonlin_flag
+
 tic()
 l_mcmc$df_mcmc_params <- fcn_run_mcmc(
                    list_mcmc_params=l_mcmc, # contains run length too
@@ -95,7 +113,7 @@ toc()
 if (T) {
   gsub(",","_",
     paste0(l_mcmc$folder_path,
-           fcn_appendto_l_mcmc(
+           fcn_appendto_l_mcmc_loop(
              list_mcmc_loop=l_mcmc, 
              list_pars=l_params)$param_subfolder,".csv") ) %>%
     write_csv(x=l_mcmc$df_mcmc_params )
@@ -116,12 +134,16 @@ plot(l_mcmc$df_mcmc_params$post_LLH,type="l",ylab="logLLH",cex=1/3)
 if (F) {
 l_mcmc$df_mcmc_params <- l_mcmc$df_mcmc_params %>% slice(seq(1,n(),by=5))
 plot(l_mcmc$df_mcmc_params$post_LLH,type="l",ylab="logLLH",cex=1/3)
-l_mcmc$n_burn_in <- 3e3
 }
+# DEFINE BURN-IN
+l_mcmc$n_burn_in <- 1e3
+
+# append file name to list
 l_mcmc <- fcn_appendto_l_mcmc_loop(
                     list_mcmc_loop=l_mcmc, # df_mcmc_results=,
                     list_pars=l_params)
-# plot LLH
+
+# plot converged chain (LLH)
 with(l_mcmc, plot( (n_burn_in+1):nrow(l_mcmc$df_mcmc_params),
       l_mcmc$df_mcmc_params[-(1:n_burn_in),]$post_LLH,
           xlab="n_acc_iter",type="l",ylab="logLLH",cex=1/5))
@@ -137,6 +159,7 @@ with(l_mcmc, plot( (n_burn_in+1):nrow(l_mcmc$df_mcmc_params),
 ### ### ### 
 # ESS plot
 if (F) {
+  source("inflow_progr_immigr/functions/load_plot_theme.R")
 fcn_plot_ess(df_mcmc = l_mcmc$df_mcmc_params,
               list_mcmc = l_mcmc,
               joint_params = l_params$joint)
@@ -147,7 +170,8 @@ paste0(l_mcmc$full_path,"ESS_plot.pdf") %>%
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # autocorrelation plot
-fcn_plot_autocorr_mcmc(l_mcmc=l_mcmc,
+
+fcn_plot_autocorr_mcmc(list_mcmc=l_mcmc,
               joint_params=l_params$joint)
 # SAVE
 if (F) {
@@ -185,12 +209,13 @@ if (F) {
 }
 
 # FoIs: CoB/UK ratio (not comparable if one is NONLIN and other is LIN!!)
-lapply(list(1:4,5:8), function(x) with(l_mcmc, 
-  colMeans(l_mcmc$df_mcmc_params[-(1:n_burn_in),] %>%
-      select(contains("foi")) )[x])) |> (\(x) x[[1]] / x[[2]])()
+# lapply(list(1:4,5:8), function(x) with(l_mcmc, 
+#   colMeans(l_mcmc$df_mcmc_params[-(1:n_burn_in),] %>%
+#       select(contains("foi")) )[x])) |> (\(x) x[[1]] / x[[2]])()
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # histograms of parameters  ---------------
+
 fcn_plot_mcmc_posterior_histogr(
         datafr_mcmc=l_mcmc$df_mcmc_params,
         list_mcmc=l_mcmc,
@@ -207,7 +232,7 @@ if (F) {
 # correlations? scatter plots
 
 local({
-  log_flag=F; save_flag=T
+  log_flag=F; save_flag=F
   df_input <- with(l_mcmc,
       l_mcmc$df_mcmc_params[-(1:n_burn_in),fit_col_names] %>%
       setNames(fcn_shorten_geogr_names(your_string=fit_col_names)))
@@ -229,10 +254,11 @@ local({
 # FoIs/LLHs separately
 
 local({
-  sel_var=c("LLH","foi")[2]
-  save_flag=T
+  sel_var=c("LLH","cob|uk")[1]
+  save_flag=F
+
 p <- l_mcmc$df_mcmc_params[-(1:l_mcmc$n_burn_in),] %>%
-  select(contains(sel_var)) %>% 
+  select(matches(sel_var)) %>% 
   # row_number(var="n_it") %>% 
   mutate(n_it=as.numeric(row_number())) %>%
   pivot_longer(!n_it) %>%
@@ -262,8 +288,9 @@ if (save_flag) {
 # }
 
 
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# SAMPLE from MCMC, plot results
 
 # sample from posterior distrib
 l_mcmc$l_post_sample_results <- fcn_sample_poster_run_sims(

@@ -2429,7 +2429,8 @@ ggplot(aes(x=n_it,y=value_prop)) + facet_wrap(~name,scales="free_y") +
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # autocorrel plot
 
-fcn_plot_autocorr_mcmc <- function(l_mcmc,
+fcn_plot_autocorr_mcmc <- function(
+  list_mcmc,
   df_mcmc=NA,
   joint_params,  
   color_vals=c("joint"="black",
@@ -2439,14 +2440,14 @@ fcn_plot_autocorr_mcmc <- function(l_mcmc,
       "Sub_Saharan_Africa"="blue")) {
   
   if (!is.data.frame(df_mcmc)) {
-    if (is.na(df_mcmc)) { df_mcmc <- l_mcmc$df_mcmc_params[-(1:l_mcmc$n_burn_in),] }
+    if (is.na(df_mcmc)) { df_mcmc <- list_mcmc$df_mcmc_params[-(1:list_mcmc$n_burn_in),] }
   }
   
   names(color_vals) <- fcn_shorten_geogr_names(names(color_vals))
   
-lapply(l_mcmc$fit_col_names, function(x)
+lapply(list_mcmc$fit_col_names, function(x)
           as.numeric( (acf(df_mcmc[,x],plot=F))$acf) ) %>%
-  bind_cols() %>% setNames(l_mcmc$fit_col_names) %>%
+  bind_cols() %>% setNames(list_mcmc$fit_col_names) %>%
   mutate(n_lag=row_number()) %>%
   pivot_longer(!n_lag) %>%
   mutate(categ=fcn_shorten_geogr_names(case_when(
@@ -2460,8 +2461,7 @@ ggplot(aes(x=n_lag,y=value,color=type)) +
   geom_line() + 
   geom_hline(yintercept=0,linewidth=1/2,linetype="dashed") +
   scale_color_manual(values=color_vals) +
-  labs(color="",caption=gsub("(foi_(cob|uk)\\.IND)", "\n\\1", 
-                      l_mcmc$param_caption,perl=T)) +
+  labs(color="",caption=list_mcmc$param_caption) +
   theme_bw() + joint_params$standard_theme + 
     theme(legend.position = "top")
   
@@ -2622,9 +2622,9 @@ df_plot <- datafr_mcmc[-(1:list_mcmc$n_burn_in),] %>%
 # PLOT
   joint_params$standard_theme$axis.text.x$size=11
   joint_params$standard_theme$axis.text.x$angle=0
-  list_mcmc$param_caption = gsub("foi_cob.IND","\nfoi_cob.IND",
-                                 gsub("foi_uk.IND","\nfoi_uk.IND",
-                                 list_mcmc$param_caption))
+  # list_mcmc$param_caption = gsub("foi_cob.IND","\nfoi_cob.IND",
+  #                                gsub("foi_uk.IND","\nfoi_uk.IND",
+  #                                list_mcmc$param_caption))
   
 p <- df_plot %>% 
   ggplot() + 
@@ -2641,7 +2641,8 @@ p <- df_plot %>%
   labs(color="",caption=list_mcmc$param_caption ) + # strsplit(, "\n")[[1]][2]
   xlab("") + ylab("n_samples") + 
   theme_bw() + joint_params$standard_theme + 
-  theme(legend.position="none",    axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1))
+  theme(legend.position="none",
+    axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1))
   
   if (x_log) { p <- p + scale_x_log10() }
 
@@ -3449,125 +3450,107 @@ fcn_appendto_l_mcmc_loop <- function(list_mcmc_loop,
                                    df_mcmc_results=NA) {
   
   if (!is.data.frame(df_mcmc_results)) { df_mcmc_results <- list_mcmc_loop$df_mcmc_params }
-  # print(list_mcmc_loop$df_mcmc_params)
   joint_par <- list_pars$joint
-  # mean of accepted params
-  # if (is.null(list_mcmc_loop$n_burn_in)) {list_mcmc_loop$n_burn_in <- 0}
+  
   if (is.null(list_mcmc_loop$n_burn_in)) {
     retained_rows <- 1:nrow(df_mcmc_results)
-    } else { retained_rows <- (list_mcmc_loop$n_burn_in+1):nrow(df_mcmc_results)   }
+  } else { 
+    retained_rows <- (list_mcmc_loop$n_burn_in+1):nrow(df_mcmc_results) 
+  }
   filt_cols <- list_mcmc_loop$fit_col_names
+  
   # signif values
   list_mcmc_loop$acc_params_signif <- fcn_signif_small_vals(
-                            colMeans(df_mcmc_results[retained_rows,filt_cols]), 
-                            n_sig=2)
-  
-  # print("acc_params_signif: "); print(list_mcmc_loop$acc_params_signif)
+    colMeans(df_mcmc_results[retained_rows, filt_cols]),
+    n_sig=2)
   
   # subfolder name
-    subfold_name_pars <- paste(
-        gsub("\\.|_|slow_progr_|slowprogr_|foi","",
-        fcn_shorten_geogr_names(names(list_mcmc_loop$acc_params_signif))),
-        list_mcmc_loop$acc_params_signif, sep="",collapse=",")
-    
-    # print(subfold_name_pars)
-    
-    if (joint_par$flag_imm_scaling$truthval) {
-        imm_scale_str <- paste0("imm.scale ",joint_par$flag_imm_scaling$start_yr,"-") } else {
-        imm_scale_str<-""}
-    
-    l_fixed_param_vals <- joint_par$fixed_param_vals
-    
-    if (joint_par$foi_cob_trend_truthval==F) {
-      l_fixed_param_vals <- l_fixed_param_vals[!grepl("cob_trend", 
-                        names(l_fixed_param_vals))] } 
-    if (joint_par$foi_uk_trend_truthval==F) {
-      
-      l_fixed_param_vals <- l_fixed_param_vals[!grepl("uk_trend", 
-                        names(l_fixed_param_vals))] }
-    
-    string_fixed_pars <- gsub("r_baseval|_","",
-                              lapply(grep("recov|death|cob_trend_yr",
-                                names(l_fixed_param_vals),value=T,invert=T),
-                                     function(x) paste0(x,l_fixed_param_vals[[x]]) ))
-
-  joint_par$fixed_param_vals <- joint_par$fixed_param_vals[!is.na(joint_par$fixed_param_vals)]
-
-  fixed_par_name_string <-  with(joint_par, 
-    paste0(paste0(names(unlist(fixed_param_vals)),"=", 
-            unlist(unlist(fixed_param_vals))),collapse=","))
-  # print("fixed_par_name_string:"); print(fixed_par_name_string)
+  subfold_name_pars <- paste(
+    gsub("\\.|_|slow_progr_|slowprogr_|foi", "",
+         fcn_shorten_geogr_names(names(list_mcmc_loop$acc_params_signif))),
+    list_mcmc_loop$acc_params_signif, sep="", collapse=",")
   
-  fit_par_string <- paste( c(fcn_shorten_geogr_names(names(list_mcmc_loop$acc_params_signif))),"=",
-             list_mcmc_loop$acc_params_signif, sep="",collapse="," )
-  # print("fit_par_string:"); print(fit_par_string)
+  if (joint_par$flag_imm_scaling$truthval) {
+    imm_scale_str <- paste0("imm.scale ", joint_par$flag_imm_scaling$start_yr, "-")
+  } else {
+    imm_scale_str <- ""
+  }
+  
+  # fitted param string
+  fit_par_string <- paste(
+    c(fcn_shorten_geogr_names(names(list_mcmc_loop$acc_params_signif))), "=",
+    list_mcmc_loop$acc_params_signif, sep="", collapse=",")
+  fit_par_string <- gsub("cob_trend_coeff\\.IND","\ncob_trend_coeff.IND",fit_par_string)
+  
+  
+  # clean fixed params (removes flat duplicates and NAs)
+  fixed_clean <- fcn_clean_fixed_param_vals(joint_par$fixed_param_vals)
+  fixed_flat  <- unlist(fixed_clean)
+  fixed_flat  <- fixed_flat[!is.na(fixed_flat)]
+  
+  # build fixed param string with newlines before key blocks
+  fixed_str <- fcn_shorten_geogr_names(paste(paste0(names(fixed_flat), "=",
+                            fcn_signif_small_vals(fixed_flat, n_sig=3)),
+                     collapse=","))
+  fixed_str <- gsub("uk_trend_yr",   "\nuk_trend_yr",  fixed_str)
+  # fixed_str <- gsub("cob_trend_yr\\.IND",  "\ncob_trend_yr\\.IND", fixed_str)
+  fixed_str <- gsub(",foi_cob\\.IND", "\nfoi_cob.IND",  fixed_str)
+  fixed_str <- gsub(",foi_uk\\.IND",  "\nfoi_uk.IND",   fixed_str)
+  fixed_par_name_string <- gsub("NULL","",fixed_str)
+
+  # print(cat(fixed_par_name_string))
   
   # CAPTION
-  list_mcmc_loop$param_caption <-  gsub(",{2,}", ",", 
-    # gsub("cob_trend.yr","\ncob_trend.yr",
-    with(
-    joint_par, 
-    paste0("FITTED: \n",
-        fit_par_string, 
-      "\n", "FIXED: \n", 
-          fixed_par_name_string,"\n",
-      paste0("pre1975imm:",assumed_imm_flow),", ",
-      paste0("imm.start:",joint_par$imm_flow_sim_start_yr), "\n",
-      ifelse(any(unlist(lapply(list_pars$cntr_spec, 
+  list_mcmc_loop$param_caption <- with(
+    joint_par,
+    paste0("FITTED:\n",
+      fit_par_string,
+      "\nFIXED:\n",
+      fixed_par_name_string, "\n",
+      "pre1975imm:", assumed_imm_flow, ", imm.start:", imm_flow_sim_start_yr, "\n",
+      ifelse(any(unlist(lapply(list_pars$cntr_spec,
         function(x) { any(x$backgr_emig$rate>0) }))),
-        fcn_backgr_emig_string(list_par=list_pars) ,""),
+        fcn_backgr_emig_string(list_par=list_pars), ""),
       ifelse(flag_imm_scaling$truthval,
-            paste0("\n imm.scale ",flag_imm_scaling$start_yr,"-"),""),
-      "nonlin: ",fcn_print_hier_list(nonlin_flag)  )
-      ) )
+        paste0("\nimm.scale ", flag_imm_scaling$start_yr, "-"), ""),
+      "nonlin: ", fcn_print_hier_list(nonlin_flag))
+  )
   
-  list_mcmc_loop$param_caption <- gsub("foi.cob","foi_cob",list_mcmc_loop$param_caption)
-  text_caption <- fcn_shorten_geogr_names(list_mcmc_loop$param_caption)
+  # param subfolder from fitted params only
+  text_part  <- strsplit(list_mcmc_loop$param_caption, "FIXED:")[[1]][1]
+  text_clean <- gsub("FITTED: *", "", text_part)
+  text_clean <- gsub("\n", ",", text_clean)
+  text_clean <- gsub(":", "_", text_clean)
+  text_clean <- gsub("=|_| ", "", text_clean)
+  text_clean <- gsub("(?<=[a-zA-Z])\\.(?=[a-zA-Z])", "", text_clean, perl=T)
+  text_clean <- gsub("slowprogrbaseval", "slowprog", text_clean)
+  text_clean <- gsub("slowprogrexpdep", "expdep", text_clean)
+  text_clean <- gsub("^,", "", text_clean)
+  text_clean <- gsub(",+", ",", text_clean)
+  list_mcmc_loop$param_subfolder <- gsub(",$", "", text_clean)
   
-  list_mcmc_loop$param_caption <- remove_trailing_zero_exp(list_mcmc_loop$param_caption)
-  
-  # cut repeated strings
-  list_mcmc_loop$param_caption <- fcn_shorten_caption_str(
-    list_mcmc_loop$param_caption,
-    c("foi_cob", "foi_uk", "cob_trend_coeff") )
-
-  # print("list_mcmc_loop$param_caption: "); print(cat(list_mcmc_loop$param_caption))  
-  
-  list_mcmc_loop$param_caption <- cleanup_caption(list_mcmc_loop$param_caption)
-  
-  # print("list_mcmc_loop$param_caption: "); print(cat(list_mcmc_loop$param_caption))  
-  
-  text_part <- strsplit(list_mcmc_loop$param_caption, "FIXED:")[[1]][1]
-  # print(text_part)
-  # Apply transformations
-  text_clean <- gsub("FITTED: *", "", text_part)    # Remove "FITTED:"
-  text_clean <- gsub("\n", ",", text_clean)        # Replace newlines with commas
-  text_clean <- gsub(":", "_", text_clean)         # Replace ":" with "_"
-  text_clean <- gsub("=|_| ", "", text_clean)      # Remove =, _, and spaces
-  text_clean <- gsub("(?<=[a-zA-Z])\\.(?=[a-zA-Z])", "", text_clean, perl=T) # Remove dots inside words
-  text_clean <- gsub("slowprogrbaseval", "slowprog", text_clean)     # Replace slowprogrbaseval
-  text_clean <- gsub("slowprogrexpdep", "expdep", text_clean)         # Replace slowprogrexpdep
-  text_clean <- gsub("^,", "", text_clean)     # Remove leading comma
-  text_clean <- gsub(",+", ",", text_clean)    # Collapse multiple commas
-  list_mcmc_loop$param_subfolder <- gsub(",$", "", text_clean) # Remove trailing comma
-  
-  # print("param_subfolder"); print(list_mcmc_loop$param_subfolder)
-  
-  # add subfolder, depending on whether there is UK foi trend
-  if (any(grepl("uk_trend",names(unlist(list_mcmc_loop$priors$means))))) {
-    list_mcmc_loop$folder_path <- paste0(list_mcmc_loop$folder_path,"uk_trend/")
+  # add subfolder depending on whether there is UK foi trend
+  if (any(grepl("uk_trend", names(unlist(list_mcmc_loop$priors$means))))) {
+    list_mcmc_loop$folder_path <- paste0(list_mcmc_loop$folder_path, "uk_trend/")
   } else {
-    list_mcmc_loop$folder_path <- paste0(list_mcmc_loop$folder_path,"no_uk_trend/")
+    list_mcmc_loop$folder_path <- paste0(list_mcmc_loop$folder_path, "no_uk_trend/")
   }
+  
   # full path
-  list_mcmc_loop$full_path <- with(list_mcmc_loop,paste0(folder_path,
-                                          param_subfolder,"/"))
+  list_mcmc_loop$full_path <- with(list_mcmc_loop, paste0(folder_path, param_subfolder, "/"))
   
   list_mcmc_loop$DIC <- fcn_calc_DIC(list_mcmc_loop = list_mcmc_loop,
                                       list_pars = list_pars)
   
   return(list_mcmc_loop)
 }
+
+  
+  # 
+  # list_mcmc_loop$param_caption <- cleanup_caption(list_mcmc_loop$param_caption)
+  # list_mcmc_loop$param_caption <- gsub(",{2,}", ",", list_mcmc_loop$param_caption)
+  # list_mcmc_loop$param_caption <- gsub("\n\n|\n ", "\n", list_mcmc_loop$param_caption)
+  # 
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
