@@ -301,8 +301,8 @@ l_mcmc$l_post_sample_results <- fcn_sample_poster_run_sims(
   list_cntr_spec_params = l_params$cntr_spec,
   list_data = l_params$data )
 
-# PLOT by TIME SINCE ENTRY (facets by year, x-axis t since entry)
-fcn_plot_multiple_joint_fits(sel_var="age",
+# PLOT by TIME SINCE ENTRY (facets by year, x-axis t since entry) OR AGE
+fcn_plot_multiple_joint_fits(sel_var=c("age","n_tse")[2],
                              list_mcmc_loop=l_mcmc,
                              list_cntr_spec_params=l_params$cntr_spec,
                              joint_params=l_params$joint,
@@ -316,24 +316,12 @@ if (F) {
     ggsave(width=36,height=26,units="cm")
 }
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# PLOT by AGE (facets by years, x-axis age)
-
-fcn_plot_multiple_joint_fits(sel_var="age",
-                             list_mcmc_loop=l_mcmc,
-                             list_cntr_spec_params=l_params$cntr_spec,
-                             joint_params=l_params$joint,
-                             list_ets_data=l_params$data$l_ets_plot_multi_cntr, 
-                             llh_label_y=1)
-# SAVE
-if (F) {
-  paste0(l_mcmc$full_path, "sampling_from_post_AGE.pdf") %>% 
-    ggsave(width=36,height=26,units="cm")
-}
-
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# RETIRED functions
+
+
 # PLOT by year & Age (facets by age, x-axis year)
 # fcn_plot_multiple_joint_fits(list_post_sample_results = l_mcmc$l_post_sample_results,
 #                              list_ets_data=l_params$data$l_ets_plot_multi_cntr,
