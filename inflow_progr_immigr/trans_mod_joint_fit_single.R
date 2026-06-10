@@ -95,8 +95,8 @@ unlist(lapply(l_singlerun_params$l_incid_age_tfrom_imm, `[[`, "LLH")) %>% sum()
 ########################## ########################## ##########################
 # TREND of ALL cases (sim vs ETS)
 
-# if plot theme is broken
-# source("inflow_progr_immigr/functions/load_plot_theme.R")
+# RE-RUN plot theme is broken
+source("inflow_progr_immigr/functions/load_plot_theme.R")
 
 fcn_plot_time_trend_allcases(
   list_par=l_params,
