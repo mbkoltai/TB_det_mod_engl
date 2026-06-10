@@ -21,9 +21,7 @@ source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 # l_params$joint$imm_flow_sim_start_yr
 # l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 
-output_folder <- paste0("output/inflow_progr_immigr/mcmc/",
-                 "red_foi_exp_decay/",
-                 "cobtrendfit_uktrendfit_2000_foicobconst_foiukconst_NONLIN/")
+output_folder <- paste0("repo_output/foicob_foiuk_fixed_expdecay_startyr2005/")
 
 # READ IN CHAINS
 
@@ -71,7 +69,7 @@ write_csv(file = paste0(output_folder,"param_summ.csv"))
 # box plots
 
 with(list(), {
-
+  save_flag <- F
   n_last=2e3
   
   df_start <- all_draws %>% 
@@ -123,7 +121,7 @@ print(p)
 chain_tag <- ifelse(identical(unique(df_plot$file),
   unique(all_draws$file)),"","_sel_chains")
 # SAVE
-if (T) {
+if (save_flag) {
 ggsave(paste0(output_folder,"plots/summ_stats",chain_tag,".pdf"),
        width=33,height=16,units="cm")
 }
@@ -140,7 +138,7 @@ if (F) {
     range((all_draws %>% filter(file %in% x))$n_it) ) %>% bind_cols())
 }
 
-bad_chains <- list(NA, c(2:3,5,7) )[[2]]
+bad_chains <- list(NA, c(2:3,5,7) )[[1]]
 
 local({
 
@@ -189,7 +187,12 @@ if (!exists("l_params")) {
   source("inflow_progr_immigr/functions/load_plot_theme.R")
 }
 
+
+
 with(list(), {
+  
+  save_flag <- F
+  
   df_plot <- all_draws %>%
     filter(!grepl("sum|post",parameter)) %>% # post|
     mutate(parameter=fcn_shorten_geogr_names(parameter),
@@ -231,7 +234,7 @@ with(list(), {
           strip.text=element_text(size = 14)) # legend.position="none",
   print(p)
   
-  if (T) {
+  if (save_flag) {
     ggsave(paste0(output_folder,"plots/density_plots",chain_tag,".pdf"),
            width=44,height=22,units="cm")
   }
@@ -247,6 +250,8 @@ with(list(sel_chains=paste0("file",
   setdiff(as.numeric(gsub("file","",unique(all_draws$file))),
           bad_chains) # c(1:2)
   )), {
+    
+    save_flag <- F
 df_plot <- all_draws %>%
   group_by(file) %>%
   filter(n_it %% 4 == 0 & file %in% sel_chains) %>%
@@ -266,7 +271,7 @@ ggplot(aes(x=n_it_thin,y=value,group=file,color=file)) +
   scale_x_continuous(expand = expansion(0.01)  ) +
   theme_bw()
 
-if (T) {
+if (save_flag) {
 ggsave(paste0(output_folder,"plots/all_chains_burnin",chain_tag,".pdf"),
        width=33,height=16,units="cm")
 }
@@ -279,6 +284,8 @@ p
 # ESS
 
 local({
+  save_flag <- F
+  
 df_ess <- with(list(), {
   counter <- 0; ll<-list()
 for (n_file in 
@@ -325,7 +332,7 @@ ggplot(aes(x=factor(n_sample),y=rel_size,fill=file)) + # param
   scale_y_continuous(expand=expansion(mult=c(0.01,0.05))) +
   theme_bw() + theme(legend.position="top")
 # SAVE
-if (T) {
+if (save_flag) {
 ggsave(plot = p, paste0(output_folder,"plots/ESS_grouped_byparam.pdf"),
        width=33,height=16,units="cm")
 }
@@ -337,6 +344,8 @@ print(p)
 # autocorrelation
 
 local({
+  
+  save_flag=F
 df_plot <- lapply(
   # remove some chain?
   setdiff(unique(all_draws$file),
@@ -376,7 +385,7 @@ chain_tag <- ifelse(
     identical(paste0("file",unique(df_plot$chain)),
           as.character(unique(all_draws$file)) ),"","_sel_chains")
 print(p)
-if (T) {
+if (save_flag) {
 ggsave(paste0(output_folder,"plots/autocorrelation",chain_tag,".pdf"),
        width=33,height=16,units="cm")
 }
@@ -388,11 +397,12 @@ ggsave(paste0(output_folder,"plots/autocorrelation",chain_tag,".pdf"),
 # Gelman diagnostics
 
 local({
-gelman_diagn <- with(list(
+save_flag=F
+  gelman_diagn <- with(list(
+  
   sel_chains=setdiff(as.numeric(gsub("file","",unique(all_draws$file))),
-    7 # c(2) 
-    )
-  ), 
+    c() # c(2) 
+    )  ),
   gelman.diag(x = mcmc.list(
   lapply(unique(all_draws$file)[sel_chains], \(n_file)
   as.mcmc(all_draws %>% 
@@ -424,7 +434,7 @@ ggplot(aes(x=reorder(param, `Point est.`), y = `Point est.`)) +
   labs(x="Parameter",y=expression(Gelman-Rubin~hat(R)),
     title = "Gelman-Rubin Diagnostics") +
   theme_bw(base_size=14)
-if (T) {
+if (save_flag) {
 ggsave(paste0(output_folder,"plots/gelman_diagn_plots.pdf"),
        width=33,height=16,units="cm")
 }
@@ -509,6 +519,8 @@ l_res$list_results=NULL
 
 with(list(y_fixed=F,
   l_data=l_params$data$l_ets_plot_multi_cntr  ), {
+    
+  save_flag=F
   data_yrs <- unique(l_data$India$df_ets_plot$year)
 df_plot <- l_res$df_all %>%
   filter(year %in% 2006:2018) %>%
@@ -545,7 +557,7 @@ ggplot(aes(x=year)) +
   scale_y_continuous(limits=c(0,NA)) +
   theme_bw() + l_params$joint$standard_theme
 # SAVE 
-if (T) {
+if (save_flag) {
 ggsave(paste0(output_folder,"plots/fit/all_cases.pdf"),
        width=33,height=16,units="cm")
 }
@@ -556,83 +568,94 @@ p
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # AGE/TSE distrib, PANELS ARE YEARS
 
+
 local({
   # age or TSE?
-  
+  save_flag=F
   l_ets       <- l_params$data$l_ets_plot_multi_cntr
   sel_yrs     <- unique(l_ets$India$df_ets_plot$year)
   y_scale     <- "free_y"; y_log <- FALSE
   filter_yrs  <- 2
-  plot_pars   <- list(alpha = 1/3, size = 1.5)
+  plot_pars   <- list(alpha=1/3, size=1.5)
   
   for (sel_var in c("n_tse","age")) {
   
   df_plot <- l_res$df_all %>% 
     filter(year %in% sel_yrs, year %% filter_yrs == 0) %>%
     group_by(year, eth, age, n_tse, n_sim) %>%
-    summarise(simulated = sum(value, na.rm = TRUE),.groups = "drop") %>%
+    summarise(simulated=sum(value, na.rm=TRUE),.groups="drop") %>%
     group_by(year, !!sym(sel_var), eth, n_sim) %>% 
-    summarise(simulated = sum(simulated, na.rm = TRUE),.groups = "drop") %>% 
-    mutate(eth = fcn_shorten_geogr_names(eth))
+    summarise(simulated=sum(simulated, na.rm=TRUE),.groups="drop") %>% 
+    mutate(eth=fcn_shorten_geogr_names(eth))
+  
+  
   
   df_summ <- l_res$df_all %>%
     distinct(n_sim, eth, LLH) %>%
     group_by(n_sim) %>%
-    summarise(LLH = sum(LLH),.groups = "drop") %>%
-    summarise(LLH = mean(LLH))
+    summarise(LLH=sum(LLH),.groups="drop") %>%
+    summarise(LLH=mean(LLH))
+  
+  
   
   df_par <- l_res$pars %>%
     lapply(\(l) {
-      l <- l[seq_len(length(l) - 3)]           # drop last 3 elements
+      l <- l[seq_len(length(unlist(l_mcmc$priors$means)))]
       as.data.frame(as.list(unlist(l)))
     }) %>%
     bind_rows() %>%
     select(where(~ n_distinct(.) > 1)) %>% 
+    select(names(unlist(l_mcmc$priors$means))) %>%
     rownames_to_column("n_sim") %>%
-    mutate(n_sim = as.numeric(n_sim)) %>%
+    mutate(n_sim=as.numeric(n_sim)) %>%
     pivot_longer(!n_sim) %>%
+    mutate(value = as.numeric(value)) %>%
     group_by(name) %>%
     summarise(
-      mean   = mean(value),
-      median = median(value),
-      sd     = sd(value),
-      Q1     = quantile(value, 0.25),
-      Q3     = quantile(value, 0.75),
-      IQR    = Q3 - Q1,.groups = "drop")
+      mean  =mean(value),
+      median=median(value),
+      sd    =sd(value),
+      Q1    =quantile(value, 0.25),
+      Q3    =quantile(value, 0.75),
+      IQR   =Q3 - Q1,.groups="drop")
+  
+  # print(head(df_par))
   
   df_data <- lapply(names(l_ets), \(x)
-                    l_ets[[x]]$df_ets_plot %>% mutate(eth = x) ) %>% 
+                    l_ets[[x]]$df_ets_plot %>% mutate(eth=x) ) %>% 
     bind_rows() %>% 
     filter(year %% filter_yrs == 0) %>%
-    rename(data = value) %>% 
-    mutate(eth = fcn_shorten_geogr_names(eth)) %>%
+    rename(data=value) %>% 
+    mutate(eth=fcn_shorten_geogr_names(eth)) %>%
     group_by(year, !!sym(sel_var), eth) %>% 
-    summarise(data = sum(data, na.rm = TRUE),.groups = "drop")
+    summarise(data=sum(data, na.rm=TRUE),.groups="drop")
   
   xlab_str <- ifelse(grepl("age", sel_var), "age", "time since entry (years)")
   
   p <- df_plot %>%
-    ggplot(aes(x = !!sym(sel_var))) + 
-    facet_grid(eth ~ year, scales = "free_y") + 
-    geom_line(aes(y = simulated, group = n_sim)) + 
+    ggplot(aes(x=!!sym(sel_var))) + 
+    facet_grid(eth ~ year, scales="free_y") + 
+    geom_line(aes(y=simulated, group=n_sim)) + 
     geom_point(data=df_data,
-      aes(y = data), 
-      color = "red", alpha = plot_pars$alpha, size  = plot_pars$size) +
+      aes(y=data), 
+      color="red", alpha=plot_pars$alpha, size =plot_pars$size) +
     xlab(xlab_str) + ylab("case number") + 
-    ggtitle(label = "",subtitle=paste0("LLH=", round(df_summ$LLH))) +
+    ggtitle(label="",subtitle=paste0("LLH=", round(df_summ$LLH))) +
     theme_bw() + l_params$joint$standard_theme
   
   p <- p + if (grepl("age", sel_var)) {
-    scale_x_discrete(breaks = show_every_nth(n = 8))
+    scale_x_discrete(breaks=show_every_nth(n=8))
   } else {
     scale_x_continuous()
   }
-  
-ggsave(paste0(output_folder, "plots/fit/distrib_", sel_var, "_by_year.pdf"),
-         p, width = 33, height = 18, units = "cm")
+  if (save_flag) {
+    ggsave(paste0(output_folder, "plots/fit/distrib_", sel_var, "_by_year.pdf"),
+         p, width=33, height=18, units="cm")
+    }
   print(p)
   }
 })
+
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -644,10 +667,10 @@ local({
   l_ets       <- l_params$data$l_ets_plot_multi_cntr
   sel_yrs     <- unique(l_ets$India$df_ets_plot$year)
   y_scale     <- "free_y"; y_log <- F
-  SAVE_flag <- c(T,F)[1]
+  save_flag <- c(T,F)[2]
   tse_show_max <- 9
   plot_pars   <- list(alpha = 1/3, size = 1.5)
-  
+
   for (sel_var in c("n_tse","age")[1]) {
   
   df_plot <- l_res$df_all %>% 
@@ -671,14 +694,16 @@ local({
   
   df_par <- l_res$pars %>%
     lapply(\(l) {
-      l <- l[seq_len(length(l) - 3)]           # drop last 3 elements
+      l <- l[seq_len(length(unlist(l_mcmc$priors$means)))]
       as.data.frame(as.list(unlist(l)))
     }) %>%
     bind_rows() %>%
     select(where(~ n_distinct(.) > 1)) %>% 
+    select(names(unlist(l_mcmc$priors$means))) %>%
     rownames_to_column("n_sim") %>%
     mutate(n_sim = as.numeric(n_sim)) %>%
     pivot_longer(!n_sim) %>%
+    mutate(value = as.numeric(value)) %>%    
     group_by(name) %>%
     summarise(
       mean   = mean(value),
@@ -722,13 +747,14 @@ local({
     scale_x_continuous()
   }
   
-  if (SAVE_flag) {
+  if (save_flag) {
     ggsave(paste0(output_folder, "plots/fit/distrib_", sel_var, "_year_xaxis.pdf"),
            p, width = 33, height = 18, units = "cm")
   }
   print(p)
   }
 })
+
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -860,7 +886,7 @@ with(list(list_par=l_params,
 
 local({
   
-save_flag=T
+save_flag=F
 for (k_var in c("age","n_tse")) {
 
 l_singlerun_params <- l_res$pars[[1]]
@@ -912,7 +938,8 @@ fcn_plot_tsince_age_Ltype(
 # plot prevalence in CoB for given years
 
 local({
-save_flag=T
+
+save_flag=F
 l_singlerun_params <- l_res$pars[[11]]
 l_singlerun_params$fit_par_caption <- fcn_edit_par_caption(
   l_singlerun_params$fit_par_caption)
@@ -1091,7 +1118,7 @@ local({
                                 list_single_run=l_singlerun_params)
   
   # sel_var_y=c("value_tot","value_imp_inf")[1]
-  save_flag <- c(csv=F,plot=T)
+  save_flag <- c(csv=F,plot=F)
   # all cases or only TSE < 5, 10..
   
   df_prop <- lapply(c(5,10,20), function(x_tse)
@@ -1168,6 +1195,10 @@ ggplot(aes(x=year,y=100*prop_uk_acq,group = n_tse,color=factor(n_tse))) +
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# UNUSED FUNCTIONS
+
 # if reading in only some Rdata files
 
 # if (F) {

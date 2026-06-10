@@ -38,7 +38,7 @@ load(
   )
 # check if duplicates
 if (F) {
-l_mcmc$fixed_param_vals <- fcn_clean_fixed_param_vals(l_mcmc$fixed_param_vals)
+  l_mcmc$fixed_param_vals <- fcn_clean_fixed_param_vals(l_mcmc$fixed_param_vals)
 }
 
 # l_mcmc <- list()
