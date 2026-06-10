@@ -10,11 +10,14 @@ The four ethnic groups are treated as separate, so transmission occurs within th
 At the top of the folder [inflow_progr_immigr/](https://github.com/mbkoltai/TB_det_mod_engl/blob/main/inflow_progr_immigr/) there are scripts to run and evaluate the model. 
 
 - [trans_mod_joint_fit_single.R](https://github.com/mbkoltai/TB_det_mod_engl/blob/main/inflow_progr_immigr/trans_mod_joint_fit_single.R): script for individual simulations, setting parameters manually or by using the mean values of MCMC runs. This script has a number of plotting functions to visualise results for individual simulations. 
+- [mcmc_eval.R](https://github.com/mbkoltai/TB_det_mod_engl/blob/main/inflow_progr_immigr/mcmc_eval.R): evaluating multiple MCMC chains for a given *model structure*, ie. for one model set-up, with a given set of fixed parameters and linear/nonlinear transmission mechanism 
 - [trans_mod_joint_mcmc.R](https://github.com/mbkoltai/TB_det_mod_engl/blob/main/inflow_progr_immigr/trans_mod_joint_mcmc.R): script to run an individual MCMC chain from within R studio and evaluate/plot the results 
-- [mcmc_eval.R](https://github.com/mbkoltai/TB_det_mod_engl/blob/main/inflow_progr_immigr/mcmc_eval.R): evaluating multiple MCMC chains for the same *model structures*, that is, for a given set of fixed parameters and linear/nonlinear transmission mechanism 
-- [multiple_setup_eval.R](https://github.com/mbkoltai/TB_det_mod_engl/blob/main/inflow_progr_immigr/multiple_setup_eval.R): evaluating MCMC results across *multiple* model structures, creating plots for manuscript
 
-There are two *Rdata* files included in this folder as well: *l_params.Rdata* and *l_params_nonlin.Rdata*, for the linear and nonlinear model setups, respectively. These are parameterisations and other global settings that should be loaded to run the individual simulations or MCMC chains from the scripts above.
+<!---
+- [multiple_setup_eval.R](https://github.com/mbkoltai/TB_det_mod_engl/blob/main/inflow_progr_immigr/multiple_setup_eval.R): evaluating MCMC results across *multiple* model structures, creating plots for manuscript
+--->
+
+There are two *Rdata* files included in this folder: *l_params.Rdata* and *l_params_nonlin.Rdata*, for the linear and nonlinear model setups, respectively. These are parameterisations and other global settings that need to be loaded to run the individual simulations or MCMC chains from the scripts above.
 
 The subfolder [functions/](https://github.com/mbkoltai/TB_det_mod_engl/tree/main/inflow_progr_immigr/functions) contains files with the R functions that encode the model itself, and some auxiliary/helper function files. The file [inflow_progr_immigr_functions.R](https://github.com/mbkoltai/TB_det_mod_engl/blob/main/inflow_progr_immigr/functions/inflow_progr_immigr_functions.R) is the main file that contains most functions used.\
 The core function implementing the transmsission model is *run_joint_alg_dde_model()*, for one ethnic group. For some large matrix multiplications this function calls the helper C files [helpers.c](https://github.com/mbkoltai/TB_det_mod_engl/blob/main/inflow_progr_immigr/functions/helpers.c) and [helpers.so](https://github.com/mbkoltai/TB_det_mod_engl/blob/main/inflow_progr_immigr/functions/helpers.so).\

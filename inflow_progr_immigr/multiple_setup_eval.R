@@ -105,27 +105,27 @@ levels=c(
 local({
 
   param_labels <- c(
-  "p_F"               = html("p<sub>F</sub>"),
-  "sigma_F"           = html("&sigma;<sub>F</sub>"),
-  "slow_progr_expdep" = html("&gamma;"),
-  "uk_trend_coeff"    = html("FoI.trend.UK"),
-  "FoI.IND"           = html("FoI.trend.IND"),
-  "FoI.PAK"           = html("FoI.trend.PAK"),
-  "FoI.BGD"           = html("FoI.trend.BGD"),
-  "FoI.SSA"           = html("FoI.trend.SSA")
+  "p_F"              =html("p<sub>F</sub>"),
+  "sigma_F"          =html("&sigma;<sub>F</sub>"),
+  "slow_progr_expdep"=html("&gamma;"),
+  "uk_trend_coeff"   =html("FoI.trend.UK"),
+  "FoI.IND"          =html("FoI.trend.IND"),
+  "FoI.PAK"          =html("FoI.trend.PAK"),
+  "FoI.BGD"          =html("FoI.trend.BGD"),
+  "FoI.SSA"          =html("FoI.trend.SSA")
 )
   
 df_summary <- df_plot %>%
   filter(!grepl("LLH",parameter)) %>%
   group_by(model, parameter) %>%
   summarise(
-    mean   = mean(value,     na.rm = T),
-    median = median(value,   na.rm = T),
-    ci_low = quantile(value, 0.025, na.rm = T),
-    ci_up  = quantile(value, 0.975, na.rm = T),.groups = "drop"
+    mean  =mean(value,     na.rm=T),
+    median=median(value,   na.rm=T),
+    ci_low=quantile(value, 0.025, na.rm=T),
+    ci_up =quantile(value, 0.975, na.rm=T),.groups="drop"
   ) %>%
   mutate(across(c(mean, median, ci_low, ci_up), ~signif(.x, 3))) %>%
-  mutate(ci = paste0("[", ci_low, "–", ci_up, "]")) %>%
+  mutate(ci=paste0("[", ci_low, "–", ci_up, "]")) %>%
   select(model, parameter, mean, median, ci)
 
 # ── save CSV ──────────────────────────────────────────────────────────────
@@ -151,26 +151,26 @@ walk(names(model_labels), function(mod_tag) {
   gt_table <- df_summary %>%
     filter(model == mod_tag) %>%
     select(!model) %>%
-    mutate(parameter = as.character(parameter)) %>%
+    mutate(parameter=as.character(parameter)) %>%
     gt() %>%
     tab_header(
-      title = model_labels[[mod_tag]]  # model name as title
+      title=model_labels[[mod_tag]]  # model name as title
     ) %>%
     cols_label(
-      parameter = "Parameter",
-      mean      = "Mean",
-      median    = "Median",
-      ci        = "95% CI"
+      parameter="Parameter",
+      mean     ="Mean",
+      median   ="Median",
+      ci       ="95% CI"
     ) %>%
     text_transform(
-      locations = cells_body(columns = parameter),
-      fn = function(x) {
+      locations=cells_body(columns=parameter),
+      fn=function(x) {
         ifelse(x %in% names(param_labels),
                as.character(param_labels[x]),
                x)
       }
     ) %>%
-    tab_options(table.font.size = 13)
+    tab_options(table.font.size=13)
 
   # clean filename from model tag
   gtsave(gt_table,
@@ -200,7 +200,7 @@ local({
         parameter=gsub("slow_progr_expdep","γ",parameter),
         parameter=gsub("uk_trend_coeff","FoI.trend.UK",parameter),
         parameter=gsub("post_LLH","LLH",parameter),
-        parameter = factor(parameter, levels = c(setdiff(unique(parameter), "LLH"), "LLH"))
+        parameter=factor(parameter, levels=c(setdiff(unique(parameter), "LLH"), "LLH"))
       ) 
   
   # ── Unpack metadata from df_plot ──────────────────────────────────────────
@@ -226,8 +226,8 @@ local({
   df_median <- df_plot %>%
     group_by(model, parameter) %>%
     summarise(
-      median_val = median(value),
-      q25_val= quantile(value, 0.25),   # <── add this.groups = "drop"
+      median_val=median(value),
+      q25_val= quantile(value, 0.25),   # <── add this.groups="drop"
     )
     
   # View(df_median)
@@ -277,7 +277,7 @@ local({
             vjust=1.3,    # push just below the box bottom
             # hjust=1,      # right-align, grows leftward
             # nudge_x=-0.04,  # shift left of whisker
-            size=4.5, colour= "black", inherit.aes = F) +
+            size=4.5, colour= "black", inherit.aes=F) +
     # facet_wrap(~parameter, scales="free_y") +
     facet_wrap(~parameter,scales="free_y",labeller=label_parsed) +
     ### ### ### ### ### ### ### ### ### 
@@ -329,12 +329,12 @@ local({
     summarise(
       D_bar=mean(-2*value),   # posterior mean deviance
       p_D=0.5*var(-2*value)  # effective number of parameters
-      # D_at_mean  = -2 * mean(value), # deviance at posterior mean LLH.groups    = "drop"
+      # D_at_mean =-2 * mean(value), # deviance at posterior mean LLH.groups   ="drop"
     ) %>%
     mutate(
-      DIC = D_bar + p_D,  # = 2*D_bar - D_at_mean
-      mean_LLH  = -D_bar / 2,  # for display
-      delta_DIC = DIC - min(DIC)
+      DIC=D_bar + p_D,  #=2*D_bar - D_at_mean
+      mean_LLH =-D_bar / 2,  # for display
+      delta_DIC=DIC - min(DIC)
     ) %>%
     arrange(delta_DIC)
 
@@ -342,7 +342,7 @@ local({
     mutate(
       `FoI-UK`= if_else(grepl("foiukconstant", model), "constant", "fitted"),
       `FoI-CoB`= if_else(grepl("cobtrendconstant", model), "constant", "fitted"),
-      `Start year` = case_when(
+      `Start year`=case_when(
   grepl("cobtrendconstant",  model) ~ "",
   grepl("foiukconstant",  model) ~ "",
   # exp decay
@@ -352,10 +352,10 @@ local({
   # grepl("startyr2010_PAK2005", model) ~ "2010 (PAK: 2005)",
   # grepl("constant",      model) ~ "\u2014"
       ),
-      `Mean LLH`  = round(mean_LLH),
-      `p_D` = round(p_D, 1),    # effective params — informative to show
-      `DIC` = round(DIC),
-      `dDIC`      = round(delta_DIC, 1)
+      `Mean LLH` =round(mean_LLH),
+      `p_D`=round(p_D, 1),    # effective params — informative to show
+      `DIC`=round(DIC),
+      `dDIC`     =round(delta_DIC, 1)
     ) %>%
     select(`FoI-UK`, `FoI-CoB`, `Start year`,
      `Mean LLH`, `p_D`, DIC, `dDIC`)
@@ -365,13 +365,13 @@ local({
 
   # save as csv
   df_table %>%
-    write_csv(file = paste0(base_folder, "summary_plots/DIC_scores.csv"))
+    write_csv(file=paste0(base_folder, "summary_plots/DIC_scores.csv"))
   
   View(df_table)
   
   # Word
   flextable::flextable(df_table) %>%
-    flextable::bold(part = "header") %>%
+    flextable::bold(part="header") %>%
     flextable::autofit() %>%
     flextable::save_as_docx(path=paste0(base_folder,
       "summary_plots/DIC_scores.docx"))
@@ -381,10 +381,10 @@ local({
     kableExtra::kbl(format="latex", booktabs=T,
   caption="Model comparison via DIC",
   escape=F) %>%
-    kableExtra::kable_styling(latex_options = c("striped", "hold_position"))
+    kableExtra::kable_styling(latex_options=c("striped", "hold_position"))
 
   # markdown
-  knitr::kable(df_table, format = "markdown", align = "llrrrrr") %>%
+  knitr::kable(df_table, format="markdown", align="llrrrrr") %>%
     writeLines(paste0(base_folder, "summary_plots/DIC_scores.md"))
 })
 
@@ -447,11 +447,11 @@ local({
   # ── 1c. Add model group ───────────────────────────────────────────────────
   df_dens <- df_dens %>%
     mutate(
-        model_group = factor(
+        model_group=factor(
         case_when(
           model %in% c("foicob_foiuk_fixed_expdecay_startyr2000",
                        "foicob_foiuk_fixed_expdecay_startyr2005") ~ "early",
-          grepl("constant", model) ~ "constant",.default = "late"),
+          grepl("constant", model) ~ "constant",.default="late"),
           levels=c("constant", "early", "late")   # ← constant first
       ),
       param_group=paste0(parameter, " (", model_group, ")"),
@@ -528,7 +528,7 @@ local({
       scale_fill_manual(  name  ="",
                           values=model_colours,
                           labels=model_labels_short) +
-      scale_x_continuous(breaks = scales::pretty_breaks(n = 3)) +
+      scale_x_continuous(breaks=scales::pretty_breaks(n=3)) +
       labs(x="",y="",
            title=paste0(spec$title),
            caption=paste0("Last ", n_last, " iterations per chain")  ) +
@@ -563,12 +563,12 @@ local({
 
 if (!exists("l_all_models")){
   
-  if ( length(list.files(paste0(base_folder,"summary_plots"), 
-          pattern="\\.qs$", full.names=T))>0
+  if ( length( list.files(paste0(base_folder,"summary_plots/qs_files"), 
+          pattern="\\.qs$", full.names=T) )>0
     ) {
     
     l_all_models <- grep("foicob|foiukconstant|cobtrendconstant",
-      list.files(paste0(base_folder,"summary_plots"), 
+      list.files(paste0(base_folder,"summary_plots/qs_files"), 
           pattern="\\.qs$", full.names=T),
           value=T) %>%
           setNames(tools::file_path_sans_ext(basename(.))) %>%
@@ -589,15 +589,15 @@ local({
   n_sample   <- 30
   n_last_its <- 2e3
   
-  files <- list.files(folder, pattern = "\\.Rdata$", full.names = T)
+  files <- list.files(folder, pattern="\\.Rdata$", full.names=T)
   
   all_draws <- map2_dfr(files, seq_along(files),
                         ~extract_mcmc_params(.x,.y,
-                          burn_in       = 0,
-                          adapt_burn_in = F))
+                          burn_in      =0,
+                          adapt_burn_in=F))
   
   env <- new.env()
-  load(files[1], envir = env)
+  load(files[1], envir=env)
   l_params_mod <- env$l_params
   
   # constant model → turn off FoI trend flags
@@ -605,31 +605,31 @@ local({
   l_params_mod$joint$foi_cob_exp_decay      <- F
   
   df_mcmc <- all_draws %>%
-    pivot_wider(names_from = parameter, values_from = value) %>%
+    pivot_wider(names_from=parameter, values_from=value) %>%
     group_by(file) %>%
     filter(n_it >= max(n_it) - n_last_its) %>%
-    rename(n_it_hist = n_it) %>%
-    mutate(n_it = as.numeric(row_number())) %>%
-    relocate(n_it,.before = n_it_hist) %>%
-    slice_sample(n = n_sample) %>%
+    rename(n_it_hist=n_it) %>%
+    mutate(n_it=as.numeric(row_number())) %>%
+    relocate(n_it,.before=n_it_hist) %>%
+    slice_sample(n=n_sample) %>%
     ungroup() %>%
     select(all_of(intersect(colnames(.), colnames(env$l_mcmc$df_mcmc_params))))
   
   pars <- lapply(1:n_sample, \(x)
                  fcn_assign_single_paramvect_from_mcmc(
-                   datafr_mcmc = df_mcmc,
-                   list_par    = l_params_mod,
-                   sel_opt     = list("type" = "range", "min_max" = c(x, x)))
+                   datafr_mcmc=df_mcmc,
+                   list_par   =l_params_mod,
+                   sel_opt    =list("type"="range", "min_max"=c(x, x)))
   )
   
   list_results <- lapply(seq_along(pars), \(x) {
     out <- fcn_calc_joint_params_all_groups(
-      joint_params            = l_params_mod$joint,
-      fit_params              = pars[[x]],
-      list_cntr_spec_params   = l_params_mod$cntr_spec,
-      list_data               = l_params_mod$data,
-      flag_reshape            = T,
-      LLH_age_struct          = list(calc = F, LLH = F))
+      joint_params           =l_params_mod$joint,
+      fit_params             =pars[[x]],
+      list_cntr_spec_params  =l_params_mod$cntr_spec,
+      list_data              =l_params_mod$data,
+      flag_reshape           =T,
+      LLH_age_struct         =list(calc=F, LLH=F))
     cat(sprintf("  sim %d/%d\n", x, n_sample))
     out
   })
@@ -646,7 +646,7 @@ local({
   # ── compute mean LLH per ethnicity before dropping ────────────────────────
 llh_by_eth <- result %>%
   group_by(eth) %>%
-  summarise(LLH = mean(LLH, na.rm = T),.groups = "drop") %>%
+  summarise(LLH=mean(LLH, na.rm=T),.groups="drop") %>%
   deframe()  # named vector: eth -> LLH
 
 # ── split by ethnicity, drop eth + LLH columns, attach LLH as attr ────────
@@ -656,7 +656,7 @@ result_list <- split(result, result$eth) %>%
   
   # ── save ──────────────────────────────────────────────────────────────────
   out_path <- paste0(base_folder, "summary_plots/", model_label, ".qs")
-  # dir.create(dirname(out_path), showWarnings = F, recursive = T)
+  # dir.create(dirname(out_path), showWarnings=F, recursive=T)
   qs2::qs_save(result_list, out_path)
   cat("Saved to:", out_path, "\n")
 
@@ -672,13 +672,13 @@ result_list <- split(result, result$eth) %>%
 # attach meta-data
 
 attr(l_all_models, "meta") <- list(
-  base_folder        = paste0("output/inflow_progr_immigr/mcmc/",
+  base_folder       =paste0("output/inflow_progr_immigr/mcmc/",
                                "red_foi_exp_decay/"),
-  model_tags         = names(l_all_models),
-  model_colours      = setNames(
+  model_tags        =names(l_all_models),
+  model_colours     =setNames(
     unname(attr(df_plot, "meta")$model_colours), #  "#CC79A7",
     names(l_all_models)),
-  model_labels_short = setNames(
+  model_labels_short=setNames(
     c("constant-CoB", "constant-UK", "start yr=2000", "start yr=2005",
       "start yr=2010"), # "start yr=2010,\nPAK=2005", 
     names(l_all_models))
@@ -687,17 +687,18 @@ attr(l_all_models, "meta") <- list(
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# ── 2. Plot: all cases per year, colour = model ───────────────────────────────
+# ── 2. Plot: all cases per year, colour=model ───────────────────────────────
 
 local({
 
   save_flag <- T
 
   if (!exists("l_params")) {
-    load(list.files(pattern = ".Rdata",
-                    path = paste0(base_folder,
-                            "foicob_constant_foiuk_constant_50k/"),
-                    full.names = T)[1]
+    load(
+      list.files(pattern=".Rdata",
+                    path=paste0(base_folder,
+                            "foicob_foiuk_fixed_expdecay_startyr2005/"),
+                    full.names=T)[1]
       )
     source("inflow_progr_immigr/functions/load_plot_theme.R")
   }
@@ -710,7 +711,7 @@ meta <- list(
                                "red_foi_exp_decay/"),
   model_tags=model_tags,
   model_colours=attr(df_plot, "meta")$model_colours,
-  model_labels_short = setNames(
+  model_labels_short=setNames(
     c("constant-CoB", "constant-UK",
       "start yr=2000", "start yr=2005",
       "start yr=2010"), # , "start yr=2010,\nPAK=2005"
@@ -738,11 +739,11 @@ attr(l_all_models, "meta") <- meta
       df_eth %>%
         filter(year %in% 2006:2018) %>%
         group_by(year, n_sim) %>%
-        summarise(value = sum(value),.groups = "drop") %>%
+        summarise(value=sum(value),.groups="drop") %>%
         mutate(
-          eth   = eth_name,
-          model = mod_name,
-          LLH   = llh_val     # scalar, same for all rows
+          eth  =eth_name,
+          model=mod_name,
+          LLH  =llh_val     # scalar, same for all rows
         )
     })
   }
@@ -750,54 +751,54 @@ attr(l_all_models, "meta") <- meta
   # only light work left here — no explosion of rows
   group_by(model, eth) %>%
   mutate(
-    LLH   = mean(LLH),
-    model = factor(model, levels = model_tags)
+    LLH  =mean(LLH),
+    model=factor(model, levels=model_tags)
   ) %>%
   ungroup()
 
   df_llh <- df_plot %>%
     group_by(model, eth) %>%
-    summarise(LLH   = unique(LLH),
-              value = max(value),.groups = "drop")
+    summarise(LLH  =unique(LLH),
+              value=max(value),.groups="drop")
 
   df_data <- imap(l_data,
     ~.x$df_ets_plot %>% mutate(eth =.y)) %>%
     bind_rows() %>%
     group_by(year, eth) %>%
-    summarise(data = sum(value, na.rm = T),.groups = "drop")
+    summarise(data=sum(value, na.rm=T),.groups="drop")
 
   # ── plot ──────────────────────────────────────────────────────────────────
   p <- df_plot %>%
-    ggplot(aes(x = year, colour = model)) + # , fill = model
-    facet_wrap(~eth, scales = ifelse(y_fixed, "fixed", "free_y")) +
-    geom_line(aes(y = value, group = interaction(n_sim, model)),
-              alpha = 1/4, linewidth = 0.4) +
-    geom_point(data = df_data,
-               aes(x = year, y = data),
-               colour = "red", alpha = 1/2, size = 3,
-               inherit.aes = F) +
-    geom_text(data = df_llh,
-              aes(y     = -Inf, x = -Inf,
-                  vjust = -0.5 - (as.numeric(model) - 1) * 1.5,
-                  label = paste0("LLH=", round(LLH))),
-                  hjust = -0.1,
-                  size = 5,
+    ggplot(aes(x=year, colour=model)) + # , fill=model
+    facet_wrap(~eth, scales=ifelse(y_fixed, "fixed", "free_y")) +
+    geom_line(aes(y=value, group=interaction(n_sim, model)),
+              alpha=1/4, linewidth=0.4) +
+    geom_point(data=df_data,
+               aes(x=year, y=data),
+               colour="red", alpha=1/2, size=4,
+               inherit.aes=F) +
+    geom_text(data=df_llh,
+              aes(y    =-Inf, x=-Inf,
+                  vjust=-0.5 - (as.numeric(model) - 1) * 1.5,
+                  label=paste0("LLH=", round(LLH))),
+                  hjust=-0.1,
+                  size=5,
                   show.legend=F) +
     scale_colour_manual(name= "",
-                        values = model_colours,
-                        labels = model_labels_short) +
-    # scale_fill_manual(  name   = "",
-    #                     values = model_colours,
-    #                     labels = model_labels_short) +
-    scale_x_continuous(breaks = seq(min(data_yrs), max(data_yrs), 2)) +
-    scale_y_continuous(limits = c(0, NA)) +
+                        values=model_colours,
+                        labels=model_labels_short) +
+    # scale_fill_manual(  name  ="",
+    #                     values=model_colours,
+    #                     labels=model_labels_short) +
+    scale_x_continuous(breaks=seq(min(data_yrs), max(data_yrs), 2)) +
+    scale_y_continuous(limits=c(0, NA)) +
     xlab("") + ylab("case number") +
-    guides(colour = guide_legend(override.aes=list(alpha=1,linewidth=1.5)),
-           # fill=guide_legend(override.aes=list(alpha=1, linewidth = 1.5))
+    guides(colour=guide_legend(override.aes=list(alpha=1,linewidth=1.5)),
+           # fill=guide_legend(override.aes=list(alpha=1, linewidth=1.5))
       ) +
     ggtitle("All cases per year") + # 
     theme_bw() + l_params$joint$standard_theme +
-    theme(legend.position = "top")
+    theme(legend.position="top")
 
   print(p)
 
@@ -805,10 +806,9 @@ attr(l_all_models, "meta") <- meta
     plot_out <- paste0(base_folder,
       "summary_plots/fit/all_cases_model_comparison.pdf")
     dir.create(dirname(plot_out), showWarnings=T,recursive=T)
-    ggsave(plot_out, plot = p, width=33,height=16,units="cm")
+    ggsave(plot_out, plot=p, width=40,height=33,units="cm")
   }
 })
-
 
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -828,16 +828,16 @@ local({
 
   l_ets      <- l_params$data$l_ets_plot_multi_cntr
   sel_yrs    <- unique(l_ets$India$df_ets_plot$year)
-  filter_yrs <- 2
-  plot_pars  <- list(alpha = 1/3, size = 1.5)
+  filter_yrs <- c(2006,2010,2014,2018)
+  plot_pars  <- list(alpha=1/3, size=2)
 
   # ── observed data (same across models) ────────────────────────────────────
   df_data_base <- lapply(names(l_ets), \(x)
-    l_ets[[x]]$df_ets_plot %>% mutate(eth = x)) %>%
+    l_ets[[x]]$df_ets_plot %>% mutate(eth=x)) %>%
     bind_rows() %>%
-    filter(year %% filter_yrs == 0) %>%
-    rename(data = value) %>%
-    mutate(eth = fcn_shorten_geogr_names(eth))
+    filter(year %in% filter_yrs) %>%
+    rename(data=value) %>%
+    mutate(eth=fcn_shorten_geogr_names(eth))
 
   for (sel_var in c("n_tse", "age")) {
 
@@ -847,15 +847,15 @@ local({
       function(l_model, mod_name) {
         imap_dfr(l_model, function(df_eth, eth_name) {
           df_eth %>%
-            filter(year %in% sel_yrs, year %% filter_yrs == 0) %>%
+            filter(year %in% sel_yrs, year %in% filter_yrs) %>%
             # group_by(year, age, n_tse, n_sim) %>%
             group_by(year, !!sym(sel_var), n_sim) %>%
-            summarise(simulated = sum(value, na.rm = T),.groups = "drop") %>%
+            summarise(simulated=sum(value, na.rm=T),.groups="drop") %>%
             # group_by(year, !!sym(sel_var), n_sim) %>%
-            # summarise(simulated = sum(simulated, na.rm = T),.groups = "drop") %>%
+            # summarise(simulated=sum(simulated, na.rm=T),.groups="drop") %>%
             mutate(
-              eth   = fcn_shorten_geogr_names(eth_name),
-              model = factor(mod_name, levels = model_tags)
+              eth  =fcn_shorten_geogr_names(eth_name),
+              model=factor(mod_name, levels=model_tags)
             )
         })
       }
@@ -865,45 +865,46 @@ local({
     # ── observed ──────────────────────────────────────────────────────────
     df_data <- df_data_base %>%
       group_by(year, !!sym(sel_var), eth) %>%
-      summarise(data = sum(data, na.rm = T),.groups = "drop")
+      summarise(data=sum(data, na.rm=T),.groups="drop")
 
     xlab_str <- ifelse(grepl("age", sel_var), "age", "time since entry (years)")
 
     p <- df_plot %>%
-      ggplot(aes(x = !!sym(sel_var))) +
-      facet_grid(eth ~ year, scales = "free_y") +
-      geom_line(aes(y      = simulated,
-                    group  = interaction(n_sim, model),
-                    colour = model),
-                alpha = 1/3, linewidth = 1) +
-      geom_point(data   = df_data,
-                 aes(y = data),
-                 colour = "black", alpha = plot_pars$alpha,
-                 size   = plot_pars$size) +
-      scale_colour_manual(name   = "",
-                          values = model_colours,
-                          labels = model_labels_short) +
-      guides(colour = guide_legend(
-        override.aes = list(alpha = 1, linewidth = 1.5))) +
+      ggplot(aes(x=!!sym(sel_var))) +
+      facet_grid(eth ~ year, scales="free") +
+      geom_line(aes(y=simulated,
+                    group=interaction(n_sim, model),
+                    colour=model),
+                alpha=1/4, linewidth=2) +
+      geom_point(data  =df_data,
+                 aes(y=data),
+                 colour="black", alpha=plot_pars$alpha,
+                 size  =plot_pars$size) +
+      scale_colour_manual(name  ="",
+                          values=model_colours,
+                          labels=model_labels_short) +
+      guides(colour=guide_legend(
+        override.aes=list(alpha=1, linewidth=1.5))) +
       xlab(xlab_str) + ylab("case number") +
       ggtitle(paste0(
         ifelse(grepl("age", sel_var), "Age", "Time-since-entry"),
         " distributions — model comparison")) +
       theme_bw() +
       l_params$joint$standard_theme +
-      theme(legend.position = "top")
+      theme(legend.position="top")
 
     p <- p + if (grepl("age", sel_var)) {
-      scale_x_discrete(breaks = show_every_nth(n = 8))
+      scale_x_discrete(breaks=show_every_nth(n=8))
     } else {
       scale_x_continuous()
     }
 
     if (save_flag) {
-      plot_out <- paste0(base_folder, "summary_plots/fit/distrib_", sel_var,
-                         "_by_year_model_comparison.pdf")
-      dir.create(dirname(plot_out), showWarnings = F, recursive = T)
-      ggsave(plot_out, p, width = 33, height = 18, units = "cm")
+      plot_out <- paste0(base_folder,
+              "summary_plots/fit/distrib_", sel_var,
+              "_",length(filter_yrs),"year.pdf")
+      dir.create(dirname(plot_out), showWarnings=F, recursive=T)
+      ggsave(plot_out, p, width=32, height=24, units="cm")
     }
 
     print(p)
@@ -914,9 +915,11 @@ local({
   } # end for loop
 })
 
+
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# PANELS ARE TSE, YEARS are on X-AXIS
+# PANELS ARE TSE/AGE, YEARS are on X-AXIS
 
 local({
 
@@ -931,8 +934,8 @@ local({
 
   l_ets        <- l_params$data$l_ets_plot_multi_cntr
   sel_yrs      <- unique(l_ets$India$df_ets_plot$year)
-  tse_show_max <- 9
-  plot_pars    <- list(alpha=1/3, size=1.5)
+  tse_show_max <- 5
+  plot_pars    <- list(alpha=1/3, size=2)
 
   # ── observed data (same across models) ────────────────────────────────────
   df_data_base <- lapply(names(l_ets), \(x)
@@ -941,35 +944,39 @@ local({
     rename(data=value) %>%
     mutate(eth=fcn_shorten_geogr_names(eth))
 
-    for (sel_var in c("n_tse", "age")) {
+    for (sel_var in c("n_tse", "age")[2]) {
 
     # ── age bands (only for age) ───────────────────────────────────────────
     age_band_yrs <- 10   # change to 5 if you want finer bands
-
+    age_range <- c(10, 60)
+    
     # function
-    add_age_band <- function(df) {
-    df %>%
-        ungroup() %>%
-        mutate(
-            age_num=as.numeric(sub("\\[(\\d+),.*|^(\\d+)\\+$", "\\1\\2",
-                                as.character(age))),
-      age_band=paste0( floor(age_num/age_band_yrs)*age_band_yrs,
-        "-", floor(age_num/age_band_yrs)*age_band_yrs+(age_band_yrs-1) ),
-      # relabel the last bin as "80+"
-      age_band=if_else(
-        floor(age_num / age_band_yrs)*age_band_yrs >= 80,
-        "80+", age_band
-      )
+    add_age_band <- function(df, age_rng = age_range) {
+  df <- df %>%
+    ungroup() %>%
+    mutate(
+      age_num = as.numeric(sub("\\[(\\d+),.*|^(\\d+)\\+$", "\\1\\2",
+                               as.character(age)))
+    )
+
+  # ── flexible age filter (half-open interval [lo, hi)) ──
+  if (!is.null(age_rng)) {
+    df <- df %>% filter(age_num >= age_rng[1], age_num < age_rng[2])
+  }
+
+  df %>%
+    mutate(
+      age_band = paste0(floor(age_num/age_band_yrs)*age_band_yrs, "-",
+                        floor(age_num/age_band_yrs)*age_band_yrs + (age_band_yrs-1)),
+      age_band = if_else(
+        floor(age_num/age_band_yrs)*age_band_yrs >= 80, "80+", age_band)
     ) %>%
     mutate(
-      age_band=factor(age_band,
-        levels=c(
-          paste0(
-            seq(0, 70, age_band_yrs), "-",
-            seq(age_band_yrs - 1, 79, age_band_yrs)),
-          "80+")                          # ← explicitly last
-      )
-    )
+      age_band = factor(age_band,
+        levels = c(paste0(seq(0, 70, age_band_yrs), "-",
+                          seq(age_band_yrs - 1, 79, age_band_yrs)), "80+"))
+    ) %>%
+    mutate(age_band = droplevels(age_band))   # drop now-empty bands
 }
 
     # ── simulated: summarise per chunk before binding ─────────────────────
@@ -1066,9 +1073,9 @@ local({
     if (save_flag) {
       plot_out <- paste0(base_folder,
                           "summary_plots/fit/distrib_", sel_var,
-                         "_year_xaxis_model_comparison.pdf")
+                         "_year_xaxis.pdf")
       dir.create(dirname(plot_out), showWarnings=F, recursive=T)
-      ggsave(plot_out, p, width=40, height=18, units="cm")
+      ggsave(plot_out, p, width=40, height=24, units="cm")
     }
 
     print(p)
@@ -1092,9 +1099,9 @@ local({
   save_flag      <- T
   x_n_show_discr <- 8
   y_axes_up_lim  <- NA
-  line_w_val     <- 1/2
+  line_w_val     <- 1
   y_scale_val    <- "fixed"
-  sel_yrs        <- seq(2006, 2018, 2)
+  sel_yrs        <- seq(2006, 2018, 4)
 
   # ── unpack metadata ───────────────────────────────────────────────────────
   meta               <- attr(l_all_models, "meta")
@@ -1112,10 +1119,10 @@ local({
 
   # ── TSE brackets (computed once) ──────────────────────────────────────────
   tse_brackets <- c("0-2", "2-6", "6-10", "10-20", "20+")
-  brk_df <- tibble(lab = tse_brackets) %>%
+  brk_df <- tibble(lab=tse_brackets) %>%
     mutate(
-      lower = parse_number(sub("-.+$", "", lab)),
-      upper = if_else(grepl("\\+", lab), Inf,
+      lower=parse_number(sub("-.+$", "", lab)),
+      upper=if_else(grepl("\\+", lab), Inf,
                       parse_number(sub("^.+-", "", lab)))
     )
   tse_breaks <- sort(unique(c(brk_df$lower[1],
@@ -1128,19 +1135,19 @@ local({
     \(sel_eth)
       list_par$data$l_ets_plot_multi_cntr[[sel_eth]]$df_ets_plot %>%
         mutate(
-          eth         = sel_eth,
-          tse_val     = n_tse * list_par$joint$d_age,
-          tse_bracket = cut(tse_val, breaks = tse_breaks,
-                            labels = tse_brackets,
-                            right = T, include.lowest = T)
+          eth      =sel_eth,
+          tse_val  =n_tse * list_par$joint$d_age,
+          tse_bracket=cut(tse_val, breaks=tse_breaks,
+                            labels=tse_brackets,
+                            right=T, include.lowest=T)
         ) %>%
         group_by(eth, year, tse_bracket, age) %>%
-        summarise(value = sum(value, na.rm = T),
-                  type  = "data",.groups = "drop")
+        summarise(value=sum(value, na.rm=T),
+                  type ="data",.groups="drop")
   ) %>% bind_rows()
 
   # ── loop: ethnicity only ──────────────────────────────────────────────────
-  for (sel_eth in names(list_par$data$l_ets_plot_multi_cntr)) {
+  for (sel_eth in names(list_par$data$l_ets_plot_multi_cntr)[1]) {
 
     cat("Plotting:", sel_eth, "\n")
 
@@ -1149,15 +1156,15 @@ local({
       l_all_models[[mod_tag]][[sel_eth]] %>%
         filter(year %in% sel_yrs) %>%
         mutate(
-          tse_val     = n_tse * list_par$joint$d_age,
-          tse_bracket = cut(tse_val, breaks = tse_breaks,
-                            labels = tse_brackets,
-                            right = T, include.lowest = T),
-          model       = mod_tag
+          tse_val  =n_tse * list_par$joint$d_age,
+          tse_bracket=cut(tse_val, breaks=tse_breaks,
+                            labels=tse_brackets,
+                            right=T, include.lowest=T),
+          model    =mod_tag
         ) %>%
         group_by(year, tse_bracket, age, n_sim, model) %>%
-        summarise(value = sum(value, na.rm = T),.groups = "drop") %>%
-        mutate(type = "simul")
+        summarise(value=sum(value, na.rm=T),.groups="drop") %>%
+        mutate(type="simul")
     })
 
     # ── observed for this eth ─────────────────────────────────────────────
@@ -1167,38 +1174,39 @@ local({
 
     # ── plot ──────────────────────────────────────────────────────────────
     p <- ggplot() +
-      facet_grid(tse_bracket ~ year, scales = y_scale_val) +
+      facet_grid(tse_bracket ~ year, scales=y_scale_val) +
 
-      geom_line(data      = df_simul,
-                aes(x     = age,
-                    y     = value,
-                    group = interaction(n_sim, model),
-                    colour = model),
-                linewidth = line_w_val,
-                alpha     = 1/3) +
+      geom_line(data   =df_simul,
+                aes(x  =age,
+                    y  =value,
+                    group=interaction(n_sim, model),
+                    colour=model),
+                linewidth=line_w_val,
+                alpha  =1/3) +
 
-      geom_point(data   = df_data,
-                 aes(x  = age, y = value),
-                 colour = "black", alpha = 1/2) +
+      geom_point(data=df_data,
+                 aes(x=age,y=value),size=1,
+                 colour="black", alpha=1/2) +
 
-      scale_x_discrete(breaks = show_every_nth(n = x_n_show_discr)) +
-      scale_y_continuous(expand = expansion(0.02, 0.12)) +
+      scale_x_discrete(breaks=show_every_nth(n=x_n_show_discr)) +
+      scale_y_continuous(expand=expansion(0.02, 0.12)) +
       scale_colour_manual(
-        values = model_colours[sel_models],
-        labels = model_labels_short[sel_models],
-        name   = ""
+        values=model_colours[sel_models],
+        labels=model_labels_short[sel_models],
+        name=""
       ) +
 
-      labs(x        = "",
-           y        = "case number",
-           title    = sel_eth,
-           subtitle = "constant-CoB vs constant-UK vs start yr=2000") +
-
+      labs(x     ="",
+           y     ="case number",
+           title =sel_eth
+           # subtitle="constant-CoB vs constant-UK vs start yr=2000"
+        ) +
       theme_bw() +
       list_par$joint$standard_theme +
-      theme(legend.position = "top") +
-      guides(colour = guide_legend(
-        override.aes = list(alpha = 1, linewidth = 1.5)))
+      theme(legend.position="top",
+        plot.subtitle=element_text(size=15)) +
+      guides(colour=guide_legend(
+        override.aes=list(alpha=1, linewidth=1.5)))
 
     if (!is.na(y_axes_up_lim)) {
       p <- p + ylim(NA, y_axes_up_lim)
@@ -1210,11 +1218,11 @@ local({
         base_folder, "summary_plots/fit/tse_age_sim_fit/tse_age_year_",
         sel_eth, "_overlay_constant_startyr2000",
         ifelse(grepl("fix", y_scale_val), "_yfixed", ""),
-        ".pdf")
-      dir.create(dirname(filename), showWarnings = F, recursive = T)
+        "_sel_yrs.pdf")
+      dir.create(dirname(filename), showWarnings=F, recursive=T)
       cat("Saving:", basename(filename), "\n")
-      ggsave(filename, plot = p, width = 44, height = 22,
-             units = "cm", device = cairo_pdf)
+      ggsave(filename, plot=p, width=33, height=26,
+             units="cm", device=cairo_pdf)
     }
 
     print(p)
@@ -1253,10 +1261,10 @@ local({
 
   # ── TSE brackets (computed once) ──────────────────────────────────────────
   tse_brackets <- c("0-2", "2-6", "6-10", "10-20", "20+")
-  brk_df <- tibble(lab = tse_brackets) %>%
+  brk_df <- tibble(lab=tse_brackets) %>%
     mutate(
-      lower = parse_number(sub("-.+$", "", lab)),
-      upper = if_else(grepl("\\+", lab), Inf,
+      lower=parse_number(sub("-.+$", "", lab)),
+      upper=if_else(grepl("\\+", lab), Inf,
                       parse_number(sub("^.+-", "", lab)))
     )
   tse_breaks <- sort(unique(c(brk_df$lower[1],
@@ -1269,15 +1277,15 @@ local({
     \(sel_eth)
       list_par$data$l_ets_plot_multi_cntr[[sel_eth]]$df_ets_plot %>%
         mutate(
-          eth         = sel_eth,
-          tse_val     = n_tse * list_par$joint$d_age,
-          tse_bracket = cut(tse_val, breaks = tse_breaks,
-                            labels = tse_brackets,
-                            right = T, include.lowest = T)
+          eth        =sel_eth,
+          tse_val    =n_tse * list_par$joint$d_age,
+          tse_bracket=cut(tse_val, breaks=tse_breaks,
+                            labels=tse_brackets,
+                            right=T, include.lowest=T)
         ) %>%
         group_by(eth, year, tse_bracket, age) %>%
-        summarise(value = sum(value, na.rm = T),
-                  type  = "data",.groups = "drop")
+        summarise(value=sum(value, na.rm=T),
+                  type ="data",.groups="drop")
   ) %>% bind_rows()
 
   # ── loop: ethnicity × model ───────────────────────────────────────────────
@@ -1297,18 +1305,18 @@ local({
       df_tse_brackets <- df_eth %>%
         filter(year %in% sel_yrs) %>%
         mutate(
-          tse_val     = n_tse * list_par$joint$d_age,
-          tse_bracket = cut(tse_val, breaks = tse_breaks,
-                            labels = tse_brackets,
-                            right = T, include.lowest = T)
+          tse_val    =n_tse * list_par$joint$d_age,
+          tse_bracket=cut(tse_val, breaks=tse_breaks,
+                            labels=tse_brackets,
+                            right=T, include.lowest=T)
         )
 
       # mean across sims per L_type (for stacked bar)
       sim_by_type <- df_tse_brackets %>%
         group_by(year, tse_bracket, age, n_sim, L_type) %>%
-        summarise(value = sum(value, na.rm = T),.groups = "drop") %>%
+        summarise(value=sum(value, na.rm=T),.groups="drop") %>%
         group_by(year, tse_bracket, age, L_type) %>%
-        summarise(value = mean(value),.groups = "drop")
+        summarise(value=mean(value),.groups="drop")
 
       # observed for this eth
       df_data <- df_data_all %>%
@@ -1318,40 +1326,40 @@ local({
       df_plot <- bind_rows(
         df_tse_brackets %>%
           group_by(year, tse_bracket, age, n_sim) %>%
-          summarise(value = sum(value), type = "simul",.groups = "drop"),
+          summarise(value=sum(value), type="simul",.groups="drop"),
         df_data %>% select(!eth)
       )
 
       # ── plot ───────────────────────────────────────────────────────────
       p <- df_plot %>%
-        ggplot(aes(x = age, y = value)) +
-        facet_grid(tse_bracket ~ year, scales = y_scale_val) +
+        ggplot(aes(x=age, y=value)) +
+        facet_grid(tse_bracket ~ year, scales=y_scale_val) +
 
-        geom_line(data      = df_plot %>% filter(grepl("sim", type)),
-                  aes(group = n_sim),
-                  linewidth = line_w_val,
-                  colour    = mod_col,
-                  alpha     = 1/3) +
+        geom_line(data     =df_plot %>% filter(grepl("sim", type)),
+                  aes(group=n_sim),
+                  linewidth=line_w_val,
+                  colour   =mod_col,
+                  alpha    =1/3) +
 
-        geom_point(data   = df_plot %>% filter(grepl("data", type)),
-                   colour = "red", alpha = 1/2) +
+        geom_point(data  =df_plot %>% filter(grepl("data", type)),
+                   colour="red", alpha=1/2) +
 
-        geom_bar(data  = sim_by_type,
-                 aes(fill = L_type, group = 1),
-                 stat   = "identity",
-                 alpha  = 1/3, colour = NA) +
+        geom_bar(data =sim_by_type,
+                 aes(fill=L_type, group=1),
+                 stat  ="identity",
+                 alpha =1/3, colour=NA) +
 
-        scale_x_discrete(breaks = show_every_nth(n = x_n_show_discr)) +
-        scale_y_continuous(expand = expansion(0.02, 0.12)) +
-        scale_fill_manual(values = c("lightgrey", "blue")) +
+        scale_x_discrete(breaks=show_every_nth(n=x_n_show_discr)) +
+        scale_y_continuous(expand=expansion(0.02, 0.12)) +
+        scale_fill_manual(values=c("lightgrey", "blue")) +
 
-        labs(x = "", y = "case number", fill = "latent type",
-             title    = sel_eth,
-             subtitle = mod_label) +
+        labs(x="", y="case number", fill="latent type",
+             title   =sel_eth,
+             subtitle=mod_label) +
 
         theme_bw() +
         list_par$joint$standard_theme +
-        theme(legend.position = "top")
+        theme(legend.position="top")
 
       if (!is.na(y_axes_up_lim)) {
         p <- p + ylim(NA, y_axes_up_lim)
@@ -1365,10 +1373,10 @@ local({
           gsub("foicob_foiuk_fixed_expdecay_|foicob_|foiuk_", "", mod_tag),
           ifelse(grepl("fix", y_scale_val), "_yfixed", ""),
           ".pdf")
-        dir.create(dirname(filename), showWarnings = F, recursive = T)
+        dir.create(dirname(filename), showWarnings=F, recursive=T)
         cat("Saving:", basename(filename), "\n")
-        ggsave(filename, plot = p, width = 44, height = 22,
-               units = "cm", device = cairo_pdf)
+        ggsave(filename, plot=p, width=44, height=22,
+               units="cm", device=cairo_pdf)
       }
 
       print(p)
@@ -1447,7 +1455,7 @@ ggplot() +
   scale_x_continuous(breaks=2000:2024) +
   scale_y_continuous(limits=c(0, NA)) +
   theme_bw() + l_params$joint$standard_theme + 
-  theme(plot.caption = element_text(size = 13))
+  theme(plot.caption=element_text(size=13))
 
 if (F) {
     ggsave(paste0(base_folder,"summary_plots/",
@@ -1481,12 +1489,12 @@ if (F) {
 #      l_out <- df %>%
 #       select(!c(age_br, preval, LLH)) %>%
 #       group_by(eth) %>%
-#       group_split(.keep = T) %>%          #.keep=T retains eth col temporarily
+#       group_split(.keep=T) %>%          #.keep=T retains eth col temporarily
 #       lapply(\(d) {
 #         eth_name <- unique(d$eth)            # get name from the data itself
 #         d %>%
 #           select(!eth) %>%
-#           structure(LLH = llh_by_eth[eth_name])
+#           structure(LLH=llh_by_eth[eth_name])
 #       }) %>%
 #       setNames(sapply(., \(d) {             # name from attribute after the fact
 #         names(attr(d, "LLH"))

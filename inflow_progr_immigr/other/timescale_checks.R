@@ -1,4 +1,134 @@
-# plot cases by TSE
+source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# =============================================================================
+# ETS main plots
+# =============================================================================
+
+ETS_timesinceent_ukentyr <- read_csv(
+  "data/ETS files/ETS_timesinceent_ukentyr_100226_v2_NEW_TSE.csv")
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# CHECK IF IDENTICAL
+
+ETS_timesinceent_ukentyr %>%
+  filter(grepl("African|India|Bangl|Pakist", ethgrp)) %>%
+  rename(country=ethgrp, value=n) %>%
+  mutate(
+    country = case_when(
+      grepl("Afric", country) ~ "Sub_Saharan_Africa",
+      grepl("Bangl", country) ~ "Bangladesh",
+      grepl("Pakist", country) ~ "Pakistan",
+      grepl("India", country) ~ "India",
+      .default = country),
+    tse = year - ukentyr,
+    n_tse = ceiling((tse+1) / 2)          # match your existing bracket logic
+  ) %>%
+  group_by(country, year, n_tse) %>%
+  summarise(value = sum(value, na.rm=T), .groups="drop") %>%
+  mutate(source = "raw") %>%
+  bind_rows(
+    imap_dfr(
+      l_params$data$l_ets_plot_multi_cntr, ~ .x$df_ets_plot %>%
+        mutate(country = .y) ) %>%
+      group_by(country, year, n_tse) %>%
+      summarise(value = sum(value, na.rm=T), .groups="drop") %>%
+      mutate(source = "aggregated") ) %>%
+  filter(n_tse<=30) %>% 
+ggplot(aes(x = n_tse*2, y=value, colour = source, group = source)) +
+  facet_grid(str_wrap(country, width=10) ~ year, scales="free_y") +
+  geom_point(shape=21,alpha=1/2) + geom_line() +
+  labs(y = "number of cases", x = "TSE (years)", colour = NULL) +
+  theme_bw() +
+  l_params$joint$standard_theme +
+  theme(strip.text.y = element_text(angle=0),legend.position="top")
+
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# PLOT FOR PAPER
+# BY TSE
+
+# helper to run both versions
+walk(
+  list(
+    list(bracket=FALSE, suffix=""),
+    list(bracket=TRUE,  suffix="_2yr_brackets")
+  ),
+  function(cfg) {
+
+    # --- shared base ---
+    base_tse <- ETS_timesinceent_ukentyr %>%
+      filter(grepl("African|India|Bangl|Pakist", ethgrp)) %>%
+      rename(country=ethgrp, value=n) %>%
+      mutate(
+        country = case_when(
+          grepl("Afric", country) ~ "Sub-Sah. Africa",
+          grepl("Bangl", country) ~ "Bangl.",
+          .default = country),
+        tse = year - ukentyr
+      )
+
+    base_age <- base_tse   # same filters/renames, just group differently
+
+    # --- TSE plot ---
+    df_tse <- base_tse %>%
+      { if (cfg$bracket)
+          mutate(., tse = floor(tse / 2) * 2)   # 0,1->0  2,3->2  etc
+        else . } %>%
+      group_by(country, year, tse) %>%
+      summarise(value=sum(value, na.rm=T), .groups="drop") %>%
+      group_by(country, year) %>%
+      mutate(max_tse_with_data = max(tse[value > 0], na.rm=T)) %>%
+      filter(tse <= max_tse_with_data) %>%
+      ungroup()
+
+    x_lab_tse <- if (cfg$bracket) {"TSE (2-yr bracket start)"} else {"time-since-entry (TSE)"}
+
+    p_tse <- ggplot(df_tse, aes(x=tse, y=value, group=1)) +
+      facet_grid(str_wrap(country, width=10) ~ year, scales="free") +
+      geom_line() +
+      labs(x=x_lab_tse, y="number of cases") +
+      theme_bw() + l_params$joint$standard_theme +
+      theme(strip.text.y = element_text(angle=0, size=18))
+
+    ggsave(
+      paste0("output/inflow_progr_immigr/other/ETS_data/TSE_distrib", cfg$suffix, ".png"),
+      plot=p_tse, width=44, height=22, units="cm"
+    )
+
+    # --- age plot ---
+    df_age <- base_age %>%
+      { if (cfg$bracket)
+          mutate(., age = floor(age / 2) * 2)
+        else . } %>%
+      group_by(country, year, age) %>%
+      summarise(value=sum(value, na.rm=T), .groups="drop")
+
+    x_lab_age <- if (cfg$bracket) "age (2-yr bracket start)" else "age"
+
+    p_age <- ggplot(df_age, aes(x=age, y=value, group=1)) +
+      facet_grid(str_wrap(country, width=10) ~ year, scales="free") +
+      geom_line(alpha=3/4) +
+      labs(x=x_lab_age, y="number of cases") +
+      theme_bw() + l_params$joint$standard_theme +
+      theme(strip.text.y = element_text(angle=0, size=18))
+
+    ggsave(
+      paste0("output/inflow_progr_immigr/other/ETS_data/age_distrib", cfg$suffix, ".png"),
+      plot=p_age, width=44, height=22, units="cm"
+    )
+
+    message("saved: ", cfg$suffix)
+  }
+)
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# =============================================================================
+# plot cases by TSE, compare to simple exponential
+# =============================================================================
 
 local({
 
@@ -49,10 +179,8 @@ ggplot(df_plot,
 
 })
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# SEIR with inflow/outflow
-
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # =============================================================================
 #  SEIR model with open population (inflow + outflow) and arrival-year cohorts
 # =============================================================================
