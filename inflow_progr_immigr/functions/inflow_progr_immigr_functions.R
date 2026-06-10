@@ -4579,7 +4579,7 @@ fcn_plot_single_ethn_fit_tsince_age <- function(
   df_dom_reshaped <- fcn_matrix_to_df_incid_age_tfrom_imm(
     model_output = df_incid$df_dom,
     default_params = default_params,
-    age_levels=levels(list_ets_all_cntrs[[sel_eth_group]]$df_ets_plot$age),
+    age_levels=levels(l_ets[[sel_eth_group]]$df_ets_plot$age),
     new_params = list(sigma_S=fcn_create_progr_vect_matr(l_params=fit_params,
                  default_params=default_params)$sigma_S_vals,
                       sigma_F=fit_params$sigma_F))
@@ -4661,6 +4661,8 @@ ggplot(aes(x=age,y=value,color=type,group=type)) + facet_wrap(~year) +
   p_model_data
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # truncate ETS data ---------------------------

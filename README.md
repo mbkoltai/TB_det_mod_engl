@@ -12,7 +12,7 @@ At the top of the folder [inflow_progr_immigr/](https://github.com/mbkoltai/TB_d
 - [trans_mod_joint_fit_single.R](https://github.com/mbkoltai/TB_det_mod_engl/blob/main/inflow_progr_immigr/trans_mod_joint_fit_single.R): script for individual simulations, setting parameters manually or by using the mean values of MCMC runs. This script has a number of plotting functions to visualise results for individual simulations. 
 - [trans_mod_joint_mcmc.R](https://github.com/mbkoltai/TB_det_mod_engl/blob/main/inflow_progr_immigr/trans_mod_joint_mcmc.R): script to run an individual MCMC chain from within R studio and evaluate/plot the results 
 - [mcmc_eval.R](https://github.com/mbkoltai/TB_det_mod_engl/blob/main/inflow_progr_immigr/mcmc_eval.R): evaluating multiple MCMC chains for a given *model structure*, ie. for one model set-up, with a given set of fixed parameters and linear/nonlinear transmission mechanism 
-<!---
+ <!---
 - [multiple_setup_eval.R](https://github.com/mbkoltai/TB_det_mod_engl/blob/main/inflow_progr_immigr/multiple_setup_eval.R): evaluating MCMC results across *multiple* model structures, creating plots for manuscript
 --->
 

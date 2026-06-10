@@ -321,9 +321,10 @@ local({
 # by TSE and age (x-axis) all years on ONE panel
 
 local({
-  # sel_var_plot_x=c("age","n_tse")[2]
-  sel_var_plot_y=c("prop","n_inf")[2]
-  save_flag=F
+  # x_var_sel: "age" = distribution by age, "time-since-entry" = distribution by time since entry
+  x_var_sel    = c("age", "time-since-entry")[2]
+  sel_var_plot_y = c("prop","n_inf")[2]
+  save_flag    = F
   
   df_plot <- lapply(c("age","n_tse"), function(sel_var)
     with(l_singlerun_params, lapply(1:length(l_comp), function(n_list_comp)
@@ -353,24 +354,27 @@ local({
     pivot_longer(c(value_uk_inf,value_imp_inf,value_tot,prop_uk),
       names_to="y_var",values_to="y_value")
   
-  p <- df_plot %>%
+    p <- df_plot %>%
+    filter(x_var == x_var_sel) %>%
     filter(grepl(ifelse(grepl("prop",sel_var_plot_y),
               "prop_uk","inf"),y_var))  %>%
     mutate(y_var=gsub("value_uk_inf","UK-acquired",
             gsub("value_imp_inf","imported",y_var))) %>%
     ggplot(aes(x=x_value,y=y_value*ifelse(grepl("prop",sel_var_plot_y),100,1),
       group=interaction(x_var,y_var,year),
-      color=x_var,alpha=year,
-      linetype=y_var)) + # prop_uk*100
-    geom_line() + 
+      color=year, linetype=y_var)) + # prop_uk*100 color=x_var,
+    geom_line(alpha=1/2) + 
     # geom_point(data=dataa.frame() aes(y=10),color=NA) +
     facet_wrap(~ethn,scales="free_y") + # ifelse(grepl("prop",sel_var_plot_y),"fixed","free_y")
-    xlab("age/time-since-entry (year)") + # sel_var_plot_x
+    xlab(paste0(x_var_sel," (year)")) + # sel_var_plot_x
     ylab(ifelse(grepl("prop",sel_var_plot_y),
       "UK-acquired cases as % of total","number of cases")) +
     # scale_linetype_manual() +
+    guides(color = guide_colorbar(barwidth = 15, barheight = 0.5)) +
     theme_bw() + l_params$joint$standard_theme + 
-    theme(legend.position="top",legend.title=element_blank())
+    theme(legend.position="top",legend.text = element_text(size = 13),
+      legend.title=element_blank())
+
   # SAVE
   if (save_flag) {
     with(l_singlerun_params, 
@@ -383,7 +387,7 @@ local({
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# Prop UK-acquired out of ALL cases, by year
+# Proportion of UK-acquired out of ALL cases, by year
 
 local({
   # sel_var_y=c("value_tot","value_imp_inf")[1]
@@ -399,7 +403,8 @@ local({
             group_by(year) %>%
             summarise(value=sum(value[n_tse<=x_tse])))$value),
         data.frame(ethn=fcn_shorten_geogr_names(x),
-          year=1950:2020,
+          # year=1950:2020,
+          year = seq(l_params$joint$sim_end_yr - length(uk_foi) + 1, l_params$joint$sim_end_yr),
           uk_inf=uk_foi-no_uk_foi,
           uk_imp=no_uk_foi,
           n_tse=x_tse) %>%
@@ -425,7 +430,7 @@ local({
     scale_y_continuous(limits=c(0,NA)) +
     labs(color="") + # scale_y_log10() +
     # ggtitle("proportion of UK-acquired (of total)") +
-    xlab("") + ylab("proportion of UK-acquired cases") + # ratio/
+    xlab("") + ylab("% of cases that are UK-acquired") + # ratio/
     labs(caption = l_singlerun_params$fit_par_caption ) +
     theme_bw() + l_params$joint$standard_theme + 
     theme(legend.position="top")
@@ -434,13 +439,6 @@ local({
     with(l_singlerun_params, 
       paste0(full_path,"foi_comp/","uk_inf_prop_tot.pdf",collapse="")) %>%
       ggsave(width=44,height=22,units="cm") }
-  
-  # with(l_params$joint,
-  #     paste0(fcn_print_hier_list(
-  #           l_singlerun_params[fit_param_names]),
-  #     ifelse(backgr_emig$truthval,
-  #       paste0("STemScaleBy",backgr_emig$scale_value,
-  #         "from",min(backgr_emig$year)),"")))
   
   # SAVE csv
   # by ethnicity
@@ -468,115 +466,14 @@ local({
   
 })
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# PLOT LLH diff by year-eth, TSE on x-axis
-
-local({
-  save_flag=F; plot_flag=T; flag_diff_plot=T
-  sel_var <- c("n_tse","age")[2]
-  
-  df_llh <- left_join(
-    with(l_singlerun_params, 
-      lapply(1:length(l_comp), function(n_list_comp) 
-        lapply(1:length(l_comp[[n_list_comp]]),
-          function(n_df) 
-            data.frame(l_comp[[n_list_comp]][[n_df]]$result,
-              ethn=names(l_comp[[n_list_comp]])[n_df],
-              fit_type=names(l_comp)[n_list_comp]) %>% 
-            filter(year %in% 2006:2018) ) %>%
-          bind_rows() ) ) %>% bind_rows() %>%
-      group_by(year,n_tse,age,ethn,fit_type) %>%
-      summarise(value=sum(value)) %>% 
-      mutate(fit_type=gsub("no_","no ",
-        gsub("uk_foi","UK infections",fit_type)) ),
-    ### join with
-    lapply(names(l_params$data$l_ets_plot_multi_cntr), function(sel_eth)
-      l_params$data$l_ets_plot_multi_cntr[[sel_eth]]$df_ets_plot %>%
-        mutate( # n_tse_aggr=ifelse(n_tse>=65,65,n_tse),
-          ethn=sel_eth) %>%
-        group_by(ethn,year,n_tse,age) %>%
-        summarise(value=ifelse(all(is.na(value)),NA,sum(value,na.rm=T))) ) %>%
-      bind_rows() %>% rename(data=value) ) %>%
-    mutate(LLH=dpois(x=data,lambda=value,log=T)) %>%
-    group_by(ethn,year,!!sym(sel_var),fit_type) %>% # 
-    summarise(LLH=ifelse(all(is.na(LLH)),NA,sum(LLH,na.rm=T)))
-  
-  df_llh_text <- df_llh %>%
-    group_by(ethn,year,fit_type) %>%
-    summarise(sum_LLH=sum(LLH,na.rm=T),
-      max_val=min(LLH,na.rm = T)) %>%
-    group_by(ethn,year,fit_type) %>%
-    mutate(max_val=ifelse(grepl("no",fit_type),0,0.9)*max_val,
-      x_val=ifelse(grepl("no",fit_type),15,35)) %>%
-    mutate(ethn=fcn_shorten_geogr_names(ethn))
-  
-  if (flag_diff_plot) {
-    df_llh <- df_llh %>% 
-      group_by(year,ethn,!!sym(sel_var)) %>% 
-      summarise(diff_llh=LLH[!grepl("no",fit_type)]-LLH[grepl("no",fit_type)],
-        better_fit=ifelse(diff_llh>0,"with inf","no inf")) %>%
-      mutate(ethn=fcn_shorten_geogr_names(ethn))
-    df_llh_text <- df_llh_text %>% group_by(year,ethn) %>% 
-      summarise(diff_llh=sum_LLH[!grepl("no",fit_type)]-sum_LLH[grepl("no",fit_type)],
-        better_fit=ifelse(diff_llh>0,"with inf","no inf"),
-        llh_text=paste0(round(sum_LLH[!grepl("no",fit_type)]),
-          ifelse(diff_llh>0," > "," < "),
-          round(sum_LLH[grepl("no",fit_type)]) ))
-  }
-  
-  # plot
-  if (plot_flag) {
-    p <- df_llh %>%
-      ggplot(aes(x=get(sel_var),y=LLH)) +
-      facet_grid(ethn~year,scales="free_y") +
-      geom_line(aes(group=fit_type,color=fit_type),linewidth=1) +
-      geom_text(data=df_llh_text,
-        show.legend=F,size=4.5,
-        aes(x=x_val,y=max_val,label=round(sum_LLH),color=fit_type)) +
-      scale_color_manual(values = c("blue","darkorange")) +
-      xlab(sel_var) + ylab("logLLH") +
-      theme_bw() + l_params$joint$standard_theme +
-      theme(legend.title=element_blank(),legend.position="top")
-    
-    if (flag_diff_plot) {
-      p <- df_llh %>%
-        ggplot(aes(x=get(sel_var),y=diff_llh)) +
-        facet_grid(ethn~year) +
-        geom_col(aes(fill=better_fit),linewidth=1/5,color="black",alpha=1/2) +
-        geom_text(data=df_llh_text, show.legend=F,size=4.5,
-          aes(x=ifelse(grepl("age",sel_var),"[36,38)",15),y=-30,
-            label=llh_text,color=better_fit)) + # 
-        scale_fill_manual(values=c("blue","darkorange")) +
-        scale_color_manual(values=c("blue","darkorange")) +
-        xlab(sel_var) + ylab("diff. logLLH (inf-no inf)") +
-        theme_bw() + l_params$joint$standard_theme +
-        theme(legend.title=element_blank(),legend.position="top")
-      if (grepl("age",sel_var)) {
-        p <- p + scale_x_discrete(breaks=show_every_nth(n=8))
-      }
-      
-    }
-    
-    # SAVE
-    if (save_flag) {
-      with(l_singlerun_params, paste0(full_path,
-        "foi_comp/LLH_",ifelse(flag_diff_plot,"diff",""),
-        "year_",sel_var,".pdf",collapse="")) %>%
-        ggsave(width=44,height=22,units="cm") }
-    p
-  }
-  
-})
-
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # plot model vs data by year-TSE, age on x-axis
 
 local({
-  save_flag=plot_flag=T
+  save_flag=F; plot_flag=T
   sel_eth=names(l_singlerun_params$l_incid_age_tfrom_imm)[1]
-  sel_yrs=c(2006,2010,2012,2014:2018)
+  sel_yrs=seq(2006,2018,2)
   sel_tse=c(1:13)
   
   df_ets_plot <- l_params$data$l_ets_plot_multi_cntr[[sel_eth]]$df_ets_plot %>%
@@ -611,8 +508,9 @@ local({
       min_val=min(value), max_val=max(c(data,value),na.rm = T)) %>%
     group_by(ethn,n_tse_aggr) %>%
     mutate(min_val=min(min_val)+2, max_val=0.9*max(max_val),
-      x_val=ifelse(grepl("no",fit_type),unique(df_ets_plot$age)[2],
-        unique(df_ets_plot$age)[5]),
+      x_val=ifelse(grepl("no",fit_type), nth(df_ets_plot$age,6), nth(df_ets_plot$age,-6)),
+        # ifelse(grepl("no",fit_type),unique(df_ets_plot$age)[2],
+        # unique(df_ets_plot$age)[5]),
       y_val=ifelse(grepl("no",fit_type),min_val,max_val))
   # 
   print(head(df_llh))
@@ -624,14 +522,17 @@ local({
       geom_line(aes(group=fit_type,color=fit_type),linewidth=1) + # 
       geom_point(data=df_ets_plot,alpha=1/2,size=2) +
       geom_point(data=df_ets_plot %>% mutate(value=10),color=NA) +
-      geom_text(data=df_llh,show.legend=F,size=5,
-        aes(x=x_val,y=max_val,label=round(LLH),color=fit_type)) +
+      geom_text(data=df_llh,show.legend=F,size=4,
+        aes(x=x_val,y=0.9*max_val,label=round(LLH),color=fit_type)) +
       facet_grid(n_tse_aggr~year,scales="free_y") +
-      scale_x_discrete(breaks=show_every_nth(n=3)) +
+      scale_x_discrete(breaks=show_every_nth(n=6)) +
       scale_color_manual(values = c("blue","darkorange")) +
       xlab("") + ylab(paste0(sel_eth,": number of cases")) +
       theme_bw() + l_params$joint$standard_theme +
-      theme(legend.title=element_blank(),legend.position="top")
+      theme(legend.title=element_blank(),
+            legend.position="top",
+            axis.text.x=element_text(size = 10),
+            axis.text.y=element_text(size = 8))
     
     # SAVE
     if (save_flag) {
@@ -647,15 +548,20 @@ local({
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # AGGREG across TSE, show age
 
-left_join(lapply(1:length(l_comp), 
-  function(n_list_comp) 
-    lapply(1:length(l_comp[[n_list_comp]]$l_incid_age_tfrom_imm),
-      function(n_df) 
-        data.frame(l_comp[[n_list_comp]]$l_incid_age_tfrom_imm[[n_df]]$result,
-          ethn=names(l_comp[[n_list_comp]]$l_incid_age_tfrom_imm)[n_df],
-          fit_type=names(l_comp)[n_list_comp]) %>% 
-        filter(year %in% 2006:2018) ) %>%
-    bind_rows() ) %>% bind_rows() %>%
+local({
+  l_comp <- l_singlerun_params$l_comp
+  sel_yrs <- 2006:2018
+  sel_var <- c("age","n_tse")[2]
+save_flag=F
+
+p_plot <- left_join(
+  lapply(names(l_comp), function(fit_type)
+  lapply(names(l_comp[[fit_type]]), function(ethn)
+    data.frame(l_comp[[fit_type]][[ethn]]$result,
+      ethn=ethn,
+      fit_type=fit_type) %>%
+    filter(year %in% sel_yrs) ) %>%
+  bind_rows() ) %>% bind_rows() %>%
     group_by(year,n_tse,age,ethn,fit_type) %>%
     summarise(value=sum(value)) %>% 
     filter(year %in% 2006:2018), # grepl(sel_eth,ethn) & 
@@ -664,42 +570,31 @@ left_join(lapply(1:length(l_comp),
       mutate(ethn=x)) %>% bind_rows() %>%
     rename(data=value)) %>%
   mutate(LLH=dpois(x=data,lambda=value,log=T)) %>%
-  group_by(year,age,ethn,fit_type) %>%
+  group_by(year,!!sym(sel_var),ethn,fit_type) %>%
   summarise(LLH=sum(LLH,na.rm=T)) %>%
-  ggplot(aes(x=age,y=LLH,color=fit_type,group=fit_type)) +
-  geom_point(alpha=2/3) + # size=1.5,
-  geom_line() +
-  facet_grid(ethn~year,scales="free_y") + 
-  theme_bw() + l_params$joint$standard_theme +
-  xlab("") + ggtitle("by AGE") +
-  theme(legend.title=element_blank(),legend.position="top",
-    axis.text.x=element_text(angle=90,size=9),
-    axis.text.y=element_text(size=9)) +
-  scale_x_discrete(breaks=show_every_nth(n=3)) # +
+  # PLOT
+  ggplot(aes(x=get(sel_var),y=LLH,color=fit_type,group=fit_type)) +
+    geom_point(alpha=2/3) + # size=1.5,
+    geom_line() +
+    facet_grid(fcn_shorten_geogr_names(ethn)~year,scales="free_y") + 
+    theme_bw() + l_params$joint$standard_theme +
+    xlab("") + ggtitle(paste0("LLH by ",sel_var)) +
+    theme(legend.title=element_blank(),legend.position="top",
+          axis.text.x=element_text(angle=90,size=9),
+          axis.text.y=element_text(size=9)) +
+  if (grepl("age",sel_var)) {
+  p_plot <- p_plot + scale_x_discrete(breaks=show_every_nth(n=8)) } # +
 # scale_y_continuous(limits = c(0,NA))
+
+print(p_plot)
+
 # SAVE
+if (save_flag) {
 with(l_singlerun_params,
   paste0(full_path, "foi_comp/LLH_age_year_aggreg.png",collapse="")) %>%
-  ggsave(width=44,height=25,units="cm")
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# plot fit for ONE ETHNIC group (in UK)
-fcn_plot_single_ethn_fit_tsince_age(
-  df_incid=l_singlerun_params$l_incid_age_tfrom_imm$l_sol,
-  l_ets=l_params$data$l_ets_plot_multi_cntr,
-  sel_eth_group="India",
-  var_plot=c("n_tse","age")[1], 
-  log_flag_val=T, 
-  default_params = l_params$joint,
-  fit_params = l_singlerun_params[l_params$joint$fit_param_names])
-
-# SAVE
-if (F) {
-  with(l_singlerun_params,
-    paste0(full_path, l_joint_fit_captions$x_sel,"_fit.png",collapse="")) %>%
-    ggsave(width=44,height=22,units="cm")
+  ggsave(plot = p_plot, width=44,height=25,units="cm")
 }
+})
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -723,6 +618,107 @@ if (F) {
 #       cntr_names=names(l_params$cntr_spec) 
 #       )
 #   )
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# PLOT LLH diff by year-eth, TSE on x-axis
+
+# local({
+#   save_flag=F; plot_flag=T; flag_diff_plot=T
+#   sel_var <- c("n_tse","age")[2]
+#   
+#   df_llh <- left_join(
+#     with(l_singlerun_params, 
+#       lapply(1:length(l_comp), function(n_list_comp) 
+#         lapply(1:length(l_comp[[n_list_comp]]),
+#           function(n_df) 
+#             data.frame(l_comp[[n_list_comp]][[n_df]]$result,
+#               ethn=names(l_comp[[n_list_comp]])[n_df],
+#               fit_type=names(l_comp)[n_list_comp]) %>% 
+#             filter(year %in% 2006:2018) ) %>%
+#           bind_rows() ) ) %>% bind_rows() %>%
+#       group_by(year,n_tse,age,ethn,fit_type) %>%
+#       summarise(value=sum(value)) %>% 
+#       mutate(fit_type=gsub("no_","no ",
+#         gsub("uk_foi","UK infections",fit_type)) ),
+#     ### join with
+#     lapply(names(l_params$data$l_ets_plot_multi_cntr), function(sel_eth)
+#       l_params$data$l_ets_plot_multi_cntr[[sel_eth]]$df_ets_plot %>%
+#         mutate( # n_tse_aggr=ifelse(n_tse>=65,65,n_tse),
+#           ethn=sel_eth) %>%
+#         group_by(ethn,year,n_tse,age) %>%
+#         summarise(value=ifelse(all(is.na(value)),NA,sum(value,na.rm=T))) ) %>%
+#       bind_rows() %>% rename(data=value) ) %>%
+#     mutate(LLH=dpois(x=data,lambda=value,log=T)) %>%
+#     group_by(ethn,year,!!sym(sel_var),fit_type) %>% # 
+#     summarise(LLH=ifelse(all(is.na(LLH)),NA,sum(LLH,na.rm=T)))
+#   
+#   df_llh_text <- df_llh %>%
+#     group_by(ethn,year,fit_type) %>%
+#     summarise(sum_LLH=sum(LLH,na.rm=T),
+#       max_val=min(LLH,na.rm = T)) %>%
+#     group_by(ethn,year,fit_type) %>%
+#     mutate(max_val=ifelse(grepl("no",fit_type),0,0.9)*max_val,
+#       x_val=ifelse(grepl("no",fit_type),15,35)) %>%
+#     mutate(ethn=fcn_shorten_geogr_names(ethn))
+#   
+#   if (flag_diff_plot) {
+#     df_llh <- df_llh %>% 
+#       group_by(year,ethn,!!sym(sel_var)) %>% 
+#       summarise(diff_llh=LLH[!grepl("no",fit_type)]-LLH[grepl("no",fit_type)],
+#         better_fit=ifelse(diff_llh>0,"with inf","no inf")) %>%
+#       mutate(ethn=fcn_shorten_geogr_names(ethn))
+#     df_llh_text <- df_llh_text %>% group_by(year,ethn) %>% 
+#       summarise(diff_llh=sum_LLH[!grepl("no",fit_type)]-sum_LLH[grepl("no",fit_type)],
+#         better_fit=ifelse(diff_llh>0,"with inf","no inf"),
+#         llh_text=paste0(round(sum_LLH[!grepl("no",fit_type)]),
+#           ifelse(diff_llh>0," > "," < "),
+#           round(sum_LLH[grepl("no",fit_type)]) ))
+#   }
+#   
+#   # plot
+#   if (plot_flag) {
+#     p <- df_llh %>%
+#       ggplot(aes(x=get(sel_var),y=LLH)) +
+#       facet_grid(ethn~year,scales="free_y") +
+#       geom_line(aes(group=fit_type,color=fit_type),linewidth=1) +
+#       geom_text(data=df_llh_text,
+#         show.legend=F,size=4.5,
+#         aes(x=x_val,y=max_val,label=round(sum_LLH),color=fit_type)) +
+#       scale_color_manual(values = c("blue","darkorange")) +
+#       xlab(sel_var) + ylab("logLLH") +
+#       theme_bw() + l_params$joint$standard_theme +
+#       theme(legend.title=element_blank(),legend.position="top")
+#     
+#     if (flag_diff_plot) {
+#       p <- df_llh %>%
+#         ggplot(aes(x=get(sel_var),y=diff_llh)) +
+#         facet_grid(ethn~year) +
+#         geom_col(aes(fill=better_fit),linewidth=1/5,color="black",alpha=1/2) +
+#         geom_text(data=df_llh_text, show.legend=F,size=4.5,
+#           aes(x=ifelse(grepl("age",sel_var),"[36,38)",15),y=-30,
+#             label=llh_text,color=better_fit)) + # 
+#         scale_fill_manual(values=c("blue","darkorange")) +
+#         scale_color_manual(values=c("blue","darkorange")) +
+#         xlab(sel_var) + ylab("diff. logLLH (inf-no inf)") +
+#         theme_bw() + l_params$joint$standard_theme +
+#         theme(legend.title=element_blank(),legend.position="top")
+#       if (grepl("age",sel_var)) {
+#         p <- p + scale_x_discrete(breaks=show_every_nth(n=8))
+#       }
+#       
+#     }
+#     
+#     # SAVE
+#     if (save_flag) {
+#       with(l_singlerun_params, paste0(full_path,
+#         "foi_comp/LLH_",ifelse(flag_diff_plot,"diff",""),
+#         "year_",sel_var,".pdf",collapse="")) %>%
+#         ggsave(width=44,height=22,units="cm") }
+#     p
+#   }
+#   
+# })
 
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
