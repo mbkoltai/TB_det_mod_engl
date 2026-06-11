@@ -104,7 +104,7 @@ ggplot(aes(x=file,y=value)) + # , fill = file
       xintercept=seq(1.5,length(levels(all_draws$file))-0.5,by=1)),
     aes(xintercept=xintercept),colour="grey80",linewidth=0.3) +
   geom_point(data=df_start %>%
-    mutate(file=gsub("file","chain",file)), aes(color="initial guesses"),shape=21) +
+    mutate(file=gsub("file","chain",file)), aes(color="initial guesses"),size=2,shape=21) +
   scale_color_manual(name = "",values = c("initial guesses" = "red")) +
   geom_hline(data = df_mean,aes(yintercept=median_val),linewidth=1/2,color="blue") +
   geom_text(data = df_mean,
@@ -132,7 +132,7 @@ ggsave(paste0(output_folder,"plots/summ_stats",chain_tag,".pdf"),
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # traces (Caterpillar plots)
 
-# ranges
+# ranges (number of iterations)
 if (F) {
  t(lapply(paste0("file",1:length(unique(all_draws$file))  ), \(x) 
     range((all_draws %>% filter(file %in% x))$n_it) ) %>% bind_cols())
@@ -142,6 +142,8 @@ bad_chains <- list(NA, c(2:3,5,7) )[[1]]
 
 local({
 
+  save_flag=F
+  
 for (k_par in 1:2) {
   str_vars <- c("file","parameter")
   n_it_last=2e3
@@ -167,7 +169,7 @@ ggplot() +
   theme_bw() 
 p
 # SAVE
-if (T) {
+if (save_flag) {
 ggsave(paste0(output_folder,"plots/traces_by_",
         str_vars[k_par],chain_tag,".pdf"),
         width=33,height=16,units="cm")
@@ -186,8 +188,6 @@ if (!exists("l_params")) {
   load( list.files(output_folder,pattern=".Rdata",full.names=T)[1] )
   source("inflow_progr_immigr/functions/load_plot_theme.R")
 }
-
-
 
 with(list(), {
   
@@ -568,7 +568,6 @@ p
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # AGE/TSE distrib, PANELS ARE YEARS
 
-
 local({
   # age or TSE?
   save_flag=F
@@ -885,7 +884,7 @@ with(list(list_par=l_params,
 # age/TSE distribution, color code by fast/slow latency
 
 local({
-  
+
 save_flag=F
 for (k_var in c("age","n_tse")) {
 
@@ -941,8 +940,8 @@ local({
 
 save_flag=F
 l_singlerun_params <- l_res$pars[[11]]
-l_singlerun_params$fit_par_caption <- fcn_edit_par_caption(
-  l_singlerun_params$fit_par_caption)
+# l_singlerun_params$fit_par_caption <- fcn_edit_par_caption(
+#   l_singlerun_params$fit_par_caption)
 
 p <- fcn_plot_cob_preval_dyn(
   list_par=l_params,
@@ -1140,8 +1139,8 @@ local({
       filter(year %in% 2006:2018) ) %>% 
     bind_rows() 
   
-  l_singlerun_params$fit_par_caption <- fcn_edit_par_caption(
-    l_singlerun_params$fit_par_caption)
+  # l_singlerun_params$fit_par_caption <- fcn_edit_par_caption(
+  #   l_singlerun_params$fit_par_caption)
   
   p <- df_prop %>%
     mutate(n_tse=ifelse(n_tse %in% 70,"all",n_tse),
@@ -1531,3 +1530,4 @@ ggplot(aes(x=year,y=100*prop_uk_acq,group = n_tse,color=factor(n_tse))) +
 # # # dev.off()
 # # }
 # 
+
