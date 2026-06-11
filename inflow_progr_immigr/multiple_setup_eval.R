@@ -1,13 +1,12 @@
 # source fncts
-if (F) {
-  rm(list=ls())
-  source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
-}
+rm(list=ls())
+source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 
 # folder
-base_folder <- paste0(
-    "output/inflow_progr_immigr/mcmc/",
-    "red_foi_exp_decay/") # "trend_coeff_upper_limit_100_longer_runs/"
+base_folder <- "repo_output/red_foi_exp_decay/"
+# paste0(
+#   "output/inflow_progr_immigr/mcmc/",
+#   "red_foi_exp_decay/") # "trend_coeff_upper_limit_100_longer_runs/"
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -100,7 +99,7 @@ levels=c(
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # summary table (means, medians, CI95s)
 
-# library(gt)
+library(gt); library(webshot2)
 
 local({
 
@@ -187,8 +186,12 @@ walk(names(model_labels), function(mod_tag) {
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # PLOT (summary box plots)
 
+load(list.files("repo_output/red_foi_exp_decay/cobtrendconstant_uktrend_fitted_expdecay/",
+                full.names = T)[1])
+source("inflow_progr_immigr/functions/load_plot_theme.R")
+
 local({
-  save_flag <- T
+  save_flag <- F
 
   # filter for parameters
   df_plot <- df_plot %>% 
@@ -367,7 +370,7 @@ local({
   df_table %>%
     write_csv(file=paste0(base_folder, "summary_plots/DIC_scores.csv"))
   
-  View(df_table)
+  # View(df_table)
   
   # Word
   flextable::flextable(df_table) %>%
@@ -395,7 +398,7 @@ local({
 
 local({
 
-  save_flag <- T
+  save_flag <- F
 
   # ── Unpack metadata ────────────────────────────────────────────────────────
   meta               <- attr(df_plot, "meta")
@@ -558,15 +561,18 @@ local({
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # read in all models
 
+# !!!!!!
+# WARNING: these are very large files, you might run out of memory if loading them
+# !!!!!!
+
 # ── 0. Define models / run simulations ───────────────────────────────────────
-
-
 if (!exists("l_all_models")){
   
   if ( length( list.files(paste0(base_folder,"summary_plots/qs_files"), 
           pattern="\\.qs$", full.names=T) )>0
     ) {
     
+    # READ IN QS FILES
     l_all_models <- grep("foicob|foiukconstant|cobtrendconstant",
       list.files(paste0(base_folder,"summary_plots/qs_files"), 
           pattern="\\.qs$", full.names=T),
@@ -672,15 +678,13 @@ result_list <- split(result, result$eth) %>%
 # attach meta-data
 
 attr(l_all_models, "meta") <- list(
-  base_folder       =paste0("output/inflow_progr_immigr/mcmc/",
-                               "red_foi_exp_decay/"),
-  model_tags        =names(l_all_models),
-  model_colours     =setNames(
+  base_folder=base_folder,
+  model_tags=names(l_all_models),
+  model_colours=setNames(
     unname(attr(df_plot, "meta")$model_colours), #  "#CC79A7",
     names(l_all_models)),
   model_labels_short=setNames(
-    c("constant-CoB", "constant-UK", "start yr=2000", "start yr=2005",
-      "start yr=2010"), # "start yr=2010,\nPAK=2005", 
+    gsub("yr"," yr=",gsub("\n","-",attr(df_plot,"meta")$model_labels_short)),
     names(l_all_models))
 )
 
@@ -691,7 +695,7 @@ attr(l_all_models, "meta") <- list(
 
 local({
 
-  save_flag <- T
+  save_flag <- F
 
   if (!exists("l_params")) {
     load(
@@ -817,7 +821,7 @@ attr(l_all_models, "meta") <- meta
 
 local({
 
-  save_flag <- T
+  save_flag <- F
 
   # ── unpack metadata ───────────────────────────────────────────────────────
   meta               <- attr(l_all_models, "meta")
@@ -923,7 +927,7 @@ local({
 
 local({
 
-  save_flag <- T
+  save_flag <- F
 
   # ── unpack metadata ───────────────────────────────────────────────────────
   meta               <- attr(l_all_models, "meta")
@@ -1095,62 +1099,62 @@ local({
 # *selected models on one plot*
 
 local({
-
-  save_flag      <- T
+  
+  save_flag      <- F
   x_n_show_discr <- 8
   y_axes_up_lim  <- NA
   line_w_val     <- 1
-  y_scale_val    <- "fixed"
+  y_scale_val    <- "free"
   sel_yrs        <- seq(2006, 2018, 4)
-
+  
   # ── unpack metadata ───────────────────────────────────────────────────────
   meta               <- attr(l_all_models, "meta")
   base_folder        <- meta$base_folder
   model_colours      <- meta$model_colours
   model_labels_short <- meta$model_labels_short
   model_tags         <- meta$model_tags
-
+  
   list_par <- l_params
-
+  
   # ── select only 3 models ──────────────────────────────────────────────────
   sel_models <- model_tags
-   #[grepl("cobtrendconstant|foiukconstant|startyr2000|startyr2005",
-   #                                model_tags)]
-
+  #[grepl("cobtrendconstant|foiukconstant|startyr2000|startyr2005",
+  #                                model_tags)]
+  
   # ── TSE brackets (computed once) ──────────────────────────────────────────
   tse_brackets <- c("0-2", "2-6", "6-10", "10-20", "20+")
   brk_df <- tibble(lab=tse_brackets) %>%
     mutate(
       lower=parse_number(sub("-.+$", "", lab)),
       upper=if_else(grepl("\\+", lab), Inf,
-                      parse_number(sub("^.+-", "", lab)))
+                    parse_number(sub("^.+-", "", lab)))
     )
   tse_breaks <- sort(unique(c(brk_df$lower[1],
-                               brk_df$upper[is.finite(brk_df$upper)],
-                               Inf)))
-
+                              brk_df$upper[is.finite(brk_df$upper)],
+                              Inf)))
+  
   # ── observed data (computed once) ─────────────────────────────────────────
   df_data_all <- lapply(
     names(list_par$data$l_ets_plot_multi_cntr),
     \(sel_eth)
-      list_par$data$l_ets_plot_multi_cntr[[sel_eth]]$df_ets_plot %>%
-        mutate(
-          eth      =sel_eth,
-          tse_val  =n_tse * list_par$joint$d_age,
-          tse_bracket=cut(tse_val, breaks=tse_breaks,
-                            labels=tse_brackets,
-                            right=T, include.lowest=T)
-        ) %>%
-        group_by(eth, year, tse_bracket, age) %>%
-        summarise(value=sum(value, na.rm=T),
-                  type ="data",.groups="drop")
+    list_par$data$l_ets_plot_multi_cntr[[sel_eth]]$df_ets_plot %>%
+      mutate(
+        eth      =sel_eth,
+        tse_val  =n_tse * list_par$joint$d_age,
+        tse_bracket=cut(tse_val, breaks=tse_breaks,
+                        labels=tse_brackets,
+                        right=T, include.lowest=T)
+      ) %>%
+      group_by(eth, year, tse_bracket, age) %>%
+      summarise(value=sum(value, na.rm=T),
+                type ="data",.groups="drop")
   ) %>% bind_rows()
-
+  
   # ── loop: ethnicity only ──────────────────────────────────────────────────
   for (sel_eth in names(list_par$data$l_ets_plot_multi_cntr)[1]) {
-
+    
     cat("Plotting:", sel_eth, "\n")
-
+    
     # ── combine simulated data across the 3 selected models ───────────────
     df_simul <- map_dfr(sel_models, function(mod_tag) {
       l_all_models[[mod_tag]][[sel_eth]] %>%
@@ -1158,24 +1162,23 @@ local({
         mutate(
           tse_val  =n_tse * list_par$joint$d_age,
           tse_bracket=cut(tse_val, breaks=tse_breaks,
-                            labels=tse_brackets,
-                            right=T, include.lowest=T),
+                          labels=tse_brackets,
+                          right=T, include.lowest=T),
           model    =mod_tag
         ) %>%
         group_by(year, tse_bracket, age, n_sim, model) %>%
         summarise(value=sum(value, na.rm=T),.groups="drop") %>%
         mutate(type="simul")
     })
-
+    
     # ── observed for this eth ─────────────────────────────────────────────
     df_data <- df_data_all %>%
       filter(eth == sel_eth, year %in% sel_yrs) %>%
       select(!eth)
-
+    
     # ── plot ──────────────────────────────────────────────────────────────
     p <- ggplot() +
       facet_grid(tse_bracket ~ year, scales=y_scale_val) +
-
       geom_line(data   =df_simul,
                 aes(x  =age,
                     y  =value,
@@ -1183,35 +1186,33 @@ local({
                     colour=model),
                 linewidth=line_w_val,
                 alpha  =1/3) +
-
+      
       geom_point(data=df_data,
                  aes(x=age,y=value),size=1,
                  colour="black", alpha=1/2) +
-
+      
       scale_x_discrete(breaks=show_every_nth(n=x_n_show_discr)) +
       scale_y_continuous(expand=expansion(0.02, 0.12)) +
       scale_colour_manual(
         values=model_colours[sel_models],
         labels=model_labels_short[sel_models],
-        name=""
-      ) +
-
+        name="") +
       labs(x     ="",
            y     ="case number",
            title =sel_eth
            # subtitle="constant-CoB vs constant-UK vs start yr=2000"
-        ) +
+      ) +
       theme_bw() +
       list_par$joint$standard_theme +
       theme(legend.position="top",
-        plot.subtitle=element_text(size=15)) +
+            plot.subtitle=element_text(size=15)) +
       guides(colour=guide_legend(
         override.aes=list(alpha=1, linewidth=1.5)))
-
+    
     if (!is.na(y_axes_up_lim)) {
       p <- p + ylim(NA, y_axes_up_lim)
     }
-
+    
     # ── save ──────────────────────────────────────────────────────────────
     if (save_flag) {
       filename <- paste0(
@@ -1224,12 +1225,12 @@ local({
       ggsave(filename, plot=p, width=33, height=26,
              units="cm", device=cairo_pdf)
     }
-
+    
     print(p)
-
+    
     rm(df_simul, df_data, p)
     gc()
-
+    
   } # end eth loop
 })
 
@@ -1243,7 +1244,7 @@ local({
 
 local({
 
-  save_flag      <- T
+  save_flag      <- F
   x_n_show_discr <- 8
   y_axes_up_lim  <- NA
   line_w_val     <- 1/2
@@ -1393,13 +1394,16 @@ local({
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # LTBI PREVALENCE VS MODEL
 
-df_sims <- local({
+# can delete large object "l_all_models"
+rm(l_all_models)
 
-  load(paste0("output/inflow_progr_immigr/mcmc/",
-    "red_foi_exp_decay/foicob_foiuk_fixed_expdecay_startyr2005/",
-    "foicob_foiuk_fixed_expdecay_startyr2005_1_20260320_181244_end103309_nit_19142.Rdata"))
-  
-n_sample <- 20
+local({
+
+load(list.files(paste0(base_folder,
+    "foicob_foiuk_fixed_expdecay_startyr2005/"),pattern=".Rdata",full.names=T)[1] )
+
+save_flag <- F  
+n_sample <- 2
 
 # ── sample n_sample parameter sets ───────────────────────────────────────
 l_runs <- lapply(1:n_sample, \(i) {
@@ -1408,6 +1412,8 @@ l_runs <- lapply(1:n_sample, \(i) {
     list_par   =l_params,
     sel_opt    =list("type"="range", "min_max"=c(i, i))
   )
+  
+  print(paste0(i,"/",n_sample))
   
   fcn_plot_cob_preval_dyn(
     list_par       =l_params,
@@ -1419,7 +1425,7 @@ l_runs <- lapply(1:n_sample, \(i) {
 })
 
 # ── bind and process ──────────────────────────────────────────────────────
-x <- bind_rows(l_runs) %>%
+df_sims <- bind_rows(l_runs) %>%
   pivot_longer(!c(eth, year, n_sim)) %>%
   mutate(LTBI_pos=name %in% c("Ls", "Lf", "R")) %>%
   filter(LTBI_pos) %>%
@@ -1428,13 +1434,11 @@ x <- bind_rows(l_runs) %>%
   mutate(eth=fcn_shorten_geogr_names(eth)) %>%
   filter(year > 2010)
 
-return(x)
-
-})
 
 
+source("inflow_progr_immigr/functions/load_plot_theme.R")
 # ── plot ──────────────────────────────────────────────────────────────────
-ggplot() +
+p <- ggplot() +
   facet_wrap(~eth) +
   geom_line(data=df_sims %>% filter(year>2013),
             aes(x=year, y=value*100,
@@ -1454,15 +1458,16 @@ ggplot() +
         "Model version: FoI-UK decline from 2005"  )) +
   scale_x_continuous(breaks=2000:2024) +
   scale_y_continuous(limits=c(0, NA)) +
-  theme_bw() + l_params$joint$standard_theme + 
+  theme_bw() + # l_params$joint$standard_theme + 
   theme(plot.caption=element_text(size=13))
 
-if (F) {
+if (save_flag) {
     ggsave(paste0(base_folder,"summary_plots/",
       "LTBI_preval_no_age_model_report.png"),
           width=44,height=22,units="cm")
-  }
-
+}
+print(p)
+})
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
