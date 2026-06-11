@@ -368,7 +368,7 @@ local({
 
   # save as csv
   df_table %>%
-    write_csv(file=paste0(base_folder, "summary_plots/DIC_scores.csv"))
+    write_csv(file=paste0(base_folder, "summary_plots/DIC_scores/DIC_scores.csv"))
   
   # View(df_table)
   
@@ -377,7 +377,7 @@ local({
     flextable::bold(part="header") %>%
     flextable::autofit() %>%
     flextable::save_as_docx(path=paste0(base_folder,
-      "summary_plots/DIC_scores.docx"))
+      "summary_plots/DIC_scores/DIC_scores.docx"))
 
   # LaTeX
   df_table %>%
@@ -388,7 +388,7 @@ local({
 
   # markdown
   knitr::kable(df_table, format="markdown", align="llrrrrr") %>%
-    writeLines(paste0(base_folder, "summary_plots/DIC_scores.md"))
+    writeLines(paste0(base_folder, "summary_plots/DIC_scores/DIC_scores.md"))
 })
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -562,7 +562,7 @@ local({
 # read in all models
 
 # !!!!!!
-# WARNING: these are very large files, you might run out of memory if loading them
+# WARNING: these are very large files, loading them can make the session run out of memory and crash
 # !!!!!!
 
 # ── 0. Define models / run simulations ───────────────────────────────────────
