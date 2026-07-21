@@ -1,6 +1,6 @@
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # this file contains some plotting scripts and 
-# simple modelling on time-since distribution of cases
+# simple modelling on time-since-entry distribution of cases
 
 source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 load("inflow_progr_immigr/l_params.Rdata")
@@ -41,6 +41,7 @@ ETS_timesinceent_ukentyr %>%
       summarise(value = sum(value, na.rm=T), .groups="drop") %>%
       mutate(source = "aggregated") ) %>%
   filter(n_tse<=30) %>% 
+  mutate(country=fcn_shorten_geogr_names(country)) %>%
 ggplot(aes(x = n_tse*2, y=value, colour = source, group = source)) +
   facet_grid(str_wrap(country, width=10) ~ year, scales="free_y") +
   geom_point(shape=21,alpha=1/2) + geom_line() +
@@ -49,20 +50,69 @@ ggplot(aes(x = n_tse*2, y=value, colour = source, group = source)) +
   l_params$joint$standard_theme +
   theme(strip.text.y = element_text(angle=0),legend.position="top")
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# total number of cases
 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# PLOTs FOR PAPER
+local({
 
+  df_total <- ETS_timesinceent_ukentyr %>%
+  filter(grepl("African|India|Bangl|Pakist", ethgrp)) %>%
+  rename(country = ethgrp, value = n) %>%
+  mutate(
+    country = case_when(
+      grepl("Afric", country) ~ "Sub-Saharan African",
+      grepl("Bangl", country) ~ "Bangladeshi",
+      .default = country ) ) %>%
+  group_by(country, year) %>%
+  summarise(value = sum(value, na.rm = TRUE), .groups = "drop") %>%
+    ungroup() %>% mutate(ymax_all=1.05*max(value,na.rm = T)) %>%
+  group_by(country) %>%
+  mutate(ymax = ifelse(max(value)>500, ymax_all, 500) ) %>%
+  ungroup()
+
+  df_turn_point <- df_total %>% 
+                  filter( (grepl("Bangl",country) & year==2011) |
+                            (grepl("India",country) & year==2012) |
+                            (grepl("Pakist",country) & year==2013) |
+                            (grepl("Africa",country) & year==2006) )
+
+p_total <- ggplot(df_total, aes(x = year, y = value)) +
+  facet_wrap(~country, scales = "free_y") + # 
+  geom_line(linewidth=1) + geom_point(shape=21,size=4,stroke=1) +
+  geom_blank(aes(y = ymax)) +
+  geom_point(data = df_turn_point,color="red",size=3.8) +
+  labs(x = "", y = "Number of cases" ) +
+  theme_bw() + 
+  scale_x_continuous(breaks = 2006:2018) +
+  # scale_y_log10() +
+  scale_y_continuous( limits = c(0,NA) ) +
+  # coord_cartesian(ylim = c(0,1e3)) +
+  l_params$joint$standard_theme +
+  theme(strip.text = element_text(size = 18) )
+
+print(p_total)
+
+ggsave(
+  "output/inflow_progr_immigr/other/ETS_data/total_cases_by_year.png",
+  plot = p_total, width = 44, height = 22, units = "cm")
+  
+})
+
+
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# Distribution of cases (main Fig. 1 in paper)
 
 # BY TSE and AGE
 
 # helper to run both versions
 walk(
   list(
-    list(bracket=FALSE, suffix=""),
-    list(bracket=TRUE,  suffix="_2yr_brackets")
-  ),
+    list(bracket=F, suffix=""),
+    list(bracket=T,  suffix="_2yr_brackets") ),
   function(cfg) {
 
     # --- shared base ---
@@ -98,7 +148,8 @@ walk(
       geom_line() +
       labs(x=x_lab_tse, y="number of cases") +
       theme_bw() + l_params$joint$standard_theme +
-      theme(strip.text.y = element_text(angle=0, size=18))
+      theme(strip.text.x=element_text(size=24),
+        strip.text.y=element_text(angle=0, size=24))
 
     ggsave(
       paste0("output/inflow_progr_immigr/other/ETS_data/TSE_distrib", cfg$suffix, ".png"),
@@ -120,7 +171,8 @@ walk(
       geom_line(alpha=3/4) +
       labs(x=x_lab_age, y="number of cases") +
       theme_bw() + l_params$joint$standard_theme +
-      theme(strip.text.y = element_text(angle=0, size=18))
+      theme(strip.text.x = element_text(size=24),
+        strip.text.y = element_text(angle=0, size=24))
 
     ggsave(
       paste0("output/inflow_progr_immigr/other/ETS_data/age_distrib", cfg$suffix, ".png"),
@@ -131,6 +183,63 @@ walk(
   }
 )
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# MIGRATION TRENDS 
+
+# concatenate Migration Journey and Internat Pass. Survey
+
+df_imm_trends <- l_params$data$migr_journ %>% bind_rows(.id = "ethn") %>%  # $status_year_end
+  filter(year==year_issued, year<=2019) %>%
+  group_by(ethn,year) %>%
+  summarise(value=sum(value)) %>%
+  mutate(type="Migrant Journey") %>%
+  bind_rows(
+    l_params$data$l_migr |>
+      filter(grepl("Bangladesh|India|Pakistan|Sub_Saharan_Africa|SAHARAN",region),
+             #  %in% c("Bangladesh","India","Pakistan","Sub_Saharan_Africa")
+             grepl("IPS",name), year<=2019) %>%
+      mutate(type="International Passenger Survey (IPS)") |>
+      rename(ethn=region) %>% select(!name)
+  ) |>
+  mutate(ethn=ifelse(grepl("SUB-SAHAR|Sub_Sahar",ethn),"Sub-Saharan Africa",ethn)) 
+
+# full trend
+df_imm_trends %>%
+ggplot(aes(x=year,y=value/1e3,group=type,colour=type)) + 
+  facet_wrap(~ethn,scales="free_y") +
+  geom_line(linewidth=1) + geom_point(shape=21,size=3) +
+  scale_x_continuous(breaks=seq.default(1950,2020,5)) +
+  scale_y_continuous(limits=c(0,NA)) +
+  geom_vline(xintercept=c(2006,2018),linetype="dashed") +
+  labs(x="",y="number of arrivals / visas issued (1000s)",color="") +
+  theme_bw() + l_params$joint$standard_theme +
+  theme(legend.position="top") + theme(axis.text.x=element_text(angle=0))
+# SAVE
+ggsave( paste0("output/inflow_progr_immigr/other/migration_trends.png"),
+        width=44, height=22, units="cm" )
+
+# 2006-2018
+df_imm_trends |>
+  filter(year %in% 2000:2019) |>
+ggplot(aes(x=year,y=value/1e3,group=type,colour=type)) + 
+  facet_wrap(~ethn,scales="free_y") +
+  geom_line(linewidth=1) + geom_point(shape=21,size=3) +
+  scale_x_continuous(breaks=seq.default(2e3,2020,2)) +
+  scale_y_continuous(limits=c(0,NA)) +
+  geom_vline(xintercept=c(2006,2018),linetype="dashed") +
+  labs(x="",y="number of arrivals / visas issued (1000s)",color="") +
+  theme_bw() + l_params$joint$standard_theme +
+  theme(legend.position="top") + theme(axis.text.x=element_text(angle=0))
+# SAVE
+ggsave( paste0("output/inflow_progr_immigr/other/migration_trends_from2000.png"),
+        width=44, height=22, units="cm" )
+
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # panels are years, ethns distinguished by color
@@ -211,49 +320,6 @@ walk(
 #     message("saved: ", cfg$suffix)
 #   }
 # )
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# total number of cases
-
-local({
-  
-  df_total <- ETS_timesinceent_ukentyr %>%
-  filter(grepl("African|India|Bangl|Pakist", ethgrp)) %>%
-  rename(country = ethgrp, value = n) %>%
-  mutate(
-    country = case_when(
-      grepl("Afric", country) ~ "Sub-Saharan African",
-      grepl("Bangl", country) ~ "Bangladeshi",
-      .default = country ) ) %>%
-  group_by(country, year) %>%
-  summarise(value = sum(value, na.rm = TRUE), .groups = "drop") %>%
-    ungroup() %>% mutate(ymax_all=1.05*max(value,na.rm = T)) %>%
-  group_by(country) %>%
-  mutate(ymax = ifelse(max(value)>500, ymax_all, 500) ) %>%
-  ungroup()
-
-
-p_total <- ggplot(df_total, aes(x = year, y = value)) +
-  facet_wrap(~country, scales = "free_y") + # 
-  geom_line() + geom_point(shape=21) +
-  geom_blank(aes(y = ymax)) +
-  labs(x = "", y = "Number of cases" ) +
-  theme_bw() + 
-  scale_x_continuous(breaks = 2006:2018) +
-  # scale_y_log10() +
-  scale_y_continuous( limits = c(0,NA) ) +
-  # coord_cartesian(ylim = c(0,1e3)) +
-  l_params$joint$standard_theme +
-  theme(strip.text = element_text(size = 18) )
-
-print(p_total)
-
-ggsave(
-  "output/inflow_progr_immigr/other/ETS_data/total_cases_by_year.png",
-  plot = p_total, width = 44, height = 22, units = "cm")
-  
-})
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -461,13 +527,14 @@ ggsave(
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # =============================================================================
 # plot cases by TSE, compare to simple exponential
 # =============================================================================
 
 local({
 
-  load("inflow_progr_immigr/l_params.Rdata")
+  if (exists("l_params")) { load("inflow_progr_immigr/l_params.Rdata") }
   
   list_out <- l_params$data$l_ets_plot_multi_cntr
   
