@@ -1,4 +1,9 @@
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# this file contains some plotting scripts and 
+# simple modelling on time-since distribution of cases
+
 source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
+load("inflow_progr_immigr/l_params.Rdata")
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -47,8 +52,10 @@ ggplot(aes(x = n_tse*2, y=value, colour = source, group = source)) +
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# PLOT FOR PAPER
-# BY TSE
+# PLOTs FOR PAPER
+
+
+# BY TSE and AGE
 
 # helper to run both versions
 walk(
@@ -123,6 +130,334 @@ walk(
     message("saved: ", cfg$suffix)
   }
 )
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# panels are years, ethns distinguished by color
+
+# walk(
+#   list(
+#     list(bracket=FALSE, suffix=""),
+#     list(bracket=TRUE,  suffix="_2yr_brackets")
+#   ),
+#   function(cfg) {
+# 
+#     # --- shared base ---
+#     base_tse <- ETS_timesinceent_ukentyr %>%
+#       filter(grepl("African|India|Bangl|Pakist", ethgrp)) %>%
+#       rename(country=ethgrp, value=n) %>%
+#       mutate(
+#         country = case_when(
+#           grepl("Afric", country) ~ "Sub-Sah. Africa",
+#           grepl("Bangl", country) ~ "Bangl.",
+#           .default = country),
+#         tse = year - ukentyr
+#       )
+# 
+#     base_age <- base_tse   # same filters/renames, just group differently
+# 
+#     # --- TSE plot ---
+#     df_tse <- base_tse %>%
+#       { if (cfg$bracket)
+#           mutate(., tse = floor(tse / 2) * 2)   # 0,1->0  2,3->2  etc
+#         else . } %>%
+#       group_by(country, year, tse) %>%
+#       summarise(value=sum(value, na.rm=T), .groups="drop") %>%
+#       group_by(country, year) %>%
+#       mutate(max_tse_with_data = max(tse[value > 0], na.rm=T)) %>%
+#       filter(tse <= max_tse_with_data) %>%
+#       ungroup()
+# 
+#     x_lab_tse <- if (cfg$bracket) {"TSE (2-yr bracket start)"} else {"time-since-entry (TSE)"}
+# 
+#     p_tse <- ggplot(df_tse, aes(x=tse, y=value, color=country, group=country)) +
+#       facet_wrap(~year) + # str_wrap(country, width=10) , scales="free"
+#       geom_line() +
+#       scale_x_continuous(limits = c(NA,40)) +
+#       labs(x=x_lab_tse, y="number of cases",color="") +
+#       theme_bw() + l_params$joint$standard_theme +
+#       theme(strip.text.y=element_text(angle=0,size=18),legend.position="top")
+# 
+#     ggsave(
+#       paste0("output/inflow_progr_immigr/other/ETS_data/TSE_distrib_colorcode",
+#         cfg$suffix, ".png"),
+#       plot=p_tse, width=44, height=22, units="cm"
+#     )
+# 
+#     # --- age plot ---
+#     df_age <- base_age %>%
+#       { if (cfg$bracket)
+#           mutate(., age = floor(age / 2) * 2)
+#         else . } %>%
+#       group_by(country, year, age) %>%
+#       summarise(value=sum(value, na.rm=T), .groups="drop")
+# 
+#     x_lab_age <- if (cfg$bracket) "age (2-yr bracket start)" else "age"
+# 
+#     p_age <- ggplot(df_age, aes(x=age, y=value, color=country, group=country)) +
+#       # facet_grid(str_wrap(country, width=10) ~ year, scales="free") +
+#       facet_wrap(~year) + # , scales="free"
+#       geom_line(alpha=3/4) +
+#       labs(x=x_lab_age, y="number of cases",color="") +
+#       theme_bw() + l_params$joint$standard_theme +
+#       theme(strip.text.y = element_text(angle=0, size=18),legend.position = "top")
+# 
+#     ggsave(
+#       paste0("output/inflow_progr_immigr/other/ETS_data/age_distrib_colorcode",
+#         cfg$suffix, ".png"),
+#       plot=p_age, width=44, height=22, units="cm"
+#     )
+# 
+#     message("saved: ", cfg$suffix)
+#   }
+# )
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# total number of cases
+
+local({
+  
+  df_total <- ETS_timesinceent_ukentyr %>%
+  filter(grepl("African|India|Bangl|Pakist", ethgrp)) %>%
+  rename(country = ethgrp, value = n) %>%
+  mutate(
+    country = case_when(
+      grepl("Afric", country) ~ "Sub-Saharan African",
+      grepl("Bangl", country) ~ "Bangladeshi",
+      .default = country ) ) %>%
+  group_by(country, year) %>%
+  summarise(value = sum(value, na.rm = TRUE), .groups = "drop") %>%
+    ungroup() %>% mutate(ymax_all=1.05*max(value,na.rm = T)) %>%
+  group_by(country) %>%
+  mutate(ymax = ifelse(max(value)>500, ymax_all, 500) ) %>%
+  ungroup()
+
+
+p_total <- ggplot(df_total, aes(x = year, y = value)) +
+  facet_wrap(~country, scales = "free_y") + # 
+  geom_line() + geom_point(shape=21) +
+  geom_blank(aes(y = ymax)) +
+  labs(x = "", y = "Number of cases" ) +
+  theme_bw() + 
+  scale_x_continuous(breaks = 2006:2018) +
+  # scale_y_log10() +
+  scale_y_continuous( limits = c(0,NA) ) +
+  # coord_cartesian(ylim = c(0,1e3)) +
+  l_params$joint$standard_theme +
+  theme(strip.text = element_text(size = 18) )
+
+print(p_total)
+
+ggsave(
+  "output/inflow_progr_immigr/other/ETS_data/total_cases_by_year.png",
+  plot = p_total, width = 44, height = 22, units = "cm")
+  
+})
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# =============================================================================
+# plot cases by age, 10-yr brackets
+# =============================================================================
+
+local({
+
+df_age_bracket <- ETS_timesinceent_ukentyr %>%
+  filter(grepl("African|India|Bangl|Pakist", ethgrp)) %>%
+  filter(!is.na(age)) %>%
+  mutate(
+    ethgrp = case_when(
+      grepl("Afric", ethgrp) ~ "Sub-Sah. African",
+      grepl("Bangl", ethgrp) ~ "Bangl.",
+      .default = ethgrp
+    )
+  ) %>%
+  mutate(
+    age_bracket = case_when(
+      age >= 70 ~ "70+",
+      TRUE ~ paste0(floor(age / 10) * 10, "-", floor(age / 10) * 10 + 9)
+    )
+  ) %>%
+  group_by(ethgrp, age_bracket, year) %>%
+  summarise(
+    value = sum(n, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  mutate(
+    age_bracket = factor(
+      age_bracket,
+      levels = c(paste0(seq(0, 60, 10), "-", seq(9, 69, 10)), "70+")
+    ),
+    highlight = case_when(
+      age_bracket %in% c("20-29","30-39","40-49") ~ "20-50",
+      age_bracket == "70+" ~ "70+",
+      TRUE ~ "other"
+    )
+  )
+
+age_pct <- ETS_timesinceent_ukentyr %>%
+  filter(grepl("African|India|Bangl|Pakist", ethgrp)) %>%
+  filter(!is.na(age)) %>%
+  mutate(
+    ethgrp = case_when(
+      grepl("Afric", ethgrp) ~ "Sub-Sah. African",
+      grepl("Bangl", ethgrp) ~ "Bangl.",
+      .default = ethgrp
+    )
+  ) %>%
+  group_by(ethgrp, year) %>%
+  summarise(
+    pct_20_50 = sum(n[age >= 20 & age < 50], na.rm = TRUE) /
+                sum(n, na.rm = TRUE) * 100,
+    pct_70plus = sum(n[age >= 70], na.rm = TRUE) /
+                 sum(n, na.rm = TRUE) * 100,
+    .groups = "drop"
+  )
+
+p_age <- ggplot(df_age_bracket, aes(x = age_bracket, y = value, fill = highlight)) +
+  facet_grid(str_wrap(ethgrp,10) ~ year, scales = "free") +
+  geom_col(alpha = 1/2,color="black",linewidth = 1/5) +
+  scale_fill_manual(
+    values = c(
+      "20-50" = "darkblue",
+      "70+" = "red",
+      "other" = "grey80"
+    ),
+    guide = "none"
+  ) +
+  geom_text(
+    data = age_pct,
+    aes(x = Inf, y = Inf, label = paste0(round(pct_20_50), "%")),
+    colour = "darkblue",
+    hjust = 1.1,
+    vjust = 1.5,
+    inherit.aes = FALSE
+  ) +
+  geom_text(
+    data=age_pct,
+    aes(x=Inf,y=Inf, label = paste0(round(pct_70plus), "%")),
+    colour = "red",
+    hjust = 1.1, vjust = 3.0,
+    inherit.aes = F) +
+  labs( x = "", y = "Number of cases" ) +
+  ggtitle("Distribution by age, proportion of cases 20-50y (blue), and >70 (red)") +
+  theme_bw() +
+  scale_x_discrete(breaks = show_every_nth(n = 2)) +
+  l_params$joint$standard_theme + 
+  theme(axis.text.x = element_text(size = 12))
+
+print(p_age)
+
+
+ggsave(
+  "output/inflow_progr_immigr/other/ETS_data/age_distrib_10yr_brackets.png",
+  plot = p_age, width = 44, height = 22, units = "cm")
+
+})
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# =============================================================================
+# plot cases by TSE, 5-yr brackets
+# =============================================================================
+
+local({
+
+df_tse_bracket <- ETS_timesinceent_ukentyr %>%
+  filter(grepl("African|India|Bangl|Pakist", ethgrp)) %>%
+  filter(!is.na(timesinceent)) %>%
+  mutate(
+    ethgrp = case_when(
+      grepl("Afric", ethgrp) ~ "Sub-Sah. African",
+      grepl("Bangl", ethgrp) ~ "Bangl.",
+      .default = ethgrp
+    )
+  ) %>%
+  mutate(
+    tse_bracket = case_when(
+      timesinceent >= 40 ~ "40+",
+      TRUE ~ paste0(floor(timesinceent / 5) * 5, "-", floor(timesinceent / 5) * 5 + 4)
+    )
+  ) %>%
+  group_by(ethgrp, tse_bracket, year) %>%
+  summarise(
+    value = sum(n, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  mutate(
+    tse_bracket = factor(
+      tse_bracket,
+      levels = c(paste0(seq(0, 35, 5), "-", seq(4, 39, 5)), "40+")
+    ),
+    highlight = case_when(
+      tse_bracket %in% c("0-4", "5-9") ~ "0-10", # , "10-14"
+      tse_bracket == "40+" ~ "40+",
+      TRUE ~ "other"
+    )
+  )
+
+tse_pct <- ETS_timesinceent_ukentyr %>%
+  filter(grepl("African|India|Bangl|Pakist", ethgrp)) %>%
+  filter(!is.na(timesinceent)) %>%
+  mutate(
+    ethgrp = case_when(
+      grepl("Afric", ethgrp) ~ "Sub-Sah. African",
+      grepl("Bangl", ethgrp) ~ "Bangl.",
+      .default = ethgrp
+    )
+  ) %>%
+  group_by(ethgrp, year) %>%
+  summarise(
+    pct_0_10 = sum(n[timesinceent >= 0 & timesinceent < 10], na.rm = TRUE) /
+               sum(n, na.rm = TRUE) * 100,
+    pct_40plus = sum(n[timesinceent >= 40], na.rm = TRUE) /
+                 sum(n, na.rm = TRUE) * 100,
+    .groups = "drop"
+  )
+
+p_tse <- ggplot(df_tse_bracket, aes(x = tse_bracket, y = value, fill = highlight)) +
+  facet_grid(str_wrap(ethgrp, 10) ~ year, scales = "free") +
+  geom_col(alpha = 1/2, color = "black", linewidth = 1/5) +
+  scale_fill_manual(
+    values = c(
+      "0-10" = "darkblue",
+      "40+" = "red",
+      "other" = "grey80"
+    ),
+    guide = "none"
+  ) +
+  geom_text(
+    data = tse_pct,
+    aes(x = Inf, y = Inf, label = paste0(round(pct_0_10), "%")),
+    colour = "darkblue",
+    hjust = 1.1,
+    vjust = 1.5,
+    inherit.aes = FALSE
+  ) +
+  geom_text(
+    data = tse_pct,
+    aes(x = Inf, y = Inf, label = paste0(round(pct_40plus), "%")),
+    colour = "red",
+    hjust = 1.1,
+    vjust = 3.0,
+    inherit.aes = FALSE
+  ) +
+  labs(x = "", y = "Number of cases") +
+  ggtitle("Distribution by TSE, proportion of cases 0-10y (blue), and 40+ (red)") +
+  theme_bw() +
+  scale_x_discrete(breaks = show_every_nth(n = 2)) +
+  l_params$joint$standard_theme +
+  theme(axis.text.x = element_text(size = 12))
+
+print(p_tse)
+
+ggsave(
+  "output/inflow_progr_immigr/other/ETS_data/tse_distrib_5yr_brackets.png",
+  plot = p_tse, width = 44, height = 22, units = "cm"
+)
+
+})
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 

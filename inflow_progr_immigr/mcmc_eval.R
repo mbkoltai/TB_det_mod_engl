@@ -454,6 +454,7 @@ if (!exists("l_params")) {
 l_res <- list()
 l_res$pars <- with(
   list(
+    n_length=30,
     # filter out some chains?
     sel_chains=setdiff(
         unique(all_draws$file),
@@ -461,7 +462,7 @@ l_res$pars <- with(
         ) 
     ), {
     # sample size
-    n_sample=30
+    n_sample=n_length
     # load
       df_mcmc <- all_draws %>%
       filter(file %in% sel_chains) %>%
@@ -517,8 +518,10 @@ l_res$list_results=NULL
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # PLOT fit of ALL cases per year
 
+source("inflow_progr_immigr/functions/load_plot_theme.R")
+
 with(list(y_fixed=F,
-  l_data=l_params$data$l_ets_plot_multi_cntr  ), {
+  l_data=l_params$data$l_ets_plot_multi_cntr), {
     
   save_flag=F
   data_yrs <- unique(l_data$India$df_ets_plot$year)
@@ -538,9 +541,6 @@ df_data <- imap(l_data,
 
 df_llh <- df_plot %>% group_by(eth,LLH) %>% 
       summarise(LLH=unique(LLH),value=max(value))
-
-if (!exists("l_params")) {
-source("inflow_progr_immigr/functions/load_plot_theme.R") }
 
 p <- df_plot %>% # left_join end
 ggplot(aes(x=year)) + 
@@ -570,7 +570,7 @@ p
 
 local({
   # age or TSE?
-  save_flag=F
+  save_flag=T
   l_ets       <- l_params$data$l_ets_plot_multi_cntr
   sel_yrs     <- unique(l_ets$India$df_ets_plot$year)
   y_scale     <- "free_y"; y_log <- FALSE
