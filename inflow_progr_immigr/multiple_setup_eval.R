@@ -1,4 +1,4 @@
-# source fncts
+# source fcns
 rm(list=ls())
 source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 

@@ -56,7 +56,7 @@ ggplot(aes(x = n_tse*2, y=value, colour = source, group = source)) +
 # total number of cases
 
 local({
-
+  save_flag=F
   df_total <- ETS_timesinceent_ukentyr %>%
   filter(grepl("African|India|Bangl|Pakist", ethgrp)) %>%
   rename(country = ethgrp, value = n) %>%
@@ -94,10 +94,11 @@ p_total <- ggplot(df_total, aes(x = year, y = value)) +
 
 print(p_total)
 
+if (save_flag){
 ggsave(
   "output/inflow_progr_immigr/other/ETS_data/total_cases_by_year.png",
   plot = p_total, width = 44, height = 22, units = "cm")
-  
+}
 })
 
 
@@ -114,7 +115,8 @@ walk(
     list(bracket=F, suffix=""),
     list(bracket=T,  suffix="_2yr_brackets") ),
   function(cfg) {
-
+    save_flag=F
+    
     # --- shared base ---
     base_tse <- ETS_timesinceent_ukentyr %>%
       filter(grepl("African|India|Bangl|Pakist", ethgrp)) %>%
@@ -124,8 +126,7 @@ walk(
           grepl("Afric", country) ~ "Sub-Sah. Africa",
           grepl("Bangl", country) ~ "Bangl.",
           .default = country),
-        tse = year - ukentyr
-      )
+        tse = year - ukentyr )
 
     base_age <- base_tse   # same filters/renames, just group differently
 
@@ -150,12 +151,14 @@ walk(
       theme_bw() + l_params$joint$standard_theme +
       theme(strip.text.x=element_text(size=24),
         strip.text.y=element_text(angle=0, size=24))
-
+    
+    if (save_flag){
     ggsave(
       paste0("output/inflow_progr_immigr/other/ETS_data/TSE_distrib", cfg$suffix, ".png"),
-      plot=p_tse, width=44, height=22, units="cm"
-    )
-
+      plot=p_tse, width=44, height=22, units="cm" )
+    }
+    print(p_tse)
+    
     # --- age plot ---
     df_age <- base_age %>%
       { if (cfg$bracket)
@@ -173,13 +176,15 @@ walk(
       theme_bw() + l_params$joint$standard_theme +
       theme(strip.text.x = element_text(size=24),
         strip.text.y = element_text(angle=0, size=24))
-
+    if (save_flag){
     ggsave(
       paste0("output/inflow_progr_immigr/other/ETS_data/age_distrib", cfg$suffix, ".png"),
-      plot=p_age, width=44, height=22, units="cm"
-    )
+      plot=p_age, width=44, height=22, units="cm"    )
+      message("saved: ", cfg$suffix)
+    }
+    print(p_age)
 
-    message("saved: ", cfg$suffix)
+    
   }
 )
 
@@ -191,7 +196,8 @@ walk(
 
 # concatenate Migration Journey and Internat Pass. Survey
 
-df_imm_trends <- l_params$data$migr_journ %>% bind_rows(.id = "ethn") %>%  # $status_year_end
+df_imm_trends <- l_params$data$migr_journ %>% 
+  bind_rows(.id = "ethn") %>%  # $status_year_end
   filter(year==year_issued, year<=2019) %>%
   group_by(ethn,year) %>%
   summarise(value=sum(value)) %>%
@@ -328,7 +334,8 @@ ggsave( paste0("output/inflow_progr_immigr/other/migration_trends_from2000.png")
 # =============================================================================
 
 local({
-
+  save_flag=F
+  
 df_age_bracket <- ETS_timesinceent_ukentyr %>%
   filter(grepl("African|India|Bangl|Pakist", ethgrp)) %>%
   filter(!is.na(age)) %>%
@@ -398,7 +405,7 @@ p_age <- ggplot(df_age_bracket, aes(x = age_bracket, y = value, fill = highlight
     colour = "darkblue",
     hjust = 1.1,
     vjust = 1.5,
-    inherit.aes = FALSE
+    inherit.aes=F
   ) +
   geom_text(
     data=age_pct,
@@ -415,10 +422,11 @@ p_age <- ggplot(df_age_bracket, aes(x = age_bracket, y = value, fill = highlight
 
 print(p_age)
 
-
+if (save_flag) {
 ggsave(
   "output/inflow_progr_immigr/other/ETS_data/age_distrib_10yr_brackets.png",
   plot = p_age, width = 44, height = 22, units = "cm")
+}
 
 })
 
@@ -429,7 +437,7 @@ ggsave(
 # =============================================================================
 
 local({
-
+save_flag = F
 df_tse_bracket <- ETS_timesinceent_ukentyr %>%
   filter(grepl("African|India|Bangl|Pakist", ethgrp)) %>%
   filter(!is.na(timesinceent)) %>%
@@ -499,16 +507,14 @@ p_tse <- ggplot(df_tse_bracket, aes(x = tse_bracket, y = value, fill = highlight
     colour = "darkblue",
     hjust = 1.1,
     vjust = 1.5,
-    inherit.aes = FALSE
-  ) +
+    inherit.aes=F) +
   geom_text(
     data = tse_pct,
     aes(x = Inf, y = Inf, label = paste0(round(pct_40plus), "%")),
     colour = "red",
     hjust = 1.1,
     vjust = 3.0,
-    inherit.aes = FALSE
-  ) +
+    inherit.aes=F  ) +
   labs(x = "", y = "Number of cases") +
   ggtitle("Distribution by TSE, proportion of cases 0-10y (blue), and 40+ (red)") +
   theme_bw() +
@@ -518,10 +524,11 @@ p_tse <- ggplot(df_tse_bracket, aes(x = tse_bracket, y = value, fill = highlight
 
 print(p_tse)
 
+if (save_flag){
 ggsave(
   "output/inflow_progr_immigr/other/ETS_data/tse_distrib_5yr_brackets.png",
-  plot = p_tse, width = 44, height = 22, units = "cm"
-)
+  plot = p_tse, width = 44, height = 22, units = "cm" )
+}
 
 })
 
@@ -573,7 +580,7 @@ ggplot(df_plot,
     aes(x=TSE, y=expected, ymin=expected, ymax=expected),
     inherit.aes=F, colour="red", width=0.9 ) +
   labs(fill="",y="% of all cases in given year") + 
-  ggtitle(paste0("sigma_F=1/",1/lambda)) +
+  ggtitle(paste0("σF=1/",1/lambda)) +
   theme_bw() +
   l_params$joint$standard_theme + 
   theme(# legend.position ="none",
