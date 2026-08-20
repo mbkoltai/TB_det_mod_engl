@@ -699,6 +699,10 @@ attr(l_all_models, "meta") <- list(
 ### 4-panel composite — India only ─────────────────────────────────
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### 4-panel composite — India only ─────────────────────────────────
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+
 local({
   
   # library(patchwork)
@@ -741,6 +745,9 @@ local({
   yr_brks  <- seq(min(data_yrs), max(data_yrs), 2)
   
   std_theme <- l_params$joint$standard_theme
+  std_theme <- l_params$joint$standard_theme +
+    theme(legend.position="top",
+          plot.tag=element_text(size=30, face="bold"))
   std_theme$axis.text.x$angle <- 0
   
   # helper: age → 10-yr bands (from block 3) ────────────────────────
@@ -861,20 +868,12 @@ local({
     theme_bw() + std_theme
   
   # ══ COMPOSE ══════════════════════════════════════════════════════
-  # composite <- (pA + pB) / (pC + pD) +
-  #   plot_layout(guides="collect") +
-  #   plot_annotation(
-  #     tag_levels="A",
-  #     # caption=paste0("Red points: observed data (", sel_ethn, ")")
-  #     # theme=theme(plot.tag=element_text(size=25, face="bold", family="sans"))
-  #     ) +
-  #   theme(legend.position="top",
-  #         plot.tag=element_text(size=33, face="bold", family="sans"))
   composite <- guide_area() / (pA + pB) / (pC + pD) +
     plot_layout(guides="collect", heights=c(0.2, 1, 1)) +
     plot_annotation(
-      tag_levels="A",
-      caption=paste0("Red points: observed data (", sel_ethn, ")"))
+      tag_levels="A" # ,
+      # caption=paste0("Red points: observed data (", sel_ethn, ")")
+    )
   
   print(composite)
   
@@ -890,7 +889,7 @@ local({
 })
 
 # convert to png
-# for f in output/.../composite*.pdf; do
+# for f in output/inflow_progr_immigr/mcmc/red_foi_exp_decay/summary_plots/fit/composite*.pdf; do
 # d=$(dirname "$f"); b=$(basename "${f%.pdf}")
 # mkdir -p "$d/png"
 # convert -density 300 "$f" -quality 100 "$d/png/$b.png"
