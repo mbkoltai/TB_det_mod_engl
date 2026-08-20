@@ -691,6 +691,208 @@ attr(l_all_models, "meta") <- list(
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### 4-panel composite — India only ─────────────────────────────────
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### 4-panel composite — India only ─────────────────────────────────
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+
+local({
+  
+  # library(patchwork)
+  save_flag <- T
+  
+  # ══ GLOBAL KNOBS ═════════════════════════════════════════════════
+  sel_models <- c(1, 2, 4, 5)   # <-- change this; applies to ALL 4 panels
+  sel_ethn   <- names(l_params$cntr_spec)[1]
+  filter_yr  <- 2018         # year used for the two distribution panels
+  age_target <- "30-39"      # band used for panel D
+  obs_col    <- "red"
+  # ═════════════════════════════════════════════════════════════════
+  
+  if (!exists("l_params")) {
+    load(
+      list.files(pattern=".Rdata",
+                 path=paste0(base_folder,
+                             "foicob_foiuk_fixed_expdecay_startyr2005/"),
+                 full.names=T)[1]
+    )
+    source("inflow_progr_immigr/functions/load_plot_theme.R")
+  }
+  
+  # ── metadata (read ONCE, before df_plot gets reassigned) ──────────
+  meta0          <- attr(df_plot, "meta")
+  model_tags_all <- unname(meta0$model_tags)
+  model_tags     <- model_tags_all[sel_models]
+  l_all_models   <- l_all_models[model_tags]
+  
+  model_colours      <- meta0$model_colours[model_tags]
+  model_labels_short <- setNames(
+    c("constant-CoB", "constant-UK",
+      "start yr=2000", "start yr=2005",
+      "start yr=2010")[sel_models],
+    model_tags)
+  
+  l_data   <- l_params$data$l_ets_plot_multi_cntr
+  data_yrs <- unique(l_data[[sel_ethn]]$df_ets_plot$year)
+  sel_yrs  <- data_yrs
+  yr_brks  <- seq(min(data_yrs), max(data_yrs), 2)
+  
+  std_theme <- l_params$joint$standard_theme
+  std_theme$axis.text.x$angle <- 0
+  
+  # helper: age → 10-yr bands (from block 3) ────────────────────────
+  age_band_yrs <- 10
+  age_range    <- c(10, 60)
+  add_age_band <- function(df, age_rng=age_range) {
+    df <- df %>% ungroup() %>%
+      mutate(age_num=as.numeric(
+        sub("\\[(\\d+),.*|^(\\d+)\\+$", "\\1\\2", as.character(age))))
+    if (!is.null(age_rng))
+      df <- df %>% filter(age_num >= age_rng[1], age_num < age_rng[2])
+    df %>%
+      mutate(age_band=paste0(floor(age_num/age_band_yrs)*age_band_yrs, "-",
+                             floor(age_num/age_band_yrs)*age_band_yrs +
+                               (age_band_yrs-1)),
+             age_band=if_else(
+               floor(age_num/age_band_yrs)*age_band_yrs >= 80,
+               "80+", age_band))
+  }
+  
+  # ══ PANEL A — cases per year ═════════════════════════════════════
+  dfA <- imap_dfr(l_all_models, function(l_model, mod_name) {
+    l_model[[sel_ethn]] %>%
+      filter(year %in% 2006:2018) %>%
+      group_by(year, n_sim) %>%
+      summarise(value=sum(value), .groups="drop") %>%
+      mutate(model=factor(mod_name, levels=model_tags))
+  })
+  
+  dfA_obs <- l_data[[sel_ethn]]$df_ets_plot %>%
+    group_by(year) %>%
+    summarise(data=sum(value, na.rm=T), .groups="drop")
+  
+  pA <- ggplot(dfA, aes(x=year, colour=model)) +
+    geom_line(aes(y=value, group=interaction(n_sim, model)),
+              alpha=1/4, linewidth=0.4) +
+    geom_point(data=dfA_obs, aes(x=year, y=data),
+               colour=obs_col, alpha=1/2, size=3.5, inherit.aes=F) +
+    scale_colour_manual(name="", values=model_colours,
+                        labels=model_labels_short) +
+    scale_x_continuous(breaks=yr_brks) +
+    scale_y_continuous(limits=c(0, NA)) +
+    labs(x="", y="case number", title="Cases per year") +
+    guides(colour=guide_legend(
+      override.aes=list(alpha=1,linewidth=1.5), nrow=1)) +
+    theme_bw() + std_theme
+  
+  # ══ PANELS B & C — TSE / age distributions, single year ══════════
+  make_dist_panel <- function(sel_var, xlab_str, ttl, discrete_x) {
+    
+    df_sim <- imap_dfr(l_all_models, function(l_model, mod_name) {
+      l_model[[sel_ethn]] %>%
+        filter(year %in% filter_yr) %>%
+        group_by(!!sym(sel_var), n_sim) %>%
+        summarise(simulated=sum(value, na.rm=T), .groups="drop") %>%
+        mutate(model=factor(mod_name, levels=model_tags))
+    })
+    
+    df_obs <- l_data[[sel_ethn]]$df_ets_plot %>%
+      filter(year %in% filter_yr) %>%
+      rename(data=value) %>%
+      group_by(!!sym(sel_var)) %>%
+      summarise(data=sum(data, na.rm=T), .groups="drop")
+    
+    p <- ggplot(df_sim, aes(x=!!sym(sel_var))) +
+      geom_line(aes(y=simulated, group=interaction(n_sim, model),
+                    colour=model), alpha=1/4, linewidth=0.4) +
+      geom_point(data=df_obs, aes(y=data),
+                 colour=obs_col, alpha=1/2, size=3.5) +
+      scale_colour_manual(name="", values=model_colours,
+                          labels=model_labels_short) +
+      labs(x=xlab_str, y=ifelse(grepl("age",sel_var),"case number",""), title=ttl) + # case number
+      guides(colour=guide_legend(
+        override.aes=list(alpha=1,linewidth=1.5), nrow=1)) +
+      theme_bw() + std_theme
+    
+    if (discrete_x) p + scale_x_discrete(breaks=show_every_nth(n=8)) else p
+  }
+  
+  pB <- make_dist_panel("n_tse", "time since entry (years)",
+                        paste0("TSE distribution (", filter_yr, ")"),
+                        discrete_x=F)
+  pC <- make_dist_panel("age", "age",
+                        paste0("Age distribution (", filter_yr, ")"),
+                        discrete_x=T)
+  
+  # ══ PANEL D — one age band, over years ═══════════════════════════
+  dfD <- imap_dfr(l_all_models, function(l_model, mod_name) {
+    l_model[[sel_ethn]] %>%
+      filter(year %in% sel_yrs) %>%
+      add_age_band() %>%
+      filter(age_band == age_target) %>%
+      group_by(year, n_sim) %>%
+      summarise(simulated=sum(value, na.rm=T), .groups="drop") %>%
+      mutate(model=factor(mod_name, levels=model_tags))
+  })
+  
+  dfD_obs <- l_data[[sel_ethn]]$df_ets_plot %>%
+    rename(data=value) %>%
+    add_age_band() %>%
+    filter(age_band == age_target) %>%
+    group_by(year) %>%
+    summarise(data=sum(data, na.rm=T), .groups="drop")
+  
+  pD <- ggplot(dfD, aes(x=year, colour=model)) +
+    geom_line(aes(y=simulated, group=interaction(n_sim, model)),
+              alpha=1/4, linewidth=0.4) +
+    geom_point(data=dfD_obs, aes(x=year, y=data),
+               colour=obs_col, alpha=1/2, size=3.5, inherit.aes=F) +
+    scale_colour_manual(name="", values=model_colours,
+                        labels=model_labels_short) +
+    scale_x_continuous(breaks=yr_brks) +
+    scale_y_continuous(limits=c(0, NA)) +
+    labs(x="", y="", # case number
+         title=paste0("Age ", age_target, ", cases per year")) +
+    guides(colour=guide_legend(
+      override.aes=list(alpha=1,linewidth=1.5), nrow=1)) +
+    theme_bw() + std_theme
+  
+  # ══ COMPOSE ══════════════════════════════════════════════════════
+  # composite <- (pA + pB) / (pC + pD) +
+  #   plot_layout(guides="collect") +
+  #   plot_annotation(
+  #     tag_levels="A",
+  #     # caption=paste0("Red points: observed data (", sel_ethn, ")")
+  #     # theme=theme(plot.tag=element_text(size=25, face="bold", family="sans"))
+  #     ) +
+  #   theme(legend.position="top",
+  #         plot.tag=element_text(size=33, face="bold", family="sans"))
+  composite <- guide_area() / (pA + pB) / (pC + pD) +
+    plot_layout(guides="collect", heights=c(0.2, 1, 1)) +
+    plot_annotation(
+      tag_levels="A",
+      caption=paste0("Red points: observed data (", sel_ethn, ")"))
+  
+  print(composite)
+  
+  if (save_flag) {
+    plot_out <- paste0(meta0$model_tags,  # base_folder is defined above
+                       "")[0]             # placeholder guard
+    plot_out <- paste0("output/inflow_progr_immigr/mcmc/red_foi_exp_decay/",
+                       "summary_plots/fit/composite_4panel_",
+                       sel_ethn, ".pdf")
+    dir.create(dirname(plot_out), showWarnings=F, recursive=T)
+    ggsave(plot_out, composite, width=45, height=30, units="cm")
+  }
+})
+
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # ── 2. Plot: all cases per year, colour=model ───────────────────────────────
 
 local({
@@ -843,7 +1045,7 @@ local({
     rename(data=value) %>%
     mutate(eth=fcn_shorten_geogr_names(eth))
 
-  for (sel_var in c("n_tse", "age")) {
+  for (sel_var in c("n_tse", "age")[1]) {
 
     # ── simulated: summarise per chunk before binding ─────────────────────
     df_plot <- map2_dfr(
