@@ -889,6 +889,12 @@ local({
   }
 })
 
+# convert to png
+# for f in output/.../composite*.pdf; do
+# d=$(dirname "$f"); b=$(basename "${f%.pdf}")
+# mkdir -p "$d/png"
+# convert -density 300 "$f" -quality 100 "$d/png/$b.png"
+# done
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
