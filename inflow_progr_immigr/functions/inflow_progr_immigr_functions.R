@@ -2723,7 +2723,7 @@ if (caption_flag) {
 fcn_plot_cob_preval_dyn <- function(x_sel=NA,
                                 list_par,
                                 list_single_run,
-                                sel_years=c(1950,1970,1990,2010,2020),
+                                sel_years=c(1990,2010,2020),
                                 nonlin_flag=NA,
                                 y_uplim_val=0.1,
                                 plot_flag=T,
@@ -2731,7 +2731,8 @@ fcn_plot_cob_preval_dyn <- function(x_sel=NA,
                                 save_flag=F) {
  
   fit_params <- list_single_run[list_par$joint$all_adj_params]
-  if (all(unlist(lapply(nonlin_flag, is.na)))) { nonlin_flag <- list_par$joint$nonlin_flag }
+  if (all(unlist(lapply(nonlin_flag, is.na)))) { 
+    nonlin_flag <- list_par$joint$nonlin_flag }
   if (is.na(x_sel)) {x_sel <- list_par$joint$cntr_names }
 
 xx <- list()
@@ -2832,6 +2833,180 @@ else {
 
 }
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# prevalence dynamics: years on x axis, % prevalence on y, panels=ethnicities
+
+fcn_plot_cob_preval_timedyn <- function(x_sel=NA,
+              folder_path=NA,
+              list_par,
+              list_single_run,          # list of runs (or a single run; auto-wrapped)
+              start_yr=NA,              # NA = from sim start
+              max_yr=2018,
+              sum_compartments=NA,      # list(latent=c("Ls","Lf")); NA = each var_type
+              whole_pop=FALSE,          # TRUE = aggregate over age
+              show_spaghetti=TRUE,      # faint per-draw lines
+              show_ribbon=TRUE,         # 95% band + median (whole_pop only)
+              ci_probs=c(0.025, 0.5, 0.975),
+              nonlin_flag=NA,
+              y_uplim_val=0.1,
+              plot_flag=T,
+              save_flag=F) {
+
+  # ── normalise runs to a list of draws ─────────────────────────────────────
+  # a single run is itself a named list of params; detect & wrap it.
+  if (!is.null(names(list_single_run)) &&
+      any(list_par$joint$all_adj_params %in% names(list_single_run))) {
+    list_runs <- list(list_single_run)        # bare single run → length-1 list
+  } else {
+    list_runs <- list_single_run               # already a list of runs
+  }
+  n_draw <- length(list_runs)
+
+  if (all(unlist(lapply(nonlin_flag, is.na)))) {
+    nonlin_flag <- list_par$joint$nonlin_flag }
+  if (is.na(x_sel)) { x_sel <- list_par$joint$cntr_names }
+
+  n_var     <- length(list_par$joint$var_types)
+  sim_years <- with(list_par$joint, agestr_data_start_yr:sim_end_yr)
+
+  groups <- if (!all(is.na(sum_compartments))) {
+    sum_compartments
+  } else {
+    setNames(as.list(list_par$joint$var_types), list_par$joint$var_types)
+  }
+
+  # ── run model for every draw × ethnicity, build per-curve prevalence ──────
+  df_plot <- purrr::imap_dfr(list_runs, function(single_run, k_draw) {
+
+        cat(sprintf("draw %d/%d\n", k_draw, n_draw))     # <- progress
+    
+    fit_params <- single_run[list_par$joint$all_adj_params]
+
+    xx <- list()
+    for (k_sel in x_sel) {
+      xx[[k_sel]] <- fcn_single_run_joint_alg_dde_model(
+        sel_eth             = k_sel,
+        fit_params          = fit_params,
+        joint_pars          = list_par$joint,
+        list_cntr_spec_pars = list_par$cntr_spec,
+        nonlin_flag         = nonlin_flag)$CoB_dyn_sol
+    }
+
+    lapply(names(xx), function(matr_sel) {
+      splits <- fcn_split_matrix_vert(mat=xx[[matr_sel]], n_split=n_var)
+      total  <- Reduce("+", splits)
+      names(splits) <- list_par$joint$var_types
+
+      purrr::map_dfr(names(groups), function(g) {
+        num_split <- Reduce("+", splits[groups[[g]]])
+
+        if (whole_pop) {
+          data.frame(value=rowSums(num_split)/rowSums(total),
+                     varname=g, year=sim_years, eth=matr_sel,
+                     n_sim=as.integer(k_draw))
+        } else {
+          (num_split/total) %>% data.frame() %>%
+            mutate(varname=g, year=sim_years, eth=matr_sel,
+                   n_sim=as.integer(k_draw))
+        }
+      })
+    }) %>% bind_rows()
+  })
+
+  # ── reshape / tidy ────────────────────────────────────────────────────────
+  if (whole_pop) {
+    df_plot <- df_plot %>%
+      mutate(varname=factor(varname, levels=names(groups)),
+             eth=fcn_shorten_geogr_names(your_string=eth))
+  } else {
+    df_plot <- df_plot %>%
+      pivot_longer(!c(year,varname,eth,n_sim), names_to="age") %>%
+      mutate(age=as.numeric(gsub("X","",age))*list_par$joint$d_age,
+             varname=factor(varname, levels=names(groups)),
+             eth=fcn_shorten_geogr_names(your_string=eth))
+  }
+
+  if (!is.na(start_yr)) {
+    df_plot <- df_plot %>% filter(year >= start_yr)
+  }
+
+  df_plot <- df_plot %>% filter(year <= max_yr)
+  
+  if (plot_flag) {
+
+    if (whole_pop) {
+
+      # 95% band + median across draws, per (year, varname, eth)
+      df_band <- df_plot %>%
+        group_by(varname, eth, year) %>%
+        summarise(lo =quantile(value, ci_probs[1]),
+                  med=quantile(value, ci_probs[2]),
+                  hi =quantile(value, ci_probs[3]),
+                  .groups="drop")
+
+      df_dummy_ylims <- df_plot %>%
+        group_by(varname, eth) %>%
+        summarise(value=y_uplim_val, year=min(year), .groups="drop")
+
+      p <- ggplot(mapping=aes(x=year)) +
+        facet_grid(varname ~ eth, scales="free_y") +
+        {if (show_spaghetti)
+           geom_line(data=df_plot,
+                     aes(y=value*100, group=n_sim, colour=varname),
+                     alpha=1/3, linewidth=0.3)} +
+        {if (show_ribbon)
+           geom_ribbon(data=df_band,
+                       aes(ymin=lo*100, ymax=hi*100),
+                       fill="grey70", alpha=0.4)} +
+        {if (show_ribbon)
+           geom_line(data=df_band, aes(y=med*100), linewidth=0.6)} +
+        geom_point(data=df_dummy_ylims, aes(y=value*100), colour=NA) +
+        labs(colour="compartment") +
+        scale_y_continuous(limits=c(0, NA)) +
+        xlab("") + ylab("% of population") +
+        theme_bw() + list_par$joint$standard_theme +
+        theme(legend.position="none")
+
+    } else {
+      # per-age: spaghetti only (ribbon-per-age unreadable); one line per age×draw
+      df_dummy_ylims <- df_plot %>%
+        group_by(varname, eth) %>%
+        summarise(value=y_uplim_val, year=min(year), age=min(age),
+                  .groups="drop")
+
+      p <- df_plot %>%
+        ggplot(aes(x=year, y=value*100,
+                   colour=age, group=interaction(age, n_sim))) +
+        facet_grid(varname ~ eth, scales="free_y") +
+        geom_line(alpha=0.4, linewidth=0.3) +
+        geom_point(data=df_dummy_ylims, aes(group=NULL), colour=NA) +
+        labs(colour="age") +
+        scale_colour_viridis_c(option="plasma") +
+        scale_y_continuous(limits=c(0, NA)) +
+        xlab("") + ylab("% of population") +
+        theme_bw() + list_par$joint$standard_theme
+    }
+
+    print(p)
+
+    if (save_flag) {
+        tag <- paste(names(groups), collapse="-")
+    paste0(folder_path,
+           "preval_CoB_timedyn",
+           if (whole_pop) "_wholepop" else "",
+           "_", tag, ".png") %>%
+        ggsave(plot=p, width=44, height=22, units="cm")
+    }
+  }
+
+  invisible(df_plot)
+}
+
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # PLOT JOINT FIT dynamics by year, panels are AGE or TSE -------------------
 

@@ -1,0 +1,18 @@
+\begin{table}[!h]
+\centering
+\caption{Model comparison via DIC}
+\centering
+\begin{tabular}[t]{lllrrrr}
+\toprule
+β-CoB-trend & β-UK-trend & start year & mean LLH & pD & DIC & ΔDIC\\
+\midrule
+\cellcolor{gray!10}{constant} & \cellcolor{gray!10}{constant} & \cellcolor{gray!10}{} & \cellcolor{gray!10}{-50255} & \cellcolor{gray!10}{10.7} & \cellcolor{gray!10}{100520} & \cellcolor{gray!10}{2849.0}\\
+constant & fitted & 2000 & -49973 & 6.6 & 99953 & 2281.1\\
+\cellcolor{gray!10}{fitted} & \cellcolor{gray!10}{constant} & \cellcolor{gray!10}{2000} & \cellcolor{gray!10}{-48971} & \cellcolor{gray!10}{11.8} & \cellcolor{gray!10}{97955} & \cellcolor{gray!10}{283.3}\\
+fitted & fitted & 2000 & -48832 & 7.3 & 97671 & 0.0\\
+\cellcolor{gray!10}{fitted} & \cellcolor{gray!10}{fitted} & \cellcolor{gray!10}{2005} & \cellcolor{gray!10}{-49007} & \cellcolor{gray!10}{7.8} & \cellcolor{gray!10}{98021} & \cellcolor{gray!10}{349.7}\\
+\addlinespace
+fitted & fitted & 2010 & -49040 & 8.5 & 98089 & 417.2\\
+\bottomrule
+\end{tabular}
+\end{table}

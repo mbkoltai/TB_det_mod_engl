@@ -7,8 +7,10 @@ set +u
 source /etc/profile
 set -u
 
-# command:
+# command
+# for one param input file:
 # bash run_mcmc_LOCAL_multipar.sh auxiliary_files/param_list.tsv 1 &
+#
 # IN A LOOP
 # for i in {1..2}; do bash auxiliary_files/run_mcmc_LOCAL_multipar.sh \
 #   auxiliary_files/param_list.tsv "$i" & done
@@ -98,8 +100,8 @@ nohup Rscript --vanilla "$R_SCRIPT" \
   adapt_epsilon=1e-4 \
   adapt_max_scaling=10 \
   \
-  print_freq_every_nth_acc=2 \
-  print_freq_every_nth_all=100 \
+  print_freq_every_nth_acc=1 \
+  print_freq_every_nth_all=1 \
   print_flags_acc=1 \
   print_flags_rej=1 > "$LOG_FILE" 2>&1
 

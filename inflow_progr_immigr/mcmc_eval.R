@@ -21,7 +21,37 @@ source("inflow_progr_immigr/functions/inflow_progr_immigr_functions.R")
 # l_params$joint$imm_flow_sim_start_yr
 # l_params <- fcn_check_params_dep_imm_start_yr(list_param = l_params)
 
-output_folder <- paste0("repo_output/foicob_foiuk_fixed_expdecay_startyr2005/")
+output_folder <- paste0(
+  "output/inflow_progr_immigr/mcmc/red_foi_exp_decay/",
+  c("trend_startyr_var_5yrlag/","trend_startyr_2000/")[2],
+  c(
+    # 2000:
+    # "cobtrendfit_2000_uktrendfit_2000_foicobfit_foiukfit_NONLIN"
+    "cobtrendfit_2000_uktrendfit_2000_foicobconstant_foiukconstant_NONLIN"
+    # "cobtrendzero_2000_uktrendfit_2000_foicobfit_foiukconstant_NONLIN"
+    # "cobtrendfit_2000_uktrendzero_2000_foicobconstant_foiukfit_NONLIN"
+    #
+    #
+    # "cobtrendzero_uktrendzero_foicobfit_foiukfit_NONLIN"
+    # 2005:
+    # "cobtrendconstant_uktrendfit_2005_foicobfit_foiukconst_NONLIN",
+    # "cobtrendfit_uktrendconstant_2005_foicobconst_foiukfit_NONLIN",
+    # "cobtrendfit_uktrendfit_2005_foicobconst_foiukconst_NONLIN"
+    # "cobtrendfit_var_uktrendfit_2005_foicobfit_foiukfit_NONLIN",
+    #
+    # 2010
+    # "cobtrendfit_2010_uktrendfit_2010_foicobfit_foiukfit_NONLIN"
+    # "cobtrendfit_2010_uktrendfit_2010_foicobconstant_foiukconstant_NONLIN"
+    # "cobtrendzero_2010_uktrendfit_2010_foicobfit_foiukconstant_NONLIN"
+    # "cobtrendfit_2010_uktrendzero_2010_foicobconstant_foiukfit_NONLIN"
+    #
+    # variable start years for CoB-Trend
+    # "cobtrendfit_var5yrlag_uktrendzero_foicobconstant_foiukfit_NONLIN",
+    # "cobtrendfit_var5yrlag_uktrendfit_2000_foicobconstant_foiukconstant_NONLIN",
+    # "cobtrendfit_var5yrlag_uktrendfit_2005_foicobconstant_foiukconstant_NONLIN"
+    # "cobtrendfit_var5yrlag_uktrendfit_2010_foicobconstant_foiukconstant_NONLIN"
+    )[1],
+  "/")
 
 # READ IN CHAINS
 
@@ -56,12 +86,22 @@ all_draws %>%
   group_by(parameter) %>%
   summarise(
     mean=mean(value),
+    median=median(value),
     sd=sd(value),
+    CV=sd/mean,
     Q1 = quantile(value, 0.25),
     Q3 = quantile(value, 0.75)) %>%
   mutate(across(where(is.numeric),
     ~if_else(grepl("LLH",parameter),round(.x),signif(.x,3)))) %>%
 write_csv(file = paste0(output_folder,"param_summ.csv"))
+
+# means per chain
+all_draws |> group_by(file) |> filter(n_it>max(n_it)-1e3) |> 
+  group_by(file,parameter) |> summarise(value=mean(value)) |> 
+  mutate(across(where(is.numeric),
+    ~if_else(grepl("LLH",parameter),round(.x),signif(.x,3)))) |> 
+  pivot_wider(names_from = parameter,values_from = value)  %>%
+  write_csv(file = paste0(output_folder,"means_per_chain.csv"))
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -69,7 +109,7 @@ write_csv(file = paste0(output_folder,"param_summ.csv"))
 # box plots
 
 with(list(), {
-  save_flag <- F
+  save_flag <- T
   n_last=2e3
   
   df_start <- all_draws %>% 
@@ -123,7 +163,7 @@ chain_tag <- ifelse(identical(unique(df_plot$file),
 # SAVE
 if (save_flag) {
 ggsave(paste0(output_folder,"plots/summ_stats",chain_tag,".pdf"),
-       width=33,height=16,units="cm")
+       width=33,height=16,units="cm",create.dir = T)
 }
 
 })
@@ -138,15 +178,15 @@ if (F) {
     range((all_draws %>% filter(file %in% x))$n_it) ) %>% bind_cols())
 }
 
-bad_chains <- list(NA, c(2:3,5,7) )[[1]]
+bad_chains <- list(NA, setdiff(1:8,c(1:2,5)) )[[1]] # 
 
 local({
 
-  save_flag=F
+  save_flag=T
   
-for (k_par in 1:2) {
+for (k_par in 2) {
   str_vars <- c("file","parameter")
-  n_it_last=2e3
+  n_it_last=4e3
 df_plot <- all_draws %>%
   group_by(file) %>%
   mutate(n_it_rel=1+n_it-min(n_it)) %>%
@@ -179,6 +219,45 @@ print(p)
 } # for loop end
 }) # local end
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+# show all chains from beginning
+
+with(list(sel_chains=paste0("file",
+  setdiff(as.numeric(gsub("file","",unique(all_draws$file))),
+          bad_chains) # c(1:2)
+  )), {
+    
+    save_flag <- T
+    thin_par <- 4
+df_plot <- all_draws %>%
+  group_by(file) %>%
+  filter(n_it %% thin_par == 0 & file %in% sel_chains) %>%
+  mutate(parameter=fcn_shorten_geogr_names(parameter)) %>%
+  group_by(file,parameter) %>%
+  mutate(n_it_thin=row_number()) %>%
+  # mutate(n_it_rel=1+n_it-min(n_it)) %>%
+  filter(!grepl("post|sum|LLH",parameter)) # prior|LLH|
+
+chain_tag <- ifelse(identical(unique(df_plot$file),
+  unique(all_draws$file)),"","_sel_chains")
+
+p <- df_plot %>%
+ggplot(aes(x=n_it_thin*thin_par,y=value,group=file,color=file)) + 
+  facet_wrap(~parameter,scale="free_y") + 
+  geom_line(alpha=1/2) + 
+  scale_x_continuous(expand=expansion(0.01)) +
+  xlab("n_it") + theme_bw()
+
+if (save_flag) {
+ggsave(paste0(output_folder,"plots/all_chains_burnin",chain_tag,".pdf"),
+       width=33,height=16,units="cm")
+}
+p
+})
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -191,10 +270,10 @@ if (!exists("l_params")) {
 
 with(list(), {
   
-  save_flag <- F
+  save_flag <- T
   
   df_plot <- all_draws %>%
-    filter(!grepl("sum|post",parameter)) %>% # post|
+    filter(!grepl("sum|post|prior",parameter)) %>% # post|
     mutate(parameter=fcn_shorten_geogr_names(parameter),
            parameter=ifelse(grepl("post",parameter),"LLH_post",parameter),  
            parameter = factor(parameter, 
@@ -240,51 +319,13 @@ with(list(), {
   }
 })
 
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-# show all chains from beginning
-
-with(list(sel_chains=paste0("file",
-  setdiff(as.numeric(gsub("file","",unique(all_draws$file))),
-          bad_chains) # c(1:2)
-  )), {
-    
-    save_flag <- F
-df_plot <- all_draws %>%
-  group_by(file) %>%
-  filter(n_it %% 4 == 0 & file %in% sel_chains) %>%
-  mutate(parameter=fcn_shorten_geogr_names(parameter)) %>%
-  group_by(file,parameter) %>%
-  mutate(n_it_thin=row_number()) %>%
-  # mutate(n_it_rel=1+n_it-min(n_it)) %>%
-  filter(!grepl("post|sum",parameter)) # prior|LLH|
-
-chain_tag <- ifelse(identical(unique(df_plot$file),
-  unique(all_draws$file)),"","_sel_chains")
-
-p <- df_plot %>%
-ggplot(aes(x=n_it_thin,y=value,group=file,color=file)) + 
-  facet_wrap(~parameter,scale="free_y") + 
-  geom_line(alpha=1/2) + 
-  scale_x_continuous(expand = expansion(0.01)  ) +
-  theme_bw()
-
-if (save_flag) {
-ggsave(paste0(output_folder,"plots/all_chains_burnin",chain_tag,".pdf"),
-       width=33,height=16,units="cm")
-}
-p
-})
-
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # ESS
 
 local({
-  save_flag <- F
+  save_flag <- T
   
 df_ess <- with(list(), {
   counter <- 0; ll<-list()
@@ -345,7 +386,7 @@ print(p)
 
 local({
   
-  save_flag=F
+  save_flag=T
 df_plot <- lapply(
   # remove some chain?
   setdiff(unique(all_draws$file),
@@ -397,7 +438,7 @@ ggsave(paste0(output_folder,"plots/autocorrelation",chain_tag,".pdf"),
 # Gelman diagnostics
 
 local({
-save_flag=F
+save_flag=T
   gelman_diagn <- with(list(
   
   sel_chains=setdiff(as.numeric(gsub("file","",unique(all_draws$file))),
@@ -443,6 +484,9 @@ print(p)
 
 # ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
 # ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
+# ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
+# ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
+# ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
 # create plots from MCMC chains
 
 # load one chain to have settings for plots
@@ -463,16 +507,16 @@ l_res$pars <- with(
     ), {
     # sample size
     n_sample=n_length
-    # load
+    # load — pool chains BEFORE sampling so we get n_sample draws total
       df_mcmc <- all_draws %>%
       filter(file %in% sel_chains) %>%
        pivot_wider(names_from=parameter,values_from=value) %>%
        group_by(file) %>%
-       filter(n_it>=max(n_it)-2e3) %>%
-       rename(n_it_hist=n_it) %>%
-       mutate(n_it=as.numeric(row_number())) %>% 
-       relocate(n_it,.before = n_it_hist) %>%
-       slice_sample(n=n_sample) %>% ungroup()
+       filter(n_it>=max(n_it)-2e3) %>%      # last 2000 iters per chain
+       ungroup() %>%                         # pool across chains
+       slice_sample(n=n_sample) %>%          # n_sample total draws
+       mutate(n_it=row_number()) %>%         # clean 1..N row id
+       relocate(n_it)
        
 common_pars <- intersect(colnames(df_mcmc),
                             colnames(l_mcmc$df_mcmc_params))
@@ -521,47 +565,66 @@ l_res$list_results=NULL
 source("inflow_progr_immigr/functions/load_plot_theme.R")
 
 with(list(y_fixed=F,
+  show_spaghetti=TRUE,          # draw individual draws under the ribbon
   l_data=l_params$data$l_ets_plot_multi_cntr), {
     
   save_flag=F
   data_yrs <- unique(l_data$India$df_ets_plot$year)
-df_plot <- l_res$df_all %>%
-  filter(year %in% 2006:2018) %>%
-  group_by(n_sim,year,eth) %>%
-  summarise(value=sum(value),LLH=unique(LLH)) %>% 
-  group_by(eth) %>%
-  mutate(LLH=mean(LLH))
-# data
-df_data <- imap(l_data, 
-  ~ .x$df_ets_plot %>% mutate(eth=.y) ) %>% 
-  bind_rows() %>%
-  group_by(year,eth) %>%
-  summarise(value=sum(value,na.rm=T)) %>%
-  rename(data=value)
 
-df_llh <- df_plot %>% group_by(eth,LLH) %>% 
-      summarise(LLH=unique(LLH),value=max(value))
+  # per-draw totals: one row per (n_sim, year, eth)
+  df_plot <- l_res$df_all %>%
+    filter(year %in% 2006:2018) %>%
+    group_by(n_sim,year,eth) %>%
+    summarise(value=sum(value),LLH=unique(LLH),.groups="drop") %>% 
+    group_by(eth) %>%
+    mutate(LLH=mean(LLH)) %>%
+    ungroup()
 
-p <- df_plot %>% # left_join end
-ggplot(aes(x=year)) + 
-  facet_wrap(~eth,scale=ifelse(y_fixed,"fixed","free_y")) + 
-  geom_line(aes(y=value,group=n_sim),alpha=1/4) +
-  geom_point(data = df_data,aes(y=data),color="red",alpha=1/2,size=3) + 
-  # geom_line(data = df_data, aes(y=data),
-  #   color="red",linewidth=1/2,alpha=1/2,linetype="dashed") + 
-  geom_text(data=df_llh, 
-    aes(label=paste0("LLH=",round(LLH)),y=1.1*value),x=2006.5) +
-  xlab("") + ylab("case number") +
-  ggtitle(label=paste0("LLH=",round(sum(unique(df_llh$LLH))))) +
-  scale_x_continuous(breaks=seq.default(min(data_yrs),max(data_yrs),2)) +
-  scale_y_continuous(limits=c(0,NA)) +
-  theme_bw() + l_params$joint$standard_theme
-# SAVE 
-if (save_flag) {
-ggsave(paste0(output_folder,"plots/fit/all_cases.pdf"),
-       width=33,height=16,units="cm")
-}
-p
+  # 95% credible band on the OUTPUT (quantiles across draws)
+  df_band <- df_plot %>%
+    group_by(year,eth) %>%
+    summarise(lo =quantile(value,0.025),
+              med=quantile(value,0.5),
+              hi =quantile(value,0.975),
+              .groups="drop")
+
+  # data
+  df_data <- imap(l_data, 
+    ~ .x$df_ets_plot %>% mutate(eth=.y) ) %>% 
+    bind_rows() %>%
+    group_by(year,eth) %>%
+    summarise(value=sum(value,na.rm=T),.groups="drop") %>%
+    rename(data=value)
+
+  df_llh <- df_plot %>% group_by(eth) %>% 
+        summarise(LLH=first(LLH),value=max(value),.groups="drop")
+
+  p <- ggplot(mapping=aes(x=year)) + 
+    facet_wrap(~eth,scale=ifelse(y_fixed,"fixed","free_y")) + 
+    # individual draws (optional, faint, under the ribbon)
+    {if (show_spaghetti)
+       geom_line(data=df_plot,aes(y=value,group=n_sim),alpha=1/6)} +
+    # 95% credible band + median
+    geom_ribbon(data=df_band,aes(ymin=lo,ymax=hi),
+                fill="grey70",alpha=0.4) +
+    geom_line(data=df_band,aes(y=med),linewidth=0.6) +
+    # observed data
+    geom_point(data=df_data,aes(y=data),color="red",alpha=1/2,size=3) + 
+    # geom_line(data = df_data, aes(y=data),
+    #   color="red",linewidth=1/2,alpha=1/2,linetype="dashed") + 
+    geom_text(data=df_llh, 
+      aes(label=paste0("LLH=",round(LLH)),y=1.1*value),x=2006.5) +
+    xlab("") + ylab("case number") +
+    ggtitle(label=paste0("LLH=",round(sum(unique(df_llh$LLH))))) +
+    scale_x_continuous(breaks=seq.default(min(data_yrs),max(data_yrs),2)) +
+    scale_y_continuous(limits=c(0,NA)) +
+    theme_bw() + l_params$joint$standard_theme
+  # SAVE 
+  if (save_flag) {
+  ggsave(paste0(output_folder,"plots/fit/all_cases.pdf"),
+         width=33,height=16,units="cm")
+  }
+  p
 })
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -570,7 +633,7 @@ p
 
 local({
   # age or TSE?
-  save_flag=T
+  save_flag=F
   l_ets       <- l_params$data$l_ets_plot_multi_cntr
   sel_yrs     <- unique(l_ets$India$df_ets_plot$year)
   y_scale     <- "free_y"; y_log <- FALSE
@@ -912,6 +975,7 @@ l_singlerun_params$l_incid_age_tfrom_imm <- fcn_calc_joint_params_all_groups(
   flag_reshape=T,
   LLH_age_struct=list(calc=F,LLH=F))
 toc()
+
 # PLOT
 fcn_plot_tsince_age_Ltype(
     list_singlerun_params = l_singlerun_params,
@@ -947,7 +1011,8 @@ p <- fcn_plot_cob_preval_dyn(
   list_par=l_params,
   list_single_run=l_singlerun_params,
   save_flag=F)
-p
+
+print(p)
 if (save_flag) {
     paste0( output_folder,"plots/fit/",
       "prevalence.pdf",collapse="") %>% 
@@ -955,6 +1020,58 @@ if (save_flag) {
   }
 })
 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# prevalence dynamics: years on x axis, % prevalence on y, panels=ethnicities
+
+p <- fcn_plot_cob_preval_timedyn(
+    list_par=l_params, 
+    start_yr=1990, max_yr=2018,
+    whole_pop=T,
+    sum_compartments=list(latent=c("Ls","Lf")), # list(Ls="Ls", Lf="Lf"), # 
+    list_single_run=l_res$pars, # [sample.int(length(l_res$pars), 20)]
+    folder_path=paste0(output_folder,"plots/"),
+    save_flag=T)
+
+# calculate reductions
+p %>%
+  filter(varname == "latent", year %in% c(2000, 2010, 2018)) %>%
+  select(eth, n_sim, year, value) %>%
+  pivot_wider(names_from = year, values_from = value, names_prefix = "yr") %>%
+  mutate(
+    ratio_2010 = yr2010 / yr2000,
+    ratio_2018 = yr2018 / yr2000,
+    pct_2010   = 100 * (1 - yr2010 / yr2000),
+    pct_2018   = 100 * (1 - yr2018 / yr2000),
+    ann_2010   = (1 - (yr2010 / yr2000)^(1/(2010-2000)))*100,
+    ann_2018   = (1 - (yr2018 / yr2000)^(1/(2018-2000)))*100
+  ) %>%
+  group_by(eth) %>%
+  summarise(across(c(ratio_2010, ratio_2018,
+                     pct_2010, pct_2018,
+                     ann_2010, ann_2018),
+                   median),
+            .groups = "drop")
+
+# xx <- local({
+# 
+#   k_draw_sel <- 11
+# single_run <- l_res$pars[[k_draw_sel]]
+# fit_params <- single_run[l_params$joint$all_adj_params]
+# 
+# out <- fcn_single_run_joint_alg_dde_model(
+#   sel_eth             = l_params$joint$cntr_names[1],   # use a real eth name
+#   fit_params          = fit_params,
+#   joint_pars          = l_params$joint,                 # full, unmodified
+#   list_cntr_spec_pars = l_params$cntr_spec,             # full, unmodified
+#   nonlin_flag         = l_params$joint$nonlin_flag
+#     )
+#   
+# return(out)
+# })
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # with-WITHOUT infections in UK: 

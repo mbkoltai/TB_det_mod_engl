@@ -1,39 +1,80 @@
+# quick check of a result
+# ll = qs2::qs_read(
+#   paste0("output/inflow_progr_immigr/mcmc/red_foi_exp_decay/",
+#   "summary_plots/qs_files/cobtrend2000_uktrend2000/",
+#   "cobtrendfit_2000_uktrendfit_2000_foicobconstant_foiukconstant_NONLIN.qs"))
+
+# ll$India |> 
+#   filter(year %in% 2006:2018) |> 
+#   group_by(year,n_sim) |>
+#   summarise(value=sum(value)) |>
+# ggplot(aes(x=year,y=value,group=n_sim)) + 
+#   geom_line(alpha=1/2) + theme_bw()
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # load from multiple model setups
 
-if (!exists("df_plot")) {
+# if (!exists("df_plot")) {# }
 
 df_plot <- local({
 
   # save_flag <- T
 
+  
+  base_folder <- "output/inflow_progr_immigr/mcmc/red_foi_exp_decay/"
+    
   # ── 0. Folders / model labels ──────────────────────────────────────────────
 
   model_tags <- c(
-    "cobtrendconstant_uktrend_fitted_expdecay",
-    "cobtrendfitted_foiukconstant_expdecay_startyr2000",
-    # "foicob_constant_foiuk_constant_50k",
-    "foicob_foiuk_fixed_expdecay_startyr2000",
-    "foicob_foiuk_fixed_expdecay_startyr2005",
-    "foicob_foiuk_fixed_expdecay_startyr2010" # ,
-    # "foicob_foiuk_fixed_expdecay_startyr2010_PAK2005"
+    # no trend
+    "cobtrendzero_uktrendzero_foicobfit_foiukfit",
+    # from 2000
+      # one trend zero
+      "cobtrendzero_2000_uktrendfit_2000_foicobfit_foiukconstant",
+      "cobtrendfit_2000_uktrendzero_2000_foicobconstant_foiukfit",
+      # both trends fitted
+      "cobtrendfit_2000_uktrendfit_2000_foicobconstant_foiukconstant",
+    # from 2005, both trends fitted
+    "cobtrendfit_uktrendfit_2005_foicobconst_foiukconst",
+    # from 2010, both trends fitted
+    "cobtrendfit_2010_uktrendfit_2010_foicobconstant_foiukconstant"
     )
 
-  model_labels_short <- gsub("foicob_foiuk_fixed_expdecay_", "", model_tags)
-  model_labels_short[grepl("cobtrendconstant", model_tags)] <- "constant\nCoB"
-  model_labels_short[grepl("foiukconstant", model_tags)] <- "constant\nUK"
-  
+  # NB: "zero" and "constant" both mean the trend is fixed to 0
+  #     (differing only by an earlier naming convention).
+
+  # ── Short labels built from the new tags ───────────────────────────────────
+  model_labels_short <- vapply(model_tags, function(tag) {
+    yr      <- stringr::str_extract(tag, "20\\d{2}")
+    cob_fit <- grepl("cobtrendfit", tag)
+    uk_fit  <- grepl("uktrendfit",  tag)
+
+    if (cob_fit && uk_fit) {
+      paste0("fitted\n", yr)               # both trends fitted
+    } else if (!cob_fit && !uk_fit) {
+      "constant\nβ-all"                    # both fixed
+    } else if (!cob_fit) {
+      "constant\nβ-CoB"                    # CoB fixed, UK fitted
+    } else {
+      "constant\nβ-UK"                     # UK fixed, CoB fitted
+    }
+  }, character(1), USE.NAMES = FALSE)
+
   model_colours <- setNames(
-      c("grey", # for constant
-        # "darkgrey",
-        "black",
-        "#E69F00",
-        "#56B4E9",
-        "#009E73"# ,
+      c("black",   # for constant (both fixed)
+        "darkgrey", # CoB fixed
+        "grey",     # UK fixed
+        "#E69F00", # 2000, both fitted
+        "#56B4E9", # 2005
+        "#009E73"# , # 2010
         # "#CC79A7"
         ), model_tags)
 
-  output_folders <- setNames(paste0(base_folder, model_tags, "/"), model_tags)
+  output_folders <- setNames(
+    paste0(base_folder, model_tags, "_NONLIN/"),
+    model_tags
+  )
+  stopifnot(all(dir.exists(output_folders)))
 
   # ── 1. Read all chains ─────────────────────────────────────────────────────
 
@@ -81,126 +122,78 @@ levels=c(
   out
 })
 
-}
-
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
-
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 
 # !!!!!!
-# WARNING: these are very large files, loading them can make the session run out of memory and crash
+# WARNING: these are large files, 
+# loading them can make the session run out of memory and crash
 # !!!!!!
 
 # ── 0. Define models / run simulations ───────────────────────────────────────
 if (!exists("l_all_models")){
-  
-  if ( length( list.files(paste0(base_folder,"summary_plots/qs_files"), 
-          pattern="\\.qs$", full.names=T) )>0
-    ) {
-    
-    # READ IN QS FILES
-    l_all_models <- grep("foicob|foiukconstant|cobtrendconstant",
-      list.files(paste0(base_folder,"summary_plots/qs_files"), 
-          pattern="\\.qs$", full.names=T),
-          value=T) %>%
-          setNames(tools::file_path_sans_ext(basename(.))) %>%
-          lapply(qs2::qs_read)
-    
-  } else {
-    
-    # this creates the QS files
-    
-local({
-  
-  base_folder <- paste0("output/inflow_progr_immigr/mcmc/",
-                        "red_foi_exp_decay/")
-  
-  model_label <- "cobtrendconstant_uktrend_fitted_expdecay"  # ← first constant model
-  folder      <- paste0(base_folder, model_label, "/")
-  
-  n_sample   <- 30
-  n_last_its <- 2e3
-  
-  files <- list.files(folder, pattern="\\.Rdata$", full.names=T)
-  
-  all_draws <- map2_dfr(files, seq_along(files),
-                        ~extract_mcmc_params(.x,.y,
-                          burn_in      =0,
-                          adapt_burn_in=F))
-  
-  env <- new.env()
-  load(files[1], envir=env)
-  l_params_mod <- env$l_params
-  
-  # constant model → turn off FoI trend flags
-  l_params_mod$joint$foi_cob_trend_truthval <- F
-  l_params_mod$joint$foi_cob_exp_decay      <- F
-  
-  df_mcmc <- all_draws %>%
-    pivot_wider(names_from=parameter, values_from=value) %>%
-    group_by(file) %>%
-    filter(n_it >= max(n_it) - n_last_its) %>%
-    rename(n_it_hist=n_it) %>%
-    mutate(n_it=as.numeric(row_number())) %>%
-    relocate(n_it,.before=n_it_hist) %>%
-    slice_sample(n=n_sample) %>%
-    ungroup() %>%
-    select(all_of(intersect(colnames(.), colnames(env$l_mcmc$df_mcmc_params))))
-  
-  pars <- lapply(1:n_sample, \(x)
-                 fcn_assign_single_paramvect_from_mcmc(
-                   datafr_mcmc=df_mcmc,
-                   list_par   =l_params_mod,
-                   sel_opt    =list("type"="range", "min_max"=c(x, x)))
+
+  base_folder <- "output/inflow_progr_immigr/mcmc/red_foi_exp_decay/"
+  qs_dir      <- paste0(base_folder, "summary_plots/qs_files/")
+
+  model_tags <- c(
+    "cobtrendzero_uktrendzero_foicobfit_foiukfit",
+    "cobtrendzero_2000_uktrendfit_2000_foicobfit_foiukconstant",
+    "cobtrendfit_2000_uktrendzero_2000_foicobconstant_foiukfit",
+    "cobtrendfit_2000_uktrendfit_2000_foicobconstant_foiukconstant",
+    "cobtrendfit_uktrendfit_2005_foicobconst_foiukconst",
+    "cobtrendfit_2010_uktrendfit_2010_foicobconstant_foiukconstant"
   )
-  
-  list_results <- lapply(seq_along(pars), \(x) {
-    out <- fcn_calc_joint_params_all_groups(
-      joint_params           =l_params_mod$joint,
-      fit_params             =pars[[x]],
-      list_cntr_spec_params  =l_params_mod$cntr_spec,
-      list_data              =l_params_mod$data,
-      flag_reshape           =T,
-      LLH_age_struct         =list(calc=F, LLH=F))
-    cat(sprintf("  sim %d/%d\n", x, n_sample))
-    out
-  })
-  
-  result <- lapply(seq_along(list_results), \(n_l)
-             imap(list_results[[n_l]],
-                  ~.x$result %>% mutate(LLH =.x$LLH, eth=.y, n_sim=n_l)) %>%
-               bind_rows()
-  ) %>%
-    bind_rows() %>%
-    ungroup() %>%
-    select(!c(time, age_br, preval))
-  
-  # ── compute mean LLH per ethnicity before dropping ────────────────────────
-llh_by_eth <- result %>%
-  group_by(eth) %>%
-  summarise(LLH=mean(LLH, na.rm=T),.groups="drop") %>%
-  deframe()  # named vector: eth -> LLH
 
-# ── split by ethnicity, drop eth + LLH columns, attach LLH as attr ────────
-result_list <- split(result, result$eth) %>%
-  map(~select(.x, -eth, -LLH)) %>%
-  imap(~{attr(.x, "LLH") <- llh_by_eth[[.y]];.x})
-  
-  # ── save ──────────────────────────────────────────────────────────────────
-  out_path <- paste0(base_folder, "summary_plots/", model_label, ".qs")
-  # dir.create(dirname(out_path), showWarnings=F, recursive=T)
-  qs2::qs_save(result_list, out_path)
-  cat("Saved to:", out_path, "\n")
+  # subfolder = cobtrend{yr}_uktrend{yr}/ for the year models, root otherwise
+  subfolder <- vapply(model_tags, function(tag) {
+    yr <- stringr::str_extract(tag, "20\\d{2}")
+    if (is.na(yr)) "" else paste0("cobtrend", yr, "_uktrend", yr, "/")
+  }, character(1))
 
-})
-    
+  qs_paths <- setNames(
+    paste0(qs_dir, subfolder, model_tags, "_NONLIN.qs"),
+    paste0(model_tags, "_NONLIN")
+  )
+
+  if (all(file.exists(qs_paths))) {
+
+    # ── slim reader: drop L_type (re-load at full resolution if ever needed),
+    #    filter to year >= 2000, keep age & n_tse, preserve the LLH attribute ──
+    slim_qs <- function(path, min_year = 2000L) {
+      ll <- qs2::qs_read(path)
+      out <- lapply(ll, function(df) {
+        llh <- attr(df, "LLH")
+        df  <- df[df$year >= min_year, , drop = FALSE]
+        if ("L_type" %in% names(df)) {
+          df <- df |>
+            group_by(n_tse, year, age, n_sim) |>
+            summarise(value = sum(value), .groups = "drop")
+        }
+        attr(df, "LLH") <- llh
+        df
+      })
+      rm(ll); gc()
+      out
+    }
+
+    # READ IN QS FILES (one full object live at a time)
+    l_all_models <- lapply(qs_paths, slim_qs)
+
+  } else {
+
+    # this creates the QS files
+    source("inflow_progr_immigr/functions/create_qs_files.R")
+
   }
 
 }
 
 # qs_save(l_all_models, paste0(base_folder, "l_all_models.qs"))
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 # attach meta-data
 
 attr(l_all_models, "meta") <- list(
@@ -210,6 +203,7 @@ attr(l_all_models, "meta") <- list(
     unname(attr(df_plot, "meta")$model_colours), #  "#CC79A7",
     names(l_all_models)),
   model_labels_short=setNames(
-    gsub("yr"," yr=",gsub("\n","-",attr(df_plot,"meta")$model_labels_short)),
+    gsub("yr"," yr=",gsub("\n","-",
+      attr(df_plot,"meta")$model_labels_short)),
     names(l_all_models))
 )

@@ -28,8 +28,10 @@ if [ ! -f "$PARAM_FILE" ]; then
 fi
 
 # --- read header and values for this array job ---
-header=$(head -n 1 "$PARAM_FILE")
-values=$(sed -n "$((PBS_ARRAY_INDEX+1))p" "$PARAM_FILE")
+# header=$(head -n 1 "$PARAM_FILE")
+# values=$(sed -n "$((PBS_ARRAY_INDEX+1))p" "$PARAM_FILE")
+header=$(head -n 1 "$PARAM_FILE" | tr -d '\r')
+values=$(sed -n "$((PBS_ARRAY_INDEX+1))p" "$PARAM_FILE" | tr -d '\r')
 
 params=$(paste -d ' ' \
         <(echo "$header" | tr ',' '\n') \
