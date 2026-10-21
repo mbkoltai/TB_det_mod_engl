@@ -7,6 +7,7 @@ base_folder <- "repo_output/red_foi_exp_decay/"
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT: immigr trend vs case numbers
 
+
 local({
 
   save_flag <- T
@@ -53,12 +54,12 @@ df_turn_point_imm <- df_imm_trends |>
                     )
 
 p2_imm <- df_imm_trends |>
-  filter(year %in% 2002:2019) |>
+  filter(year %in% 2002:2018) |>
 ggplot(aes(x=year,y=value,group=type,color=type)) + # 
   facet_wrap(~ethn,scales="free_y",nrow = 4) +
   geom_line(linetype="dashed") + # linewidth=2/3
   geom_point(shape=21,size=3.5) +
-  geom_point(data=df_turn_point_case,color="firebrick4",size=3.5) +
+  geom_point(data=df_turn_point_case,color="red2",size=3.5) +
   geom_point(data=df_turn_point_imm,color="steelblue",size=3.5) +
   scale_x_continuous(breaks=seq.default(2002,2018,4)) +
   scale_y_continuous(limits=c(0,NA)) +
@@ -94,7 +95,7 @@ p3_fits <- local({
   }
 
   # ── unpack metadata ───────────────────────────────────────────────────────
-  model_tags <- unname(attr(df_plot, "meta")$model_tags)
+  model_tags <- unname(attr(df_multi_mod_par_sampl, "meta")$model_tags)
 
   # keep the three constant-FoI versions: both fixed, constant-CoB, constant-UK
   keep_tags <- model_tags[1:3]
@@ -103,7 +104,7 @@ meta <- list(
   base_folder=paste0("output/inflow_progr_immigr/mcmc/",
                                "red_foi_exp_decay/"),
   model_tags=model_tags,
-  model_colours=attr(df_plot, "meta")$model_colours,
+  model_colours=attr(df_multi_mod_par_sampl, "meta")$model_colours,
   model_labels_short=setNames(
     c("constant-FoI-all", "constant-FoI-CoB", "constant-FoI-UK",
       "start yr=2000", "start yr=2005",
@@ -147,7 +148,6 @@ attr(l_all_models, "meta") <- meta
     })
   }
 ) |>
-  # only light work left here — no explosion of rows
   group_by(model, eth) |>
   mutate(
     LLH  =mean(LLH),
@@ -155,6 +155,15 @@ attr(l_all_models, "meta") <- meta
   ) |>
   ungroup() |>
     mutate(eth=ifelse(grepl("Africa",eth),"Sub-Saharan Africa",eth))
+
+  # ── mean trajectory + Poisson 95% ribbon per model × eth × year ───────────
+  df_mean <- df_time_trend |>
+    group_by(model, eth, year) |>
+    summarise(mean_val=mean(value), .groups="drop") |>
+    mutate(
+      lo=qpois(0.025, mean_val),
+      hi=qpois(0.975, mean_val)
+    )
 
   df_llh <- df_time_trend |>
     group_by(model, eth) |>
@@ -167,33 +176,32 @@ attr(l_all_models, "meta") <- meta
     group_by(year, eth) |>
     summarise(data=sum(value, na.rm=T),.groups="drop") |>
     mutate(eth=ifelse(grepl("Africa",eth),"Sub-Saharan Africa",eth))
-    
 
-  df_turn_point <- df_data |> 
+
+  df_turn_point <- df_data |>
                   filter( (grepl("Bangl",eth) & year==2011) |
                             (grepl("India",eth) & year==2012) |
                             (grepl("Pakist",eth) & year==2013) |
                             (grepl("Africa",eth) & year==2006) )
-  
-  df_turn_point_imm <- df_data |> 
+
+  df_turn_point_imm <- df_data |>
                   filter( (grepl("Bangl",eth) & year==2009) |
                             (grepl("India",eth) & year==2009) |
                             (grepl("Pakist",eth) & year==2011) |
                             (grepl("Africa",eth) & year==2004)
                     )
 
-  print(df_time_trend)
-  print(levels(df_time_trend$model))          # the 3 bare tags, not <NA>
-  print(df_time_trend |> count(model))        # ~1,560 rows each, none NA
-  
-    
   # ── plot ──────────────────────────────────────────────────────────────────
-  p <- df_time_trend |>
-    ggplot(aes(x=year, colour=model)) + # , fill=model
-    facet_wrap(~eth, scales=ifelse(y_fixed, "fixed", "free_y"),nrow = 4) +
-    geom_line(aes(y=value, group=interaction(n_sim, model)),
-              alpha=1/4, linewidth=0.4) +
+  p <- df_mean |>
+    ggplot(aes(x=year, colour=model)) +
+    facet_wrap(~eth, scales=ifelse(y_fixed, "fixed", "free_y"), nrow = 4) +
+    # Poisson 95% ribbon, tinted by model
+    geom_ribbon(aes(ymin=lo, ymax=hi, fill=model, group=model),
+                alpha=0.2, colour=NA) +
+    # mean trajectory
+    geom_line(aes(y=mean_val, group=model), linewidth=0.7) +
     # data: thin dashed black connecting line + empty black circles
+    geom_vline(xintercept=c(2006,2018), linetype="dashed") +
     geom_line(data=df_data,
               aes(x=year, y=data, group=eth),
               colour="black", linewidth=0.4, linetype="dashed",
@@ -204,31 +212,24 @@ attr(l_all_models, "meta") <- meta
                size=3.5, stroke=0.6,
                inherit.aes=F) +
     # highlight turning point year
-    geom_point(data=df_turn_point,aes(x=year,y=data),color="firebrick4",size=3.5) +
-    geom_point(data=df_turn_point_imm,aes(x=year,y=data),color="steelblue",size=3.5) +
-    ##
-    geom_text(data=df_llh,
-              aes(y    =-Inf, x=-Inf,
-                  vjust=-0.5 - (as.numeric(model) - 1) * 1.5,
-                  label=paste0("LLH=", round(LLH))),
-                  hjust=-0.1,
-                  size=5,
-                  show.legend=F) +
+    geom_point(data=df_turn_point,aes(x=year,y=data),color="red2",size=3.5,
+               inherit.aes=F) +
+    geom_point(data=df_turn_point_imm,aes(x=year,y=data),color="steelblue",size=3.5,
+               inherit.aes=F) +
     scale_colour_manual(name= "",
                         values=model_colours,
                         labels=model_labels_short) +
-    # scale_fill_manual(  name  ="",
-    #                     values=model_colours,
-    #                     labels=model_labels_short) +
+    scale_fill_manual(  name  ="",
+                        values=model_colours,
+                        labels=model_labels_short) +
     scale_x_continuous(breaks=seq(min(data_yrs), max(data_yrs), 4)) +
     scale_y_continuous(limits=c(0, NA)) +
     xlab("") + ylab("Number of diagnosed cases") +
     guides(colour=guide_legend(override.aes=list(alpha=1,linewidth=1.5)),
-           # fill=guide_legend(override.aes=list(alpha=1, linewidth=1.5))
+           fill=guide_legend(override.aes=list(alpha=1, linewidth=1.5))
       ) +
-    # ggtitle("All cases per year") + # 
     theme_bw() + l_params$joint$standard_theme +
-    theme(legend.position="none") + 
+    theme(legend.position="none") +
     theme(axis.text.x=element_text(angle=0))
 
   # print(p)
@@ -247,13 +248,14 @@ p_comb <- (p2_imm | p3_fits) +
     )
 
 if (save_flag) {
-ggsave(plot = p_comb,"repo_output/main_figs/fig1_imm_case_trend.png",
+ggsave(plot = p_comb,"repo_output/main_figs/fig1_imm_case_trend_ribbon.png",
   width=4e3,height=4e3,units="px",dpi=300)
 }
 
 print(p_comb)
 
 })
+
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
@@ -293,8 +295,8 @@ local({
     source("inflow_progr_immigr/functions/load_plot_theme.R")
   }
   
-  # ── metadata (read ONCE, before df_plot gets reassigned) ──────────
-  meta0          <- attr(df_plot, "meta")
+  # ── metadata (read ONCE, before df_multi_mod_par_sampl gets reassigned) ──────────
+  meta0          <- attr(df_multi_mod_par_sampl, "meta")
   model_tags_all <- unname(meta0$model_tags)
   model_tags     <- model_tags_all[sel_models]
 
@@ -489,7 +491,7 @@ for (k_num in 1:5) { #
   # ═════════════════════════════════════════════════════════════════
 
   # ── metadata ──────────────────────────────────────────────────────
-  meta0          <- attr(df_plot, "meta")
+  meta0          <- attr(df_multi_mod_par_sampl, "meta")
   model_tags_all <- unname(meta0$model_tags)
   model_tags     <- model_tags_all[sel_models]
   l_all_models   <- l_all_models_master[model_tags]   # subset the master, not itself
