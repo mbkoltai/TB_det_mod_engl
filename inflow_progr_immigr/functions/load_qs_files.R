@@ -3,102 +3,92 @@
 
 # if (!exists("df_multi_mod_par_sampl")) {# }
 
-param_sample_file <- paste0("output/inflow_progr_immigr/mcmc/",
-  "red_foi_exp_decay/summary_plots/df_param_samples_mult_models.csv")
+param_sample_file_rds <- paste0("output/inflow_progr_immigr/mcmc/",
+  "red_foi_exp_decay/summary_plots/df_param_samples_mult_models.RDS")
 
-if (file.exists(param_sample_file)) {
-  df_multi_mod_par_sampl <- read_csv(param_sample_file)
+if (file.exists(param_sample_file_rds)) {
+
+  df_multi_mod_par_sampl <- readRDS(param_sample_file_rds)   # meta comes back intact
+
 } else {
-  
-df_multi_mod_par_sampl <- local({
+
+  df_multi_mod_par_sampl <- local({
 
     base_folder <- "output/inflow_progr_immigr/mcmc/red_foi_exp_decay/"
 
-  # ── 0. Folders / model labels ──────────────────────────────────────────────
-  # bare tags
-  model_tags <- c(
-    "cobtrendzero_uktrendzero_foicobfit_foiukfit",
-    "cobtrendzero_2000_uktrendfit_2000_foicobfit_foiukconstant",
-    "cobtrendfit_2000_uktrendzero_2000_foicobconstant_foiukfit",
-    "cobtrendfit_2000_uktrendfit_2000_foicobconstant_foiukconstant",
-    "cobtrendfit_uktrendfit_2005_foicobconst_foiukconst",
-    "cobtrendfit_2010_uktrendfit_2010_foicobconstant_foiukconstant"
-  )
-
-  # subfolder from the tag's year: no_trend / trend_startyr_YYYY
-  subfolder <- vapply(model_tags, function(tag) {
-    yr <- stringr::str_extract(tag, "20\\d{2}")
-    if (is.na(yr)) "no_trend/" else paste0("trend_startyr_", yr, "/")
-  }, character(1), USE.NAMES = FALSE)
-
-  # ── labels ──────────────────────────────────────────────────────────────────
-  model_labels_short <- setNames(vapply(model_tags, function(tag) {
-    yr      <- stringr::str_extract(tag, "20\\d{2}")
-    cob_fit <- grepl("cobtrendfit", tag)
-    uk_fit  <- grepl("uktrendfit",  tag)
-    if (cob_fit && uk_fit)        paste0("fitted\n", yr)
-    else if (!cob_fit && !uk_fit) "constant\nβ-all"
-    else if (!cob_fit)            "constant\nβ-CoB"
-    else                          "constant\nβ-UK"
-  }, character(1), USE.NAMES = FALSE), model_tags)
-
-  model_colours <- setNames(
-    c("black", "darkgrey", "grey", "#E69F00", "#56B4E9", "#009E73"),
-    model_tags)
-
-  # chain folders: base_folder + subfolder + tag_NONLIN/
-  output_folders <- setNames(
-    paste0(base_folder, subfolder, model_tags, "_NONLIN/"),
-    model_tags)
-  stopifnot(all(dir.exists(output_folders)))
-
-  # ── 1. Read all chains ─────────────────────────────────────────────────────
-
-  all_draws_multi <- map2_dfr(
-    output_folders, names(output_folders),     # names are bare tags
-    function(folder, model_label) {
-      files <- list.files(folder, pattern="\\.Rdata$", full.names=T)
-      # print(files)
-      map2_dfr(files, seq_along(files),
-~extract_mcmc_params(.x,.y, burn_in=0, adapt_burn_in=F)) %>%
-mutate(model=model_label)                     # model = bare tag
-    }
-  ) %>%
-    mutate(
-      model=factor(model, levels=model_tags),
-      parameter=fcn_shorten_geogr_names(gsub("cob_trend_coeff","FoI",parameter)),
-      parameter=factor(
-parameter,
-levels=c(
-  unique(parameter[!str_detect(parameter, "LLH")]),
-  unique(parameter[ str_detect(parameter, "LLH")])
-)
-      )
+    model_tags <- c(
+      "cobtrendzero_uktrendzero_foicobfit_foiukfit",
+      "cobtrendzero_2000_uktrendfit_2000_foicobfit_foiukconstant",
+      "cobtrendfit_2000_uktrendzero_2000_foicobconstant_foiukfit",
+      "cobtrendfit_2000_uktrendfit_2000_foicobconstant_foiukconstant",
+      "cobtrendfit_uktrendfit_2005_foicobconst_foiukconst",
+      "cobtrendfit_2010_uktrendfit_2010_foicobconstant_foiukconstant"
     )
 
-  # ── 2. Filter to last n iters, drop LLH params ────────────────────────────
+    subfolder <- vapply(model_tags, function(tag) {
+      yr <- stringr::str_extract(tag, "20\\d{2}")
+      if (is.na(yr)) "no_trend/" else paste0("trend_startyr_", yr, "/")
+    }, character(1), USE.NAMES = FALSE)
 
-  n_last <- 2e3
+    model_labels_short <- setNames(vapply(model_tags, function(tag) {
+      yr      <- stringr::str_extract(tag, "20\\d{2}")
+      cob_fit <- grepl("cobtrendfit", tag)
+      uk_fit  <- grepl("uktrendfit",  tag)
+      if (cob_fit && uk_fit)        paste0("fitted\n", yr)
+      else if (!cob_fit && !uk_fit) "constant\nβ-all"
+      else if (!cob_fit)            "constant\nβ-CoB"
+      else                          "constant\nβ-UK"
+    }, character(1), USE.NAMES = FALSE), model_tags)
 
-  out <- all_draws_multi %>%
-    # filter(!grepl("sum|post|LLH", parameter)) %>%
-    group_by(model, file) %>%
-    mutate(n_it_rel=1 + n_it - min(n_it)) %>%
-    filter(n_it_rel > max(n_it_rel) - n_last) %>%
-    ungroup()
+    model_colours <- setNames(
+      c("black", "darkgrey", "grey", "#E69F00", "
+#56B4E9", "
+#009E73"),
+      model_tags)
 
-  # ── Store metadata as attributes so the plot block can access them ─────────
-  attr(out, "meta") <- list(
-    model_tags=model_tags,
-    model_labels_short=model_labels_short,
-    model_colours=model_colours,
-    base_folder=base_folder,
-    n_last=n_last )
+    output_folders <- setNames(
+      paste0(base_folder, subfolder, model_tags, "_NONLIN/"),
+      model_tags)
+    stopifnot(all(dir.exists(output_folders)))
 
-  out
-  
-})
+    # ── 1. Read all chains ───────────────────────────────────────────────────
+    all_draws_multi <- map2_dfr(
+      output_folders, names(output_folders),
+      function(folder, model_label) {
+        files <- list.files(folder, pattern="\\.Rdata$", full.names=T)
+        map2_dfr(files, seq_along(files),
+                 ~extract_mcmc_params(.x,.y, burn_in=0, adapt_burn_in=F)) %>%
+          mutate(model=model_label)
+      }
+    ) %>%
+      mutate(
+        model=factor(model, levels=model_tags),
+        parameter=fcn_shorten_geogr_names(gsub("cob_trend_coeff","FoI",parameter)),
+        parameter=factor(parameter,
+          levels=c(unique(parameter[!str_detect(parameter, "LLH")]),
+                   unique(parameter[ str_detect(parameter, "LLH")])))
+      )
 
+    # ── 2. Filter to last n iters ────────────────────────────────────────────
+    n_last <- 2e3
+    out <- all_draws_multi %>%
+      group_by(model, file) %>%
+      mutate(n_it_rel=1 + n_it - min(n_it)) %>%
+      filter(n_it_rel > max(n_it_rel) - n_last) %>%
+      ungroup()
+
+    attr(out, "meta") <- list(
+      model_tags=model_tags,
+      model_labels_short=model_labels_short,
+      model_colours=model_colours,
+      base_folder=base_folder,
+      n_last=n_last )
+
+    out
+  })
+
+  # ── cache WITH meta preserved ──────────────────────────────────────────────
+  saveRDS(df_multi_mod_par_sampl, param_sample_file_rds)
 }
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
@@ -112,12 +102,11 @@ levels=c(
 # !!!!!!
 
 # ── 0. Define models / run simulations ───────────────────────────────────────
-# ── 0. Define models / run simulations ───────────────────────────────────────
 if (!exists("l_all_models")){
 
   qs_file_path <- "output/inflow_progr_immigr/mcmc/red_foi_exp_decay/summary_plots/qs_files_summ.Rdata"
   if (file.exists(qs_file_path)) {
-    l_all_models <- load(file = qs_file_path)
+    load(file = qs_file_path)
   } else {
   
   base_folder <- "output/inflow_progr_immigr/mcmc/red_foi_exp_decay/"

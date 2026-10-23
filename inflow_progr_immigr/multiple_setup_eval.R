@@ -17,7 +17,6 @@ df_plot <- local({
 
   # save_flag <- T
 
-  
   base_folder <- "output/inflow_progr_immigr/mcmc/red_foi_exp_decay/"
     
   # ── 0. Folders / model labels ──────────────────────────────────────────────

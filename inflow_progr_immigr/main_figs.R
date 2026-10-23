@@ -10,7 +10,7 @@ base_folder <- "repo_output/red_foi_exp_decay/"
 
 local({
 
-  save_flag <- T
+  save_flag <- F
 
   model_spec_folder <- "cobtrendfit_2000_uktrendfit_2000_foicobconstant_foiukconstant_NONLIN/"
   
@@ -260,6 +260,250 @@ print(p_comb)
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# ONE PLOT TYPE AND ALL ETHNICITIES — with a second (row) dimension
+
+local({
+
+  # master copy, stripped once, never mutated inside the loop
+  l_all_models_master <- l_all_models
+  names(l_all_models_master) <- sub("_NONLIN$", "", names(l_all_models_master))
+
+for (k_num in 1:5) { #
+  save_flag <- T
+
+  # ══ GLOBAL KNOBS ═════════════════════════════════════════════════
+  plot_type   <- c("cases_year","tse","age",
+                   "age_band_year","tse_band_year")[k_num]
+  sel_models  <- c(1, 4)
+  sel_ethn    <- names(l_params$cntr_spec)   # panel columns
+  filter_yrs  <- c(2010, 2018)      # row dim for "tse" / "age"
+  age_targets <- c("30-39","40-49") # row dim for "age_band_year"
+  tse_targets <- c("0-10","10-20","20-30")
+  tse_band_yrs     <- diff(as.numeric(strsplit(tse_targets[1],"-")[[1]]))
+  obs_col     <- "red"
+  # ═════════════════════════════════════════════════════════════════
+
+  # ── metadata ──────────────────────────────────────────────────────
+  meta0          <- attr(df_multi_mod_par_sampl, "meta")
+  model_tags_all <- unname(meta0$model_tags)
+  model_tags     <- model_tags_all[sel_models]
+  l_all_models   <- l_all_models_master[model_tags]
+
+  model_colours      <- meta0$model_colours[model_tags]
+  # colour overrides: both-fixed → faint grey; fit-2000 → stronger amber
+  override_cols <- c(
+    "cobtrendzero_uktrendzero_foicobfit_foiukfit"                   = "grey70",
+    "cobtrendfit_2000_uktrendfit_2000_foicobconstant_foiukconstant" = "#D55E00"
+  )
+  for (tg in names(override_cols))
+    if (tg %in% names(model_colours)) model_colours[tg] <- override_cols[tg]
+
+  model_labels_short <- setNames(
+    c("both-fixed", "\u03b2-CoB-fixed", "\u03b2-UK-fixed",
+      "fit-2000", "fit-2005", "fit-2010")[sel_models],
+    model_tags)
+
+  l_data   <- l_params$data$l_ets_plot_multi_cntr
+  data_yrs <- unique(l_data[[sel_ethn[1]]]$df_ets_plot$year)
+  sel_yrs  <- data_yrs
+  yr_brks  <- seq(min(data_yrs), max(data_yrs), 2)
+
+  std_theme <- l_params$joint$standard_theme +
+    theme(legend.position="top",
+          strip.text=element_text(size=16))
+  std_theme$axis.text.x$angle <- 0
+
+  # helper: age → 10-yr bands ────────────────────────────────────────
+  age_band_yrs <- 10
+  age_range    <- c(10, 60)
+  add_age_band <- function(df, age_rng=age_range) {
+    df <- df |> ungroup() |>
+      mutate(age_num=as.numeric(
+        sub("\\[(\\d+),.*|^(\\d+)\\+$", "\\1\\2", as.character(age))))
+    if (!is.null(age_rng))
+      df <- df |> filter(age_num >= age_rng[1], age_num < age_rng[2])
+    df |>
+      mutate(age_band=paste0(floor(age_num/age_band_yrs)*age_band_yrs, "-",
+                             floor(age_num/age_band_yrs)*age_band_yrs +
+                               (age_band_yrs-1)),
+             age_band=if_else(
+               floor(age_num/age_band_yrs)*age_band_yrs >= 80,
+               "80+", age_band))
+  }
+
+  # helper: n_tse → TSE bands ────────────────────────────────────────
+  tse_yrs_per_step <- 2
+  steps_per_band   <- tse_band_yrs / tse_yrs_per_step
+  add_tse_band <- function(df) {
+    df |> ungroup() |>
+      mutate(
+        tse_lo   = (ceiling(n_tse / steps_per_band) - 1) * tse_band_yrs,
+        tse_band = paste0(tse_lo, "-", tse_lo + tse_band_yrs)
+      ) |>
+      select(-tse_lo)
+  }
+
+  # ── per-plot-type config ───────────────────────────────────────────
+  cfg <- switch(plot_type,
+    cases_year = list(
+      xlab="year",
+      ylab="total number of\ncases per year",
+      discrete=FALSE, year_x=TRUE, has_rows=FALSE, row_levels=NULL,
+      prep=function(df) df |> filter(year %in% 2006:2018) |>
+        group_by(year, n_sim) |>
+        summarise(simulated=sum(value), .groups="drop") |> rename(xval=year),
+      prep_obs=function(df) df |> group_by(year) |>
+        summarise(data=sum(value, na.rm=T), .groups="drop") |> rename(xval=year)),
+
+    tse = list(
+      xlab="time since entry (years)",
+      ylab="number of cases",
+      discrete=FALSE, year_x=FALSE, has_rows=TRUE, row_levels=filter_yrs,
+      prep=function(df) df |> filter(year %in% filter_yrs) |>
+        group_by(year, n_tse, n_sim) |>
+        summarise(simulated=sum(value, na.rm=T), .groups="drop") |>
+        rename(xval=n_tse, rowval=year),
+      prep_obs=function(df) df |> filter(year %in% filter_yrs) |>
+        group_by(year, n_tse) |>
+        summarise(data=sum(value, na.rm=T), .groups="drop") |>
+        rename(xval=n_tse, rowval=year)),
+
+    age = list(
+      xlab="age",
+      ylab="number of cases",
+      discrete=TRUE, year_x=FALSE, has_rows=TRUE, row_levels=filter_yrs,
+      prep=function(df) df |> filter(year %in% filter_yrs) |>
+        group_by(year, age, n_sim) |>
+        summarise(simulated=sum(value, na.rm=T), .groups="drop") |>
+        rename(xval=age, rowval=year),
+      prep_obs=function(df) df |> filter(year %in% filter_yrs) |>
+        group_by(year, age) |>
+        summarise(data=sum(value, na.rm=T), .groups="drop") |>
+        rename(xval=age, rowval=year)),
+
+    age_band_year = list(
+      xlab="year",
+      ylab="number of cases",
+      discrete=FALSE, year_x=TRUE, has_rows=TRUE, row_levels=age_targets,
+      prep=function(df) df |> filter(year %in% sel_yrs) |> add_age_band() |>
+        filter(age_band %in% age_targets) |>
+        group_by(year, age_band, n_sim) |>
+        summarise(simulated=sum(value, na.rm=T), .groups="drop") |>
+        rename(xval=year, rowval=age_band),
+      prep_obs=function(df) df |> add_age_band() |>
+        filter(age_band %in% age_targets) |>
+        group_by(year, age_band) |>
+        summarise(data=sum(value, na.rm=T), .groups="drop") |>
+        rename(xval=year, rowval=age_band)),
+
+    tse_band_year = list(
+      xlab="year",
+      ylab="number of cases",
+      discrete=FALSE, year_x=TRUE, has_rows=TRUE, row_levels=tse_targets,
+      prep=function(df) df |> filter(year %in% sel_yrs) |> add_tse_band() |>
+        filter(tse_band %in% tse_targets) |>
+        group_by(year, tse_band, n_sim) |>
+        summarise(simulated=sum(value, na.rm=T), .groups="drop") |>
+        rename(xval=year, rowval=tse_band),
+      prep_obs=function(df) df |> add_tse_band() |>
+        filter(tse_band %in% tse_targets) |>
+        group_by(year, tse_band) |>
+        summarise(data=sum(value, na.rm=T), .groups="drop") |>
+        rename(xval=year, rowval=tse_band))
+  )
+
+  # ── build simulated + observed across models × ethnicities ────────
+  df_sim <- imap_dfr(l_all_models, function(l_model, mod_name) {
+    map_dfr(sel_ethn, function(eth_raw) {
+      cfg$prep(l_model[[eth_raw]]) |>
+        mutate(eth=eth_raw,
+               model=factor(mod_name, levels=model_tags))
+    })
+  })
+
+  df_obs <- map_dfr(sel_ethn, function(eth_raw) {
+    cfg$prep_obs(l_data[[eth_raw]]$df_ets_plot) |>
+      mutate(eth=eth_raw)
+  })
+
+  # ── collapse draws → mean + Poisson 95% ribbon ────────────────────
+  grp_cols <- c("model", "eth", "xval", if (cfg$has_rows) "rowval")
+  df_mean <- df_sim |>
+    group_by(across(all_of(grp_cols))) |>
+    summarise(mean_val=mean(simulated), .groups="drop") |>
+    mutate(lo=qpois(0.025, mean_val),
+           hi=qpois(0.975, mean_val))
+
+  # keep facet order matching sel_ethn (full names)
+  df_mean$eth <- factor(df_mean$eth, levels=sel_ethn)
+  df_obs$eth  <- factor(df_obs$eth,  levels=sel_ethn)
+  if (cfg$has_rows) {
+    df_mean$rowval <- factor(df_mean$rowval, levels=cfg$row_levels)
+    df_obs$rowval  <- factor(df_obs$rowval,  levels=cfg$row_levels)
+  }
+
+  # ── plot ──────────────────────────────────────────────────────────
+  p <- ggplot(df_mean, aes(x=xval)) +
+    geom_ribbon(aes(ymin=lo, ymax=hi, fill=model, group=model),
+                alpha=0.25, colour=NA) +
+    geom_line(aes(y=mean_val, colour=model, group=model), linewidth=0.7) +
+    geom_point(data=df_obs, aes(y=data),
+               colour=obs_col, alpha=1/2, size=3) +
+    scale_colour_manual(name="", values=model_colours,
+                        labels=model_labels_short) +
+    scale_fill_manual(name="", values=model_colours,
+                      labels=model_labels_short) +
+    labs(x=cfg$xlab, y=cfg$ylab) +
+    guides(colour=guide_legend(override.aes=list(alpha=1, linewidth=1.5), nrow=1),
+           fill=guide_legend(nrow=1)) +
+    theme_bw() + std_theme
+
+  # ── faceting ──────────────────────────────────────────────────────
+  if (cfg$has_rows) {
+    if (requireNamespace("ggh4x", quietly=TRUE)) {
+      p <- p + ggh4x::facet_grid2(rowval ~ eth,
+                                  scales="free_y", independent="y")
+    } else {
+      message("ggh4x not installed — y is shared within each row; ",
+              "small ethnicities may be squashed.")
+      p <- p + facet_grid(rowval ~ eth, scales="free_y")
+    }
+  } else {
+    p <- p + facet_wrap(~eth, nrow=1, scales="free_y")
+  }
+
+  # ── x scale ───────────────────────────────────────────────────────
+  if (cfg$discrete) {
+    p <- p + scale_x_discrete(breaks=show_every_nth(n=10))
+  } else if (cfg$year_x) {
+    p <- p + scale_x_continuous(breaks=yr_brks) +
+      scale_y_continuous(limits=c(0, NA))
+  } else {
+    p <- p + scale_x_continuous()
+  }
+
+  print(p)
+
+  if (cfg$has_rows) {
+    fig_w <- 45; fig_h <- 24
+  } else {
+    fig_w <- 45; fig_h <- 13
+  }
+
+  if (save_flag) {
+    plot_out <- paste0("repo_output/main_figs/all_ethn_one_plot_type/",
+                       "byethn_", plot_type, ".png")
+    dir.create(dirname(plot_out), showWarnings=F, recursive=T)
+    ggsave(plot_out, p, width=fig_w, height=fig_h, units="cm", dpi=300)
+  }
+
+  }
+
+})
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###
 ### 4-panel composite — for ONE selected ethnic group ─────────────────────────────────
 # show: 1) total # of cases per yr 
@@ -462,238 +706,6 @@ local({
 # mkdir -p "$d/png"
 # convert -density 300 "$f" -quality 100 "$d/png/$b.png"
 # done
-
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
-# ONE PLOT TYPE AND ALL ETHNICITIES — with a second (row) dimension
-
-local({
-
-  # master copy, stripped once, never mutated inside the loop
-  l_all_models_master <- l_all_models
-  names(l_all_models_master) <- sub("_NONLIN$", "", names(l_all_models_master))
-
-for (k_num in 1:5) { # 
-  save_flag <- T
-
-  # ══ GLOBAL KNOBS ═════════════════════════════════════════════════
-  plot_type   <- c("cases_year","tse","age",
-                   "age_band_year","tse_band_year")[k_num]
-  sel_models  <- c(1, 2, 3, 4, 5, 6)   # both-fixed, β-CoB, β-UK, fit-2000, fit-2005
-  sel_ethn    <- names(l_params$cntr_spec)   # panel columns
-  filter_yrs  <- c(2010, 2018)      # row dim for "tse" / "age"
-  age_targets <- c("30-39","40-49") # row dim for "age_band_year"
-  # row dim for "tse_band_year" (experiment here)
-  tse_targets <- c("0-10","10-20","20-30") #  c("0-6","6-12")    
-  tse_band_yrs     <- diff(as.numeric(strsplit(tse_targets[1],"-")[[1]]))
-  obs_col     <- "red"
-  # ═════════════════════════════════════════════════════════════════
-
-  # ── metadata ──────────────────────────────────────────────────────
-  meta0          <- attr(df_multi_mod_par_sampl, "meta")
-  model_tags_all <- unname(meta0$model_tags)
-  model_tags     <- model_tags_all[sel_models]
-  l_all_models   <- l_all_models_master[model_tags]   # subset the master, not itself
-
-  model_colours      <- meta0$model_colours[model_tags]
-  model_labels_short <- setNames(
-    c("both-fixed", "\u03b2-CoB-fixed", "\u03b2-UK-fixed",
-      "fit-2000", "fit-2005", "fit-2010")[sel_models],
-    model_tags)
-
-  l_data   <- l_params$data$l_ets_plot_multi_cntr
-  data_yrs <- unique(l_data[[sel_ethn[1]]]$df_ets_plot$year)
-  sel_yrs  <- data_yrs
-  yr_brks  <- seq(min(data_yrs), max(data_yrs), 2)
-
-  std_theme <- l_params$joint$standard_theme +
-    theme(legend.position="top",
-          strip.text=element_text(size=16))
-  std_theme$axis.text.x$angle <- 0
-
-  # helper: age → 10-yr bands ────────────────────────────────────────
-  age_band_yrs <- 10
-  age_range    <- c(10, 60)   # covers 30-39 and 40-49
-  add_age_band <- function(df, age_rng=age_range) {
-    df <- df |> ungroup() |>
-      mutate(age_num=as.numeric(
-        sub("\\[(\\d+),.*|^(\\d+)\\+$", "\\1\\2", as.character(age))))
-    if (!is.null(age_rng))
-      df <- df |> filter(age_num >= age_rng[1], age_num < age_rng[2])
-    df |>
-      mutate(age_band=paste0(floor(age_num/age_band_yrs)*age_band_yrs, "-",
-                             floor(age_num/age_band_yrs)*age_band_yrs +
-                               (age_band_yrs-1)),
-             age_band=if_else(
-               floor(age_num/age_band_yrs)*age_band_yrs >= 80,
-               "80+", age_band))
-  }
-
-  # helper: n_tse → 6-yr TSE bands ───────────────────────────────────
-  #   n_tse is a 1-based index in 2-yr steps: 1→[0,2), 2→[2,4), …
-  #   6-yr band therefore spans 3 consecutive n_tse values.
-  
-  tse_yrs_per_step <- 2
-  steps_per_band   <- tse_band_yrs / tse_yrs_per_step   # = 3
-  add_tse_band <- function(df) {
-    df |> ungroup() |>
-      mutate(
-        tse_lo   = (ceiling(n_tse / steps_per_band) - 1) * tse_band_yrs,
-        tse_band = paste0(tse_lo, "-", tse_lo + tse_band_yrs)
-      ) |>
-      select(-tse_lo)
-  }
-
-  # ── per-plot-type config: prep funcs + x/y settings ───────────────
-  #   has_rows = TRUE  → facet_grid(rowval ~ eth)
-  #   row_levels       → factor order of the row strips
-  cfg <- switch(plot_type,
-    cases_year = list(
-      xlab="year",
-      ylab="total number of\ncases per year",
-      discrete=FALSE, year_x=TRUE, has_rows=FALSE, row_levels=NULL,
-      prep=function(df) df |> filter(year %in% 2006:2018) |>
-        group_by(year, n_sim) |>
-        summarise(simulated=sum(value), .groups="drop") |> rename(xval=year),
-      prep_obs=function(df) df |> group_by(year) |>
-        summarise(data=sum(value, na.rm=T), .groups="drop") |> rename(xval=year)),
-
-    tse = list(
-      xlab="time since entry (years)",
-      ylab="number of cases",
-      discrete=FALSE, year_x=FALSE, has_rows=TRUE, row_levels=filter_yrs,
-      prep=function(df) df |> filter(year %in% filter_yrs) |>
-        group_by(year, n_tse, n_sim) |>
-        summarise(simulated=sum(value, na.rm=T), .groups="drop") |>
-        rename(xval=n_tse, rowval=year),
-      prep_obs=function(df) df |> filter(year %in% filter_yrs) |>
-        group_by(year, n_tse) |>
-        summarise(data=sum(value, na.rm=T), .groups="drop") |>
-        rename(xval=n_tse, rowval=year)),
-
-    age = list(
-      xlab="age",
-      ylab="number of cases",
-      discrete=TRUE, year_x=FALSE, has_rows=TRUE, row_levels=filter_yrs,
-      prep=function(df) df |> filter(year %in% filter_yrs) |>
-        group_by(year, age, n_sim) |>
-        summarise(simulated=sum(value, na.rm=T), .groups="drop") |>
-        rename(xval=age, rowval=year),
-      prep_obs=function(df) df |> filter(year %in% filter_yrs) |>
-        group_by(year, age) |>
-        summarise(data=sum(value, na.rm=T), .groups="drop") |>
-        rename(xval=age, rowval=year)),
-
-    age_band_year = list(
-      xlab="year",
-      ylab="number of cases",
-      discrete=FALSE, year_x=TRUE, has_rows=TRUE, row_levels=age_targets,
-      prep=function(df) df |> filter(year %in% sel_yrs) |> add_age_band() |>
-        filter(age_band %in% age_targets) |>
-        group_by(year, age_band, n_sim) |>
-        summarise(simulated=sum(value, na.rm=T), .groups="drop") |>
-        rename(xval=year, rowval=age_band),
-      prep_obs=function(df) df |> add_age_band() |>
-        filter(age_band %in% age_targets) |>
-        group_by(year, age_band) |>
-        summarise(data=sum(value, na.rm=T), .groups="drop") |>
-        rename(xval=year, rowval=age_band)),
-
-    tse_band_year = list(
-      xlab="year",
-      ylab="number of cases",
-      discrete=FALSE, year_x=TRUE, has_rows=TRUE, row_levels=tse_targets,
-      prep=function(df) df |> filter(year %in% sel_yrs) |> add_tse_band() |>
-        filter(tse_band %in% tse_targets) |>
-        group_by(year, tse_band, n_sim) |>
-        summarise(simulated=sum(value, na.rm=T), .groups="drop") |>
-        rename(xval=year, rowval=tse_band),
-      prep_obs=function(df) df |> add_tse_band() |>
-        filter(tse_band %in% tse_targets) |>
-        group_by(year, tse_band) |>
-        summarise(data=sum(value, na.rm=T), .groups="drop") |>
-        rename(xval=year, rowval=tse_band))
-  )
-
-  # ── build simulated + observed across models × ethnicities ────────
-  df_sim <- imap_dfr(l_all_models, function(l_model, mod_name) {
-    map_dfr(sel_ethn, function(eth_raw) {
-      cfg$prep(l_model[[eth_raw]]) |>
-        mutate(eth=eth_raw,
-               model=factor(mod_name, levels=model_tags))
-    })
-  })
-
-  df_obs <- map_dfr(sel_ethn, function(eth_raw) {
-    cfg$prep_obs(l_data[[eth_raw]]$df_ets_plot) |>
-      mutate(eth=eth_raw)
-  })
-
-  # keep facet order matching sel_ethn (full names)
-  df_sim$eth <- factor(df_sim$eth, levels=sel_ethn)
-  df_obs$eth <- factor(df_obs$eth, levels=sel_ethn)
-  if (cfg$has_rows) {
-    df_sim$rowval <- factor(df_sim$rowval, levels=cfg$row_levels)
-    df_obs$rowval <- factor(df_obs$rowval, levels=cfg$row_levels)
-  }
-
-  # ── plot ──────────────────────────────────────────────────────────
-  p <- ggplot(df_sim, aes(x=xval)) +
-    geom_line(aes(y=simulated, group=interaction(n_sim, model), colour=model),
-              alpha=1/4, linewidth=0.4) +
-    geom_point(data=df_obs, aes(y=data),
-               colour=obs_col, alpha=1/2, size=3) +
-    scale_colour_manual(name="", values=model_colours,
-                        labels=model_labels_short) +
-    labs(x=cfg$xlab, y=cfg$ylab) +
-    guides(colour=guide_legend(
-      override.aes=list(alpha=1, linewidth=1.5), nrow=1)) +
-    theme_bw() + std_theme
-
-  # ── faceting ──────────────────────────────────────────────────────
-  if (cfg$has_rows) {
-    if (requireNamespace("ggh4x", quietly=TRUE)) {
-      p <- p + ggh4x::facet_grid2(rowval ~ eth,
-                                  scales="free_y", independent="y")
-    } else {
-      message("ggh4x not installed — y is shared within each row; ",
-              "small ethnicities may be squashed.")
-      p <- p + facet_grid(rowval ~ eth, scales="free_y")
-    }
-  } else {
-    p <- p + facet_wrap(~eth, nrow=1, scales="free_y")
-  }
-
-  # ── x scale ───────────────────────────────────────────────────────
-  if (cfg$discrete) {
-    p <- p + scale_x_discrete(breaks=show_every_nth(n=10))
-  } else if (cfg$year_x) {
-    p <- p + scale_x_continuous(breaks=yr_brks) +
-      scale_y_continuous(limits=c(0, NA))
-  } else {
-    p <- p + scale_x_continuous()
-  }
-
-  print(p)
-
-  # ── size follows layout ───────────────────────────────────────────
-  if (cfg$has_rows) {
-    fig_w <- 45; fig_h <- 24      # 2 rows × 4 cols
-  } else {
-    fig_w <- 45; fig_h <- 13      # 1 row × 4 cols
-  }
-
-  if (save_flag) {
-    plot_out <- paste0("repo_output/main_figs/all_ethn_one_plot_type/",
-                       "byethn_", plot_type, ".png")
-    dir.create(dirname(plot_out), showWarnings=F, recursive=T)
-    ggsave(plot_out, p, width=fig_w, height=fig_h, units="cm", dpi=300)
-  }
-
-  }
-
-})
 
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
