@@ -1197,8 +1197,6 @@ df_sims <- bind_rows(l_runs) %>%
   mutate(eth=fcn_shorten_geogr_names(eth)) %>%
   filter(year > 2010)
 
-
-
 source("inflow_progr_immigr/functions/load_plot_theme.R")
 # ── plot ──────────────────────────────────────────────────────────────────
 p <- ggplot() +

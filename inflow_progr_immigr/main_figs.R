@@ -7,7 +7,6 @@ base_folder <- "repo_output/red_foi_exp_decay/"
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # PLOT: immigr trend vs case numbers
 
-
 local({
 
   save_flag <- F
