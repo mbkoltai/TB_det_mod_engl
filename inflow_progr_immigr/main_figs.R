@@ -708,6 +708,321 @@ local({
 
 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# SI Figures
+
+# total case number aggreg by TSE: 0-1,1-2,>2
+local({
+  df_plot <- read_csv(
+  "data/ETS files/ETS_timesinceent_ukentyr_100226_v2_NEW_TSE.csv") |>
+  filter(grepl("African|India|Bangl|Pakist", ethgrp)) |>
+  mutate(
+    ethgrp=case_when(
+      grepl("Afric", ethgrp) ~ "Sub-Saharan Africa",
+      grepl("Pakist", ethgrp) ~ "Pakistan",
+      grepl("India", ethgrp) ~ "India",
+      grepl("Bangl", ethgrp) ~ "Bangladesh",
+      .default=ethgrp ) ) |>
+    filter(!is.na(timesinceent)) |>
+    rename(value=n,ethn=ethgrp) |>
+    mutate(TSE = case_when(
+        timesinceent == 0 ~ "TSE=0-1y",
+        timesinceent == 1 ~ "TSE=1-2y",
+        timesinceent > 1  ~ "TSE>2y",
+  TRUE ~ NA_character_ )) |>
+    group_by(year, TSE,ethn) |>
+    summarise(value=sum(value, na.rm=TRUE), .groups="drop")
+
+  df_summary <- df_plot |>
+  group_by(ethn, TSE) |>
+  summarise(
+    year_max  =year[which.max(value)],
+    value_max =max(value, na.rm=TRUE),
+    year_last =year[which.max(year)],
+    value_last=value[which.max(year)],
+    .groups="drop") |>
+  mutate(
+    decline    =value_last - value_max,
+    pct_decline=decline / value_max * 100,
+    lbl        =paste0(round(pct_decline, 0), "%"),
+    # small horizontal offset so the two TSE categories' arrows don't overlap
+    x_nudge=0 # if_else(TSE == "TSE>1yr", 0, 0) # -0.15
+  )
+
+# ---- 2. plot ----
+
+p <- df_plot |>
+  ggplot(aes(x=year, y=value, color=TSE)) +
+  facet_wrap(~ethn, scales="free_y") +
+  geom_line() + geom_point() +
+  # black circle on the peak value point
+  geom_point(
+    data=df_summary,
+    aes(x=year_max, y=value_max),
+    inherit.aes=F, shape=21, color="black", fill=NA, stroke=1.2) +
+    # size=4, 
+  # vertical arrow at the peak year, from peak value down to last value
+  geom_segment(
+    data=df_summary,
+    aes(x=year_max + x_nudge, xend=year_max + x_nudge,
+        y=value_max, yend=value_last, color=TSE),
+    inherit.aes=F,
+    arrow=arrow(length=unit(0.18, "cm"), type="closed"),
+    linewidth=0.6, show.legend=F) +
+  # decline label next to the arrow
+  geom_text(data=df_summary,
+    aes(x=year_max + x_nudge, y=(value_max + value_last) / 2,
+        label=decline, color=TSE),
+    inherit.aes=F,
+    hjust=-0.25, size=5, fontface="bold",
+    show.legend=F) +
+  # geom_hline(
+  #   data=df_summary,
+  #   aes(yintercept=value_last, color=TSE),
+  #   linetype="dashed",linewidth=0.4,show.legend=F) +
+  scale_x_continuous(breaks=seq(2006, 2018, 2)) +
+  # scale_y_continuous(limits=c(0, NA)) +
+  # scale_y_log10() +
+  labs(color="", x="",y="Number of TB diagnoses") +
+  theme_bw() + l_params$joint$standard_theme +
+    theme(axis.text.x=element_text(angle=0))
+  print(p)
+  ggsave(plot = p,"repo_output/SI_Figs/case_total_TSE_SE_LT_1_2_more_yr.png",
+    width=30, height=20, units="cm")
+  
+})
+
+# local({
+# df_all <- lapply(l_params$data$l_ets_plot_multi_cntr, \(x) 
+#        x$df_ets_plot |> 
+#          ungroup() |>
+#          group_by(year) |>
+#          summarise(value=sum(value, na.rm=T))) |>
+#   bind_rows(.id="country")
+# 
+# df_all |>
+#   group_by(country) |>
+#   group_modify(~ bind_rows(
+#     slice_max(.x, value, n=1, with_ties=F) |> mutate(point="max"),
+#     slice_max(.x, year,  n=1, with_ties=F) |> mutate(point="last")
+#   )) |>
+#   ungroup()
+# 
+# })
+# 
+# ### totals
+# 
+# lapply(l_params$data$l_ets_plot_multi_cntr, \(x) 
+#        x$df_ets_plot |> 
+#          # filter(year %in% 2006:2012) |>
+#          # filter(year %in% 2012:2018) |>
+#          # ungroup() |>
+#          group_by(year) |>
+#          summarise(value=sum(value,na.rm=T))) # |> bind_rows(.id=)
+
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+# LTBI PREVALENCE VS MODEL
+
+# can delete large object "l_all_models"
+# rm(l_all_models)
+
+### prevalence plot
+
+
+local({
+
+load(list.files(paste0(
+    "output/inflow_progr_immigr/mcmc/",
+    "red_foi_exp_decay/trend_startyr_2000/",
+    "cobtrendfit_2000_uktrendfit_2000_foicobconstant_foiukconstant_NONLIN/"),
+  pattern=".Rdata",full.names=T)[1] )
+
+  
+save_flag <- F
+n_sample <- 20
+
+# toggle: "facets" = same facet_wrap(~eth), data shown on every panel
+#         "single" = one panel, eth as faint colored lines
+plot_option <- c("facets","single")[2]
+
+# ── sample n_sample parameter sets ───────────────────────────────────────
+l_runs <- lapply(1:n_sample, \(i) {
+  l_singlerun <- fcn_assign_single_paramvect_from_mcmc(
+    datafr_mcmc=tail(l_mcmc$df_mcmc_params,2e3),
+    list_par   =l_params,
+    sel_opt    =list("type"="range", "min_max"=c(i, i))
+  )
+
+  print(paste0(i,"/",n_sample))
+
+  fcn_plot_cob_preval_dyn(
+    list_par       =l_params,
+    list_single_run=l_singlerun,
+    age_spec_preval=F,
+    plot_flag      =F
+  ) %>%
+    mutate(n_sim=i)
+})
+
+# ── bind and process ──────────────────────────────────────────────────────
+df_sims <- bind_rows(l_runs) %>%
+  pivot_longer(!c(eth, year, n_sim)) %>%
+  mutate(LTBI_pos=name %in% c("Ls", "Lf", "R")) %>%
+  filter(LTBI_pos) %>%
+  group_by(eth, year, n_sim) %>%
+  summarise(value=sum(value),.groups="drop") %>%
+  mutate(eth=fcn_shorten_geogr_names(eth)) %>%
+  filter(year > 2014 & year<2020)
+
+# ── 2016-18 aggregate (not disaggregated by country of birth) ────────────
+# Source: Tuberculosis in England, 2024 report
+df_data_agg <- tibble(
+  year  = 2016:2018,
+  value = c(18.1, 17.0, 15.8),
+  lower = c(17.3, 16.4, 15.3),
+  upper = c(18.9, 17.6, 16.4)
+)
+
+caption_txt <- paste0(
+        "Source: Tuberculosis in England: 2019 report.\n",
+        "2016-2018 estimate (with 95% CI) not disaggregated by country of birth.\n",
+        "Modelled prevalence=Ls+Lf+R. Model version: FoI-UK decline from 2000")
+
+source("inflow_progr_immigr/functions/load_plot_theme.R")
+
+# ── plot: option "facets" ──────────────────────────────────────────────────
+if (plot_option == "facets") {
+
+  p <- ggplot() +
+    facet_wrap(~eth) +
+    geom_line(data=df_sims %>% filter(year>2013),
+              aes(x=year, y=value*100,
+                  group=n_sim, color="Model"),
+              linewidth=1/2, alpha=1/3) +
+    # df_data_agg has no `eth` column -> ggplot repeats this layer
+    # identically on every facet panel
+    geom_pointrange(data=df_data_agg,
+                     aes(x=year, y=value, ymin=lower, ymax=upper,
+                         color="Data"),
+                     size=0.6, alpha=0.7,linewidth=1) +
+    scale_color_manual(name="",
+                       values=c("Model"="black","Data"="blue")) +
+    xlab("") + ylab("% LTBI positive") +
+    labs(caption=caption_txt) +
+    scale_x_continuous(breaks=2000:2024) +
+    scale_y_continuous(limits=c(0, NA)) +
+    theme_bw() + # l_params$joint$standard_theme +
+    theme(plot.caption=element_text(size=13))
+
+# ── plot: option "single" ──────────────────────────────────────────────────
+} else if (plot_option == "single") {
+
+  p <- ggplot() +
+    geom_line(data=df_sims %>% filter(year>2013),
+              aes(x=year, y=value*100,
+                  group=interaction(eth, n_sim), color=eth),
+              alpha=0.4) + # linewidth=2, 
+    geom_pointrange(data=df_data_agg,
+                     aes(x=year, y=value, ymin=lower, ymax=upper),
+                     color="black", size=1,alpha=3/4,linewidth = 1) +
+    scale_color_brewer(name="", palette="Set1") +
+    xlab("") + ylab("% LTBI positive") +
+    labs(caption=caption_txt) +
+    scale_x_continuous(breaks=2000:2024) +
+    scale_y_continuous(limits=c(0, NA)) +
+    theme_bw() + # l_params$joint$standard_theme +
+    theme(
+      plot.caption=element_text(size=12),
+      axis.text.x=element_text(size=14),
+      axis.text.y=element_text(size=14),
+      axis.title.y=element_text(size=16),
+      legend.text = element_text(size=14))
+
+}
+
+if (save_flag) {
+    ggsave(paste0("repo_output/SI_Figs/",
+      "LTBI_preval_no_age_model_report_2016_2018.png"),
+          width=25,height=18,units="cm")
+}
+print(p)
+})
+
+
+# local({
+# 
+# load(list.files(paste0(
+#     "output/inflow_progr_immigr/mcmc/",
+#     "red_foi_exp_decay/trend_startyr_2000/",
+#     "cobtrendfit_2000_uktrendfit_2000_foicobconstant_foiukconstant_NONLIN/"),
+#   pattern=".Rdata",full.names=T)[1] )
+# 
+# save_flag <- F
+# n_sample <- 2
+# 
+# # ── sample n_sample parameter sets ───────────────────────────────────────
+# l_runs <- lapply(1:n_sample, \(i) {
+#   l_singlerun <- fcn_assign_single_paramvect_from_mcmc(
+#     datafr_mcmc=tail(l_mcmc$df_mcmc_params,2e3),
+#     list_par   =l_params,
+#     sel_opt    =list("type"="range", "min_max"=c(i, i))
+#   )
+# 
+#   print(paste0(i,"/",n_sample))
+# 
+#   fcn_plot_cob_preval_dyn(
+#     list_par       =l_params,
+#     list_single_run=l_singlerun,
+#     age_spec_preval=F,
+#     plot_flag      =F
+#   ) %>%
+#     mutate(n_sim=i)
+# })
+# 
+# # ── bind and process ──────────────────────────────────────────────────────
+# df_sims <- bind_rows(l_runs) %>%
+#   pivot_longer(!c(eth, year, n_sim)) %>%
+#   mutate(LTBI_pos=name %in% c("Ls", "Lf", "R")) %>%
+#   filter(LTBI_pos) %>%
+#   group_by(eth, year, n_sim) %>%
+#   summarise(value=sum(value),.groups="drop") %>%
+#   mutate(eth=fcn_shorten_geogr_names(eth)) %>%
+#   filter(year > 2010)
+# 
+# source("inflow_progr_immigr/functions/load_plot_theme.R")
+# # ── plot ──────────────────────────────────────────────────────────────────
+# p <- ggplot() +
+#   facet_wrap(~eth) +
+#   geom_line(data=df_sims %>% filter(year>2013),
+#             aes(x=year, y=value*100,
+#                 group=n_sim, color="Model"),
+#             linewidth=1/2, alpha=1/3) +
+#   geom_point(data=l_params$data$latent_testing_2019_2023 %>%
+#                mutate(eth=fcn_shorten_geogr_names(CoB)) %>%
+#                filter(grepl("positivit", name)),
+#              aes(x=year, y=value*100, color="Data"),  # adjust y if needed
+#              size=5, alpha=1/2) +
+#   scale_color_manual(name="",
+#                      values=c("Model"="black","Data"="blue")) +
+#   xlab("") + ylab("% LTBI positive") +
+#   labs(caption=paste0(
+#         "Source: Data from Tuberculosis in England, 2024 report.\n",
+#         "Modelled prevalence=Ls+Lf+R\n",
+#         "Model version: FoI-UK decline from 2005"  )) +
+#   scale_x_continuous(breaks=2000:2024) +
+#   scale_y_continuous(limits=c(0, NA)) +
+#   theme_bw() + # l_params$joint$standard_theme +
+#   theme(plot.caption=element_text(size=13))
+# 
+# if (save_flag) {
+#     ggsave(paste0("repo_output/SI_Figs/",
+#       "LTBI_preval_no_age_model_report.png"),
+#           width=44,height=22,units="cm")
+# }
+# print(p)
+# })
+
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # OTHER / NOT USED
