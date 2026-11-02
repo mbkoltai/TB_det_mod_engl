@@ -819,8 +819,66 @@ p <- df_plot |>
 #          group_by(year) |>
 #          summarise(value=sum(value,na.rm=T))) # |> bind_rows(.id=)
 
-
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ###  
+# Ratio of foreign- to uk-born cases
+
+ETS_total_TB_cases <- read_csv("data/ETS files/ETS_total_TB_cases.csv")
+
+local({
+library(patchwork)
+
+df <- ETS_total_TB_cases |> 
+  filter(grepl("African|India|Bangl|Pakist", ethgrp)) |>
+  mutate(
+    ethgrp=case_when(
+      grepl("Afric", ethgrp) ~ "Sub-Saharan Africa",
+      grepl("Pakist", ethgrp) ~ "Pakistan",
+      grepl("India", ethgrp) ~ "India",
+      grepl("Bangl", ethgrp) ~ "Bangladesh",
+      .default=ethgrp ) ) |>
+  group_by(year,ethgrp,ukborn) |>
+  summarise(n=sum(n)) |>
+  filter(!grepl("miss",ukborn)) |>
+  mutate(ukborn=ifelse(grepl("non",ukborn),"foreign-born","UK-born")) 
+
+p_main <- df |>
+ggplot(aes(x=year,y=n,color=ukborn)) + 
+  facet_wrap(~ethgrp,scale="free_y") +
+  geom_line() + geom_point() +
+  labs(x="",y="number of TB diagnoses",color="UK/foreign-born") +
+  scale_x_continuous(breaks=seq(2006,2018,2)) +
+  scale_y_continuous(limits = c(0,NA),expand = expansion(c(0.01,0.1))) +
+  theme_bw() + theme(legend.position = "top")
+
+# ── compute UK-born proportion per ethgrp/year ────────────────────────────
+df_ratio <- df |>
+  group_by(year, ethgrp) |>
+  summarise(
+    ratio_for_uk = n[ukborn == "foreign-born"]/n[ukborn == "UK-born"],
+    .groups = "drop"
+  )
+
+# ── ratio plot ─────────────────────────────────────────────────────────────
+p_ratio <- df_ratio |>
+  ggplot(aes(x = year, y = ratio_for_uk)) +
+  facet_wrap(~ethgrp,nrow=1) + # , color = ethgrp
+  geom_line() + geom_point(alpha=1/4) +
+  labs(x = "", y = "ratio of foreign to UK-born cases", color = "") +
+  scale_x_continuous(breaks = seq(2006, 2018, 4)) +
+  scale_y_continuous(limits = c(1,13)) + # labels = scales::percent, 
+  theme_bw()
+
+# ── glue together ───────────────────────────────────────────────────────────
+p_all <- p_main / p_ratio + plot_layout(heights = c(2, 1))
+print(p_all)
+ggsave(plot=p_all,"repo_output/SI_Figs/ukborn_foreignborn_total_cases.png",
+    width=30, height=20, units="cm")
+})
+
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
+### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### ### 
 # LTBI PREVALENCE VS MODEL
 
