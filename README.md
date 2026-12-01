@@ -29,8 +29,8 @@ In the folder [auxiliary_files](https://github.com/mbkoltai/TB_det_mod_engl/tree
 
 \- [auxiliary_files/param_list/](https://github.com/mbkoltai/TB_det_mod_engl/blob/main/auxiliary_files/param_list/): folder containing csv files that define the initial conditions for MCMC runs
 
-We uploaded the outputs of the MCMC simulations for one model setup in [repo_output/cobtrendfit_uktrendfit_2000_foicobconst_foiukconst_NONLIN](https://github.com/mbkoltai/TB_det_mod_engl/tree/main/repo_output/cobtrendfit_uktrendfit_2000_foicobconst_foiukconst_NONLIN), which can be evaluated by the [mcmc_eval.R](https://github.com/mbkoltai/TB_det_mod_engl/blob/main/inflow_progr_immigr/mcmc_eval.R) script.
+We uploaded the outputs of the MCMC simulations in [repo_output/mcmc_chains](https://github.com/mbkoltai/TB_det_mod_engl/tree/main/repo_output/mcmc_chains){.uri}, which can be evaluated by the [mcmc_eval.R](https://github.com/mbkoltai/TB_det_mod_engl/blob/main/inflow_progr_immigr/mcmc_eval.R) script.
 
 Loading one of the Rdata files in this folder also loads the list *l_mcmc*, and this can be used for parameterising and plotting individual simulations, from the file [trans_mod_joint_fit_single.R](https://github.com/mbkoltai/TB_det_mod_engl/blob/main/inflow_progr_immigr/trans_mod_joint_fit_single.R).\
-Make sure to set the path to `repo_output/cobtrendfit_uktrendfit_2000_foicobconst_foiukconst_NONLIN/`, because by default it is set to some local path that you will not have in the repo.\
+Make sure to set the path to the right subfolder in `repo_output/mcmc_chains/...`, because by default it is set to some local path that you will not have in the repo.\
 If plotting does not work at first, reload the plotting settings by `source("inflow_progr_immigr/functions/load_plot_theme.R")`
